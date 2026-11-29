@@ -984,3 +984,47 @@ export const g2gDeliveries = pgTable("g2g_deliveries", {
 
 export type G2gDelivery = typeof g2gDeliveries.$inferSelect;
 export type NewG2gDelivery = typeof g2gDeliveries.$inferInsert;
+
+/**
+ * Compteur DURABLE d'échecs de paiement consécutifs par identité
+ * (e-mail ou IP) : au seuil (5 par défaut), toute nouvelle création de
+ * paiement est refusée avec un message « contacter le support ou WhatsApp ».
+ *
+ * Deux lignes par tentative (une par type d'identité) ; un paiement réussi
+ * remet `consecutive_failures` à zéro et lève le blocage. Les totaux sont
+ * conservés pour l'audit. La logique pure vit dans `payment-block-core.ts`,
+ * la couche base dans `payment-block.ts`.
+ */
+export const paymentFailureBlocks = pgTable(
+  "payment_failure_blocks",
+  {
+    id: serial("id").primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    /** « email » | « ip » — une ligne par type d'identité. */
+    identityType: text("identity_type").notNull(),
+    /** E-mail normalisé (minuscules) ou IP normalisée. */
+    identityKey: text("identity_key").notNull(),
+    /** Rappel lisible de l'identité (null pour l'autre type). */
+    email: text("email"),
+    ip: text("ip"),
+    /** Échecs depuis le dernier paiement réussi / déblocage. */
+    consecutiveFailures: integer("consecutive_failures").notNull().default(0),
+    totalFailures: integer("total_failures").notNull().default(0),
+    totalSuccesses: integer("total_successes").notNull().default(0),
+    /** Blocage actif (durée réglable, voir `PAYMENT_BLOCK_DURATION_HOURS`). */
+    blocked: boolean("blocked").notNull().default(false),
+    blockedAt: timestamp("blocked_at", { withTimezone: true }),
+    lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
+    lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),
+  },
+  (table) => [
+    uniqueIndex("payment_failure_blocks_identity_unique").on(
+      table.identityType,
+      table.identityKey,
+    ),
+  ],
+);
+
+export type PaymentFailureBlock = typeof paymentFailureBlocks.$inferSelect;
+export type NewPaymentFailureBlock = typeof paymentFailureBlocks.$inferInsert;

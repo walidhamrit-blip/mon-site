@@ -16,6 +16,11 @@ import {
 import { orderRefCandidates } from "@/lib/installments";
 import { sendPaymentConfirmedEmail } from "@/lib/order-emails";
 import {
+  recordPaymentFailure,
+  recordPaymentSuccess,
+} from "@/lib/payment-block";
+import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import {
   applySubscriptionIpn,
   reconcileSubscriptionInvoice,
 } from "@/lib/subscriptions";
@@ -344,6 +349,31 @@ export async function POST(req: Request) {
         ignored: "amount_mismatch",
         reason: amountValidation.reason,
       });
+    }
+
+    // ── Compteur d'échecs consécutifs (blocage anti-abus) ─────────────────
+    // Un paiement qui aboutit remet le compteur du client à zéro ; un échec
+    // terminal (facture expirée, transaction rejetée) l'incrémente — au
+    // seuil (5 par défaut) le client est bloqué au prochain checkout avec
+    // un message « contacter le support ou WhatsApp » (payment-block.ts).
+    // L'IPN est serveur-à-serveur : aucune IP client fiable ici, seule la
+    // clé e-mail de la commande est utilisée. On ne compte que la
+    // TRANSITION vers un état terminal (pending→failed / pending→expired) :
+    // une notification répétée d'un état déjà connu ne compterait pas deux
+    // fois le même échec.
+    {
+      const outcomeKeys = {
+        emailKey: paymentBlockEmailKey(order.email),
+        ipKey: null,
+      };
+      if (resolvedStatus === "paid") {
+        await recordPaymentSuccess(outcomeKeys);
+      } else if (
+        (resolvedStatus === "failed" || resolvedStatus === "expired") &&
+        currentStatus !== resolvedStatus
+      ) {
+        await recordPaymentFailure(outcomeKeys);
+      }
     }
 
     // Notification à l'agence uniquement par la requête qui a réellement

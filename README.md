@@ -349,6 +349,22 @@ Le dialogue de paiement propose trois modes, reflétés dans le prix affiché :
 - Commandes visibles dans `/admin/orders` (nav « Paiements & réservations »)
   avec filtres par statut/type et détails (adresse, montant crypto, IPN brut).
 
+### Blocage automatique après paiements échoués
+
+Un client qui enchaîne **5 tentatives de paiement consécutives sans aucun
+succès** (facture expirée, transaction rejetée, crypto jamais envoyée) est
+bloqué au checkout : toute nouvelle création de paiement (crypto, carte,
+manuel, codes digitaux) est refusée avec un message invitant à **contacter le
+support ou WhatsApp** (message pré-rempli vers `siteConfig.whatsapp`).
+
+- Compteur **durable en base** (`payment_failure_blocks`), par e-mail
+  normalisé et par IP ; un paiement réussi remet tout à zéro.
+- Seuil et durée réglables : `PAYMENT_FAILURE_BLOCK_THRESHOLD` (défaut 5) et
+  `PAYMENT_BLOCK_DURATION_HOURS` (défaut 24 ; `0` = jusqu'à déblocage manuel).
+- Déblocage en un clic : `/admin/blocages-paiement` (nav « Paiements bloqués »).
+- Les pages de suivi affichent l'avertissement « X tentatives restantes »
+  avant que le blocage ne s'applique.
+
 ## Classification des sites & réservation prioritaire (1 $)
 
 Chaque site du portfolio est rattaché à une **catégorie** issue des formules

@@ -12,12 +12,15 @@ import {
   Loader2,
   Search,
   Send,
+  ShieldAlert,
   ShieldCheck,
   TriangleAlert,
   Wallet,
   XCircle,
 } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
+import { paymentBlockWhatsAppUrl } from "@/lib/payment-block-core";
+import { useSiteConfig } from "@/components/site-provider";
 import {
   deliveryProgress,
   deliveryProgressMessage,
@@ -78,6 +81,14 @@ interface PublicDigitalOrder {
   payCurrency?: string | null;
   /** Lien `t.me` pour recevoir aussi le code sur Telegram (null = absent). */
   telegramUrl?: string | null;
+}
+
+/** Aperçu du compteur d'échecs consécutifs (renvoyé par l'API de suivi). */
+interface PaymentAttemptsPreview {
+  failures: number;
+  threshold: number;
+  remaining: number;
+  blocked: boolean;
 }
 
 /** Solde dû au client, tel que son propre suivi peut le voir. */
@@ -236,12 +247,14 @@ export function DigitalOrderStatus({
 }) {
   const { locale } = useI18n();
   const ar = locale === "ar";
+  const config = useSiteConfig();
 
   const [ref, setRef] = useState(initialRef);
   const [token, setToken] = useState(initialToken);
   const [formRef, setFormRef] = useState(initialRef);
   const [formToken, setFormToken] = useState(initialToken);
   const [order, setOrder] = useState<PublicDigitalOrder | null>(null);
+  const [attempts, setAttempts] = useState<PaymentAttemptsPreview | null>(null);
   const [loading, setLoading] = useState(false);
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
@@ -295,9 +308,18 @@ export function DigitalOrderStatus({
         setError(ar ? "الخدمة غير متاحة مؤقتاً." : "Service temporarily unavailable.");
         return;
       }
-      const data = (await res.json()) as { ok?: boolean; order?: PublicDigitalOrder };
+      const data = (await res.json()) as {
+        ok?: boolean;
+        order?: PublicDigitalOrder;
+        paymentAttempts?: PaymentAttemptsPreview | null;
+      };
       if (data.ok && data.order) {
         setOrder(data.order);
+        setAttempts(
+          data.paymentAttempts && data.paymentAttempts.failures > 0
+            ? data.paymentAttempts
+            : null,
+        );
         setNotFound(false);
         setError("");
       }
@@ -863,6 +885,44 @@ export function DigitalOrderStatus({
                   ? "تُحدَّث هذه الصفحة تلقائياً. يمكنك إغلاقها: سيصلك الكود بالبريد الإلكتروني وعلى تيليجرام إن فعّلت الإشعارات."
                   : "This page refreshes automatically. You can close it: the code is emailed to you and, if enabled, sent on Telegram."}
               </p>
+            )}
+
+            {/*
+              Compteur d'échecs consécutifs (blocage automatique au seuil) :
+              prévient le client AVANT que son prochain paiement soit refusé,
+              avec le canal WhatsApp comme issue demandée au support.
+              L'API n'envoie l'aperçu que pour une commande en attente ou en
+              échec, et seulement quand le compteur n'est pas à zéro.
+            */}
+            {attempts && attempts.failures > 0 && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-500/40 dark:bg-amber-950/40 px-3.5 py-3 text-[12.5px] text-amber-800 dark:text-amber-200">
+                <p className="flex items-start gap-2.5">
+                  <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  {attempts.blocked
+                    ? ar
+                      ? "تم حظر إنشاء مدفوعات جديدة على حسابك بعد عدة محاولات فاشلة متتالية. تواصل مع الدعم عبر واتساب لإعادة التفعيل."
+                      : "New payments are blocked on your account after several consecutive failed attempts. Contact support on WhatsApp to get it restored."
+                    : (ar
+                        ? "لديك {failures} محاولات دفع فاشلة متتالية — بعد {threshold} دون أي نجاح سيُحظر إنشاء مدفوعات جديدة."
+                        : "You have {failures} consecutive failed payment attempts — after {threshold} in a row without any success, new payments will be blocked."
+                      )
+                        .replace("{failures}", String(attempts.failures))
+                        .replace("{threshold}", String(attempts.threshold))}
+                </p>
+                {(() => {
+                  const whatsappUrl = paymentBlockWhatsAppUrl(config.whatsapp, ar ? "ar" : "en");
+                  return whatsappUrl ? (
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2.5 inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] px-5 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+                    >
+                      {ar ? "راسل الدعم على واتساب" : "Contact support on WhatsApp"}
+                    </a>
+                  ) : null;
+                })()}
+              </div>
             )}
 
             {/*

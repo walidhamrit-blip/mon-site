@@ -858,6 +858,36 @@ export function ensureSchema(): Promise<void> {
           END IF;
         END $$
       `);
+
+      // Compteur durable d'échecs de paiement consécutifs par identité
+      // (e-mail / IP) — blocage automatique au seuil, voir
+      // `src/lib/payment-block.ts` et `src/db/schema.ts`.
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS payment_failure_blocks (
+          id serial PRIMARY KEY,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          updated_at timestamptz NOT NULL DEFAULT now(),
+          identity_type text NOT NULL,
+          identity_key text NOT NULL,
+          email text,
+          ip text,
+          consecutive_failures integer NOT NULL DEFAULT 0,
+          total_failures integer NOT NULL DEFAULT 0,
+          total_successes integer NOT NULL DEFAULT 0,
+          blocked boolean NOT NULL DEFAULT false,
+          blocked_at timestamptz,
+          last_failure_at timestamptz,
+          last_success_at timestamptz
+        )
+      `);
+      await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS payment_failure_blocks_identity_unique
+        ON payment_failure_blocks (identity_type, identity_key)
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS payment_failure_blocks_blocked_idx
+        ON payment_failure_blocks (blocked, updated_at DESC)
+      `);
     })().catch((error) => {
       schemaReady = null; // permet de réessayer au prochain accès
       throw error;

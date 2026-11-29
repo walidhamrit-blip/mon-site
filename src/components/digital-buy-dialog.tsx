@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
-import { AlertTriangle, CheckCircle2, Coins, CreditCard, ExternalLink, Loader2, Lock, Minus, Plus, ShieldCheck, Smartphone, Wallet, X, Zap } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Coins, CreditCard, ExternalLink, Loader2, Lock, Minus, Plus, ShieldAlert, ShieldCheck, Smartphone, Wallet, X, Zap } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/site-provider";
 import { Price } from "@/components/price";
@@ -22,6 +22,7 @@ import {
   PHONE_CARD_MAX_ORDER_USD,
   phoneCardUnavailableNotice,
 } from "@/lib/phone-card-core";
+import type { PaymentBlockPayload } from "@/lib/payment-block-core";
 import {
   EMPTY_MANUAL_PAYMENT_DRAFT,
   ManualPaymentForm,
@@ -120,6 +121,8 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   const [phoneQuoteRefresh, setPhoneQuoteRefresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  /** Blocage « 5 paiements consécutifs sans succès » (payment-block). */
+  const [block, setBlock] = useState<PaymentBlockPayload | null>(null);
   // Champs acheteur exigés par le fournisseur (top-ups : identifiant de
   // joueur, serveur…). Sans eux la recharge est refusée APRÈS paiement.
   const [buyerFields, setBuyerFields] = useState<Record<string, string>>({});
@@ -433,6 +436,7 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
 
   const submit = async () => {
     setError("");
+    setBlock(null);
     if (!selected) {
       setError(ar ? "اختر المبلغ أولاً." : "Choose an amount first.");
       return;
@@ -653,9 +657,18 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
         message?: string;
         error?: string;
         totalUsd?: number;
+        block?: PaymentBlockPayload;
       };
 
       if (!res.ok || !data.ok || !data.paymentUrl) {
+        // Client bloqué après N paiements consécutifs sans succès : panneau
+        // dédié (support / WhatsApp) à la place du simple message d'erreur.
+        if (data.error === "payment_blocked" && data.block) {
+          setBlock(data.block);
+          setError("");
+          setBusy(false);
+          return;
+        }
         if (data.error === PHONE_CARD_DISABLED_ERROR) {
           setPhoneCardDisabled(true);
           setCardCode("");
@@ -1471,10 +1484,43 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
           </p>
         )}
 
-        {error && (
-          <p className="mt-3 rounded-lg border border-red-300/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-[12.5px] leading-5 text-red-700 dark:text-red-200">
-            {error}
-          </p>
+        {block ? (
+          // Blocage après N paiements consécutifs sans succès : message clair
+          // + deux canaux de sortie (WhatsApp et page support), comme demandé.
+          <div className="mt-3 rounded-xl border border-red-300/60 bg-red-50 dark:bg-red-950/40 px-3 py-3 text-[12.5px] leading-5 text-red-700 dark:text-red-200">
+            <p className="flex items-center gap-2 font-bold">
+              <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {ar ? "تم حظر إنشاء مدفوعات جديدة" : "New payments are blocked"}
+            </p>
+            <p className="mt-1.5">
+              {ar
+                ? "بعد عدة محاولات دفع متتالية دون أي نجاح، أوقفنا إنشاء مدفوعات جديدة مؤقتاً على حسابك. تواصل مع الدعم لإعادة التفعيل."
+                : "After several consecutive payment attempts without any success, we have temporarily disabled new payments on your account. Contact support to get it restored."}
+            </p>
+            {block.message && <p className="mt-1.5 opacity-90">{block.message}</p>}
+            <div className="mt-3 flex flex-col gap-2">
+              <a
+                href={block.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] px-5 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+              >
+                {ar ? "راسلنا على واتساب" : "Contact us on WhatsApp"}
+              </a>
+              <a
+                href={block.supportUrl}
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-red-300/60 px-5 text-[12.5px] font-bold transition-opacity hover:opacity-80"
+              >
+                {ar ? "صفحة الدعم" : "Support page"}
+              </a>
+            </div>
+          </div>
+        ) : (
+          error && (
+            <p className="mt-3 rounded-lg border border-red-300/60 bg-red-50 dark:bg-red-950/40 px-3 py-2 text-[12.5px] leading-5 text-red-700 dark:text-red-200">
+              {error}
+            </p>
+          )
         )}
 
         <button

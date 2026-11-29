@@ -123,6 +123,16 @@ function buildKey(prefix: string, headers: Headers): string {
 }
 
 /**
+ * Clé IP normalisée d'une requête, pour les compteurs DURABLES hors limiteur
+ * mémoire (ex. blocage après N paiements échoués, `payment-block.ts`) :
+ * même extraction anti-spoofing et même normalisation IPv6 /64 que ci-dessus.
+ */
+export function clientIpKeyFromHeaders(headers: Headers): string | null {
+  const ip = extractClientIp(headers);
+  return ip ? normalizeIp(ip) : null;
+}
+
+/**
  * Décide si une requête doit être autorisée et enregistre le hit
  * (côté-bucket) si oui. Retourne aussi le temps d'attente avant la
  * prochaine requête, utile pour les en-têtes `Retry-After`.

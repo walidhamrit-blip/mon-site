@@ -2,9 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { BadgeCheck, Clock, CreditCard, ExternalLink, Loader2, XCircle } from "lucide-react";
+import { BadgeCheck, Clock, CreditCard, ExternalLink, Loader2, ShieldAlert, XCircle } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { formatUsd } from "@/lib/installments";
+import { paymentBlockWhatsAppUrl } from "@/lib/payment-block-core";
+import { useSiteConfig } from "@/components/site-provider";
 import {
   EMPTY_MANUAL_PAYMENT_DRAFT,
   ManualPaymentForm,
@@ -30,6 +32,14 @@ interface OrderStatus {
   status: "pending" | "paid" | "failed" | "expired";
   ipnStatus: string | null;
   createdAt: string;
+}
+
+/** Aperçu du compteur d'échecs consécutifs renvoyé par /api/payments/order. */
+interface PaymentAttemptsPreview {
+  failures: number;
+  threshold: number;
+  remaining: number;
+  blocked: boolean;
 }
 
 interface Tranche {
@@ -61,12 +71,14 @@ export function PaymentStatus({
 }) {
   const { locale, t } = useI18n();
   const ar = locale === "ar";
+  const config = useSiteConfig();
   const [order, setOrder] = useState<OrderStatus | null>(null);
   const [tranches, setTranches] = useState<Tranche[]>([]);
   const router = useRouter();
   const [notFound, setNotFound] = useState(false);
   const [paying, setPaying] = useState<string | null>(null);
   const [payError, setPayError] = useState("");
+  const [attempts, setAttempts] = useState<PaymentAttemptsPreview | null>(null);
 
   // Paiement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) pour les tranches
   // restantes : la configuration vient du serveur, jamais de la page.
@@ -126,6 +138,11 @@ export function PaymentStatus({
         setNotFound(false);
         setOrder(data.order);
         setTranches(Array.isArray(data.tranches) ? data.tranches : []);
+        setAttempts(
+          data.paymentAttempts && typeof data.paymentAttempts === "object"
+            ? data.paymentAttempts
+            : null,
+        );
         if (data.order.status !== "pending" || Date.now() > deadline) {
           clearInterval(timer);
         }
@@ -329,6 +346,38 @@ export function PaymentStatus({
           <p className="mt-2 text-sm opacity-70 leading-relaxed">
             {ar ? t.pay.failedNoteAr : t.pay.failedNoteEn}
           </p>
+          {/* Compteur d'échecs consécutifs : le client sait où il en est
+              AVANT que le blocage automatique ne l'empêche de payer. */}
+          {attempts && attempts.failures > 0 && (
+            <div className="mt-4 w-full rounded-2xl border border-amber-400/40 bg-amber-50 dark:bg-amber-950/40 px-4 py-3 text-start">
+              <p className="flex items-start gap-2 text-[12.5px] leading-5 text-amber-800 dark:text-amber-200">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {attempts.blocked
+                  ? ar
+                    ? "تم حظر إنشاء مدفوعات جديدة على حسابك بعد عدة محاولات فاشلة متتالية. تواصل مع الدعم عبر واتساب لإعادة التفعيل."
+                    : "New payments are blocked on your account after several consecutive failed attempts. Contact support on WhatsApp to get it restored."
+                  : (ar
+                      ? "لديك {failures} محاولات دفع فاشلة متتالية — بعد {threshold} دون أي نجاح سيُحظر إنشاء مدفوعات جديدة."
+                      : "You have {failures} consecutive failed payment attempts — after {threshold} in a row without any success, new payments will be blocked."
+                    )
+                      .replace("{failures}", String(attempts.failures))
+                      .replace("{threshold}", String(attempts.threshold))}
+              </p>
+              {(() => {
+                const whatsappUrl = paymentBlockWhatsAppUrl(config.whatsapp, ar ? "ar" : "en");
+                return whatsappUrl ? (
+                  <a
+                    href={whatsappUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-2.5 inline-flex min-h-11 items-center justify-center rounded-full bg-[#25D366] px-5 text-[12.5px] font-bold text-white transition-opacity hover:opacity-90"
+                  >
+                    {ar ? "راسل الدعم على واتساب" : "Contact support on WhatsApp"}
+                  </a>
+                ) : null;
+              })()}
+            </div>
+          )}
         </>
       )}
 

@@ -12,6 +12,7 @@ import {
   BookOpen,
   Copy,
   Loader2,
+  ShieldAlert,
   X,
 } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
@@ -47,10 +48,13 @@ import {
 import { PaymentGuarantee } from "@/components/payment-guarantee";
 import { PaymentBrandLogos } from "@/components/payment-methods";
 import { trackEvent } from "@/lib/analytics";
+import type { PaymentBlockPayload } from "@/lib/payment-block-core";
 
 interface CreatePaymentResponse {
   ok: boolean;
   error?: string;
+  /** Message prêt à afficher (blocage après paiements échoués). */
+  message?: string;
   /** Cause exacte remontée par le serveur (diagnostic). */
   detail?: {
     source?: string;
@@ -76,6 +80,8 @@ interface CreatePaymentResponse {
     payCurrency: string;
     account: string;
   };
+  /** Présent quand le client est bloqué après N paiements échoués. */
+  block?: PaymentBlockPayload;
 }
 
 /** Échec de création, avec la cause exacte pour l'afficher au client. */
@@ -85,7 +91,7 @@ interface Failure {
   message: string;
 }
 
-type Step = "form" | "creating" | "ready" | "error";
+type Step = "form" | "creating" | "ready" | "blocked" | "error";
 
 /** Paiement flexible « 1 $ ou plus » : montant choisi par le client. */
 export interface FlexPaymentIntent {
@@ -141,6 +147,8 @@ export function CheckoutDialog({
   const cardMode = gatewayChoice === "paygate" && cardGateway?.enabled === true;
   const [error, setError] = useState("");
   const [failure, setFailure] = useState<Failure | null>(null);
+  /** Charge utile du blocage (5 paiements consécutifs sans succès). */
+  const [block, setBlock] = useState<PaymentBlockPayload | null>(null);
   const [countdown, setCountdown] = useState(3);
   const [payment, setPayment] = useState<CreatePaymentResponse | null>(null);
   const [copied, setCopied] = useState<"address" | "amount" | null>(null);
@@ -396,6 +404,13 @@ export function CheckoutDialog({
         .json()
         .catch(() => ({ ok: false }) as CreatePaymentResponse);
       if (!res.ok || !data.ok || !data.paymentUrl) {
+        // Client bloqué après N paiements consécutifs sans succès : écran
+        // dédié (message + support / WhatsApp), pas le diagnostic générique.
+        if (data.error === "payment_blocked" && data.block) {
+          setBlock(data.block);
+          setStep("blocked");
+          return;
+        }
         // Cause exacte : code serveur + détail (statut/message NOWPayments).
         setFailure({
           code: data.error ?? `http_${res.status}`,
@@ -965,6 +980,66 @@ export function CheckoutDialog({
           </div>
         )}
 
+        {step === "blocked" && block && (
+          <div className="mt-6 space-y-4 text-center">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-500/15 text-red-500">
+              <ShieldAlert className="h-8 w-8" aria-hidden="true" />
+            </div>
+            <h3 className="text-base font-black text-red-600 dark:text-red-300">
+              {ar ? t.checkout.blockedTitleAr : t.checkout.blockedTitleEn}
+            </h3>
+            <p className="text-xs leading-6 opacity-80">
+              {ar ? t.checkout.blockedBodyAr : t.checkout.blockedBodyEn}
+            </p>
+            <p className="text-[11px] font-semibold opacity-70">
+              {(ar
+                ? t.checkout.blockedAttemptsAr
+                : t.checkout.blockedAttemptsEn
+              )
+                .replace("{attempts}", String(block.attempts))
+                .replace("{threshold}", String(block.threshold))}
+            </p>
+            <p className="text-[11px] opacity-70">
+              {block.expiresAt
+                ? (ar
+                  ? t.checkout.blockedExpiryAr
+                  : t.checkout.blockedExpiryEn
+                ).replace("{date}", new Date(block.expiresAt).toLocaleString(ar ? "ar-LY" : "en-GB"))
+                : ar
+                  ? t.checkout.blockedNoExpiryAr
+                  : t.checkout.blockedNoExpiryEn}
+            </p>
+            {block.message && (
+              <p className="rounded-xl border border-red-400/25 bg-red-950/40 px-3 py-2 text-[11px] leading-6 text-red-100">
+                {block.message}
+              </p>
+            )}
+            <div className="flex flex-col gap-2 pt-1">
+              <a
+                href={block.whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-11 flex items-center justify-center rounded-full bg-[#25D366] px-6 text-sm font-bold text-white transition-opacity hover:opacity-90"
+              >
+                {ar ? t.checkout.blockedWhatsappAr : t.checkout.blockedWhatsappEn}
+              </a>
+              <a
+                href={block.supportUrl}
+                className="min-h-11 flex items-center justify-center rounded-full border border-[var(--border)] px-6 text-sm font-bold opacity-80 transition-opacity hover:opacity-100"
+              >
+                {ar ? t.checkout.blockedSupportAr : t.checkout.blockedSupportEn}
+              </a>
+              <button
+                type="button"
+                onClick={onClose}
+                className="min-h-11 rounded-full px-6 text-xs font-bold opacity-60 transition-opacity hover:opacity-100 cursor-pointer"
+              >
+                {ar ? t.checkout.blockedCloseAr : t.checkout.blockedCloseEn}
+              </button>
+            </div>
+          </div>
+        )}
+
         {step === "error" && (
           <div className="mt-6 space-y-4 text-center">
             <p className="text-sm text-red-600 dark:text-red-300 font-semibold">
@@ -1024,7 +1099,10 @@ export function CheckoutDialog({
             <div className="flex flex-wrap gap-2 justify-center">
               <button
                 type="button"
-                onClick={() => setStep("form")}
+                onClick={() => {
+                  setBlock(null);
+                  setStep("form");
+                }}
                 className="h-11 px-6 rounded-full bg-[var(--accent)] font-bold text-sm text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
               >
                 {ar ? t.checkout.retryAr : t.checkout.retryEn}
