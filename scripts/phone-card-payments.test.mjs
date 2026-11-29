@@ -7,7 +7,9 @@ import { fileURLToPath } from "node:url";
 import {
   normalizePhoneCardCode,
   normalizePhoneCardReviewStatus,
+  PHONE_CARD_MAX_ORDER_USD,
   phoneCardAutoDeliveryMessage,
+  phoneCardCoversSale,
   phoneCardDeliveryAllowed,
   phoneCardDeliveryRoute,
   phoneCardPublicNotice,
@@ -225,6 +227,76 @@ test("l'action de revue exige une session admin et un motif de refus", () => {
   assert.match(action, /await requireAdmin\(\)/);
   const review = read("src/lib/phone-card-payments.ts");
   assert.match(review, /decision === "rejected" && !note/);
+});
+
+test("une carte qui ne couvre pas le devis ne peut jamais être acceptée", () => {
+  // Règle métier : on n'accepte que si la valeur de la carte ≥ devis accepté.
+  assert.equal(phoneCardCoversSale("10.00", "166.96"), false);
+  assert.equal(phoneCardCoversSale("166.95", "166.96"), false);
+  assert.equal(phoneCardCoversSale("166.96", "166.96"), true);
+  assert.equal(phoneCardCoversSale("200.00", "166.96"), true);
+  assert.equal(phoneCardCoversSale("10,00", "166,96"), false);
+  // Devis absent (anciennes commandes) : la décision reste humaine.
+  assert.equal(phoneCardCoversSale("10.00", null), null);
+  assert.equal(phoneCardCoversSale(null, "166.96"), null);
+
+  // Garde serveur : l'acceptation lit la carte AVANT toute écriture.
+  const review = code(read("src/lib/phone-card-payments.ts"));
+  assert.match(review, /phoneCardCoversSale\(/);
+  assert.match(review, /Montant incomplet — ne couvre pas l'achat/);
+  assert.ok(
+    review.indexOf("phoneCardCoversSale(") < review.indexOf(".update(phoneCardPayments)"),
+    "la vérification du montant précède toute écriture",
+  );
+
+  // Interface admin : message visible et boutons d'acceptation désactivés.
+  const table = read("src/app/admin/(panel)/digital/orders/phone-card-payments-table.tsx");
+  assert.match(table, /Montant incomplet — ne couvre pas l&apos;achat/);
+  assert.equal((table.match(/disabled=\{isBusy \|\| !row\.code \|\| coversSale === false\}/g) ?? []).length, 2);
+  // Le refus reste toujours possible (motif obligatoire ailleurs).
+  assert.match(table, /disabled=\{isBusy \|\| !\(notes\[row\.ref\] \?\? ""\)\.trim\(\)\}/);
+});
+
+test("le paiement par carte téléphonique est plafonné à 20 USDT", () => {
+  assert.equal(PHONE_CARD_MAX_ORDER_USD, 20);
+
+  // Checkout : refus AVANT la facture, l'achat fournisseur ou la commande.
+  const checkout = code(read("src/lib/fazercards-orders.ts"));
+  assert.match(checkout, /usesPhoneCard && totalUsd > PHONE_CARD_MAX_ORDER_USD \+ 1e-9/);
+  assert.match(checkout, /phone_card_amount_limit/);
+  assert.ok(
+    checkout.indexOf("totalUsd > PHONE_CARD_MAX_ORDER_USD") < checkout.indexOf("let invoice:"),
+    "le plafond est vérifié avant toute facture ou appel fournisseur",
+  );
+
+  // Devis : pas de calcul de taux au-delà du plafond.
+  const quoteRoute = code(read("src/app/api/fazercards/phone-card-quote/route.ts"));
+  assert.match(quoteRoute, /amount > PHONE_CARD_MAX_ORDER_USD/);
+  assert.match(quoteRoute, /phone_card_amount_limit/);
+
+  // Caisse : message au client, devis non demandé, envoi bloqué.
+  const dialog = read("src/components/digital-buy-dialog.tsx");
+  assert.match(dialog, /PHONE_CARD_MAX_ORDER_USD/);
+  assert.match(dialog, /const phoneCardOverLimit = phoneQuoteAmount > PHONE_CARD_MAX_ORDER_USD/);
+  assert.match(dialog, /!phoneQuote && !phoneQuoteError && !phoneCardOverLimit/);
+  assert.match(dialog, /phoneQuotePending \|\| phoneCardOverLimit/);
+  // Le message de plafond s'affiche via le booléen dérivé, pas via une erreur.
+  assert.match(dialog, /\{phoneCardOverLimit && \(/);
+});
+
+test("un trop-perçu reste dans le solde du client, jamais perdu", () => {
+  // La carte supérieure au devis est acceptée ET créditée au solde.
+  const actions = read("src/app/admin/actions.ts");
+  const action = actions.slice(actions.indexOf("export async function reviewPhoneCardPaymentAction"));
+  assert.match(action, /recordPhoneCardOverpayment\(ref\)/);
+  const credits = code(read("src/lib/client-credits.ts"));
+  assert.match(credits, /payment\.status \?\? ""\)\.trim\(\) !== "approved"/);
+  assert.match(credits, /overpaymentLyd\(payment\.cardValueLyd, payment\.quoteTotalLyd\)/);
+  // Idempotent : l'index unique (order_ref, kind) interdit deux crédits.
+  assert.match(
+    read("src/db/index.ts"),
+    /client_credit_movements_order_kind_idx ON client_credit_movements \(order_ref, kind\)/,
+  );
 });
 
 const quoteMetadata = {
