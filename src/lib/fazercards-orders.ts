@@ -78,6 +78,7 @@ import {
 } from "@/lib/phone-card-payments";
 import {
   PHONE_CARD_DISABLED_ERROR,
+  PHONE_CARD_MAX_ORDER_USD,
   phoneCardDeliveryRoute,
   phoneCardUnavailableNotice,
   type PhoneCardInput,
@@ -469,6 +470,22 @@ export async function createFazercardsCheckout(
   }
 
   const totalUsd = Math.round(unitPriceUsd * quantity * 100) / 100;
+
+  // Plafond du paiement par carte téléphonique : le crédit est vérifié à la
+  // main, au-delà de 20 USDT le risque et le temps de contrôle ne suivent
+  // pas. Refusé AVANT chiffrement du code, appel fournisseur ou création de
+  // commande — les autres moyens de paiement restent ouverts.
+  if (usesPhoneCard && totalUsd > PHONE_CARD_MAX_ORDER_USD + 1e-9) {
+    throw new FazercardsOrderError(
+      "phone_card_amount_limit",
+      400,
+      locale === "ar"
+        ? `الدفع ببطاقة الهاتف محدود بـ ${PHONE_CARD_MAX_ORDER_USD} USDT لكل طلب (المجموع ${totalUsd.toFixed(2)} $). قلّل الكمية أو اختر وسيلة دفع أخرى.`
+        : `Phone card payment is limited to ${PHONE_CARD_MAX_ORDER_USD} USDT per order (total $${totalUsd.toFixed(
+            2,
+          )}). Reduce the quantity or choose another payment method.`,
+    );
+  }
 
   // Facture trop petite : la passerelle crypto la refuserait. On l'annonce
   // AVANT le paiement, avec l'action à faire (augmenter la quantité).

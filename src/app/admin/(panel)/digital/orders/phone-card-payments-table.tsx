@@ -18,7 +18,11 @@ import {
   retryDigitalDeliveryAction,
   reviewPhoneCardPaymentAction,
 } from "@/app/admin/actions";
-import { PHONE_CARD_OPERATOR_LABELS, type PhoneCardOperator } from "@/lib/phone-card-core";
+import {
+  PHONE_CARD_OPERATOR_LABELS,
+  phoneCardCoversSale,
+  type PhoneCardOperator,
+} from "@/lib/phone-card-core";
 import type { AdminPhoneCardPaymentRow } from "@/lib/phone-card-payments";
 import {
   OPEN_ORDER_EVENT,
@@ -186,6 +190,9 @@ export function PhoneCardPaymentsTable({ rows }: { rows: AdminPhoneCardPaymentRo
             const isBusy = busy && pendingRef === row.ref;
             const operator = PHONE_CARD_OPERATOR_LABELS[row.operator as PhoneCardOperator] ?? row.operator;
             const quoteDelta = row.quote ? Number(row.cardValueLyd) - Number(row.quote.totalLyd) : null;
+            // La carte doit couvrir le devis accepté : sinon l'acceptation
+            // marquerait « payée » une vente non réglée (cf. revue serveur).
+            const coversSale = phoneCardCoversSale(row.cardValueLyd, row.quote?.totalLyd);
             return (
               <article key={row.ref} className="rounded-xl border border-stone-200 bg-white p-4 shadow-2xs">
                 <div className="flex flex-wrap items-start justify-between gap-3">
@@ -294,6 +301,16 @@ export function PhoneCardPaymentsTable({ rows }: { rows: AdminPhoneCardPaymentRo
 
                 {row.status === "pending" ? (
                   <div className="mt-3 space-y-2.5">
+                    {coversSale === false && (
+                      <p
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-[12px] font-bold leading-5 text-red-700"
+                      >
+                        Montant incomplet — ne couvre pas l&apos;achat : carte {displayLyd(row.cardValueLyd)} pour
+                        un devis accepté de {displayLyd(row.quote?.totalLyd)}. L&apos;acceptation est bloquée :
+                        refusez la carte ou demandez le complément au client.
+                      </p>
+                    )}
                     <label className="block">
                       <span className="mb-1 block text-[11px] font-bold text-stone-500">
                         Note interne (obligatoire en cas de refus)
@@ -309,18 +326,18 @@ export function PhoneCardPaymentsTable({ rows }: { rows: AdminPhoneCardPaymentRo
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        disabled={isBusy || !row.code}
+                        disabled={isBusy || !row.code || coversSale === false}
                         onClick={() => review(row.ref, "approved", true)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-[12px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-emerald-700 px-3 text-[12px] font-bold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                         Crédit vérifié — accepter et livrer
                       </button>
                       <button
                         type="button"
-                        disabled={isBusy || !row.code}
+                        disabled={isBusy || !row.code || coversSale === false}
                         onClick={() => review(row.ref, "approved", false)}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-[12px] font-bold text-emerald-800 hover:bg-emerald-50 disabled:opacity-50"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-300 bg-white px-3 text-[12px] font-bold text-emerald-800 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Check className="h-3.5 w-3.5" aria-hidden="true" />
                         Accepter sans livrer

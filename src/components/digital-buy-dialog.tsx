@@ -17,7 +17,11 @@ import { recommendedNetworksLabel } from "@/lib/payment-networks";
 import { MAX_DIGITAL_ORDER_USD } from "@/lib/digital-sales-policy";
 import { playerIdGate } from "@/lib/fazercards-player-id-core";
 import type { PhoneCardLydQuote } from "@/lib/phone-card-pricing-core";
-import { PHONE_CARD_DISABLED_ERROR, phoneCardUnavailableNotice } from "@/lib/phone-card-core";
+import {
+  PHONE_CARD_DISABLED_ERROR,
+  PHONE_CARD_MAX_ORDER_USD,
+  phoneCardUnavailableNotice,
+} from "@/lib/phone-card-core";
 import {
   EMPTY_MANUAL_PAYMENT_DRAFT,
   ManualPaymentForm,
@@ -143,11 +147,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   const selected = available.find((item) => item.id === selectedId) ?? available[0] ?? null;
   const total = (selected?.priceUsd ?? 0) * quantity;
   const phoneQuoteAmount = Math.round(total * 100) / 100;
+  // Plafond du moyen : au-delà de 20 USDT, aucun devis n'est demandé et
+  // l'envoi est bloqué — le serveur refuse de toute façon (double garde).
+  const phoneCardOverLimit = phoneQuoteAmount > PHONE_CARD_MAX_ORDER_USD;
   const currentPhoneQuoteResult = phoneQuoteResult?.amount === phoneQuoteAmount ? phoneQuoteResult : null;
   const phoneQuote = currentPhoneQuoteResult?.quote ?? null;
   const phoneQuoteError = currentPhoneQuoteResult?.error ?? null;
   const phoneQuotePending =
-    paymentMethod === "phone_card" && !phoneQuote && !phoneQuoteError;
+    paymentMethod === "phone_card" && !phoneQuote && !phoneQuoteError && !phoneCardOverLimit;
   const phoneQuoteKey = phoneQuote
     ? [
         phoneQuote.amountUsdt.toFixed(2),
@@ -237,6 +244,9 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   // vérifiera que le client a accepté exactement la même version du taux.
   useEffect(() => {
     if (!isFazercards || paymentMethod !== "phone_card" || phoneQuoteAmount <= 0) return;
+    // Plafond atteint : aucun appel, aucun devis — le message s'affiche via
+    // `phoneCardOverLimit` (dérivé du total) et le serveur refuse aussi.
+    if (phoneQuoteAmount > PHONE_CARD_MAX_ORDER_USD) return;
     let cancelled = false;
     const timer = setTimeout(async () => {
       try {
@@ -432,6 +442,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
       return;
     }
     if (paymentMethod === "phone_card") {
+      if (phoneCardOverLimit) {
+        setError(
+          ar
+            ? `الدفع ببطاقة الهاتف محدود بـ ${PHONE_CARD_MAX_ORDER_USD} USDT لكل طلب. قلّل الكمية أو اختر وسيلة دفع أخرى.`
+            : `Phone card payment is limited to ${PHONE_CARD_MAX_ORDER_USD} USDT per order. Reduce the quantity or choose another payment method.`,
+        );
+        return;
+      }
       const normalizedCode = cardCode.replace(/[\s-]/g, "");
       if (!phone.trim()) {
         setError(ar ? "أدخل رقم هاتفك لنتمكن من التواصل معك بعد التحقق." : "Enter your phone number so we can contact you after verification.");
@@ -666,7 +684,11 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             // Liste conservée : le client peut réessayer ou choisir la crypto.
           }
         }
-        if (data.error === "phone_card_quote_changed" || data.error === "phone_card_rate_unavailable") {
+        if (
+          data.error === "phone_card_quote_changed" ||
+          data.error === "phone_card_rate_unavailable" ||
+          data.error === "phone_card_amount_limit"
+        ) {
           // Ne laisse pas l'utilisateur renvoyer indéfiniment l'ancien devis :
           // le nouveau taux est chargé et sa case d'accord est réinitialisée.
           setPhoneQuoteResult(null);
@@ -1126,7 +1148,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
                   {ar ? "جارٍ جلب سعر السوق الموازي…" : "Fetching the parallel-market rate…"}
                 </p>
               )}
-              {phoneQuoteError && (
+              {phoneCardOverLimit && (
+                <p className="mt-2 text-[11.5px] leading-5 text-red-700 dark:text-red-300">
+                  {ar
+                    ? `الدفع ببطاقة الهاتف محدود بـ ${PHONE_CARD_MAX_ORDER_USD} USDT لكل طلب. قلّل الكمية أو اختر وسيلة دفع أخرى.`
+                    : `Phone card payment is limited to ${PHONE_CARD_MAX_ORDER_USD} USDT per order. Reduce the quantity or choose another payment method.`}
+                </p>
+              )}
+              {!phoneCardOverLimit && phoneQuoteError && (
                 <p className="mt-2 text-[11.5px] leading-5 text-amber-700 dark:text-amber-300">
                   {phoneQuoteError === "network"
                     ? ar
@@ -1458,7 +1487,7 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             belowCardMinimum ||
             aboveLimit ||
             idGate === "pending" ||
-            (paymentMethod === "phone_card" && phoneQuotePending)
+            (paymentMethod === "phone_card" && (phoneQuotePending || phoneCardOverLimit))
           }
           className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-black text-[var(--accent-foreground)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
         >
