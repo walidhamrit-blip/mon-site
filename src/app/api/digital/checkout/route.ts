@@ -6,6 +6,7 @@ import {
 } from "@/lib/digital-orders";
 import { isNowPaymentsError } from "@/lib/nowpayments";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { paymentBlockGuardResponse } from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
 
 /**
@@ -83,6 +84,15 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  // Blocage après N paiements consécutifs sans succès : l'e-mail est
+  // obligatoire ici, il constitue la clé principale du compteur.
+  const blockResponse = await paymentBlockGuardResponse(
+    req,
+    parsed.data.email,
+    parsed.data.locale === "en" ? "en" : "ar",
+  );
+  if (blockResponse) return blockResponse;
 
   try {
     const result = await createDigitalCheckout(parsed.data, req);

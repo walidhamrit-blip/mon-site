@@ -16,6 +16,13 @@ import { deliverPaidDigitalOrder } from "@/lib/digital-orders";
 import { reconcilePayGateOrder } from "@/lib/paygate";
 import { baseRefOf } from "@/lib/installments";
 import {
+  recordPaymentFailure,
+  recordPaymentSuccess,
+  readPaymentBlockStatus,
+} from "@/lib/payment-block";
+import { paymentAttemptsPreview, paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import {
   claimProviderBudget,
   claimProviderSync,
   releaseProviderSync,
@@ -159,6 +166,31 @@ export async function GET(
 
           claimLost = claimed.length === 0;
 
+          // ── Compteur d'échecs consécutifs (blocage anti-abus) ────────────
+          // Seule la requête qui remporte la transition compte l'issue :
+          // succès → remise à zéro ; échec terminal (failed/expired) →
+          // incrément, blocage au seuil (payment-block.ts). L'IPN arrive
+          // souvent en parallèle : il ne compte l'échec que si la base était
+          // encore `pending`, donc jamais deux fois le même paiement.
+          if (claimed.length > 0) {
+            const outcomeKeys = {
+              emailKey: paymentBlockEmailKey(order.email),
+              ipKey: clientIpKeyFromHeaders(req.headers),
+            };
+            if (refreshed.status === "paid") {
+              await recordPaymentSuccess(outcomeKeys);
+            } else if (
+              refreshed.status === "failed" ||
+              refreshed.status === "expired"
+            ) {
+              // Ce blocage ne s'exécute que quand la commande était encore
+              // `pending` (garde au-dessus) : la transition pending→terminal
+              // est donc garantie unique (l'IPN concurrent ne compte que
+              // s'il remporte lui-même la transition).
+              await recordPaymentFailure(outcomeKeys);
+            }
+          }
+
           if (claimed.length > 0 && refreshed.status === "paid") {
             const { config } = await getSiteData();
             await sendPaymentConfirmedEmail(
@@ -215,8 +247,21 @@ export async function GET(
       }
     }
 
+    // Aperçu du compteur d'échecs consécutifs (page de suivi) : prévient le
+    // client qu'il approche du blocage automatique. Mêmes clés que le
+    // compteur (e-mail de la commande + IP de la requête).
+    let paymentAttempts: ReturnType<typeof paymentAttemptsPreview> | null = null;
+    {
+      const view = await readPaymentBlockStatus({
+        emailKey: paymentBlockEmailKey(order.email),
+        ipKey: clientIpKeyFromHeaders(req.headers),
+      });
+      if (view) paymentAttempts = paymentAttemptsPreview(view);
+    }
+
     return NextResponse.json({
       ok: true,
+      paymentAttempts,
       order: {
         ref: order.ref,
         kind: order.kind,

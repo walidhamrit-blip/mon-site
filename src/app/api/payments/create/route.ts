@@ -40,6 +40,7 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
+import { paymentBlockGuardResponse } from "@/lib/payment-block";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 
 /* Limite la cadence de création de factures crypto par IP+UA. Bloque
@@ -864,6 +865,18 @@ export async function POST(req: Request) {
 
   const data = parsed.data;
   const usesPayGate = data.paymentMethod === "paygate" && !data.manualPayment;
+
+  // Blocage après N tentatives de paiement consécutives sans aucun succès
+  // (voir `payment-block.ts`) : la réponse 403 porte le message
+  // « contacter le support ou WhatsApp ». On bloque AVANT toute création
+  // de facture — ni NOWPayments ni PayGate ne sont appelés.
+  const localeForBlock = data.locale === "en" ? "en" : "ar";
+  const blockResponse = await paymentBlockGuardResponse(
+    req,
+    data.email ?? null,
+    localeForBlock,
+  );
+  if (blockResponse) return blockResponse;
 
   // Le paiement manuel et PayGate ne dépendent pas de NOWPayments : on ne
   // refuse l'absence de clé NOWPayments que pour les paiements crypto directs.

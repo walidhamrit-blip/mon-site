@@ -13,6 +13,7 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { paymentBlockGuardResponse } from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
 
 /**
@@ -138,6 +139,15 @@ export async function POST(req: Request) {
       { status: 400 },
     );
   }
+
+  // Blocage après N paiements consécutifs sans succès (même compteur que
+  // la boutique `/codes` et les projets web) : message support / WhatsApp.
+  const blockResponse = await paymentBlockGuardResponse(
+    req,
+    parsed.data.email,
+    parsed.data.locale === "en" ? "en" : "ar",
+  );
+  if (blockResponse) return blockResponse;
 
   // Catalogue FazerCards : servi depuis le cache (10 min par défaut, voir
   // FAZERCARDS_CATALOG_TTL_SECONDS). Une synchro unique est partagée par

@@ -1,4 +1,6 @@
 import { recordCryptoPaymentSnapshot } from "@/lib/payment-overpayment";
+import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
+import { paymentBlockEmailKey } from "@/lib/payment-block-core";
 import { LEGACY_SUPPLIER_RETIRED, RETIRED_SUPPLIER_MESSAGE } from "@/lib/retired-supplier";
 // Commandes digitales — « vendre à la commande ».
 //
@@ -1135,6 +1137,25 @@ async function reconcileDigitalOrderOnPoll(order: DigitalOrder): Promise<Digital
               config.url,
               config.email,
             ).catch(() => null);
+          }
+
+          // Compteur d'échecs consécutifs (payment-block) : le sondage client
+          // peut révéler l'échec AVANT l'IPN — on compte alors la même
+          // transition pending→terminal que les routes /api/payments, mais
+          // jamais deux fois (revendication conditionnelle ci-dessus).
+          if (claimed.length > 0) {
+            const outcomeKeys = {
+              emailKey: paymentBlockEmailKey(payment.email),
+              ipKey: null,
+            };
+            if (refreshed.status === "paid") {
+              await recordPaymentSuccess(outcomeKeys);
+            } else if (
+              refreshed.status === "failed" ||
+              refreshed.status === "expired"
+            ) {
+              await recordPaymentFailure(outcomeKeys);
+            }
           }
           payment = refreshed;
         }
