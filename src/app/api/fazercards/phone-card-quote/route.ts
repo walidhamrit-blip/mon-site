@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getPhoneCardLydQuote } from "@/lib/phone-card-rate";
 import { readPhoneCardAvailability } from "@/lib/phone-card-availability";
-import { PHONE_CARD_DISABLED_ERROR } from "@/lib/phone-card-core";
+import { PHONE_CARD_DISABLED_ERROR, PHONE_CARD_MAX_ORDER_USD } from "@/lib/phone-card-core";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -41,6 +41,19 @@ export async function GET(req: Request) {
   if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000) {
     return NextResponse.json(
       { ok: false, error: "invalid_amount", message: "Montant USDT invalide." },
+      { status: 400 },
+    );
+  }
+
+  // Plafond du moyen : au-delà, pas de devis — le checkout refuse de toute
+  // façon, mais annoncer ici évite une case d'accord inutile au client.
+  if (amount > PHONE_CARD_MAX_ORDER_USD) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "phone_card_amount_limit",
+        message: `Le paiement par carte téléphonique est limité à ${PHONE_CARD_MAX_ORDER_USD} USDT par commande.`,
+      },
       { status: 400 },
     );
   }

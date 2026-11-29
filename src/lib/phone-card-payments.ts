@@ -18,10 +18,12 @@ import {
 } from "@/lib/digital-codes";
 import {
   normalizePhoneCardReviewStatus,
+  phoneCardCoversSale,
   validatePhoneCardInput,
   type PhoneCardInput,
   type PhoneCardReviewStatus,
 } from "@/lib/phone-card-core";
+import { displayLyd } from "@/lib/client-credits-core";
 import type {
   PhoneCardLydQuote,
   PhoneCardQuoteReference,
@@ -268,6 +270,36 @@ export async function reviewPhoneCardPayment(
     }
 
     const now = new Date();
+
+    // Montant incomplet : la carte doit couvrir le devis accepté, sinon
+    // l'acceptation marquerait « payée » une vente non réglée. On lit la
+    // carte AVANT toute écriture ; un devis absent (anciennes commandes)
+    // laisse la décision humaine intacte.
+    if (decision === "approved") {
+      const pendingRows = await tx
+        .select({
+          cardValueLyd: phoneCardPayments.cardValueLyd,
+          quoteTotalLyd: phoneCardPayments.quoteTotalLyd,
+        })
+        .from(phoneCardPayments)
+        .where(and(eq(phoneCardPayments.orderRef, ref), eq(phoneCardPayments.status, "pending")))
+        .limit(1);
+      const pendingPayment = pendingRows[0];
+      if (
+        pendingPayment &&
+        phoneCardCoversSale(pendingPayment.cardValueLyd, pendingPayment.quoteTotalLyd) === false
+      ) {
+        return {
+          ok: false,
+          error: `Montant incomplet — ne couvre pas l'achat : la carte de ${displayLyd(
+            pendingPayment.cardValueLyd,
+          )} est inférieure au devis accepté de ${displayLyd(
+            pendingPayment.quoteTotalLyd,
+          )}. Refusez la carte ou demandez le complément au client.`,
+        };
+      }
+    }
+
     const reviewed = await tx
       .update(phoneCardPayments)
       .set({ status: decision, reviewedAt: now, reviewNote: note, updatedAt: now })

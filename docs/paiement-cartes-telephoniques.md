@@ -42,9 +42,13 @@ La date du taux manuel est enregistrée côté serveur à chaque modification. S
 
 La clé facultative `FULUS_API_KEY` est un secret serveur à ajouter dans Vercel. Elle n’apparaît ni dans le navigateur, ni dans les réponses API, ni dans la documentation publique du site. Aucun accès Facebook privé ou restriction de connexion n’est contourné.
 
+## Plafond de 20 USDT
+
+Le paiement par carte téléphonique est limité à **20 USDT maximum par commande** (`PHONE_CARD_MAX_ORDER_USD` dans `src/lib/phone-card-core.ts`). Au-delà, la caisse refuse ce moyen **avant** tout chiffrement du code, appel fournisseur ou création de commande, l’API de devis ne calcule rien et le dialogue d’achat affiche le message sans même demander de taux. Le crédit reste vérifié à la main : ce plafond borne le risque et le temps de contrôle. La crypto, la carte bancaire et le paiement manuel ne sont pas concernés.
+
 ## Parcours client
 
-1. Le client choisit sa carte cadeau, le montant et la quantité.
+1. Le client choisit sa carte cadeau, le montant et la quantité. Au-delà de 20 USDT, l’option carte téléphonique affiche le plafond et bloque l’envoi.
 2. Dans la fenêtre d’achat, il sélectionne **Carte téléphonique** au lieu de **Crypto**.
 3. Il consulte le devis en LYD, la source et l’horodatage du taux, la majoration de 20 %, puis coche la case confirmant qu’il a compris et accepté ce devis indicatif.
 4. Il renseigne l’opérateur, la valeur de la recharge en LYD et son code, ainsi qu’un téléphone de contact.
@@ -60,6 +64,8 @@ La clé facultative `FULUS_API_KEY` est un secret serveur à ajouter dans Vercel
 3. Comparer la valeur de la carte au **devis effectivement accepté par le client** : montant USDT, taux, 20 %, total LYD, source et écart avec la carte déclarée.
 4. Afficher puis copier le code de recharge. Vérifier/recharger le crédit par le canal habituel de l’opérateur.
 5. **N’accepter qu’après avoir réellement reçu le crédit et vérifié qu’il couvre la vente.**
+   - **Montant incomplet bloqué** : si la valeur de la carte est inférieure au devis accepté, un message « Montant incomplet — ne couvre pas l’achat » s’affiche, les deux boutons d’acceptation sont désactivés et le serveur refuse l’acceptation (`phoneCardCoversSale`), même contourné depuis l’API. Seul le refus reste possible, avec motif. Un devis absent (anciennes commandes) laisse la décision humaine intacte.
+   - **Carte supérieure au devis** : l’éventuel excédent est automatiquement crédité au **solde du client** à l’acceptation (`recordPhoneCardOverpayment`, idempotent), jamais perdu.
    - **Crédit vérifié — accepter et livrer** : la ligne de paiement passe à `paid`, la commande digitale à `manual`, puis le site **achète le code chez le fournisseur (FazerCards) et l’envoie au client** dans la même action. Le message indique le résultat : code livré, code en préparation, ou motif du blocage.
    - **Accepter sans livrer** : la carte est acceptée, mais aucun achat n’est déclenché ; le code est saisi à la main (commande déjà livrée par WhatsApp, fournisseur indisponible, client à recontacter).
    - **Refuser la carte** : saisir un motif interne ; le paiement passe à `failed`, la commande digitale à `failed`, et la livraison reste verrouillée.

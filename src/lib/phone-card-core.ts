@@ -24,6 +24,40 @@ export const PHONE_CARD_OPERATOR_LABELS: Record<PhoneCardOperator, string> = {
   al_madar: "Al Madar",
 };
 
+/**
+ * Plafond d'une commande réglée par carte téléphonique, en USDT.
+ * Le crédit d'une recharge reste vérifié à la main : au-delà de ce montant,
+ * la caisse refuse ce moyen (crypto, carte bancaire et paiement manuel
+ * restent disponibles).
+ */
+export const PHONE_CARD_MAX_ORDER_USD = 20;
+
+/**
+ * La carte couvre-t-elle le devis accepté par le client ?
+ *
+ * - `true` : carte ≥ devis → acceptation autorisée (un excédent éventuel
+ *   part au solde du client) ;
+ * - `false` : carte < devis → montant incomplet, l'acceptation doit être
+ *   bloquée, côté interface et côté serveur ;
+ * - `null` : devis ou valeur illisible (anciennes commandes sans devis) →
+ *   la décision reste humaine, rien n'est bloqué automatiquement.
+ *
+ * Comparaison au centime : `10,00` ne couvre jamais `166,96`.
+ */
+export function phoneCardCoversSale(
+  cardValueLyd: unknown,
+  quoteTotalLyd: unknown,
+): boolean | null {
+  const parse = (value: unknown): number | null => {
+    const raw = Number(String(value ?? "").trim().replace(",", "."));
+    return Number.isFinite(raw) && raw > 0 ? Math.round(raw * 100) / 100 : null;
+  };
+  const card = parse(cardValueLyd);
+  const quote = parse(quoteTotalLyd);
+  if (card === null || quote === null) return null;
+  return card >= quote;
+}
+
 export interface PhoneCardInput {
   operator?: unknown;
   code?: unknown;
