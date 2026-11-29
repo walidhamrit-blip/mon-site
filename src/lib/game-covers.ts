@@ -482,8 +482,39 @@ export function gameCoverFor(input: {
 }
 
 /**
- * Visuel d'une fiche : l'image enregistrée (admin) sinon la jaquette locale.
- * Une image vide en base signifie « pas de visuel », pas « visuel blanc ».
+ * URL de la jaquette générée — repli des fiches sans visuel officiel.
+ *
+ * Le catalogue FazerCards ne fournit aucune image. Pour que la carte ne
+ * tombe jamais sur une image absente, on renvoie une jaquette déterministe
+ * générée côté serveur (`/api/covers/[slug]`) : 600×900, 2:3, construite
+ * à partir du titre et de la couleur réels de la fiche. Le slug est la
+ * clé de cache en base, donc une fiche retrouve toujours la même image.
+ */
+export function generatedCoverUrl(input: {
+  slug?: string | null;
+  titleEn?: string | null;
+  titleAr?: string | null;
+  platform?: string | null;
+  color?: string | null;
+}): string {
+  const rawSlug = (input.slug ?? "").trim();
+  const slug = rawSlug || (input.titleEn ?? input.titleAr ?? "product").trim();
+  const params = new URLSearchParams();
+  const title = (input.titleEn ?? "").trim();
+  if (title) params.set("title", title);
+  if (input.platform) params.set("platform", input.platform);
+  if (input.color) params.set("color", input.color);
+  const query = params.toString();
+  return `/api/covers/${encodeURIComponent(slug)}${query ? `?${query}` : ""}`;
+}
+
+/**
+ * Visuel d'une fiche : l'image enregistrée (admin) sinon la jaquette
+ * locale sinon la jaquette générée.
+ *
+ * Priorité : image admin > jaquette locale réelle > jaquette générée.
+ * Une image vide en base signifie « pas de visuel enregistré », pas « pas
+ * de visuel du tout » : on ne laisse jamais une carte sans image.
  */
 export function productVisual(input: {
   image?: string | null;
@@ -491,10 +522,13 @@ export function productVisual(input: {
   titleEn?: string | null;
   titleAr?: string | null;
   platform?: string | null;
+  color?: string | null;
 }): string | null {
   const stored = (input.image ?? "").trim();
   if (stored) return stored;
-  return gameCoverFor(input);
+  const cover = gameCoverFor(input);
+  if (cover) return cover;
+  return generatedCoverUrl(input);
 }
 
 /**
