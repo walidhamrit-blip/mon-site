@@ -21,7 +21,7 @@ import {
   readPaymentBlockStatus,
 } from "@/lib/payment-block";
 import { paymentAttemptsPreview, paymentBlockEmailKey } from "@/lib/payment-block-core";
-import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { clientIpKeyFromHeaders, clientIpKeyFromString } from "@/lib/rate-limit";
 import {
   claimProviderBudget,
   claimProviderSync,
@@ -175,7 +175,11 @@ export async function GET(
           if (claimed.length > 0) {
             const outcomeKeys = {
               emailKey: paymentBlockEmailKey(order.email),
-              ipKey: clientIpKeyFromHeaders(req.headers),
+              // IP capturée à la création si disponible (plus fiable que
+              // l'IP de la requête de suivi, qui peut avoir changé).
+              ipKey:
+                clientIpKeyFromString(order.checkoutIp) ??
+                clientIpKeyFromHeaders(req.headers),
             };
             if (refreshed.status === "paid") {
               await recordPaymentSuccess(outcomeKeys);
@@ -254,7 +258,9 @@ export async function GET(
     {
       const view = await readPaymentBlockStatus({
         emailKey: paymentBlockEmailKey(order.email),
-        ipKey: clientIpKeyFromHeaders(req.headers),
+        ipKey:
+          clientIpKeyFromString(order.checkoutIp) ??
+          clientIpKeyFromHeaders(req.headers),
       });
       if (view) paymentAttempts = paymentAttemptsPreview(view);
     }

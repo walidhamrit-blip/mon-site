@@ -37,6 +37,9 @@ import {
   type ManualPaymentReviewStatus,
   type ManualPaymentMethodSettings,
 } from "@/lib/manual-payment-core";
+import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
+import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
 
 export class ManualPaymentError extends Error {
   constructor(
@@ -424,7 +427,7 @@ export async function reviewManualPayment(
   if (!paymentRows[0]) return { ok: false, error: "Paiement manuel introuvable." };
   const subscriptionId = paymentRows[0].subscriptionId;
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const existing = subscriptionId
       ? [{ status: "pending", digitalOrderId: null }]
       : await tx
@@ -499,6 +502,40 @@ export async function reviewManualPayment(
       subscriptionId: subscriptionId ?? null,
     };
   });
+
+  // Compteur d'échecs consécutifs (blocage anti-abus, payment-block.ts) :
+  //  - un virement REFUSÉ (preuve fausse ou montant non reçu) est une
+  //    tentative sans aucun succès → incrément, blocage au seuil ;
+  //  - un virement ACCEPTÉ est un succès → remise à zéro du compteur.
+  // Hors transaction (fail-open) : le compteur ne doit jamais invalider
+  // une revue déjà enregistrée.
+  if (result.ok) {
+    try {
+      const [orderRow] = await db
+        .select({ email: orders.email, checkoutIp: orders.checkoutIp })
+        .from(orders)
+        .where(eq(orders.ref, ref))
+        .limit(1);
+      if (orderRow) {
+        const keys = {
+          emailKey: paymentBlockEmailKey(orderRow.email),
+          ipKey: clientIpKeyFromString(orderRow.checkoutIp),
+        };
+        if (decision === "rejected") {
+          await recordPaymentFailure(keys);
+        } else {
+          await recordPaymentSuccess(keys);
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "[manual-payments] mise à jour du compteur d'échecs impossible :",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  return result;
 }
 
 /**

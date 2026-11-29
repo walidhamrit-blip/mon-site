@@ -6,7 +6,10 @@ import {
 } from "@/lib/digital-orders";
 import { isNowPaymentsError } from "@/lib/nowpayments";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { paymentBlockGuardResponse } from "@/lib/payment-block";
+import {
+  pendingCheckoutGuardResponse,
+  paymentBlockGuardResponse,
+} from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
 
 /**
@@ -93,6 +96,15 @@ export async function POST(req: Request) {
     parsed.data.locale === "en" ? "en" : "ar",
   );
   if (blockResponse) return blockResponse;
+
+  // Plafond de commandes impayées simultanées (spam « commandes répétées
+  // sans payer ») : compte les groupes `pending` récents de cet e-mail/IP.
+  const pendingResponse = await pendingCheckoutGuardResponse(
+    req,
+    parsed.data.email,
+    parsed.data.locale === "en" ? "en" : "ar",
+  );
+  if (pendingResponse) return pendingResponse;
 
   try {
     const result = await createDigitalCheckout(parsed.data, req);

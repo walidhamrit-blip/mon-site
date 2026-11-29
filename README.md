@@ -358,12 +358,25 @@ manuel, codes digitaux) est refusée avec un message invitant à **contacter le
 support ou WhatsApp** (message pré-rempli vers `siteConfig.whatsapp`).
 
 - Compteur **durable en base** (`payment_failure_blocks`), par e-mail
-  normalisé et par IP ; un paiement réussi remet tout à zéro.
+  normalisé et par IP (capturée à la création de la commande,
+  `orders.checkout_ip` — même une rotation d'e-mails est rattrapée par
+  l'IP) ; un paiement réussi remet tout à zéro.
 - Seuil et durée réglables : `PAYMENT_FAILURE_BLOCK_THRESHOLD` (défaut 5) et
   `PAYMENT_BLOCK_DURATION_HOURS` (défaut 24 ; `0` = jusqu'à déblocage manuel).
 - Déblocage en un clic : `/admin/blocages-paiement` (nav « Paiements bloqués »).
 - Les pages de suivi affichent l'avertissement « X tentatives restantes »
   avant que le blocage ne s'applique.
+- **Plafond de commandes impayées simultanées** : au-delà de
+  `PENDING_CHECKOUT_LIMIT` (défaut 3) groupes de commandes `pending` créés
+  dans les `PENDING_CHECKOUT_WINDOW_HOURS` (défaut 24 h) par le même
+  e-mail ou la même IP, la caisse refuse avec « complétez un paiement en
+  attente ». C'est le garde-fou direct contre le spam « commandes répétées
+  sans payer » : il ne dépend pas de l'expiration des factures et se libère
+  automatiquement dès qu'une commande impayée est réglée — aucun
+  déblocage manuel requis. Un checkout en 3 tranches compte pour UNE
+  commande (groupes, pas lignes).
+- Un **virement manuel refusé** (preuve fausse, montant non reçu) compte
+  comme un échec ; un virement accepté remet le compteur à zéro.
 
 ## Classification des sites & réservation prioritaire (1 $)
 

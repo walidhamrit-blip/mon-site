@@ -25,6 +25,12 @@ const {
   paymentBlockWhatsAppUrl,
   paymentBlockPayload,
   paymentAttemptsPreview,
+  PENDING_CHECKOUT_DEFAULT_LIMIT,
+  pendingCheckoutLimit,
+  pendingCheckoutWindowHours,
+  decidePendingCheckoutOverLimit,
+  pendingCheckoutMessage,
+  pendingCheckoutPayload,
 } = await import("../src/lib/payment-block-core.ts");
 
 /* ------------------------------ Réglages env ------------------------------ */
@@ -242,4 +248,52 @@ test("l'aperçu ne révèle que le compteur, jamais le détail des lignes", () =
     remaining: 2,
     blocked: false,
   });
+});
+
+/* ─────────────── Plafond de commandes impayées simultanées ─────────────── */
+
+test("le plafond de commandes impayées par défaut est 3, borné [1, 10]", () => {
+  assert.equal(PENDING_CHECKOUT_DEFAULT_LIMIT, 3);
+  assert.equal(pendingCheckoutLimit({}), 3);
+  assert.equal(pendingCheckoutLimit({ PENDING_CHECKOUT_LIMIT: "5" }), 5);
+  assert.equal(pendingCheckoutLimit({ PENDING_CHECKOUT_LIMIT: "0" }), 1);
+  assert.equal(pendingCheckoutLimit({ PENDING_CHECKOUT_LIMIT: "99" }), 10);
+  assert.equal(pendingCheckoutLimit({ PENDING_CHECKOUT_LIMIT: "abc" }), 3);
+});
+
+test("la fenêtre de comptage par défaut est 24 h, bornée [1 h, 7 jours]", () => {
+  assert.equal(pendingCheckoutWindowHours({}), 24);
+  assert.equal(pendingCheckoutWindowHours({ PENDING_CHECKOUT_WINDOW_HOURS: "48" }), 48);
+  assert.equal(pendingCheckoutWindowHours({ PENDING_CHECKOUT_WINDOW_HOURS: "0" }), 24);
+  assert.equal(pendingCheckoutWindowHours({ PENDING_CHECKOUT_WINDOW_HOURS: "9999" }), 24 * 7);
+});
+
+test("le plafond se déclenche dès que le compteur ATTEINT la limite", () => {
+  assert.equal(decidePendingCheckoutOverLimit(2, 3), false);
+  assert.equal(decidePendingCheckoutOverLimit(3, 3), true);
+  assert.equal(decidePendingCheckoutOverLimit(5, 3), true);
+  assert.equal(decidePendingCheckoutOverLimit(-1, 3), false);
+});
+
+test("le message « commandes impayées » est bilingue et chiffré", () => {
+  const en = pendingCheckoutMessage("en", { count: 3, limit: 3, windowHours: 24 });
+  assert.match(en, /3 unpaid orders/);
+  assert.match(en, /24 hours/);
+  assert.match(en, /WhatsApp/);
+  const ar = pendingCheckoutMessage("ar", { count: 3, limit: 3, windowHours: 24 });
+  assert.match(ar, /3 طلبات/);
+});
+
+test("la charge utile du plafond porte la cause dédiée", () => {
+  const payload = pendingCheckoutPayload(
+    { count: 3, limit: 3, windowHours: 24 },
+    { whatsapp: "218913442640", locale: "en" },
+  );
+  assert.equal(payload.reason, "too_many_pending_orders");
+  assert.equal(payload.attempts, 3);
+  assert.equal(payload.threshold, 3);
+  assert.equal(payload.remaining, 0);
+  assert.equal(payload.expiresAt, null);
+  assert.match(payload.whatsappUrl, /^https:\/\/wa\.me\/218913442640/);
+  assert.equal(payload.supportUrl, "/en/contact");
 });

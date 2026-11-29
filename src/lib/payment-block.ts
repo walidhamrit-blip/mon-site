@@ -16,21 +16,25 @@
  * Tolérance aux pannes : le compteur ne doit JAMAIS casser le tunnel de
  * paiement. Toute erreur de base → fail-open (la tentative passe) + log.
  */
-import { and, desc, eq, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, lt, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db, ensureSchema } from "@/db";
-import { paymentFailureBlocks } from "@/db/schema";
+import { orders, paymentFailureBlocks } from "@/db/schema";
 import {
   type PaymentBlockIdentityType,
   type PaymentBlockPayload,
   type PaymentBlockRow,
   type PaymentBlockStatusView,
+  decidePendingCheckoutOverLimit,
   mergePaymentBlockRows,
   paymentBlockDurationHours,
   paymentBlockEmailKey,
   paymentBlockPayload,
   paymentBlockThreshold,
+  pendingCheckoutLimit,
+  pendingCheckoutPayload,
+  pendingCheckoutWindowHours,
 } from "@/lib/payment-block-core";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { getSiteData } from "@/lib/store";
@@ -303,6 +307,98 @@ export async function paymentBlockGuardResponse(
     whatsapp,
     locale: resolvedLocale,
   });
+  return NextResponse.json(
+    { ok: false, error: "payment_blocked", message: payload.message, block: payload },
+    { status: 403, headers: { "Cache-Control": "no-store" } },
+  );
+}
+
+/* ────────── Plafond de commandes impayées simultanées ───────────────────── */
+
+/**
+ * Nombre de GROUPES de commandes impayées (`status = pending`) créées dans
+ * la fenêtre glissante par cette identité (e-mail OU IP de checkout).
+ *
+ * Un groupe = un checkout : les tranches d'un même plan partagent
+ * `group_ref` (sinon la référence propre). Compter les groupes plutôt que
+ * les lignes évite qu'un checkout en 3 tranches (3 lignes d'un coup)
+ * consomme tout le plafond.
+ *
+ * Erreurs de base → -1 : l'appelant fait fail-open (le plafond ne doit
+ * jamais casser un checkout légitime).
+ */
+export async function pendingCheckoutGroupCount(
+  keys: PaymentBlockKeys,
+  windowHours: number,
+): Promise<number> {
+  const cutoff = new Date(Date.now() - windowHours * 60 * 60 * 1000);
+  const identityConditions = [];
+  if (keys.emailKey) {
+    // Les e-mails sont stockés tels que saisis : comparaison insensible à
+    // la casse pour rattraper « Client@X.com » vs « client@x.com ».
+    identityConditions.push(sql`lower(${orders.email}) = ${keys.emailKey}`);
+  }
+  if (keys.ipKey) {
+    identityConditions.push(eq(orders.checkoutIp, keys.ipKey));
+  }
+  if (identityConditions.length === 0) return 0;
+  const [row] = await db
+    .select({
+      groups: sql<number>`count(distinct coalesce(${orders.groupRef}, ${orders.ref}))::int`,
+    })
+    .from(orders)
+    .where(
+      and(
+        eq(orders.status, "pending"),
+        gte(orders.createdAt, cutoff),
+        or(...identityConditions),
+      ),
+    );
+  return Number(row?.groups ?? 0);
+}
+
+/**
+ * Garde-fou « trop de commandes impayées » : refuse la création d'une
+ * nouvelle commande quand l'identité (e-mail OU IP de checkout) a déjà
+ * atteint `PENDING_CHECKOUT_LIMIT` groupes impayés dans la fenêtre
+ * glissante. Réponse 403 `payment_blocked` (même code que le blocage à 5
+ * échecs : les dialogues clients affichent le même panneau dédié), ou
+ * null si la tentative peut continuer.
+ */
+export async function pendingCheckoutGuardResponse(
+  req: Request,
+  email: string | null | undefined,
+  locale?: "ar" | "en",
+): Promise<NextResponse | null> {
+  const keys = paymentBlockKeysFromRequest(req.headers, email);
+  if (!keys.emailKey && !keys.ipKey) return null;
+  const limit = pendingCheckoutLimit();
+  const windowHours = pendingCheckoutWindowHours();
+  let count = 0;
+  try {
+    await ensureSchema();
+    count = await pendingCheckoutGroupCount(keys, windowHours);
+  } catch (error) {
+    // Fail-open : une panne de base ne doit jamais bloquer un client.
+    console.warn(
+      "[payment-block] comptage des commandes impayées impossible :",
+      error instanceof Error ? error.message : error,
+    );
+    return null;
+  }
+  if (!decidePendingCheckoutOverLimit(count, limit)) return null;
+  const resolvedLocale = locale ?? "ar";
+  let whatsapp = "";
+  try {
+    const { config } = await getSiteData();
+    whatsapp = config.whatsapp ?? "";
+  } catch {
+    whatsapp = "";
+  }
+  const payload = pendingCheckoutPayload(
+    { count, limit, windowHours },
+    { whatsapp, locale: resolvedLocale },
+  );
   return NextResponse.json(
     { ok: false, error: "payment_blocked", message: payload.message, block: payload },
     { status: 403, headers: { "Cache-Control": "no-store" } },

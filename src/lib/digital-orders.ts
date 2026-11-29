@@ -1,6 +1,7 @@
 import { recordCryptoPaymentSnapshot } from "@/lib/payment-overpayment";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromHeaders, clientIpKeyFromString } from "@/lib/rate-limit";
 import { LEGACY_SUPPLIER_RETIRED, RETIRED_SUPPLIER_MESSAGE } from "@/lib/retired-supplier";
 // Commandes digitales — « vendre à la commande ».
 //
@@ -317,6 +318,10 @@ export async function createDigitalCheckout(
       locale,
       telegramChatId: input.telegram?.chatId?.trim() || null,
       telegramUsername: input.telegram?.username?.trim() || null,
+      // IP du client à la création (normalisée /64) : compteur d'échecs par
+      // IP même si le client n'ouvre jamais la page de suivi, et plafond de
+      // commandes impayées par IP.
+      checkoutIp: req ? clientIpKeyFromHeaders(req.headers) : null,
       digitalOrderId: digitalOrderId ?? null,
     });
   } catch (error) {
@@ -1146,7 +1151,8 @@ async function reconcileDigitalOrderOnPoll(order: DigitalOrder): Promise<Digital
           if (claimed.length > 0) {
             const outcomeKeys = {
               emailKey: paymentBlockEmailKey(payment.email),
-              ipKey: null,
+              // IP capturée à la création de la commande.
+              ipKey: clientIpKeyFromString(payment.checkoutIp),
             };
             if (refreshed.status === "paid") {
               await recordPaymentSuccess(outcomeKeys);

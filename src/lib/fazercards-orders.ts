@@ -46,6 +46,7 @@ import { createInvoice } from "@/lib/nowpayments";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
 import { reviewPromptForConfig } from "@/lib/review-emails";
 import { createTrackingToken, newOrderReference } from "@/lib/order-tracking";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { siteBaseUrl } from "@/lib/site-url";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
@@ -784,6 +785,8 @@ export async function createFazercardsCheckout(
       email: input.email,
       phone: input.phone?.trim() || null,
       locale,
+      // IP du client à la création (compteur d'échecs + plafond impayés).
+      checkoutIp: clientIpKeyFromHeaders(req.headers),
       paymentMethod: usesPhoneCard
         ? "phone_card"
         : usesManualPayment
