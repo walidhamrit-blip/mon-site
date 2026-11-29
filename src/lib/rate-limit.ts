@@ -133,6 +133,16 @@ export function clientIpKeyFromHeaders(headers: Headers): string | null {
 }
 
 /**
+ * Même normalisation pour une IP stockée en base (ex. `orders.checkout_ip`,
+ * capturée à la création de la commande) : permet de recalculer la clé
+ * depuis une valeur persistée, hors requête HTTP.
+ */
+export function clientIpKeyFromString(rawIp: string | null | undefined): string | null {
+  if (!rawIp || !isLikelyIp(rawIp)) return null;
+  return normalizeIp(rawIp);
+}
+
+/**
  * Décide si une requête doit être autorisée et enregistre le hit
  * (côté-bucket) si oui. Retourne aussi le temps d'attente avant la
  * prochaine requête, utile pour les en-têtes `Retry-After`.

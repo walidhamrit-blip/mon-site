@@ -40,7 +40,11 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
-import { paymentBlockGuardResponse } from "@/lib/payment-block";
+import {
+  pendingCheckoutGuardResponse,
+  paymentBlockGuardResponse,
+} from "@/lib/payment-block";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 
 /* Limite la cadence de création de factures crypto par IP+UA. Bloque
@@ -248,6 +252,7 @@ async function createFlexibleManualOrder(
         phone: data.phone?.trim() || null,
         utm: data.utm || null,
         locale: data.locale ?? null,
+        checkoutIp: clientIpKeyFromHeaders(req.headers),
         paymentMethod: "manual",
       })
       .returning({ id: orders.id });
@@ -697,6 +702,10 @@ async function createFlexibleOrder(
         phone: data.phone?.trim() || null,
         utm: data.utm || null,
         locale: data.locale ?? null,
+        // IP du client à la création : compteur d'échecs par IP + plafond
+        // de commandes impayées, même si le client ne revient jamais sur
+        // la page de suivi (l'IPN seul ne connaît pas l'IP).
+        checkoutIp: clientIpKeyFromHeaders(req.headers),
         ...(data.paymentMethod === "paygate" ? { paymentMethod: "paygate" } : {}),
       })
       .returning({ id: orders.id });
@@ -878,6 +887,16 @@ export async function POST(req: Request) {
   );
   if (blockResponse) return blockResponse;
 
+  // Plafond de commandes impayées simultanées (spam « commandes répétées
+  // sans payer ») : au-delà de `PENDING_CHECKOUT_LIMIT` groupes en attente
+  // créés récemment par cet e-mail ou cette IP, la caisse est refusée.
+  const pendingResponse = await pendingCheckoutGuardResponse(
+    req,
+    data.email ?? null,
+    localeForBlock,
+  );
+  if (pendingResponse) return pendingResponse;
+
   // Le paiement manuel et PayGate ne dépendent pas de NOWPayments : on ne
   // refuse l'absence de clé NOWPayments que pour les paiements crypto directs.
   if (!data.manualPayment && !usesPayGate && !nowPaymentsConfigured()) {
@@ -1049,6 +1068,7 @@ export async function POST(req: Request) {
           phone: data.phone || null,
           utm: data.utm || null,
           locale: data.locale ?? null,
+          checkoutIp: clientIpKeyFromHeaders(req.headers),
           ...(data.manualPayment
             ? { paymentMethod: "manual" }
             : usesPayGate && index === 0

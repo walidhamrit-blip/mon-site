@@ -12,6 +12,7 @@ import {
 import { getPayGatePaymentByOrderRef, payGateCallbackSecret } from "@/lib/paygate";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
 import {
   enqueueDelivery,
   reserveWebhookEvent,
@@ -159,13 +160,12 @@ export async function GET(req: Request) {
       .where(eq(paygatePayments.orderRef, session.orderRef))
       .catch(() => null);
     // Compteur d'échecs consécutifs : une transaction PayGate rejetée est
-    // une tentative sans aucun succès. La clé e-mail de la commande suffit
-    // (callback serveur-à-serveur, aucune IP client fiable) et
-    // `reserveWebhookEvent` ci-dessus garantit l'unicité de l'événement.
+    // une tentative sans aucun succès. Clés e-mail + IP capturée à la
+    // création (`reserveWebhookEvent` ci-dessus garantit l'unicité).
     if (order.status !== "paid" && session.status !== "paid") {
       await recordPaymentFailure({
         emailKey: paymentBlockEmailKey(order.email),
-        ipKey: null,
+        ipKey: clientIpKeyFromString(order.checkoutIp),
       }).catch(() => null);
     }
     await settleWebhookEvent(reservation.key, "failed");
@@ -251,7 +251,7 @@ export async function GET(req: Request) {
     // (même compteur que NOWPayments, cf. /api/payments/ipn).
     await recordPaymentSuccess({
       emailKey: paymentBlockEmailKey(winner.email),
-      ipKey: null,
+      ipKey: clientIpKeyFromString(winner.checkoutIp),
     }).catch(() => null);
     try {
       const { config } = await getSiteData();

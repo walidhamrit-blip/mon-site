@@ -149,6 +149,13 @@ export function ensureSchema(): Promise<void> {
       await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS actual_paid text");
       await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS actual_paid_expected text");
       await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS actual_paid_currency text");
+      // IP du client capturée à la création de la commande (clé normalisée
+      // /64) : compteur d'échecs fiable même quand seul l'IPN observe
+      // l'échec, et plafond de commandes impayées par IP.
+      await pool.query("ALTER TABLE orders ADD COLUMN IF NOT EXISTS checkout_ip text");
+      await pool.query(
+        "CREATE INDEX IF NOT EXISTS orders_checkout_ip_idx ON orders (checkout_ip)",
+      );
       // Abonnements (mensuel / annuel) : plans synchronisés avec NOWPayments
       // et abonnés. Un paiement d'abonnement reste une ligne `orders`,
       // rattachée à son abonné par `subscription_id`.

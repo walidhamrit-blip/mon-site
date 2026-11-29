@@ -13,7 +13,10 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { paymentBlockGuardResponse } from "@/lib/payment-block";
+import {
+  pendingCheckoutGuardResponse,
+  paymentBlockGuardResponse,
+} from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
 
 /**
@@ -148,6 +151,15 @@ export async function POST(req: Request) {
     parsed.data.locale === "en" ? "en" : "ar",
   );
   if (blockResponse) return blockResponse;
+
+  // Plafond de commandes impayées simultanées (spam « commandes répétées
+  // sans payer ») : mêmes clés (e-mail + IP de checkout) que le compteur.
+  const pendingResponse = await pendingCheckoutGuardResponse(
+    req,
+    parsed.data.email,
+    parsed.data.locale === "en" ? "en" : "ar",
+  );
+  if (pendingResponse) return pendingResponse;
 
   // Catalogue FazerCards : servi depuis le cache (10 min par défaut, voir
   // FAZERCARDS_CATALOG_TTL_SECONDS). Une synchro unique est partagée par

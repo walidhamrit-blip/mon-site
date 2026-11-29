@@ -986,29 +986,35 @@ export function CheckoutDialog({
               <ShieldAlert className="h-8 w-8" aria-hidden="true" />
             </div>
             <h3 className="text-base font-black text-red-600 dark:text-red-300">
-              {ar ? t.checkout.blockedTitleAr : t.checkout.blockedTitleEn}
+              {block.reason === "too_many_pending_orders"
+                ? (ar ? t.checkout.pendingTitleAr : t.checkout.pendingTitleEn)
+                : (ar ? t.checkout.blockedTitleAr : t.checkout.blockedTitleEn)}
             </h3>
             <p className="text-xs leading-6 opacity-80">
-              {ar ? t.checkout.blockedBodyAr : t.checkout.blockedBodyEn}
+              {block.reason === "too_many_pending_orders"
+                ? (ar ? t.checkout.pendingBodyAr : t.checkout.pendingBodyEn)
+                : (ar ? t.checkout.blockedBodyAr : t.checkout.blockedBodyEn)}
             </p>
             <p className="text-[11px] font-semibold opacity-70">
-              {(ar
-                ? t.checkout.blockedAttemptsAr
-                : t.checkout.blockedAttemptsEn
+              {(block.reason === "too_many_pending_orders"
+                ? (ar ? t.checkout.pendingAttemptsAr : t.checkout.pendingAttemptsEn)
+                : (ar ? t.checkout.blockedAttemptsAr : t.checkout.blockedAttemptsEn)
               )
                 .replace("{attempts}", String(block.attempts))
                 .replace("{threshold}", String(block.threshold))}
             </p>
-            <p className="text-[11px] opacity-70">
-              {block.expiresAt
-                ? (ar
-                  ? t.checkout.blockedExpiryAr
-                  : t.checkout.blockedExpiryEn
-                ).replace("{date}", new Date(block.expiresAt).toLocaleString(ar ? "ar-LY" : "en-GB"))
-                : ar
-                  ? t.checkout.blockedNoExpiryAr
-                  : t.checkout.blockedNoExpiryEn}
-            </p>
+            {block.reason === "consecutive_failed_payments" && (
+              <p className="text-[11px] opacity-70">
+                {block.expiresAt
+                  ? (ar
+                    ? t.checkout.blockedExpiryAr
+                    : t.checkout.blockedExpiryEn
+                  ).replace("{date}", new Date(block.expiresAt).toLocaleString(ar ? "ar-LY" : "en-GB"))
+                  : ar
+                    ? t.checkout.blockedNoExpiryAr
+                    : t.checkout.blockedNoExpiryEn}
+              </p>
+            )}
             {block.message && (
               <p className="rounded-xl border border-red-400/25 bg-red-950/40 px-3 py-2 text-[11px] leading-6 text-red-100">
                 {block.message}

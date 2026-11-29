@@ -18,7 +18,11 @@ import {
   newOrderReference,
   trackingQuery,
 } from "@/lib/order-tracking";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import {
+  pendingCheckoutGuardResponse,
+  paymentBlockGuardResponse,
+} from "@/lib/payment-block";
 import {
   insertPreparedManualPayment,
   isManualPaymentDuplicateError,
@@ -169,6 +173,22 @@ export async function POST(req: Request) {
   const data = parsed.data;
   const { config, content } = await getSiteData();
 
+  // Mêmes garde-fous que /api/payments/create : identités bloquées (5
+  // échecs consécutifs) et plafond de commandes impayées simultanées.
+  const localeForBlock = data.locale === "en" ? "en" : "ar";
+  const blockResponse = await paymentBlockGuardResponse(
+    req,
+    data.email,
+    localeForBlock,
+  );
+  if (blockResponse) return blockResponse;
+  const pendingResponse = await pendingCheckoutGuardResponse(
+    req,
+    data.email,
+    localeForBlock,
+  );
+  if (pendingResponse) return pendingResponse;
+
   const demo = content.demos.find((item) => item.slug === data.demoSlug);
   if (!demo) {
     return errorResponse("demo_not_found", 404, {
@@ -242,6 +262,8 @@ export async function POST(req: Request) {
         phone: data.phone?.trim() || null,
         utm: data.utm || null,
         locale: data.locale ?? null,
+        // IP à la création : compteur d'échecs par IP + plafond impayés.
+        checkoutIp: clientIpKeyFromHeaders(req.headers),
         ...(data.manualPayment
           ? { paymentMethod: "manual" }
           : usesPayGate

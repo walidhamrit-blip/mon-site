@@ -137,6 +137,14 @@ export const orders = pgTable("orders", {
   paymentMethod: text("payment_method").notNull().default("nowpayments"),
   utm: text("utm"),
   locale: text("locale"),
+  /**
+   * Clé IP du client au moment de la création de la commande (normalisée
+   * comme le limiteur de débit, IPv6 /64). Sert au compteur d'échecs de
+   * paiement (`payment-block.ts`) quand seul l'IPN observe l'échec — un
+   * webhook serveur-à-serveur n'expose jamais l'IP du client — et au
+   * plafond de commandes impayées par IP.
+   */
+  checkoutIp: text("checkout_ip"),
   /** Abonné auquel appartient ce paiement (null = paiement ponctuel). */
   subscriptionId: integer("subscription_id").references(() => subscriptions.id),
   /**

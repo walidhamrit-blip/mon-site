@@ -44,6 +44,11 @@ export const PAYMENT_BLOCK_DURATION_MAX_HOURS = 24 * 30;
 /** Types d'identité suivis dans `payment_failure_blocks`. */
 export type PaymentBlockIdentityType = "email" | "ip";
 
+/** Cause d'un refus de checkout (message + panneau dédié au client). */
+export type PaymentBlockReason =
+  | "consecutive_failed_payments"
+  | "too_many_pending_orders";
+
 /** Une ligne du compteur, telle que renvoyée par la base. */
 export interface PaymentBlockRow {
   identityType: string;
@@ -87,7 +92,7 @@ export interface PaymentBlockPayload {
   supportUrl: string;
   /** Lien WhatsApp avec message pré-rempli demandant le déblocage. */
   whatsappUrl: string;
-  reason: "consecutive_failed_payments";
+  reason: PaymentBlockReason;
 }
 
 function toInt(value: string | undefined): number | null {
@@ -325,5 +330,89 @@ export function paymentAttemptsPreview(view: PaymentBlockStatusView): {
     threshold: view.threshold,
     remaining: view.remaining,
     blocked: view.blocked,
+  };
+}
+
+/* ────────── Plafond de commandes impayées simultanées ──────────────────── */
+
+/** Défaut : 3 commandes impayées simultanées par identité (e-mail OU IP). */
+export const PENDING_CHECKOUT_DEFAULT_LIMIT = 3;
+
+/** Bornes du plafond lisible depuis l'environnement. */
+export const PENDING_CHECKOUT_LIMIT_MIN = 1;
+export const PENDING_CHECKOUT_LIMIT_MAX = 10;
+
+/** Défaut : fenêtre glissante de 24 h pour compter les commandes impayées. */
+export const PENDING_CHECKOUT_DEFAULT_WINDOW_HOURS = 24;
+
+/** Bornes de la fenêtre (1 h à 7 jours). */
+export const PENDING_CHECKOUT_WINDOW_MAX_HOURS = 24 * 7;
+
+/**
+ * Plafond de commandes impayées : `PENDING_CHECKOUT_LIMIT`, borné à [1, 10].
+ * Cible directe du spam « commandes répétées sans payer » : au-delà du
+ * plafond, toute nouvelle caisse est refusée tant que les commandes
+ * impayées récentes ne sont pas réglées (ou expirées).
+ */
+export function pendingCheckoutLimit(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = toInt(env.PENDING_CHECKOUT_LIMIT);
+  if (raw == null) return PENDING_CHECKOUT_DEFAULT_LIMIT;
+  return Math.min(
+    PENDING_CHECKOUT_LIMIT_MAX,
+    Math.max(PENDING_CHECKOUT_LIMIT_MIN, raw),
+  );
+}
+
+/**
+ * Fenêtre de comptage des commandes impayées en heures :
+ * `PENDING_CHECKOUT_WINDOW_HOURS`, bornée à [1 h, 7 jours]. Une commande
+ * impayée plus ancienne que la fenêtre ne compte plus — un zombie
+ * (facture jamais confirmée expirée sans IPN) ne bloque pas à vie.
+ */
+export function pendingCheckoutWindowHours(
+  env: Record<string, string | undefined> = process.env,
+): number {
+  const raw = toInt(env.PENDING_CHECKOUT_WINDOW_HOURS);
+  if (raw == null || raw < 1) return PENDING_CHECKOUT_DEFAULT_WINDOW_HOURS;
+  return Math.min(PENDING_CHECKOUT_WINDOW_MAX_HOURS, raw);
+}
+
+/**
+ * Décision du plafond : la nouvelle caisse est refusée dès que le nombre de
+ * groupes de commandes impayées récentes atteint la limite.
+ */
+export function decidePendingCheckoutOverLimit(count: number, limit: number): boolean {
+  return Math.max(0, count) >= Math.max(1, limit);
+}
+
+/** Message « trop de commandes impayées » prêt à afficher (ar + en). */
+export function pendingCheckoutMessage(
+  locale: "ar" | "en",
+  input: { count: number; limit: number; windowHours: number },
+): string {
+  if (locale === "ar") {
+    return `لديك ${input.count} طلبات في انتظار الدفع خلال آخر ${input.windowHours} ساعة. أكمل دفع أحد الطلبات المعلّقة أو انتظر سقوطها قبل إنشاء طلب جديد، أو راسل الدعم عبر واتساب.`;
+  }
+  return `You already have ${input.count} unpaid orders created within the last ${input.windowHours} hours. Complete one of your pending payments or let them expire before creating a new order — or contact support on WhatsApp.`;
+}
+
+/** Charge utile 403 du plafond de commandes impayées. */
+export function pendingCheckoutPayload(
+  input: { count: number; limit: number; windowHours: number },
+  options: { whatsapp: string; locale: "ar" | "en" },
+): PaymentBlockPayload {
+  const whatsappUrl = paymentBlockWhatsAppUrl(options.whatsapp, options.locale);
+  return {
+    attempts: input.count,
+    threshold: input.limit,
+    remaining: 0,
+    blockedAt: null,
+    expiresAt: null,
+    message: pendingCheckoutMessage(options.locale, input),
+    supportUrl: paymentBlockSupportPath(options.locale),
+    whatsappUrl: whatsappUrl ?? paymentBlockSupportPath(options.locale),
+    reason: "too_many_pending_orders",
   };
 }

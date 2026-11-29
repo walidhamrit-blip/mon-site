@@ -20,6 +20,7 @@ import {
   recordPaymentSuccess,
 } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
 import {
   applySubscriptionIpn,
   reconcileSubscriptionInvoice,
@@ -364,7 +365,9 @@ export async function POST(req: Request) {
     {
       const outcomeKeys = {
         emailKey: paymentBlockEmailKey(order.email),
-        ipKey: null,
+        // L'IPN est serveur-à-serveur : on utilise l'IP capturée à la
+        // création de la commande (rotation d'e-mails ⇒ l'IP accumule).
+        ipKey: clientIpKeyFromString(order.checkoutIp),
       };
       if (resolvedStatus === "paid") {
         await recordPaymentSuccess(outcomeKeys);

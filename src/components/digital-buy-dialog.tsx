@@ -1485,17 +1485,32 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
         )}
 
         {block ? (
-          // Blocage après N paiements consécutifs sans succès : message clair
-          // + deux canaux de sortie (WhatsApp et page support), comme demandé.
+          // Refus serveur (blocage 5 échecs OU plafond de commandes impayées)
+          // : message clair + deux canaux de sortie (WhatsApp et page support).
           <div className="mt-3 rounded-xl border border-red-300/60 bg-red-50 dark:bg-red-950/40 px-3 py-3 text-[12.5px] leading-5 text-red-700 dark:text-red-200">
             <p className="flex items-center gap-2 font-bold">
               <ShieldAlert className="h-4 w-4 shrink-0" aria-hidden="true" />
-              {ar ? "تم حظر إنشاء مدفوعات جديدة" : "New payments are blocked"}
+              {block.reason === "too_many_pending_orders"
+                ? (ar ? "لديك طلبات كثيرة في انتظار الدفع" : "Too many unpaid orders")
+                : (ar ? "تم حظر إنشاء مدفوعات جديدة" : "New payments are blocked")}
             </p>
             <p className="mt-1.5">
-              {ar
-                ? "بعد عدة محاولات دفع متتالية دون أي نجاح، أوقفنا إنشاء مدفوعات جديدة مؤقتاً على حسابك. تواصل مع الدعم لإعادة التفعيل."
-                : "After several consecutive payment attempts without any success, we have temporarily disabled new payments on your account. Contact support to get it restored."}
+              {block.reason === "too_many_pending_orders"
+                ? (ar
+                  ? "لا يمكن إنشاء طلب جديد الآن: أكمل دفع أحد طلباتك المعلّقة أو انتظر سقوطها، ثم أعد المحاولة. راسل الدعم عبر واتساب إذا كان الدفع قد تم فعلًا."
+                  : "A new order cannot be created right now: complete one of your pending payments or let them expire, then try again. Contact support on WhatsApp if you already paid.")
+                : (ar
+                  ? "بعد عدة محاولات دفع متتالية دون أي نجاح، أوقفنا إنشاء مدفوعات جديدة مؤقتاً على حسابك. تواصل مع الدعم لإعادة التفعيل."
+                  : "After several consecutive payment attempts without any success, we have temporarily disabled new payments on your account. Contact support to get it restored.")}
+            </p>
+            <p className="mt-1.5 font-semibold opacity-80">
+              {block.reason === "too_many_pending_orders"
+                ? (ar
+                  ? `طلبات في انتظار الدفع: ${block.attempts} من ${block.threshold}`
+                  : `Unpaid orders awaiting payment: ${block.attempts} of ${block.threshold}`)
+                : (ar
+                  ? `محاولات دفع فاشلة متتالية: ${block.attempts} من ${block.threshold}`
+                  : `Consecutive failed payment attempts: ${block.attempts} of ${block.threshold}`)}
             </p>
             {block.message && <p className="mt-1.5 opacity-90">{block.message}</p>}
             <div className="mt-3 flex flex-col gap-2">

@@ -582,6 +582,14 @@ const translations = {
       blockedSupportEn: "Support page",
       blockedCloseAr: "إغلاق",
       blockedCloseEn: "Close",
+      pendingTitleAr: "لديك طلبات كثيرة في انتظار الدفع",
+      pendingTitleEn: "Too many unpaid orders",
+      pendingBodyAr:
+        "لا يمكن إنشاء طلب جديد الآن: أكمل دفع أحد طلباتك المعلّقة أو انتظر سقوطها، ثم أعد المحاولة. راسل الدعم عبر واتساب إذا كان الدفع قد تم فعلًا.",
+      pendingBodyEn:
+        "A new order cannot be created right now: complete one of your pending payments or let them expire, then try again. Contact support on WhatsApp if you already paid.",
+      pendingAttemptsAr: "طلبات في انتظار الدفع: {attempts} من {threshold}",
+      pendingAttemptsEn: "Unpaid orders awaiting payment: {attempts} of {threshold}",
       totalUsdAr: "الإجمالي بالدولار (= USDT)",
       totalUsdEn: "Total in USD (= USDT)",
       modeAr: "طريقة الدفع",
@@ -913,6 +921,14 @@ const translations = {
       blockedSupportEn: "Support page",
       blockedCloseAr: "Close",
       blockedCloseEn: "Close",
+      pendingTitleAr: "Too many unpaid orders",
+      pendingTitleEn: "Too many unpaid orders",
+      pendingBodyAr:
+        "A new order cannot be created right now: complete one of your pending payments or let them expire, then try again. Contact support on WhatsApp if you already paid.",
+      pendingBodyEn:
+        "A new order cannot be created right now: complete one of your pending payments or let them expire, then try again. Contact support on WhatsApp if you already paid.",
+      pendingAttemptsAr: "Unpaid orders awaiting payment: {attempts} of {threshold}",
+      pendingAttemptsEn: "Unpaid orders awaiting payment: {attempts} of {threshold}",
       totalUsdAr: "Total in USD (= USDT)",
       totalUsdEn: "Total in USD (= USDT)",
       modeAr: "Payment method",
