@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -8,6 +9,7 @@ import { StoreUnavailableNotice } from "@/components/store-status-notice";
 import { TelegramShopPanel, TelegramShopStrip } from "@/components/telegram-shop-cta";
 import { categoryHref, categoryProducts, CATEGORY_PAGE_SIZE, getDigitalCategory, parseCategoryPage } from "@/lib/digital-categories";
 import { productSeoName } from "@/lib/digital-seo";
+import { productVisual, productVisualFit } from "@/lib/game-covers";
 import { digitalCatalogStatus } from "@/lib/digital-store";
 import { lowestPriceUsd } from "@/lib/digital-types";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata, siteLocale } from "@/lib/seo";
@@ -116,13 +118,37 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
             <p>{ar ? "لا توجد منتجات في هذه الفئة حالياً. تصفح الفئات الأخرى لمعرفة المتاح." : "No products in this category right now. Browse the other categories for available products."}</p>
           ) : (
             <ul className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-              {listing.products.map((product) => {
+              {listing.products.map((product, index) => {
                 const price = lowestPriceUsd(product);
-                return <li key={product.id} className="rounded-xl border border-[var(--border)] bg-[var(--card)] p-4 sm:p-5">
-                  <h2 className="text-base font-bold leading-snug sm:text-lg"><Link href={`/codes/${product.slug}`} className="underline-offset-4 hover:underline">{productSeoName(product, ar ? "ar" : "en")}</Link></h2>
-                  <p className="mt-2 text-xs text-[var(--muted-foreground)] sm:text-sm">{product.platform} · {product.regions.join(" / ")}</p>
-                  {price != null && <p className="mt-3 font-bold">{ar ? "تبدأ من" : "From"} ${price.toFixed(2)}</p>}
-                </li>;
+                const name = productSeoName(product, locale);
+                const visual = productVisual(product);
+                const fit = productVisualFit(product);
+                return (
+                  <li key={product.id} className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-xs)]">
+                    <Link href={`/codes/${product.slug}`} className="group flex h-full flex-col focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--accent)]">
+                      <div className="relative aspect-[2/3] overflow-hidden bg-[#0b1220]">
+                        {visual ? (
+                          <Image
+                            src={visual}
+                            alt=""
+                            fill
+                            sizes="(max-width: 379px) 100vw, (max-width: 1023px) 50vw, 25vw"
+                            quality={88}
+                            loading={index < 4 ? "eager" : "lazy"}
+                            className={fit === "contain" ? "object-contain" : "object-cover"}
+                          />
+                        ) : (
+                          <span aria-hidden="true" className="absolute inset-0 grid place-items-center px-4 text-center text-lg font-black text-white">{name}</span>
+                        )}
+                      </div>
+                      <div className="flex flex-1 flex-col p-4 sm:p-5">
+                        <h2 className="text-base font-bold leading-snug group-hover:underline sm:text-lg">{name}</h2>
+                        <p className="mt-2 text-xs text-[var(--muted-foreground)] sm:text-sm">{product.platform} · {product.regions.join(" / ")}</p>
+                        {price != null && <p className="mt-auto pt-3 font-bold text-[var(--accent)]">{ar ? "تبدأ من" : "From"} ${price.toFixed(2)}</p>}
+                      </div>
+                    </Link>
+                  </li>
+                );
               })}
             </ul>
           )}

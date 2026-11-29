@@ -550,97 +550,104 @@ export async function syncFazercardsCatalog(
   };
   const categories: FazercardsRotation = { topups: 0, giftcards: 0, gamekeys: 0 };
 
-  /** Détaille les catégories retenues, sans dépasser le budget de temps. */
-  async function detail<T>(items: T[], worker: (item: T) => Promise<void>): Promise<void> {
-    let skipped = 0;
-    await mapWithConcurrency(items, concurrency, async (item) => {
-      if (Date.now() > deadline) {
-        skipped += 1;
-        return;
-      }
-      await worker(item);
-    });
-    if (skipped > 0) {
-      errors.push(`${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
-    }
-  }
+  // Préparer les trois familles indépendamment. Leurs détails sont ensuite
+  // entrelacés : traiter les recharges puis les cartes avant les clés pouvait
+  // épuiser le budget et laisser les clés absentes à chaque synchronisation.
+  type Family = keyof FazercardsRotation;
+  type DetailTask = { family: Family; name: string; run: () => Promise<FazercardsProduct> };
+  const tasks: Record<Family, DetailTask[]> = { topups: [], giftcards: [], gamekeys: [] };
+  const restCounts: FazercardsRotation = { topups: 0, giftcards: 0, gamekeys: 0 };
 
-  // ---------- Top-ups (recharges de jeux) ----------
-  try {
-    const page = await collectCategories(
-      (limit, cursor) => fazercardsTopups(limit, cursor),
-      (cat) => cat.category_id,
-    );
-    categories.topups = page.items.length;
-    if (page.truncated) {
-      errors.push(`topups : liste tronquée à ${page.items.length} catégories (pages max)`);
-    }
-    const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.topups);
-    rotation.topups = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
+  await Promise.all([
+    (async () => {
       try {
-        const offers = await fazercardsTopupOffers(cat.category_id);
-        const fields = (offers.fields ?? []).map((field) => ({
-          key: field.key,
-          label: field.label,
-          type: field.type,
-        }));
-        products.push(mapTopupCategory(cat, offers.offers ?? [], fields));
-      } catch (error) {
-        errors.push(`topup ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
-  } catch (error) {
-    errors.push(`topups list: ${fazercardsErrorMessage(error)}`);
-  }
+        const page = await collectCategories(
+          (limit, cursor) => fazercardsTopups(limit, cursor),
+          (cat) => cat.category_id,
+        );
+        categories.topups = page.items.length;
+        if (page.truncated) errors.push(`topups : liste tronquée à ${page.items.length} catégories (pages max)`);
+        restCounts.topups = page.items.filter((cat) => brandPriority(cat.name) === PRIORITY_BRANDS.length).length;
+        const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.topups);
+        tasks.topups = picked.selected.map((cat) => ({ family: "topups", name: cat.name, run: async () => {
+          const offers = await fazercardsTopupOffers(cat.category_id);
+          const fields = (offers.fields ?? []).map((field) => ({ key: field.key, label: field.label, type: field.type }));
+          return mapTopupCategory(cat, offers.offers ?? [], fields);
+        } }));
+      } catch (error) { errors.push(`topups list: ${fazercardsErrorMessage(error)}`); }
+    })(),
+    (async () => {
+      try {
+        const page = await collectCategories(
+          (limit, cursor) => fazercardsGiftCards(limit, cursor),
+          (cat) => cat.category_id,
+        );
+        categories.giftcards = page.items.length;
+        if (page.truncated) errors.push(`giftcards : liste tronquée à ${page.items.length} catégories (pages max)`);
+        restCounts.giftcards = page.items.filter((cat) => brandPriority(cat.name) === PRIORITY_BRANDS.length).length;
+        const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.giftcards);
+        tasks.giftcards = picked.selected.map((cat) => ({ family: "giftcards", name: cat.name, run: async () => {
+          const cards = await fazercardsGiftCardCards(cat.category_id);
+          return mapGiftCardCategory(cat, cards.offers ?? []);
+        } }));
+      } catch (error) { errors.push(`giftcards list: ${fazercardsErrorMessage(error)}`); }
+    })(),
+    (async () => {
+      try {
+        const page = await collectCategories(
+          (limit, cursor) => fazercardsGameKeys(limit, cursor),
+          (cat) => cat.game_id,
+        );
+        categories.gamekeys = page.items.length;
+        if (page.truncated) errors.push(`gamekeys : liste tronquée à ${page.items.length} catégories (pages max)`);
+        restCounts.gamekeys = page.items.filter((cat) => brandPriority(cat.name) === PRIORITY_BRANDS.length).length;
+        const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.gamekeys);
+        tasks.gamekeys = picked.selected.map((cat) => ({ family: "gamekeys", name: cat.name, run: async () => {
+          const skus = await fazercardsGameKeyKeys(cat.game_id);
+          return mapGameKeyCategory(cat, skus.keys ?? []);
+        } }));
+      } catch (error) { errors.push(`gamekeys list: ${fazercardsErrorMessage(error)}`); }
+    })(),
+  ]);
 
-  // ---------- Cartes cadeaux ----------
-  try {
-    const page = await collectCategories(
-      (limit, cursor) => fazercardsGiftCards(limit, cursor),
-      (cat) => cat.category_id,
-    );
-    categories.giftcards = page.items.length;
-    if (page.truncated) {
-      errors.push(`giftcards : liste tronquée à ${page.items.length} catégories (pages max)`);
+  const families: Family[] = ["topups", "giftcards", "gamekeys"];
+  // Alterner aussi marques prioritaires et autres catégories : même un
+  // budget court doit faire progresser la fenêtre des produits moins connus.
+  for (const family of families) {
+    const priority = tasks[family].filter((task) => brandPriority(task.name) < PRIORITY_BRANDS.length);
+    const rest = tasks[family].filter((task) => brandPriority(task.name) === PRIORITY_BRANDS.length);
+    const balanced: DetailTask[] = [];
+    for (let index = 0; index < Math.max(priority.length, rest.length); index += 1) {
+      if (priority[index]) balanced.push(priority[index]);
+      if (rest[index]) balanced.push(rest[index]);
     }
-    const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.giftcards);
-    rotation.giftcards = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
-      try {
-        const cards = await fazercardsGiftCardCards(cat.category_id);
-        products.push(mapGiftCardCategory(cat, cards.offers ?? []));
-      } catch (error) {
-        errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
-  } catch (error) {
-    errors.push(`giftcards list: ${fazercardsErrorMessage(error)}`);
+    tasks[family] = balanced;
   }
-
-  // ---------- Clés de jeux ----------
-  try {
-    const page = await collectCategories(
-      (limit, cursor) => fazercardsGameKeys(limit, cursor),
-      (cat) => cat.game_id,
-    );
-    categories.gamekeys = page.items.length;
-    if (page.truncated) {
-      errors.push(`gamekeys : liste tronquée à ${page.items.length} catégories (pages max)`);
+  const interleaved: DetailTask[] = [];
+  const maxLength = Math.max(...families.map((family) => tasks[family].length));
+  for (let index = 0; index < maxLength; index += 1) {
+    for (const family of families) {
+      const task = tasks[family][index];
+      if (task) interleaved.push(task);
     }
-    const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.gamekeys);
-    rotation.gamekeys = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
-      try {
-        const skus = await fazercardsGameKeyKeys(cat.game_id);
-        products.push(mapGameKeyCategory(cat, skus.keys ?? []));
-      } catch (error) {
-        errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
-  } catch (error) {
-    errors.push(`gamekeys list: ${fazercardsErrorMessage(error)}`);
   }
+  let skipped = 0;
+  const attemptedRest: FazercardsRotation = { topups: 0, giftcards: 0, gamekeys: 0 };
+  // Stockage par position : l'ordre (et donc les slugs dédupliqués) ne doit
+  // pas dépendre de l'ordre de réponse du fournisseur.
+  const results: (FazercardsProduct | undefined)[] = new Array(interleaved.length);
+  const positions = new Map(interleaved.map((task, index) => [task, index]));
+  await mapWithConcurrency(interleaved, concurrency, async (task) => {
+    if (Date.now() > deadline) { skipped += 1; return; }
+    if (brandPriority(task.name) === PRIORITY_BRANDS.length) attemptedRest[task.family] += 1;
+    try { results[positions.get(task)!] = await task.run(); }
+    catch (error) { errors.push(`${task.family} ${task.name}: ${fazercardsErrorMessage(error)}`); }
+  });
+  if (skipped > 0) errors.push(`${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
+  for (const family of families) {
+    if (restCounts[family] > 0) rotation[family] = (rotation[family] + attemptedRest[family]) % restCounts[family];
+  }
+  products.push(...results.filter((product): product is FazercardsProduct => product !== undefined));
 
   dedupeProductSlugs(products);
 
@@ -673,20 +680,32 @@ export function mergeFazercardsCatalog(
     options.maxAgeMs ?? Math.round(catalogMaxProductAgeDays() * 24 * 60 * 60 * 1000);
   const maxProducts = options.maxProducts ?? catalogMaxProducts();
 
+  // La fenêtre de synchronisation ne contient pas toujours toutes les
+  // régions d'un même jeu. Fusionner par slug pourrait donc remplacer une
+  // région par une autre ou créer un doublon si leur ordre change.
   const merged = new Map<string, FazercardsProduct>();
-
   for (const product of previous) {
     const refreshedAt = product.refreshedAt ?? previousFetchedAt;
     if (maxAgeMs > 0 && now - refreshedAt > maxAgeMs) continue;
-    merged.set(product.slug, { ...product, refreshedAt });
+    merged.set(product.id, { ...product, refreshedAt });
   }
+  // Réserver les anciens slugs avant d'ajouter de nouvelles fiches : les
+  // liens déjà publiés et les commandes continuent de désigner le même jeu.
+  const usedSlugs = new Set([...merged.values()].map((product) => product.slug));
   for (const product of fresh) {
-    merged.set(product.slug, { ...product, refreshedAt: now });
+    const existing = merged.get(product.id);
+    let slug = existing?.slug ?? product.slug;
+    if (!existing && usedSlugs.has(slug)) {
+      const base = `${slug}-${toSlug(product.countryCode || product.regions[0] || "intl")}`;
+      slug = base;
+      let suffix = 1;
+      while (usedSlugs.has(slug)) slug = `${base}-${++suffix}`;
+    }
+    usedSlugs.add(slug);
+    merged.set(product.id, { ...product, slug, refreshedAt: now });
   }
 
   const all = [...merged.values()].sort((a, b) => (b.refreshedAt ?? 0) - (a.refreshedAt ?? 0));
-  // Un slug peut avoir été suffixé entre-temps (clé en plusieurs régions) :
-  // on re-déduplique APRÈS fusion pour qu'aucune fiche ne devienne injoignable.
   dedupeProductSlugs(all);
   return all.slice(0, maxProducts);
 }
