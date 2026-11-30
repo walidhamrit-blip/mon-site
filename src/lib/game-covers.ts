@@ -139,6 +139,53 @@ export const GAME_COVERS: GameCover[] = [
     excludes: ["dark souls iii", "dark souls 3", "dark souls remastered"],
   },
   {
+    file: "/game-covers/age-of-empires-ii-definitive-edition.jpg",
+    // Clé par épisode : AoE Online/Mobile, III et IV ont leurs propres fiches.
+    keys: ["age of empires ii", "age of empires 2"],
+    excludes: ["age of empires iv", "age of empires 4", "age of empires iii"],
+  },
+  {
+    file: "/game-covers/crusader-kings-iii.jpg",
+    keys: ["crusader kings iii", "crusader kings 3"],
+    excludes: ["crusader kings ii"],
+  },
+  {
+    file: "/game-covers/code-vein.jpg",
+    keys: ["code vein"],
+  },
+  {
+    file: "/game-covers/castlevania-anniversary-collection.jpg",
+    // Clé exacte : Advance/Dominus Collection sont des produits distincts
+    // qui doivent garder leur repli neutre.
+    keys: ["castlevania anniversary collection"],
+  },
+  {
+    file: "/game-covers/beyond-two-souls.jpg",
+    keys: ["beyond two souls", "beyond: two souls"],
+  },
+  {
+    file: "/game-covers/space-engineers.jpg",
+    keys: ["space engineers"],
+  },
+  {
+    file: "/game-covers/squad.jpg",
+    keys: ["squad"],
+    // « squadron » (Ace Combat, Squadron 42…) contient « squad » en
+    // sous-chaîne mais jamais en mot entier : le matching à mots entiers
+    // suffit, on exclut quand même par prudence.
+    excludes: ["squadron 42", "squadron"],
+  },
+  {
+    file: "/game-covers/construction-simulator.jpg",
+    keys: ["construction simulator"],
+  },
+  {
+    file: "/game-covers/sniper-ghost-warrior-3.jpg",
+    // Contracts / Contracts 2 sont des jeux distincts : repli neutre pour eux.
+    keys: ["sniper ghost warrior 3"],
+    excludes: ["sniper ghost warrior contracts"],
+  },
+  {
     file: "/game-covers/dayz.jpg",
     keys: ["dayz"],
   },
