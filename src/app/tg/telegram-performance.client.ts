@@ -1,9 +1,175 @@
 "use client";
 
+/**
+ * Diagnostic TEMPORAIRE et LECTURE SEULE des images de /tg.
+ * Actif uniquement avec `?perf=1`. Aucune donnée personnelle : seules les
+ * noms de fichiers d'assets publics et des mesures numériques sont relevés.
+ * Réversible : ne touche ni aux images, ni aux composants, ni aux styles.
+ */
+function renderImgDiagnostics(): void {
+  const OVERLAY_ID = "tg-img-diag-overlay";
+  const previous = document.getElementById(OVERLAY_ID);
+  if (previous) previous.remove();
+
+  type Status = "ok" | "erreur-vide" | "dimensions-zero" | "css-invisible" | "chargement";
+  interface ImgRow {
+    i: number;
+    zone: "bande" | "grille" | "autre";
+    fichier: string;
+    complete: boolean;
+    natural: string;
+    rect: string;
+    parent: string;
+    disp: string;
+    vis: string;
+    op: string;
+    status: Status;
+  }
+
+  const classify = (img: HTMLImageElement): ImgRow["zone"] => {
+    if (img.closest('[class*="brandTile"]')) return "bande";
+    if (img.closest('[class*="cover"]')) return "grille";
+    return "autre";
+  };
+
+  // Seul le nom de fichier est exposé, jamais l'URL complète (pas de fuite).
+  const fileName = (src: string): string => {
+    try {
+      const u = new URL(src, location.href);
+      let path = u.pathname;
+      if (u.pathname === "/_next/image") {
+        const inner = u.searchParams.get("url");
+        if (inner) path = new URL(inner, location.href).pathname;
+      }
+      return (path.split("/").pop() || path).slice(0, 60);
+    } catch {
+      return "(inconnu)";
+    }
+  };
+
+  const rows = Array.from(document.querySelectorAll("img"))
+    .map((el, i): ImgRow | null => {
+      const img = el as HTMLImageElement;
+      const src = img.currentSrc || img.getAttribute("src") || "";
+      // Lecture seule : exclure les photos utilisateur (CDN Telegram) — aucune donnée sensible.
+      if (/^data:/.test(src) || /telegram\.org|t\.me|web\.t\.me/.test(src)) return null;
+      const r = img.getBoundingClientRect();
+      const pr = img.parentElement ? img.parentElement.getBoundingClientRect() : null;
+      const cs = getComputedStyle(img);
+      const w = Math.round(r.width);
+      const h = Math.round(r.height);
+      const pw = pr ? Math.round(pr.width) : 0;
+      const ph = pr ? Math.round(pr.height) : 0;
+      const complete = img.complete;
+      const nw = img.naturalWidth;
+      let status: Status;
+      if (!complete) status = "chargement";
+      else if (nw === 0) status = "erreur-vide";
+      else if (w === 0 || h === 0) status = "dimensions-zero";
+      else if (cs.visibility === "hidden" || cs.opacity === "0") status = "css-invisible";
+      else status = "ok";
+      return {
+        i,
+        zone: classify(img),
+        fichier: fileName(src),
+        complete,
+        natural: `${nw}x${img.naturalHeight}`,
+        rect: `${w}x${h}`,
+        parent: `${pw}x${ph}`,
+        disp: cs.display,
+        vis: cs.visibility,
+        op: cs.opacity,
+        status,
+      };
+    })
+    .filter((r): r is ImgRow => r !== null);
+
+  const counters: Record<
+    "bande" | "grille",
+    { détectées: number; chargées: number; erreur: number; dimensions: number; invisibles: number }
+  > = {
+    bande: { détectées: 0, chargées: 0, erreur: 0, dimensions: 0, invisibles: 0 },
+    grille: { détectées: 0, chargées: 0, erreur: 0, dimensions: 0, invisibles: 0 },
+  };
+  for (const row of rows) {
+    if (row.zone !== "bande" && row.zone !== "grille") continue;
+    const c = counters[row.zone];
+    c.détectées += 1;
+    if (row.status === "ok") c.chargées += 1;
+    else if (row.status === "erreur-vide") c.erreur += 1;
+    else if (row.status === "dimensions-zero") c.dimensions += 1;
+    else if (row.status === "css-invisible") c.invisibles += 1;
+  }
+
+  const overlay = document.createElement("div");
+  overlay.id = OVERLAY_ID;
+  overlay.style.cssText =
+    "position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.95);color:#cfe;" +
+    "font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;padding:14px;overflow:auto;box-sizing:border-box;";
+
+  const header = document.createElement("div");
+  header.style.cssText =
+    "display:flex;justify-content:space-between;align-items:center;gap:12px;" +
+    "margin-bottom:10px;border-bottom:1px solid #3a5;padding-bottom:8px;";
+  const title = document.createElement("strong");
+  title.style.color = "#6f6";
+  title.textContent = "TG IMG DIAG — lecture seule (?perf=1)";
+  header.appendChild(title);
+  const closeBtn = document.createElement("button");
+  closeBtn.type = "button";
+  closeBtn.textContent = "Fermer ✕";
+  closeBtn.style.cssText =
+    "background:#234;color:#cfe;border:1px solid #4a7;border-radius:6px;" +
+    "padding:4px 12px;font:inherit;cursor:pointer;";
+  closeBtn.onclick = () => overlay.remove();
+  header.appendChild(closeBtn);
+  overlay.appendChild(header);
+
+  const summary = document.createElement("div");
+  summary.style.cssText = "margin-bottom:10px;white-space:pre;";
+  const zoneLabel = (z: "bande" | "grille") => (z === "bande" ? "BANDEAU" : "GRILLE");
+  summary.textContent =
+    "Compteurs\n" +
+    (["bande", "grille"] as const)
+      .map((z) => {
+        const c = counters[z];
+        return `${zoneLabel(z)} : détectées=${c.détectées}, chargées=${c.chargées}, ` +
+          `erreur=${c.erreur}, dimensions=0=${c.dimensions}, invisibles=${c.invisibles}`;
+      })
+      .join("\n");
+  overlay.appendChild(summary);
+
+  const list = document.createElement("div");
+  list.style.cssText = "white-space:pre;";
+  const statusLabel = (s: Status): string => {
+    switch (s) {
+      case "ok": return "OK";
+      case "erreur-vide": return "ERREUR/VIDE";
+      case "dimensions-zero": return "DIMENSIONS=0";
+      case "css-invisible": return "CSS-INVISIBLE";
+      case "chargement": return "CHARGEMENT";
+    }
+  };
+  list.textContent = rows
+    .map(
+      (r) =>
+        `[${r.zone.toUpperCase()}] #${r.i} -> ${statusLabel(r.status)}\n` +
+        `   fichier=${r.fichier}\n` +
+        `   complete=${r.complete} natural=${r.natural} rect=${r.rect} parent=${r.parent}\n` +
+        `   disp=${r.disp} vis=${r.vis} op=${r.op}`,
+    )
+    .join("\n");
+  overlay.appendChild(list);
+  document.body.appendChild(overlay);
+}
+
 /** Opt-in DevTools diagnostics: /tg?perf=1. No beacon, cookies or user data. */
 export function startMiniAppDiagnostics(): () => void {
   if (new URLSearchParams(location.search).get("perf") !== "1") return () => {};
   performance.mark("tg_hydrated");
+  // Diagnostic images : état immédiat + redone après 2s pour capter le chargement async.
+  renderImgDiagnostics();
+  const imgTimer = window.setTimeout(renderImgDiagnostics, 2000);
   const vitals: Record<string, number> = {};
   const observers: PerformanceObserver[] = [];
   for (const type of ["paint", "largest-contentful-paint", "longtask"]) {
@@ -61,6 +227,7 @@ export function startMiniAppDiagnostics(): () => void {
   const target = window as Window & { nokhbaTgPerformance?: typeof snapshot };
   target.nokhbaTgPerformance = snapshot;
   return () => {
+    window.clearTimeout(imgTimer);
     observers.forEach((observer) => observer.disconnect());
     delete target.nokhbaTgPerformance;
   };
