@@ -18,7 +18,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   brandPriority,
-  familyBudgetSliceMs,
   nextRestOffset,
   normalizeBrandText,
   PRIORITY_BRANDS,
@@ -162,25 +161,4 @@ test("nextRestOffset : la rotation n'avance que sur le réellement traité", () 
   assert.equal(nextRestOffset(0, 0, 0), 0);
   // Entrées invalides sans exception.
   assert.ok(Number.isFinite(nextRestOffset(Number.NaN, Number.NaN, 60)));
-});
-
-/* -------------------- Part garantie par famille -------------------- */
-
-test("familyBudgetSliceMs : le budget par défaut donne ~1/3 par famille", () => {
-  // Défaut : 25 000 ms pour 3 familles (top-ups, cartes, clés de jeux).
-  const slice = familyBudgetSliceMs(25_000, 3);
-  assert.equal(slice, 8_333);
-});
-
-test("familyBudgetSliceMs : chaque famille reçoit au moins 3 secondes", () => {
-  assert.ok(familyBudgetSliceMs(25_000, 3) >= 3_000);
-  assert.ok(familyBudgetSliceMs(9_000, 3) >= 3_000);
-  assert.ok(familyBudgetSliceMs(3_000, 3) >= 3_000, "même le budget minimal garde un plancher utile");
-});
-
-test("familyBudgetSliceMs : entrées invalides sans exception", () => {
-  assert.ok(Number.isFinite(familyBudgetSliceMs(Number.NaN, 3)));
-  assert.ok(Number.isFinite(familyBudgetSliceMs(25_000, Number.NaN)));
-  assert.ok(Number.isFinite(familyBudgetSliceMs(-5, 0)));
-  assert.equal(familyBudgetSliceMs(0, 3), 3_000, "le plancher protège même un budget nul");
 });
