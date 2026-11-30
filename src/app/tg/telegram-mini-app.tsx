@@ -141,7 +141,7 @@ const COPY = {
 
 const PAGE_SIZE = 24;
 /** Marques affichées dans le bandeau par lot (évite de saturer la Mini App). */
-const BANNER_PAGE = 30;
+const BANNER_PAGE = 16;
 
 /* Icônes du sélecteur de thème (soleil / lune), en `currentColor`. */
 function SunIcon() {
@@ -658,13 +658,17 @@ export function TelegramMiniApp({
                         style={entry.image ? undefined : { background: `linear-gradient(145deg, ${entry.color}, #141a26)` }}
                       >
                         {entry.image ? (
-                          <Image
+                          /* <img> simple au lieu de <Image> Next : une vignette de
+                           * marque ne gagne rien au loader Next (résolution fixe
+                           * 116px), et écarte un surcoût de hydratation sur les
+                           * dizaines de vignettes du bandeau — la Mini App est
+                           * plus légère et plante moins. */
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
                             src={entry.image}
                             alt=""
-                            fill
-                            sizes="116px"
-                            quality={70}
                             className={styles.brandTileImg}
+                            decoding="async"
                           />
                         ) : (
                           <span className={styles.brandTileFallback} aria-hidden="true">
