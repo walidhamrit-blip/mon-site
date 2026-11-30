@@ -332,6 +332,12 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(flat, /detail\(\s*"giftcards",/);
   assert.match(flat, /detail\(\s*"gamekeys",/);
   assert.match(flat, /nextFamilyDeadline\(\)/);
+  // La rotation du reste n'avance que sur les catégories RÉELLEMENT
+  // traitées (fenêtre reportée = retentée), et une fenêtre plancher reste
+  // réservée à la longue traîne quand les prioritaires saturent le plafond.
+  assert.match(flat, /nextRestOffset\(/);
+  // Le plancher de fenêtre vit dans le module pur de sélection.
+  assert.match(code(read("src/lib/fazercards-catalog-select.ts")), /REST_WINDOW_FLOOR = 40/);
 });
 
 test("les routes longues exploitent Vercel Pro (300 s) et le budget dédié", () => {

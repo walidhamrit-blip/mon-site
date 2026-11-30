@@ -49,6 +49,7 @@ import {
 // le plafond ne borne que la fenêtre glissante sur le reste du catalogue.
 import {
   brandPriority,
+  nextRestOffset,
   normalizeBrandText,
   familyBudgetSliceMs,
   PRIORITY_BRANDS,
@@ -587,24 +588,32 @@ export async function syncFazercardsCatalog(
    * famille (`familyDeadline = min(deadline globale, début + part garantie)`).
    * Une famille qui termine tôt rend du temps aux suivantes ; aucune ne peut
    * être privée de sa part par les familles précédentes.
+   *
+   * Retourne le nombre de catégories réellement traitées (un appel tenté
+   * compte, même s'il échoue) — la rotation du reste n'avance que sur ce
+   * nombre : une fenêtre reportée faute de temps est retentée à la passe
+   * suivante au lieu d'être perdue pour un tour complet.
    */
   async function detail<T>(
     family: string,
     items: T[],
     familyDeadline: number,
     worker: (item: T) => Promise<void>,
-  ): Promise<void> {
+  ): Promise<number> {
     let skipped = 0;
+    let processed = 0;
     await mapWithConcurrency(items, concurrency, async (item) => {
       if (Date.now() > familyDeadline) {
         skipped += 1;
         return;
       }
+      processed += 1;
       await worker(item);
     });
     if (skipped > 0) {
       errors.push(`${family} : ${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
     }
+    return processed;
   }
 
   /** Échéance de la famille qui démarre : part garantie, plafonnée au global. */
@@ -623,8 +632,7 @@ export async function syncFazercardsCatalog(
       errors.push(`topups : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.topups);
-    rotation.topups = picked.nextOffset;
-    await detail(
+    const processed = await detail(
       "topups",
       picked.selected,
       nextFamilyDeadline(),
@@ -642,6 +650,11 @@ export async function syncFazercardsCatalog(
         }
       },
     );
+    rotation.topups = nextRestOffset(
+      picked.restStart,
+      processed - picked.priorityCount,
+      picked.restLength,
+    );
   } catch (error) {
     errors.push(`topups list: ${fazercardsErrorMessage(error)}`);
   }
@@ -657,8 +670,7 @@ export async function syncFazercardsCatalog(
       errors.push(`giftcards : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.giftcards);
-    rotation.giftcards = picked.nextOffset;
-    await detail(
+    const processed = await detail(
       "giftcards",
       picked.selected,
       nextFamilyDeadline(),
@@ -670,6 +682,11 @@ export async function syncFazercardsCatalog(
           errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
         }
       },
+    );
+    rotation.giftcards = nextRestOffset(
+      picked.restStart,
+      processed - picked.priorityCount,
+      picked.restLength,
     );
   } catch (error) {
     errors.push(`giftcards list: ${fazercardsErrorMessage(error)}`);
@@ -686,8 +703,7 @@ export async function syncFazercardsCatalog(
       errors.push(`gamekeys : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.gamekeys);
-    rotation.gamekeys = picked.nextOffset;
-    await detail(
+    const processed = await detail(
       "gamekeys",
       picked.selected,
       nextFamilyDeadline(),
@@ -699,6 +715,11 @@ export async function syncFazercardsCatalog(
           errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
         }
       },
+    );
+    rotation.gamekeys = nextRestOffset(
+      picked.restStart,
+      processed - picked.priorityCount,
+      picked.restLength,
     );
   } catch (error) {
     errors.push(`gamekeys list: ${fazercardsErrorMessage(error)}`);

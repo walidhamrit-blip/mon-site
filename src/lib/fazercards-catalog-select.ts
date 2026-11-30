@@ -120,6 +120,44 @@ export function familyBudgetSliceMs(
 }
 
 /**
+ * Fenêtre minimale réservée aux catégories HORS marques prioritaires quand
+ * les prioritaires saturent le plafond.
+ *
+ * Panne constatée en production (30/11/2026) : les trois familles listent
+ * des centaines de variantes de marques prioritaires (Free Fire ×16,
+ * Mobile Legends ×13, PlayStation ×60…) — toutes toujours sélectionnées.
+ * Dès que leur nombre dépasse le plafond (80), la fenêtre glissante tombait
+ * à zéro et la longue traîne (jeux de niche, cartes régionales exotiques)
+ * n'entrait JAMAIS dans la boutique : `remaining = max(0, cap − prioritaires)`
+ * valait 0 à chaque passe. Ce plancher garantit qu'un lot du reste est au
+ * moins TENTÉ à chaque passe (après les prioritaires, donc sans jamais les
+ * priver) ; la rotation n'avance que sur les catégories réellement traitées.
+ */
+export const REST_WINDOW_FLOOR = 40;
+
+/**
+ * Position de reprise de la fenêtre glissante sur le reste.
+ *
+ * N'avance que du nombre de catégories du reste RÉELLEMENT traitées : une
+ * fenêtre reportée faute de budget de temps est retentée à la passe
+ * suivante au lieu d'être perdue pour un tour complet de rotation.
+ *
+ * @param restStart    position de départ de la fenêtre dans le reste
+ * @param processedRest nombre de catégories du reste traitées à cette passe
+ * @param restLength   longueur totale du reste (0 = aucun reste)
+ */
+export function nextRestOffset(
+  restStart: number,
+  processedRest: number,
+  restLength: number,
+): number {
+  if (!Number.isFinite(restLength) || restLength <= 0) return 0;
+  const start = Number.isFinite(restStart) ? Math.max(0, Math.floor(restStart)) : 0;
+  const advance = Number.isFinite(processedRest) ? Math.max(0, Math.floor(processedRest)) : 0;
+  return (start + advance) % Math.floor(restLength);
+}
+
+/**
  * Choisit les catégories à détailler :
  *   1. TOUTES les catégories des marques prioritaires, triées par marque
  *      (l'ordre de la liste API est conservé dans chaque marque) — le
@@ -131,14 +169,31 @@ export function familyBudgetSliceMs(
  *      d'appels.
  *
  * @param offset position de départ dans le reste (reprise au passage suivant)
- * @returns les catégories retenues et la position suivante
+ * @returns les catégories retenues, la position suivante et les compteurs
+ *   permettant à l'appelant de ne faire avancer la rotation que sur les
+ *   catégories du reste réellement traitées (`nextRestOffset`)
  */
+export interface SelectionResult<T> {
+  /** Catégories retenues (prioritaires d'abord, puis fenêtre du reste). */
+  selected: T[];
+  /** Position suivante SI toute la fenêtre est traitée (comportement historique). */
+  nextOffset: number;
+  /** Nombre de catégories prioritaires dans `selected`. */
+  priorityCount: number;
+  /** Position de départ de la fenêtre dans le reste. */
+  restStart: number;
+  /** Nombre de catégories du reste retenues par la fenêtre. */
+  restTaken: number;
+  /** Longueur totale du reste (0 = aucun reste hors prioritaires). */
+  restLength: number;
+}
+
 export function selectCategories<T>(
   items: T[],
   nameOf: (item: T) => string,
   cap: number,
   offset: number,
-): { selected: T[]; nextOffset: number } {
+): SelectionResult<T> {
   const priority: T[] = [];
   const rest: T[] = [];
   for (const item of items) {
@@ -151,11 +206,23 @@ export function selectCategories<T>(
 
   const selected: T[] = [...priority];
 
-  // Fenêtre glissante sur le reste, dans la limite restante du plafond.
-  const remaining = Math.max(0, cap - selected.length);
-  if (rest.length === 0 || remaining <= 0) {
-    return { selected, nextOffset: 0 };
+  if (rest.length === 0) {
+    return {
+      selected,
+      nextOffset: 0,
+      priorityCount: priority.length,
+      restStart: 0,
+      restTaken: 0,
+      restLength: 0,
+    };
   }
+
+  // Fenêtre glissante sur le reste : dans la limite restante du plafond ;
+  // si les prioritaires saturent le plafond (cas des trois familles depuis
+  // le 30/11/2026), une fenêtre minimale reste réservée au reste
+  // (REST_WINDOW_FLOOR) — sinon la longue traîne n'entrait jamais.
+  const headroom = cap - selected.length;
+  const remaining = headroom > 0 ? headroom : REST_WINDOW_FLOOR;
   const start = Math.max(0, Math.floor(offset)) % rest.length;
   const taken: T[] = [];
   for (let index = 0; index < Math.min(remaining, rest.length); index += 1) {
@@ -164,5 +231,9 @@ export function selectCategories<T>(
   return {
     selected: [...selected, ...taken],
     nextOffset: (start + taken.length) % rest.length,
+    priorityCount: priority.length,
+    restStart: start,
+    restTaken: taken.length,
+    restLength: rest.length,
   };
 }

@@ -19,8 +19,10 @@ import assert from "node:assert/strict";
 import {
   brandPriority,
   familyBudgetSliceMs,
+  nextRestOffset,
   normalizeBrandText,
   PRIORITY_BRANDS,
+  REST_WINDOW_FLOOR,
   selectCategories,
 } from "../src/lib/fazercards-catalog-select.ts";
 
@@ -63,8 +65,14 @@ test("selectCategories : TOUTES les variantes prioritaires sont retenues, même 
   // Google Play (US) n'avait aucun slot.
   assert.equal(google.length, 5, `les 5 variantes Google Play doivent être retenues, reçu ${google.length}`);
   assert.ok(selected.includes("GooglePlay (US)"), "la variante US (classée en dernier) est retenue");
-  assert.equal(selected.length, 55, "toutes les prioritaires passent avant le plafond");
-  assert.equal(nextOffset, 0, "aucun slot restant pour le reste : rotation inchangée");
+  // 55 prioritaires + la fenêtre plancher du reste (prioritaires ≥ plafond 20) :
+  // la longue traîne est désormais tentée aussi, après les prioritaires.
+  assert.equal(selected.length, 55 + REST_WINDOW_FLOOR,
+    "toutes les prioritaires d'abord, puis la fenêtre plancher du reste");
+  assert.equal(selected[54], "GooglePlay (US)",
+    "les prioritaires occupent les 55 premières places (PlayStation puis Google Play)");
+  assert.equal(selected[55], "Marque diverse 0", "la fenêtre du reste arrive après");
+  assert.equal(nextOffset, REST_WINDOW_FLOOR, "la fenêtre démarre au début du reste");
 });
 
 test("selectCategories : le plafond ne s'applique qu'à la fenêtre glissante sur le reste", () => {
@@ -107,10 +115,53 @@ test("selectCategories : plafond supérieur au nombre d'items retourne tout", ()
 
 test("selectCategories : les prioritaires restent prioritaires même avec un plafond de 1", () => {
   const items = ["Google Play (US)", "PlayStation (SA)", "Autre 1", "Autre 2"];
-  const { selected } = selectCategories(items, (x) => x, 1, 0);
+  const { selected, priorityCount } = selectCategories(items, (x) => x, 1, 0);
+  // TOUTES les prioritaires sont retenues, quel que soit le plafond…
   assert.ok(selected.includes("Google Play (US)"));
   assert.ok(selected.includes("PlayStation (SA)"));
-  assert.equal(selected.length, 2, "le reste n'entre pas tant que des prioritaires existent");
+  assert.equal(priorityCount, 2);
+  // …et le reste n'entre QU'APRÈS elles (fenêtre plancher, voir plus bas).
+  assert.ok(selected.indexOf("Google Play (US)") < selected.indexOf("Autre 1"));
+});
+
+test("selectCategories : les prioritaires sous le plafond laissent la fenêtre au reste", () => {
+  const items = ["Google Play (US)", "PlayStation (SA)", ...Array.from({ length: 25 }, (_, i) => `Autre ${i}`)];
+  const { selected, restTaken, restLength } = selectCategories(items, (x) => x, 10, 0);
+  // 2 prioritaires + 8 restes (plafond 10) : comportement historique conservé.
+  assert.equal(selected.length, 10);
+  assert.equal(restTaken, 8);
+  assert.equal(restLength, 25);
+});
+
+test("selectCategories : prioritaires ≥ plafond → fenêtre plancher pour la longue traîne", () => {
+  // Panne du 30/11/2026 : 400 cartes prioritaires pour un plafond de 80 →
+  // remaining = 0 → la longue traîne n'entrait JAMAIS. Désormais un lot du
+  // reste est au moins tenté à chaque passe.
+  const items = [
+    ...Array.from({ length: 400 }, (_, i) => `PlayStation (${i})`),
+    ...Array.from({ length: 60 }, (_, i) => `Autre ${i}`),
+  ];
+  const { selected, priorityCount, restTaken, restLength } = selectCategories(items, (x) => x, 80, 0);
+  assert.equal(priorityCount, 400, "toutes les prioritaires, plafond ou pas");
+  assert.equal(restTaken, REST_WINDOW_FLOOR);
+  assert.equal(restLength, 60);
+  assert.equal(selected.length, 400 + REST_WINDOW_FLOOR);
+  // Les prioritaires passent toujours avant la fenêtre du reste.
+  assert.equal(selected[0], "PlayStation (0)");
+  assert.equal(selected[400], "Autre 0");
+});
+
+test("nextRestOffset : la rotation n'avance que sur le réellement traité", () => {
+  // Fenêtre reportée (0 traité) → on retentera LA MÊME fenêtre.
+  assert.equal(nextRestOffset(40, 0, 60), 40);
+  // 25 catégories du reste traitées → on repart à 65 % 60.
+  assert.equal(nextRestOffset(40, 25, 60), 5);
+  // Tour complet traité depuis 40 → on repart de 40 (cycle complet).
+  assert.equal(nextRestOffset(40, 60, 60), 40);
+  // Aucun reste → 0.
+  assert.equal(nextRestOffset(0, 0, 0), 0);
+  // Entrées invalides sans exception.
+  assert.ok(Number.isFinite(nextRestOffset(Number.NaN, Number.NaN, 60)));
 });
 
 /* -------------------- Part garantie par famille -------------------- */
