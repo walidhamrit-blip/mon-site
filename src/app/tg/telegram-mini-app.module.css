@@ -424,6 +424,7 @@
 /* Une seule image par marque : pas de prix, ni devise, ni régions. */
 .banner {
   position: relative;
+  overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
