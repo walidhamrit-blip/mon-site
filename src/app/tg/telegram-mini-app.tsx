@@ -142,6 +142,8 @@ const COPY = {
 const PAGE_SIZE = 24;
 /** Marques affichées dans le bandeau par lot (évite de saturer la Mini App). */
 const BANNER_PAGE = 16;
+/** Produits de la grille « plus demandés » en première charge (lisser le WebView). */
+const POPULAR_SIZE = 12;
 
 /* Icônes du sélecteur de thème (soleil / lune), en `currentColor`. */
 function SunIcon() {
@@ -350,7 +352,7 @@ export function TelegramMiniApp({
         : [],
     [isSearching, products, family, query],
   );
-  const popularProducts = useMemo(() => bannerProducts.slice(0, PAGE_SIZE), [bannerProducts]);
+  const popularProducts = useMemo(() => bannerProducts.slice(0, POPULAR_SIZE), [bannerProducts]);
   const accueilShown = useMemo(() => accueilResults.slice(0, limit), [accueilResults, limit]);
 
   // Vue marque : produits de la marque + filtres régions / prix / recherche.
