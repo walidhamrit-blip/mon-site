@@ -320,18 +320,16 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(flat, /FAZERCARDS_CATALOG_TIME_BUDGET_MS/);
   assert.match(flat, /async function mapWithConcurrency<T>/);
   // Le budget de temps est respecté avant chaque appel de détail…
-  assert.match(flat, /if \(Date\.now\(\) > familyDeadline\)/);
-  // …et chaque famille reçoit une part GARANTIE du budget : les clés de
-  // jeux, détaillées en dernier, ne doivent plus être affamées par les
-  // marques prioritaires des familles précédentes (panne du 30/11/2026 :
-  // zéro software_key sur /codes, « budget de temps atteint » à chaque
-  // synchro). La part vient du module pur `familyBudgetSliceMs`, et chaque
-  // appel de détail reçoit sa propre échéance famille.
-  assert.match(flat, /familyBudgetSliceMs\(/);
-  assert.match(flat, /detail\(\s*"topups",/);
-  assert.match(flat, /detail\(\s*"giftcards",/);
-  assert.match(flat, /detail\(\s*"gamekeys",/);
-  assert.match(flat, /nextFamilyDeadline\(\)/);
+  assert.match(flat, /if \(Date\.now\(\) > deadline\)/);
+  // …et le détail est UNE SEULE passe ENTRELACÉE : les trois familles
+  // avancent dans la même file, proportionnellement à leur taille.
+  // (Synchro longue du 30/11/2026 : 120 s pour 1 237 catégories à
+  // ~5,6–12 appels/s — les deux premières familles séquentielles ont
+  // tout consommé, clés de jeux : 0/353 traitées.) Un appel lent ne
+  // peut plus priver une famille de tout son travail.
+  assert.match(flat, /interleaveOrder\(/);
+  assert.match(flat, /processedByFamily/);
+  assert.match(flat, /skippedByFamily/);
   // La rotation du reste n'avance que sur les catégories RÉELLEMENT
   // traitées (fenêtre reportée = retentée), et une fenêtre plancher reste
   // réservée à la longue traîne quand les prioritaires saturent le plafond.

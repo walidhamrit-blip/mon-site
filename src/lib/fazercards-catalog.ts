@@ -51,7 +51,6 @@ import {
   brandPriority,
   nextRestOffset,
   normalizeBrandText,
-  familyBudgetSliceMs,
   PRIORITY_BRANDS,
   selectCategories,
 } from "@/lib/fazercards-catalog-select";
@@ -392,17 +391,19 @@ function catalogTimeBudgetMs(): number {
  *
  * Ces deux routes tournent avec `maxDuration = 300` (Vercel Pro) : elles
  * peuvent détailler bien plus de catégories qu'un rafraîchissement
- * d'arrière-plan, borné lui par la durée d'une page (60 s). Synchro du
- * 30/11/2026 : ~1 100–1 300 catégories listées chez le fournisseur
- * (291 top-ups + 400 cartes + 351 clés reportées en une passe de 25 s) —
- * un budget de 120 s avec la part garantie par famille couvre la quasi-
- * totalité en une passe.
+ * d'arrière-plan, borné lui par la durée d'une page (60 s). Mesure du
+ * 30/11/2026 : 1 237 catégories listées (291 top-ups + 593 cartes + 353
+ * clés), détail à ~5,6–12 appels/s → ~220 s pour TOUT couvrir en une passe.
+ * Défaut 180 s : couvre ~80–100 % selon la latence du fournisseur, avec la
+ * marge de sécurité suffisante sous les 300 s (listes ~15 s + appels en vol
+ * ~30 s + écriture base) ; la rotation entrelacée complète le reste à la
+ * passe suivante. Régler ≤ 270 000 pour tout couvrir en une passe.
  *
  * Sur Hobby (fonctions plafonnées à 60 s), régler la variable ≤ 50 000.
  */
 export function fazercardsSyncTimeBudgetMs(): number {
   const raw = Number(process.env.FAZERCARDS_CATALOG_SYNC_TIME_BUDGET_MS);
-  const ms = Number.isFinite(raw) ? Math.floor(raw) : 120_000;
+  const ms = Number.isFinite(raw) ? Math.floor(raw) : 180_000;
   return Math.min(270_000, Math.max(3_000, ms));
 }
 
@@ -567,61 +568,70 @@ export async function syncFazercardsCatalog(
   const totalBudgetMs = options.timeBudgetMs ?? catalogTimeBudgetMs();
   const deadline = Date.now() + totalBudgetMs;
   /**
-   * Part de budget garantie à chaque famille (top-ups, cartes, clés).
-   *
-   * Panne du 30/11/2026 : avec un budget UNIQUE partagé en séquence, les
-   * marques prioritaires (détaillées en premier) épuisaient le budget avant
-   * d'atteindre les clés de jeux — dernières de la file — et la vitrine
-   * affichait zéro `software_key`. Chaque famille reçoit désormais une part
-   * du budget ; la borne globale reste le `deadline` ci-dessus.
+   * Panne du 30/11/2026 : avec un budget UNIQUE partagé par des passes
+   * SÉQUENTIELLES (top-ups → cartes → clés), les marques prioritaires
+   * épuisaient le budget avant d'atteindre les clés de jeux — dernières de
+   * la file — et la vitrine affichait zéro `software_key`. Le découpage en
+   * parts par famille n'a pas suffi (synchro longue du 30/11 : 0/353 clés
+   * traitées, les deux premières familles + leurs appels lents en vol ayant
+   * consumé les 120 s) : le détail est désormais UNE seule passe
+   * entrelacée — voir `interleave` plus bas.
    */
-  const familySliceMs = familyBudgetSliceMs(totalBudgetMs, 3);
   const rotation: FazercardsRotation = {
     topups: Math.max(0, Math.floor(options.rotation?.topups ?? 0)),
     giftcards: Math.max(0, Math.floor(options.rotation?.giftcards ?? 0)),
     gamekeys: Math.max(0, Math.floor(options.rotation?.gamekeys ?? 0)),
   };
   const categories: FazercardsRotation = { topups: 0, giftcards: 0, gamekeys: 0 };
+  /** Sélections par famille, à alimenter par la passe entrelacée plus bas. */
+  const familyRotation = {
+    topups: { nextOffset: 0, restStart: 0, restTaken: 0, restLength: 0, priorityCount: 0 },
+    giftcards: { nextOffset: 0, restStart: 0, restTaken: 0, restLength: 0, priorityCount: 0 },
+    gamekeys: { nextOffset: 0, restStart: 0, restTaken: 0, restLength: 0, priorityCount: 0 },
+  };
 
   /**
-   * Détaille les catégories retenues, sans dépasser le budget de temps de la
-   * famille (`familyDeadline = min(deadline globale, début + part garantie)`).
-   * Une famille qui termine tôt rend du temps aux suivantes ; aucune ne peut
-   * être privée de sa part par les familles précédentes.
+   * Entrelace des flux de tailles quelconques dans UNE seule file,
+   * proportionnellement à leur taille (clé de position : i/n — les flux
+   * avancent « en même temps », comme des fusion de streams), ordre stable
+   * par flux à position égale. Retourne des paires (flux, index) prêtes à
+   * être distribuées aux workers.
    *
-   * Retourne le nombre de catégories réellement traitées (un appel tenté
-   * compte, même s'il échoue) — la rotation du reste n'avance que sur ce
-   * nombre : une fenêtre reportée faute de temps est retentée à la passe
-   * suivante au lieu d'être perdue pour un tour complet.
+   * Pourquoi PAS une passe séquentielle par famille (correctif précédent) :
+   * mesuré en production (30/11/2026, synchro longue 120 s), le fournisseur
+   * répond à ~5,6–12 appels/s — les 1 237 catégories demandent ~220 s. Les
+   * deux premières familles ont consumé tout le budget (et leurs 6 appels
+   * « en vol » ont encore débordé de leur part), si bien que les clés de
+   * jeux — dernières de la file — ont démarré APRÈS l'échéance globale :
+   * 0 traitée sur 353, exactement la panne d'origine. Avec l'entrelacement,
+   * chaque famille reçoit des slots tout au long de la passe : un appel lent
+   * ne peut plus priver une famille de TOUT son travail, il ne retarde que
+   * les 6 derniers items en vol.
    */
-  async function detail<T>(
-    family: string,
-    items: T[],
-    familyDeadline: number,
-    worker: (item: T) => Promise<void>,
-  ): Promise<number> {
-    let skipped = 0;
-    let processed = 0;
-    await mapWithConcurrency(items, concurrency, async (item) => {
-      if (Date.now() > familyDeadline) {
-        skipped += 1;
-        return;
+  function interleaveOrder(
+    sizes: number[],
+  ): { stream: number; index: number }[] {
+    const entries: { key: number; stream: number; index: number }[] = [];
+    sizes.forEach((size, stream) => {
+      for (let index = 0; index < size; index += 1) {
+        entries.push({
+          key: size > 1 ? index / (size - 1) : 0,
+          stream,
+          index,
+        });
       }
-      processed += 1;
-      await worker(item);
     });
-    if (skipped > 0) {
-      errors.push(`${family} : ${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
-    }
-    return processed;
+    entries.sort((left, right) => left.key - right.key || left.stream - right.stream);
+    return entries.map(({ stream, index }) => ({ stream, index }));
   }
 
-  /** Échéance de la famille qui démarre : part garantie, plafonnée au global. */
-  function nextFamilyDeadline(): number {
-    return Math.min(deadline, Date.now() + familySliceMs);
-  }
+  // ---------- Listes : les trois familles d'abord (peu coûteuses) ----------
+  // Chaque bloc ne fait que LISTER et SÉLECTIONNER ; le détail se fait en une
+  // seule passe entrelacée plus bas (voir `interleave`).
+  const topupsPicked = { selected: [] as FazercardsTopupCategory[] };
+  const giftcardsPicked = { selected: [] as FazercardsGiftCardCategory[] };
+  const gamekeysPicked = { selected: [] as FazercardsGameKeyCategory[] };
 
-  // ---------- Top-ups (recharges de jeux) ----------
   try {
     const page = await collectCategories(
       (limit, cursor) => fazercardsTopups(limit, cursor),
@@ -632,34 +642,19 @@ export async function syncFazercardsCatalog(
       errors.push(`topups : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.topups);
-    const processed = await detail(
-      "topups",
-      picked.selected,
-      nextFamilyDeadline(),
-      async (cat) => {
-        try {
-          const offers = await fazercardsTopupOffers(cat.category_id);
-          const fields = (offers.fields ?? []).map((field) => ({
-            key: field.key,
-            label: field.label,
-            type: field.type,
-          }));
-          products.push(mapTopupCategory(cat, offers.offers ?? [], fields));
-        } catch (error) {
-          errors.push(`topup ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-        }
-      },
-    );
-    rotation.topups = nextRestOffset(
-      picked.restStart,
-      processed - picked.priorityCount,
-      picked.restLength,
-    );
+    topupsPicked.selected = picked.selected;
+    familyRotation.topups = {
+      nextOffset: picked.nextOffset,
+      restStart: picked.restStart,
+      restTaken: picked.restTaken,
+      restLength: picked.restLength,
+      priorityCount: picked.priorityCount,
+    };
   } catch (error) {
     errors.push(`topups list: ${fazercardsErrorMessage(error)}`);
   }
 
-  // ---------- Cartes cadeaux ----------
+  // ---------- Cartes cadeaux (liste) ----------
   try {
     const page = await collectCategories(
       (limit, cursor) => fazercardsGiftCards(limit, cursor),
@@ -670,29 +665,19 @@ export async function syncFazercardsCatalog(
       errors.push(`giftcards : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.giftcards);
-    const processed = await detail(
-      "giftcards",
-      picked.selected,
-      nextFamilyDeadline(),
-      async (cat) => {
-        try {
-          const cards = await fazercardsGiftCardCards(cat.category_id);
-          products.push(mapGiftCardCategory(cat, cards.offers ?? []));
-        } catch (error) {
-          errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-        }
-      },
-    );
-    rotation.giftcards = nextRestOffset(
-      picked.restStart,
-      processed - picked.priorityCount,
-      picked.restLength,
-    );
+    giftcardsPicked.selected = picked.selected;
+    familyRotation.giftcards = {
+      nextOffset: picked.nextOffset,
+      restStart: picked.restStart,
+      restTaken: picked.restTaken,
+      restLength: picked.restLength,
+      priorityCount: picked.priorityCount,
+    };
   } catch (error) {
     errors.push(`giftcards list: ${fazercardsErrorMessage(error)}`);
   }
 
-  // ---------- Clés de jeux ----------
+  // ---------- Clés de jeux (liste) ----------
   try {
     const page = await collectCategories(
       (limit, cursor) => fazercardsGameKeys(limit, cursor),
@@ -703,26 +688,83 @@ export async function syncFazercardsCatalog(
       errors.push(`gamekeys : liste tronquée à ${page.items.length} catégories (pages max)`);
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.gamekeys);
-    const processed = await detail(
-      "gamekeys",
-      picked.selected,
-      nextFamilyDeadline(),
-      async (cat) => {
-        try {
-          const skus = await fazercardsGameKeyKeys(cat.game_id);
-          products.push(mapGameKeyCategory(cat, skus.keys ?? []));
-        } catch (error) {
-          errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
-        }
-      },
-    );
-    rotation.gamekeys = nextRestOffset(
-      picked.restStart,
-      processed - picked.priorityCount,
-      picked.restLength,
-    );
+    gamekeysPicked.selected = picked.selected;
+    familyRotation.gamekeys = {
+      nextOffset: picked.nextOffset,
+      restStart: picked.restStart,
+      restTaken: picked.restTaken,
+      restLength: picked.restLength,
+      priorityCount: picked.priorityCount,
+    };
   } catch (error) {
     errors.push(`gamekeys list: ${fazercardsErrorMessage(error)}`);
+  }
+
+  // ---------- Détail : UNE passe entrelacée pour les trois familles ----------
+  const workers: Record<string, (index: number) => Promise<void>> = {
+    topups: async (index) => {
+      const cat = topupsPicked.selected[index];
+      try {
+        const offers = await fazercardsTopupOffers(cat.category_id);
+        const fields = (offers.fields ?? []).map((field) => ({
+          key: field.key,
+          label: field.label,
+          type: field.type,
+        }));
+        products.push(mapTopupCategory(cat, offers.offers ?? [], fields));
+      } catch (error) {
+        errors.push(`topup ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
+      }
+    },
+    giftcards: async (index) => {
+      const cat = giftcardsPicked.selected[index];
+      try {
+        const cards = await fazercardsGiftCardCards(cat.category_id);
+        products.push(mapGiftCardCategory(cat, cards.offers ?? []));
+      } catch (error) {
+        errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
+      }
+    },
+    gamekeys: async (index) => {
+      const cat = gamekeysPicked.selected[index];
+      try {
+        const skus = await fazercardsGameKeyKeys(cat.game_id);
+        products.push(mapGameKeyCategory(cat, skus.keys ?? []));
+      } catch (error) {
+        errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
+      }
+    },
+  };
+
+  const FAMILY_NAMES = ["topups", "giftcards", "gamekeys"] as const;
+  const queues = [topupsPicked.selected, giftcardsPicked.selected, gamekeysPicked.selected];
+  const queued = interleaveOrder(queues.map((items) => items.length));
+
+  const processedByFamily: Record<string, number> = { topups: 0, giftcards: 0, gamekeys: 0 };
+  const skippedByFamily: Record<string, number> = { topups: 0, giftcards: 0, gamekeys: 0 };
+  await mapWithConcurrency(queued, concurrency, async (entry) => {
+    const family = FAMILY_NAMES[entry.stream];
+    if (Date.now() > deadline) {
+      skippedByFamily[family] += 1;
+      return;
+    }
+    processedByFamily[family] += 1;
+    await workers[family](entry.index);
+  });
+  for (const family of FAMILY_NAMES) {
+    const skipped = skippedByFamily[family];
+    if (skipped > 0) {
+      errors.push(`${family} : ${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
+    }
+    const plan = familyRotation[family];
+    // La rotation du reste n'avance que sur les catégories du reste
+    // réellement traitées (une fenêtre reportée faute de temps est
+    // retentée à la passe suivante).
+    rotation[family] = nextRestOffset(
+      plan.restStart,
+      processedByFamily[family] - plan.priorityCount,
+      plan.restLength,
+    );
   }
 
   dedupeProductSlugs(products);

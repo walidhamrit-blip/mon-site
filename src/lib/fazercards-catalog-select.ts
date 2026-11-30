@@ -87,39 +87,6 @@ export function brandPriority(name: string): number {
 }
 
 /**
- * Part du budget de temps garantie à CHAQUE famille (top-ups, cartes
- * cadeaux, clés de jeux).
- *
- * Panne constatée en production (30/11/2026) : la vitrine affichait
- * **zéro clé de jeu** (`software_key`) alors que le fournisseur en vend.
- * Cause : les trois familles étaient détaillées en séquence avec UN budget
- * de temps partagé, dans l'ordre top-ups → cartes → clés. Les marques
- * prioritaires (PlayStation, Google Play, Amazon…) étant TOUJOURS toutes
- * sélectionnées, le budget était épuisé avant d'atteindre les clés de jeux
- * — « 390 / 351 catégorie(s) reportée(s) : budget de temps atteint » à
- * chaque synchro — et `mergeFazercardsCatalog` écartait les fiches de plus
- * de 7 jours : les clés ne revenaient jamais.
- *
- * Correctif : le budget est découpé en parts égales, une par famille, avec
- * un plancher de 3 s. La borne GLOBALE reste assurée par l'appelant
- * (`min(deadline globale, début de famille + part)`) : une famille ne peut
- * pas dépasser le budget total, mais aucune ne peut être affamée.
- *
- * @param totalBudgetMs budget total de la synchronisation (ms)
- * @param familyCount  nombre de familles détaillées en séquence
- * @returns part garantie par famille, en ms (jamais sous 3 s pour rester
- *   utile même avec un budget total minuscule)
- */
-export function familyBudgetSliceMs(
-  totalBudgetMs: number,
-  familyCount: number,
-): number {
-  const total = Number.isFinite(totalBudgetMs) ? Math.max(0, Math.floor(totalBudgetMs)) : 0;
-  const families = Number.isFinite(familyCount) ? Math.max(1, Math.floor(familyCount)) : 1;
-  return Math.max(3000, Math.floor(total / families));
-}
-
-/**
  * Fenêtre minimale réservée aux catégories HORS marques prioritaires quand
  * les prioritaires saturent le plafond.
  *
