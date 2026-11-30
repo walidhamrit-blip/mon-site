@@ -50,6 +50,7 @@ import {
 import {
   brandPriority,
   normalizeBrandText,
+  familyBudgetSliceMs,
   PRIORITY_BRANDS,
   selectCategories,
 } from "@/lib/fazercards-catalog-select";
@@ -542,7 +543,18 @@ export async function syncFazercardsCatalog(
   const errors: string[] = [];
   const cap = catalogMaxCategories();
   const concurrency = catalogConcurrency();
-  const deadline = Date.now() + (options.timeBudgetMs ?? catalogTimeBudgetMs());
+  const totalBudgetMs = options.timeBudgetMs ?? catalogTimeBudgetMs();
+  const deadline = Date.now() + totalBudgetMs;
+  /**
+   * Part de budget garantie à chaque famille (top-ups, cartes, clés).
+   *
+   * Panne du 30/11/2026 : avec un budget UNIQUE partagé en séquence, les
+   * marques prioritaires (détaillées en premier) épuisaient le budget avant
+   * d'atteindre les clés de jeux — dernières de la file — et la vitrine
+   * affichait zéro `software_key`. Chaque famille reçoit désormais une part
+   * du budget ; la borne globale reste le `deadline` ci-dessus.
+   */
+  const familySliceMs = familyBudgetSliceMs(totalBudgetMs, 3);
   const rotation: FazercardsRotation = {
     topups: Math.max(0, Math.floor(options.rotation?.topups ?? 0)),
     giftcards: Math.max(0, Math.floor(options.rotation?.giftcards ?? 0)),
@@ -550,19 +562,34 @@ export async function syncFazercardsCatalog(
   };
   const categories: FazercardsRotation = { topups: 0, giftcards: 0, gamekeys: 0 };
 
-  /** Détaille les catégories retenues, sans dépasser le budget de temps. */
-  async function detail<T>(items: T[], worker: (item: T) => Promise<void>): Promise<void> {
+  /**
+   * Détaille les catégories retenues, sans dépasser le budget de temps de la
+   * famille (`familyDeadline = min(deadline globale, début + part garantie)`).
+   * Une famille qui termine tôt rend du temps aux suivantes ; aucune ne peut
+   * être privée de sa part par les familles précédentes.
+   */
+  async function detail<T>(
+    family: string,
+    items: T[],
+    familyDeadline: number,
+    worker: (item: T) => Promise<void>,
+  ): Promise<void> {
     let skipped = 0;
     await mapWithConcurrency(items, concurrency, async (item) => {
-      if (Date.now() > deadline) {
+      if (Date.now() > familyDeadline) {
         skipped += 1;
         return;
       }
       await worker(item);
     });
     if (skipped > 0) {
-      errors.push(`${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
+      errors.push(`${family} : ${skipped} catégorie(s) reportée(s) : budget de temps atteint`);
     }
+  }
+
+  /** Échéance de la famille qui démarre : part garantie, plafonnée au global. */
+  function nextFamilyDeadline(): number {
+    return Math.min(deadline, Date.now() + familySliceMs);
   }
 
   // ---------- Top-ups (recharges de jeux) ----------
@@ -577,19 +604,24 @@ export async function syncFazercardsCatalog(
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.topups);
     rotation.topups = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
-      try {
-        const offers = await fazercardsTopupOffers(cat.category_id);
-        const fields = (offers.fields ?? []).map((field) => ({
-          key: field.key,
-          label: field.label,
-          type: field.type,
-        }));
-        products.push(mapTopupCategory(cat, offers.offers ?? [], fields));
-      } catch (error) {
-        errors.push(`topup ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
+    await detail(
+      "topups",
+      picked.selected,
+      nextFamilyDeadline(),
+      async (cat) => {
+        try {
+          const offers = await fazercardsTopupOffers(cat.category_id);
+          const fields = (offers.fields ?? []).map((field) => ({
+            key: field.key,
+            label: field.label,
+            type: field.type,
+          }));
+          products.push(mapTopupCategory(cat, offers.offers ?? [], fields));
+        } catch (error) {
+          errors.push(`topup ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
+        }
+      },
+    );
   } catch (error) {
     errors.push(`topups list: ${fazercardsErrorMessage(error)}`);
   }
@@ -606,14 +638,19 @@ export async function syncFazercardsCatalog(
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.giftcards);
     rotation.giftcards = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
-      try {
-        const cards = await fazercardsGiftCardCards(cat.category_id);
-        products.push(mapGiftCardCategory(cat, cards.offers ?? []));
-      } catch (error) {
-        errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
+    await detail(
+      "giftcards",
+      picked.selected,
+      nextFamilyDeadline(),
+      async (cat) => {
+        try {
+          const cards = await fazercardsGiftCardCards(cat.category_id);
+          products.push(mapGiftCardCategory(cat, cards.offers ?? []));
+        } catch (error) {
+          errors.push(`giftcard ${cat.category_id}: ${fazercardsErrorMessage(error)}`);
+        }
+      },
+    );
   } catch (error) {
     errors.push(`giftcards list: ${fazercardsErrorMessage(error)}`);
   }
@@ -630,14 +667,19 @@ export async function syncFazercardsCatalog(
     }
     const picked = selectCategories(page.items, (cat) => cat.name, cap, rotation.gamekeys);
     rotation.gamekeys = picked.nextOffset;
-    await detail(picked.selected, async (cat) => {
-      try {
-        const skus = await fazercardsGameKeyKeys(cat.game_id);
-        products.push(mapGameKeyCategory(cat, skus.keys ?? []));
-      } catch (error) {
-        errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
-      }
-    });
+    await detail(
+      "gamekeys",
+      picked.selected,
+      nextFamilyDeadline(),
+      async (cat) => {
+        try {
+          const skus = await fazercardsGameKeyKeys(cat.game_id);
+          products.push(mapGameKeyCategory(cat, skus.keys ?? []));
+        } catch (error) {
+          errors.push(`gamekey ${cat.game_id}: ${fazercardsErrorMessage(error)}`);
+        }
+      },
+    );
   } catch (error) {
     errors.push(`gamekeys list: ${fazercardsErrorMessage(error)}`);
   }

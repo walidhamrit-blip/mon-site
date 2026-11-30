@@ -46,6 +46,7 @@ const orders = read("src/lib/fazercards-orders.ts");
 const digitalOrders = read("src/lib/digital-orders.ts");
 const ipn = read("src/app/api/payments/ipn/route.ts");
 const checkout = read("src/app/api/fazercards/checkout/route.ts");
+const digitalStore = read("src/lib/digital-store.ts");
 const envExample = read(".env.example");
 
 /* ----------------------------- Cache catalogue --------------------------- */
@@ -93,6 +94,28 @@ test("les variables de cache sont documentées dans .env.example", () => {
 });
 
 /* ------------------------------ Routage IPN ------------------------------ */
+
+test("le chemin « fournisseur actif » n'efface plus les fiches créées dans l'admin", () => {
+  // Panne du 30/11/2026 : tant que FazerCards était configuré, la vitrine
+  // passait `customProducts: []` aux surcharges — les fiches créées dans
+  // /admin (abonnements, licences sans équivalent fournisseur) n'apparaissaient
+  // JAMAIS sur /codes, alors que la caisse savait les vendre. Le fournisseur
+  // n'a pas de famille « abonnements » : ces fiches sont la seule source.
+  const liveBranch = code(digitalStore).slice(
+    code(digitalStore).indexOf("if (live) {"),
+    code(digitalStore).indexOf("const storedBase"),
+  );
+  assert.ok(liveBranch.includes("if (live) {"), "branche « live » introuvable");
+  assert.doesNotMatch(
+    liveBranch,
+    /customProducts:\s*\[\s*\]/,
+    "les fiches admin (customProducts) ne doivent pas être vidées dans le chemin live",
+  );
+  // La caisse et la vitrine lisent le même catalogue : `getDigitalProductBySlug`
+  // passe par `getDigitalCatalog({ publicOnly: true })`.
+  const flat = code(digitalStore);
+  assert.match(flat, /getDigitalProductBySlug/);
+});
 
 test("les préfixes de slug identifient le fournisseur", () => {
   const flat = code(catalog);
@@ -295,8 +318,19 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(flat, /FAZERCARDS_CATALOG_MAX_CATEGORIES/);
   assert.match(flat, /FAZERCARDS_CATALOG_TIME_BUDGET_MS/);
   assert.match(flat, /async function mapWithConcurrency<T>/);
-  // Le budget de temps est respecté avant chaque appel de détail.
-  assert.match(flat, /if \(Date\.now\(\) > deadline\)/);
+  // Le budget de temps est respecté avant chaque appel de détail…
+  assert.match(flat, /if \(Date\.now\(\) > familyDeadline\)/);
+  // …et chaque famille reçoit une part GARANTIE du budget : les clés de
+  // jeux, détaillées en dernier, ne doivent plus être affamées par les
+  // marques prioritaires des familles précédentes (panne du 30/11/2026 :
+  // zéro software_key sur /codes, « budget de temps atteint » à chaque
+  // synchro). La part vient du module pur `familyBudgetSliceMs`, et chaque
+  // appel de détail reçoit sa propre échéance famille.
+  assert.match(flat, /familyBudgetSliceMs\(/);
+  assert.match(flat, /detail\(\s*"topups",/);
+  assert.match(flat, /detail\(\s*"giftcards",/);
+  assert.match(flat, /detail\(\s*"gamekeys",/);
+  assert.match(flat, /nextFamilyDeadline\(\)/);
 });
 
 test("les listes du fournisseur sont lues page par page (curseur suivi)", () => {
