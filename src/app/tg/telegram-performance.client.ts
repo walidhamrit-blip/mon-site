@@ -267,6 +267,7 @@ export function startMiniAppDiagnostics(): () => void {
   const target = window as Window & { nokhbaTgPerformance?: typeof snapshot };
   target.nokhbaTgPerformance = snapshot;
   return () => {
+    document.getElementById("tg-img-diag-overlay")?.remove();
     timers.forEach((id) => window.clearTimeout(id));
     listeners.forEach((l) => l.target.removeEventListener(l.type, l.handler));
     observers.forEach((observer) => observer.disconnect());
