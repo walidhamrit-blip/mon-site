@@ -385,6 +385,26 @@ function catalogTimeBudgetMs(): number {
   return Number.isFinite(raw) && raw >= 3000 ? Math.floor(raw) : 25_000;
 }
 
+/**
+ * Budget de temps des LONGUES synchronisations — cron quotidien et refresh
+ * admin (`/api/fazercards/catalog?refresh=1`).
+ *
+ * Ces deux routes tournent avec `maxDuration = 300` (Vercel Pro) : elles
+ * peuvent détailler bien plus de catégories qu'un rafraîchissement
+ * d'arrière-plan, borné lui par la durée d'une page (60 s). Synchro du
+ * 30/11/2026 : ~1 100–1 300 catégories listées chez le fournisseur
+ * (291 top-ups + 400 cartes + 351 clés reportées en une passe de 25 s) —
+ * un budget de 120 s avec la part garantie par famille couvre la quasi-
+ * totalité en une passe.
+ *
+ * Sur Hobby (fonctions plafonnées à 60 s), régler la variable ≤ 50 000.
+ */
+export function fazercardsSyncTimeBudgetMs(): number {
+  const raw = Number(process.env.FAZERCARDS_CATALOG_SYNC_TIME_BUDGET_MS);
+  const ms = Number.isFinite(raw) ? Math.floor(raw) : 120_000;
+  return Math.min(270_000, Math.max(3_000, ms));
+}
+
 /** Âge maximal d'un produit conservé par fusion (jours). */
 function catalogMaxProductAgeDays(): number {
   const raw = Number(process.env.FAZERCARDS_CATALOG_MAX_PRODUCT_AGE_DAYS);
@@ -964,8 +984,16 @@ export function fazercardsCatalogCacheStatus(): {
  * appelants attendent la même promesse au lieu d'en lancer une nouvelle.
  * Un résultat vide (aucun produit) n'est jamais mis en cache : il ne doit
  * pas effacer un catalogue valide.
+ *
+ * @param timeBudgetMs budget de temps optionnel (cron quotidien et refresh
+ *   admin passent `fazercardsSyncTimeBudgetMs()` — les rafraîchissements
+ *   d'arrière-plan, bornés par la durée d'une page, gardent le défaut).
+ *   Si deux appelants convergent vers la même synchro, le budget du premier
+ *   gagne : la borne reste dans tous les cas une fonction serverless valide.
  */
-function refreshFazercardsCatalog(): Promise<FazercardsSyncResult> {
+function refreshFazercardsCatalog(
+  timeBudgetMs?: number,
+): Promise<FazercardsSyncResult> {
   if (catalogInflight) return catalogInflight;
 
   catalogInflight = (async () => {
@@ -974,7 +1002,10 @@ function refreshFazercardsCatalog(): Promise<FazercardsSyncResult> {
     const stored = await readStoredFazercardsCatalog();
 
     // 2. Synchroniser la tranche du jour (marques prioritaires d'abord).
-    const fresh = await syncFazercardsCatalog({ rotation: stored?.rotation });
+    const fresh = await syncFazercardsCatalog({
+      rotation: stored?.rotation,
+      timeBudgetMs,
+    });
 
     // 3. Fusionner : une fiche sortie de la fenêtre reste en ligne avec son
     //    dernier prix connu, et les fiches trop anciennes sont écartées.
@@ -1094,9 +1125,19 @@ function snapshot(
  *                          fonction serverless, ce qui faisait expirer les
  *                          pages (repli silencieux sur le catalogue
  *                          historique, ou erreur 500 sur les fiches).
+ * @param options.timeBudgetMs budget des synchronisations forcées (cron /
+ *                          refresh admin) : voir `fazercardsSyncTimeBudgetMs`.
+ *                          Sans lui, le défaut prudent (25 s) s'applique —
+ *                          le chemin sans `force` (caisse sur instance
+ *                          froide) reste court.
  */
 export async function getFazercardsCatalog(
-  options: { maxAgeMs?: number; force?: boolean; noSync?: boolean } = {},
+  options: {
+    maxAgeMs?: number;
+    force?: boolean;
+    noSync?: boolean;
+    timeBudgetMs?: number;
+  } = {},
 ): Promise<FazercardsCatalogSnapshot> {
   const ttlMs = options.maxAgeMs ?? fazercardsCatalogTtlMs();
   let cache = catalogCache;
@@ -1152,7 +1193,7 @@ export async function getFazercardsCatalog(
     throw new Error("Catalogue FazerCards indisponible (aucune copie en cache).");
   }
 
-  const result = await refreshFazercardsCatalog();
+  const result = await refreshFazercardsCatalog(options.timeBudgetMs);
   const entry = catalogCache ?? { result, fetchedAt: Date.now() };
   return snapshot(entry, {
     cached: entry.result !== result,
@@ -1277,7 +1318,12 @@ function hasSellableDenomination(product: DigitalProduct): boolean {
  * laquelle on ne peut pas acheter ne génère que des messages WhatsApp.
  */
 export async function getFazercardsDigitalCatalog(
-  options: { maxAgeMs?: number; force?: boolean; noSync?: boolean } = {},
+  options: {
+    maxAgeMs?: number;
+    force?: boolean;
+    noSync?: boolean;
+    timeBudgetMs?: number;
+  } = {},
 ): Promise<{
   products: DigitalProduct[];
   cached: boolean;

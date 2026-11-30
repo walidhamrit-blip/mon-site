@@ -307,7 +307,8 @@ test("les fiches produit ne sont plus pré-générées au build", () => {
 test("l'API catalogue public n'expose jamais le coût d'achat", () => {
   const route = read("src/app/api/fazercards/catalog/route.ts");
   const flat = code(route);
-  assert.match(flat, /getFazercardsDigitalCatalog\(\{ force \}\)/);
+  assert.match(flat, /getFazercardsDigitalCatalog\(\{[\s\S]*?force,[\s\S]*?timeBudgetMs:[\s\S]*?\}\)/,
+    "le refresh admin doit passer le budget LONG aux synchros forcées");
   assert.doesNotMatch(flat, /supplierCostUsd/, "le coût fournisseur reste interne");
   assert.match(flat, /supplier_not_configured/);
 });
@@ -331,6 +332,29 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(flat, /detail\(\s*"giftcards",/);
   assert.match(flat, /detail\(\s*"gamekeys",/);
   assert.match(flat, /nextFamilyDeadline\(\)/);
+});
+
+test("les routes longues exploitent Vercel Pro (300 s) et le budget dédié", () => {
+  // 30/11/2026 : le fournisseur liste ~1 100–1 300 catégories (291 top-ups,
+  // 400 cartes, 351 clés reportées en UNE passe de 25 s). Le plan Pro autorise
+  // 300 s par fonction : le cron quotidien et le refresh admin doivent en
+  // profiter, sinon le catalogue reste à ~la moitié du catalogue fournisseur.
+  const cron = code(read("src/app/api/cron/fazercards-catalog/route.ts"));
+  assert.match(cron, /maxDuration = 300/, "le cron doit demander 300 s (Pro)");
+  assert.match(cron, /fazercardsSyncTimeBudgetMs\(\)/,
+    "le cron doit passer le budget LONG à la synchro");
+  assert.match(cron, /force: true/);
+
+  const route = code(read("src/app/api/fazercards/catalog/route.ts"));
+  assert.match(route, /maxDuration = 300/, "le refresh admin doit demander 300 s (Pro)");
+  assert.match(route, /categoriesListed/,
+    "la réponse doit exposer les familles listées (diagnostic des familles reportées)");
+
+  const lib = code(catalog);
+  assert.match(lib, /FAZERCARDS_CATALOG_SYNC_TIME_BUDGET_MS/);
+  // Le budget LONG est transmis jusqu'à syncFazercardsCatalog (parts par famille).
+  assert.match(lib, /function refreshFazercardsCatalog\(\s*timeBudgetMs\?: number/);
+  assert.match(lib, /timeBudgetMs,\s*\}\);/);
 });
 
 test("les listes du fournisseur sont lues page par page (curseur suivi)", () => {
@@ -480,8 +504,11 @@ test("le rendu des pages ne synchronise jamais (sinon timeout -> 500)", () => {
 });
 
 test("le cron catalogue reste quotidien, même sur le plan Pro", () => {
-  assert.match(code(cronRoute), /export const maxDuration = 60;/);
-  assert.match(code(cronRoute), /getFazercardsCatalog\(\{ force: true \}\)/);
+  // Pro est exploité pour la DURÉE (maxDuration 300 + budget LONG), pas pour
+  // la fréquence : multiplier les synchros complètes empilerait des synchros
+  // concurrentes ; le rafraîchissement utile passe par `after()` au rendu.
+  assert.match(code(cronRoute), /export const maxDuration = 300;/);
+  assert.match(code(cronRoute), /getFazercardsCatalog\(\{[\s\S]*?force: true[\s\S]*?timeBudgetMs/);
   assert.match(code(cronRoute), /CRON_SECRET/);
   assert.match(vercelJson, /"path": "\/api\/cron\/fazercards-catalog"/);
   // Pro autorise la minute, mais une synchro complète coûte un appel HTTP par
