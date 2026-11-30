@@ -181,6 +181,12 @@ export const digitalCategories = [
         aEn: "Yes. Every license key is sourced through authorized distribution channels and redeemed directly in the publisher's official activation screen or account portal.",
       },
       {
+        qAr: "هل مفتاح التفعيل صالح دائماً أم له تاريخ انتهاء؟",
+        qEn: "Do activation keys expire, or are they valid forever?",
+        aAr: "المفتاح الذي تفعّله على حسابك يمنحك وصولاً دائماً إلى اللعبة — لا تاريخ انتهاء للعب أو لإعادة التثبيت. أما محتويات الاشتراك مثل Xbox Game Pass أو PS Plus فصالحة لمدة العرض المذكورة في صفحة المنتج فقط. يُنصح بتفعيل المفتاح بعد الاستلام بوقت قصير.",
+        aEn: "A key activated on your account grants permanent access to the game — no expiry on playing or reinstalling. Subscription content such as Xbox Game Pass or PS Plus is limited to the duration stated on the product sheet. We recommend activating your key shortly after delivery.",
+      },
+      {
         qAr: "ماذا أفعل إذا ظهر خطأ أثناء تفعيل المفتاح؟",
         qEn: "What should I do if an activation error appears?",
         aAr: "تأكّد أولاً من مطابقة إصدار البرنامج والمنطقة، وإذا استمر الخطأ تواصل مع دعم نخبة خلال 48 ساعة مرفقاً لقطة شاشة كاملة للتحقق والاستبدال عند ثبوت الخلل.",
