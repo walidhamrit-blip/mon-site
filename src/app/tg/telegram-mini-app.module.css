@@ -477,7 +477,9 @@
   border-radius: 18px;
   overflow: hidden;
   width: 116px;
-  aspect-ratio: 2 / 3;
+  /* Pas d'aspect-ratio (support incertain dans certains WebViews Telegram) :
+     hauteur explicite pour un ratio 2/3 (116 × 1,5 = 174). */
+  height: 174px;
   background: var(--card);
   box-shadow: var(--shadow);
   transition: transform 0.2s, box-shadow 0.2s, background-color 0.25s ease;
@@ -789,7 +791,9 @@
   min-width: 0;
   box-shadow: 0 4px 14px rgba(20, 28, 43, 0.05);
   transition: transform 0.2s, background-color 0.25s ease, box-shadow 0.25s ease;
-  animation: pop 0.35s both;
+  /* Pas de fill « both » : dans les WebViews qui ignorent les animations CSS,
+     « both » garderait l'état initial opacity:0 et rendrait toute la grille invisible. */
+  animation: pop 0.35s;
 }
 
 .product:active {
@@ -798,12 +802,22 @@
 
 .cover {
   position: relative;
-  display: grid;
-  place-items: center;
-  aspect-ratio: 2 / 3;
+  /* Pas d'aspect-ratio (support incertain dans certains WebViews Telegram) :
+     padding-bottom 150% donne un ratio 2/3 et fonctionne partout. */
+  height: 0;
+  padding-bottom: 150%;
   border-radius: 12px;
   overflow: hidden;
   color: #fff;
+}
+
+.cover .initials {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  display: grid;
+  place-items: center;
 }
 
 .cover img {
