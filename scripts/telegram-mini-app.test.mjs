@@ -17,6 +17,7 @@ import {
   MINI_APP_CATEGORY_IMAGES,
   miniAppBrandHeading,
   miniAppBrandLabel,
+  miniAppBrandBase,
   miniAppInitials,
   miniAppOpensExternally,
   miniAppProductHref,
@@ -137,6 +138,35 @@ test("les marques les plus représentées passent en premier", () => {
   );
   assert.deepEqual(topMiniAppBrands(items), ["Steam", "Amazon"]);
   assert.deepEqual(topMiniAppBrands(items, 1), ["Steam"]);
+});
+
+test("les variantes régionales d'une marque sont regroupées en une seule marque", () => {
+  assert.equal(miniAppBrandBase("Amazon (AE)"), "Amazon");
+  assert.equal(miniAppBrandBase("App Store (IN)"), "App Store");
+  assert.equal(miniAppBrandBase("Apex Legends™ (Xbox)"), "Apex Legends™");
+  assert.equal(miniAppBrandBase("Steam"), "Steam");
+  assert.equal(miniAppBrandBase(""), "");
+
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "amazon-ae", platform: "Amazon (AE)" }),
+      product({ slug: "amazon-au", platform: "Amazon (AU)" }),
+      product({ slug: "amazon-us", platform: "Amazon (US)" }),
+      product({ slug: "steam-global", platform: "Steam" }),
+    ],
+    visual,
+  );
+
+  const brands = buildMiniAppBrands(items);
+  assert.deepEqual(brands.map((entry) => entry.name), ["Amazon", "Steam"]);
+  assert.equal(brands[0].count, 3, "Amazon regroupe les 3 régions");
+
+  assert.deepEqual(topMiniAppBrands(items), ["Amazon", "Steam"]);
+
+  // Le filtre par marque agit sur la base : tous les Amazon sont sélectionnés.
+  const amazon = filterMiniAppProducts(items, { kind: null, brand: "Amazon", region: null });
+  assert.equal(amazon.length, 3);
+  assert.deepEqual(amazon.map((entry) => entry.slug), ["amazon-ae", "amazon-au", "amazon-us"]);
 });
 
 /* ------------------- Navigation catégorie → marque → région ------------------- */
