@@ -465,11 +465,19 @@ async function readDigitalCatalog(
     // puis passées aux surcharges admin (masquage, prix manuel). Les fiches
     // du fournisseur arrivent déjà alignées et surchargées : le second passage
     // est idempotent.
+    //
+    // Les fiches CUSTOM de l'administration (abonnements, licences sans
+    // équivalent fournisseur…) sont passées telles quelles : le fournisseur
+    // n'a pas de famille « abonnements », et vider `customProducts` ici
+    // rendait ces fiches invisibles sur /codes alors même que la caisse
+    // savait les vendre (panne constatée le 30/11/2026 : 0
+    // `subscription_code` affiché). Les dédoublonnages de slug et de statut
+    // public sont appliqués par `applyDigitalOverrides`.
     const overridesState = await readDigitalOverrides();
     const alignedOwn = applyCompetitorPricing(OWN_DIGITAL_PRODUCTS, siteConfig.pricingAlignment);
     products = applyDigitalOverrides(
       withOwnProducts([...live.map(stripInternalProductFields), ...alignedOwn]),
-      { ...overridesState, customProducts: [] },
+      overridesState,
       { publicOnly: true, keepInternalFields: false },
     );
   } else {

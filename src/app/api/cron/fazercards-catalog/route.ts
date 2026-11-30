@@ -1,6 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
-import { getFazercardsCatalog } from "@/lib/fazercards-catalog";
+import {
+  fazercardsSyncTimeBudgetMs,
+  getFazercardsCatalog,
+} from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
 
 /**
@@ -29,8 +32,14 @@ import { fazercardsConfigured } from "@/lib/fazercards";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-/** Une synchro complète peut prendre plusieurs dizaines de secondes. */
-export const maxDuration = 60;
+/**
+ * Une synchro complète peut prendre plusieurs dizaines de secondes — et sur
+ * Vercel Pro, la fonction autorise jusqu'à 300 s : le budget LONG
+ * (`fazercardsSyncTimeBudgetMs`, 120 s par défaut) permet au cron quotidien
+ * de couvrir la quasi-totalité du catalogue fournisseur (~1 100–1 300
+ * catégories) en une seule passe, au lieu d'une fenêtre glissante de 25 s.
+ */
+export const maxDuration = 300;
 
 function authorized(req: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
@@ -57,7 +66,10 @@ export async function GET(req: Request) {
 
   const startedAt = Date.now();
   try {
-    const catalog = await getFazercardsCatalog({ force: true });
+    const catalog = await getFazercardsCatalog({
+      force: true,
+      timeBudgetMs: fazercardsSyncTimeBudgetMs(),
+    });
     const durationMs = Date.now() - startedAt;
     console.info(
       `[fazercards][cron] ${catalog.products.length} produits synchronisés en ${durationMs} ms`,
