@@ -31,3 +31,4 @@ npm-debug.log*
 
 # Sauvegardes locales de la base (données personnelles, jamais versionnées)
 /backups/
+covers-raw/
