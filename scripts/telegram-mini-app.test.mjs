@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 import {
   buildMiniAppBrands,
   buildMiniAppCategories,
+  buildMiniAppFamilyChips,
   buildMiniAppProducts,
+  buildMiniAppPriceChips,
   buildMiniAppRegionChips,
   filterMiniAppProducts,
+  formatMiniAppPriceShort,
   formatMiniAppUsd,
   isTelegramMiniAppPath,
   MINI_APP_CATEGORY_IMAGES,
@@ -273,6 +276,74 @@ test("Telegram Web ouvre la fiche dans un onglet, les apps natives dans la même
   for (const platform of ["android", "ios", "tdesktop", "macos", null]) {
     assert.equal(miniAppOpensExternally(platform), false);
   }
+});
+
+/* -------------------- Bandeau marques & filtre prix -------------------- */
+
+test("formatMiniAppPriceShort : court, sans décimales inutiles", () => {
+  assert.equal(formatMiniAppPriceShort(10, "en"), "$10");
+  assert.equal(formatMiniAppPriceShort(50, "ar"), "50 $");
+  assert.equal(formatMiniAppPriceShort(12.5, "en"), "$12.5");
+});
+
+test("puces de prix : Tout + tranches <10/<20/<50/<100, localisées", () => {
+  const en = buildMiniAppPriceChips("en");
+  assert.deepEqual(en.map((c) => c.max), [null, 10, 20, 50, 100]);
+  assert.equal(en[0].label, "All");
+  assert.equal(en[1].label, "< $10");
+  assert.equal(en[4].label, "< $100");
+  const ar = buildMiniAppPriceChips("ar");
+  assert.equal(ar[0].label, "الكل");
+  assert.equal(ar[1].label, "أقل من 10 $");
+});
+
+test("puces de famille : Tout (total) + chaque famille non vide, localisées", () => {
+  const items = buildMiniAppProducts(
+    [product(), product({ slug: "pubg", kind: "game_topup", platform: "PUBG Mobile" })],
+    visual,
+  );
+  const categories = buildMiniAppCategories(CATEGORIES, items);
+  const en = buildMiniAppFamilyChips(categories, "en");
+  assert.deepEqual(en.map((c) => c.kind), [null, "gift_card", "game_topup"]);
+  assert.deepEqual(en.map((c) => c.count), [2, 1, 1]);
+  assert.equal(en[0].label, "All");
+  assert.equal(en[1].label, "Gift cards");
+  const ar = buildMiniAppFamilyChips(categories, "ar");
+  assert.equal(ar[1].label, "بطاقات هدايا");
+});
+
+test("filtre prix : tranche < max garde uniquement les produits sous le seuil", () => {
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "cheap", denominations: [{ available: true, priceUsd: 5 }] }),
+      product({ slug: "mid", denominations: [{ available: true, priceUsd: 15 }] }),
+      product({ slug: "pricey", denominations: [{ available: true, priceUsd: 80 }] }),
+    ],
+    visual,
+  );
+  const slugs = (priceMax) =>
+    filterMiniAppProducts(items, { kind: null, brand: null, region: null, query: "", priceMax }).map((p) => p.slug);
+  assert.deepEqual(slugs(null), ["cheap", "mid", "pricey"]);
+  assert.deepEqual(slugs(10), ["cheap"]);
+  assert.deepEqual(slugs(20), ["cheap", "mid"]);
+  assert.deepEqual(slugs(100), ["cheap", "mid", "pricey"]);
+});
+
+test("filtre prix combiné marque + région + prix", () => {
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "psn-sa-cheap", platform: "PlayStation", regions: ["SA"], denominations: [{ available: true, priceUsd: 5 }] }),
+      product({ slug: "psn-sa-pricey", platform: "PlayStation", regions: ["SA"], denominations: [{ available: true, priceUsd: 60 }] }),
+      product({ slug: "psn-jp-cheap", platform: "PlayStation", regions: ["JP"], denominations: [{ available: true, priceUsd: 8 }] }),
+      product({ slug: "steam-cheap", platform: "Steam", regions: ["GLOBAL"], denominations: [{ available: true, priceUsd: 6 }] }),
+    ],
+    visual,
+  );
+  const slugs = (filter) =>
+    filterMiniAppProducts(items, { kind: null, brand: null, region: null, query: "", ...filter }).map((p) => p.slug);
+  assert.deepEqual(slugs({ brand: "PlayStation", region: "SA", priceMax: 10 }), ["psn-sa-cheap"]);
+  assert.deepEqual(slugs({ brand: "PlayStation", priceMax: 10 }), ["psn-sa-cheap", "psn-jp-cheap"]);
+  assert.deepEqual(slugs({ brand: "PlayStation", region: "SA" }), ["psn-sa-cheap", "psn-sa-pricey"]);
 });
 
 /* ------------------------------ Sécurité ------------------------------- */

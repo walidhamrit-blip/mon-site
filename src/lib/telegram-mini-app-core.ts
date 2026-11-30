@@ -246,18 +246,22 @@ export interface MiniAppFilter {
   /** Région exacte (`GLOBAL`, `SA`, `MENA`…) ou `null` = toutes. */
   region: string | null;
   query: string;
+  /** Seuil de prix : `null` = toutes les prix ; un nombre = `fromUsd < max`. */
+  priceMax?: number | null;
 }
 
-/** Filtre combiné famille + marque + région + recherche (AR et EN). */
+/** Filtre combiné famille + marque + région + prix + recherche (AR et EN). */
 export function filterMiniAppProducts(
   products: readonly MiniAppProduct[],
   filter: MiniAppFilter,
 ): MiniAppProduct[] {
+  const priceMax = filter.priceMax ?? null;
   const terms = normalizeMiniAppQuery(filter.query).split(" ").filter(Boolean);
   return products.filter((product) => {
     if (filter.kind && product.kind !== filter.kind) return false;
     if (filter.brand && product.platform !== filter.brand) return false;
     if (filter.region && !product.regions.includes(filter.region)) return false;
+    if (priceMax !== null && !(product.fromUsd < priceMax)) return false;
     if (!terms.length) return true;
     // La recherche couvre aussi les noms de régions en clair
     // («السعودية», «Saudi Arabia», «MENA»…), pas seulement les codes.
@@ -290,6 +294,60 @@ export function resolveMiniAppLocale(
 export function formatMiniAppUsd(value: number, locale: MiniAppLocale): string {
   const amount = (Math.round(value * 100) / 100).toFixed(2);
   return locale === "ar" ? `${amount} $` : `$${amount}`;
+}
+
+/** Prix court (pour les puces de filtre) : « $10 » / « 10 $ », sans décimales inutiles. */
+export function formatMiniAppPriceShort(value: number, locale: MiniAppLocale): string {
+  const amount = Number.isInteger(value) ? String(value) : (Math.round(value * 100) / 100).toString();
+  return locale === "ar" ? `${amount} $` : `$${amount}`;
+}
+
+/**
+ * Tranches de prix du filtre « prix » de la Mini App.
+ * Seuils fixes : le client filtre les produits dont le prix « à partir de »
+ * est strictement inférieur au seuil. `null` = toutes les prix.
+ */
+export const MINI_APP_PRICE_THRESHOLDS: readonly number[] = [10, 20, 50, 100];
+
+/** Puces de tranches de prix : « Tout » + chaque seuil. */
+export interface MiniAppPriceChip {
+  label: string;
+  /** `null` = toutes les prix ; un nombre = prix `< max`. */
+  max: number | null;
+}
+
+/** Puce « Tout » puis une puce par tranche de prix (localisée). */
+export function buildMiniAppPriceChips(locale: MiniAppLocale): MiniAppPriceChip[] {
+  return [
+    { label: locale === "ar" ? "الكل" : "All", max: null },
+    ...MINI_APP_PRICE_THRESHOLDS.map((max) => ({
+      label: `${locale === "ar" ? "أقل من" : "<"} ${formatMiniAppPriceShort(max, locale)}`,
+      max,
+    })),
+  ];
+}
+
+/** Puce de famille du bandeau : « Tout » + chaque famille non vide. */
+export interface MiniAppFamilyChip {
+  kind: string | null;
+  label: string;
+  count: number;
+}
+
+/** Familles du bandeau (localisées), « Tout » en tête avec le total. */
+export function buildMiniAppFamilyChips(
+  categories: readonly MiniAppCategory[],
+  locale: MiniAppLocale,
+): MiniAppFamilyChip[] {
+  const total = categories.reduce((sum, category) => sum + category.count, 0);
+  return [
+    { kind: null, label: locale === "ar" ? "الكل" : "All", count: total },
+    ...categories.map((category) => ({
+      kind: category.kind,
+      label: locale === "ar" ? category.ar : category.en,
+      count: category.count,
+    })),
+  ];
 }
 
 /** Initiales du visuel de repli (« Steam Wallet » → « SW »). */
