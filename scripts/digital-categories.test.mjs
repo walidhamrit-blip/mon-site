@@ -88,6 +88,25 @@ test("A07: rendered HTML has category H1, real product anchors, numbered/previou
   assert.match(html, /"position":25/);
 });
 
+test("category listings show an individual linked visual for gift cards and game keys", async () => {
+  globalThis.__categoryProducts = [
+    { ...products[0], id: "gift-custom", slug: "gift-custom", titleEn: "Gift custom", image: "/digital-products/custom.jpg" },
+    { ...products[1], id: "gift-generated", slug: "gift-generated", platform: "Unknown brand", titleEn: "Unknown gift" },
+    { ...products[2], id: "game-key", slug: "game-key", kind: "software_key", platform: "Unknown platform", titleEn: "Unknown game" },
+  ];
+  try {
+    const gifts = category.renderToStaticMarkup(await category.Page(props("gift_card")));
+    assert.match(gifts, /href="\/codes\/gift-custom"[\s\S]*?<img[^>]+digital-products%2Fcustom.jpg/);
+    assert.match(gifts, /href="\/codes\/gift-generated"[\s\S]*?<img[^>]+api%2Fcovers%2Fgift-generated/);
+    assert.match(gifts, /object-contain/);
+    const games = category.renderToStaticMarkup(await category.Page(props("software_key")));
+    assert.match(games, /href="\/codes\/game-key"[\s\S]*?<img[^>]+api%2Fcovers%2Fgame-key/);
+    assert.doesNotMatch(games, /href="\/codes\/gift-custom"/);
+  } finally {
+    globalThis.__categoryProducts = products;
+  }
+});
+
 test("A07: unknown/out-of-range URLs 404; empty categories remain useful; outage is noindex without demo links", async () => {
   globalThis.__categoryProducts = products;
   for (const input of [props("unknown"), props("gift_card", "0"), props("gift_card", "4")]) await assert.rejects(category.Page(input), /NOT_FOUND/);
