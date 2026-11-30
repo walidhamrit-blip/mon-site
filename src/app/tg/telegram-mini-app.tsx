@@ -6,6 +6,8 @@ import Image from "next/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   buildMiniAppBrands,
+  buildMiniAppFamilyChips,
+  buildMiniAppPriceChips,
   buildMiniAppRegionChips,
   filterMiniAppProducts,
   formatMiniAppUsd,
@@ -21,6 +23,7 @@ import {
   type MiniAppCategory,
   type MiniAppLocale,
   type MiniAppProduct,
+  type MiniAppPriceChip,
 } from "@/lib/telegram-mini-app-core";
 import styles from "./telegram-mini-app.module.css";
 
@@ -87,7 +90,10 @@ const COPY = {
     heroCta: "استكشف المتجر",
     search: "ابحث عن بطاقة أو لعبة…",
     categories: "الفئات",
+    families: "الفئات",
+    banner: "الماركات",
     results: "النتائج",
+    prices: "السعر",
     products: "الأكثر طلباً",
     brands: "العلامات التجارية",
     backToCategories: "الفئات",
@@ -111,7 +117,10 @@ const COPY = {
     heroCta: "Explore the store",
     search: "Search a card or a game…",
     categories: "Categories",
+    families: "Families",
+    banner: "Brands",
     results: "Results",
+    prices: "Price",
     products: "Most popular",
     brands: "Brands",
     backToCategories: "Categories",
@@ -221,10 +230,11 @@ export function TelegramMiniApp({
   degraded,
 }: TelegramMiniAppProps) {
   const [locale, setLocale] = useState<MiniAppLocale>(initialLocale);
-  const [kind, setKind] = useState<string | null>(null);
+  const [family, setFamily] = useState<string | null>(null);
   const [brand, setBrand] = useState<string | null>(null);
   const [region, setRegion] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [priceMax, setPriceMax] = useState<number | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
   /* Nouvelle identité bleu nuit par défaut ; tout choix explicite reste prioritaire. */
   const [theme, setTheme] = useState<AppTheme>("dark");
@@ -235,7 +245,7 @@ export function TelegramMiniApp({
   const [user, setUser] = useState<{ name: string; photo: string | null } | null>(null);
   const [platform, setPlatform] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const categoriesRef = useRef<HTMLElement>(null);
+  const bannerRef = useRef<HTMLElement>(null);
 
   const copy = COPY[locale];
   const ar = locale === "ar";
@@ -310,32 +320,55 @@ export function TelegramMiniApp({
     }
   }, []);
 
-  /* ---------- Navigation : catégorie → marque → région → produits ---------- */
-  const inKind = useMemo(
-    () => (kind ? products.filter((product) => product.kind === kind) : products),
-    [kind, products],
+  /* ---------- Bandeau : familles → marques → (régions + prix + recherche) ---------- */
+  const onAccueil = brand === null;
+  const isSearching = query.trim().length > 0;
+
+  // Produits couverts par le bandeau (filtre famille) et leurs marques.
+  const bannerProducts = useMemo(
+    () => (family ? products.filter((product) => product.kind === family) : products),
+    [family, products],
   );
-  const brandEntries = useMemo(() => (kind ? buildMiniAppBrands(inKind) : []), [kind, inKind]);
-  const regionChips = useMemo(
-    () => (kind && brand ? buildMiniAppRegionChips(inKind.filter((p) => p.platform === brand)) : []),
-    [kind, brand, inKind],
+  const bannerBrands = useMemo(() => buildMiniAppBrands(bannerProducts), [bannerProducts]);
+  const familyChips = useMemo(() => buildMiniAppFamilyChips(categories, locale), [categories, locale]);
+  const priceChips = useMemo<MiniAppPriceChip[]>(() => buildMiniAppPriceChips(locale), [locale]);
+
+  // Accueil : résultats de recherche (si recherché) sinon produits populaires.
+  const accueilResults = useMemo(
+    () =>
+      isSearching
+        ? filterMiniAppProducts(products, { kind: family, brand: null, region: null, query, priceMax: null })
+        : [],
+    [isSearching, products, family, query],
   );
-  const visible = useMemo(
-    () => filterMiniAppProducts(products, { kind, brand, region, query }),
-    [products, kind, brand, region, query],
+  const popularProducts = useMemo(() => bannerProducts.slice(0, PAGE_SIZE), [bannerProducts]);
+  const accueilShown = useMemo(() => accueilResults.slice(0, limit), [accueilResults, limit]);
+
+  // Vue marque : produits de la marque + filtres régions / prix / recherche.
+  const brandProducts = useMemo(
+    () => (brand ? products.filter((product) => product.platform === brand) : []),
+    [brand, products],
   );
-  const shown = visible.slice(0, limit);
-  const activeCategory = categories.find((category) => category.kind === kind) ?? null;
+  const brandRegions = useMemo(
+    () => (brand ? buildMiniAppRegionChips(brandProducts) : []),
+    [brand, brandProducts],
+  );
+  const brandVisible = useMemo(
+    () => (brand ? filterMiniAppProducts(brandProducts, { kind: null, brand: null, region, query, priceMax }) : []),
+    [brand, brandProducts, region, query, priceMax],
+  );
+  const brandShown = brandVisible.slice(0, limit);
 
   const scrollToList = useCallback(() => {
     listRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, []);
 
-  const pickKind = (next: string | null) => {
+  const pickFamily = (next: string | null) => {
     haptic();
-    setKind(next);
+    setFamily(next);
     setBrand(null);
     setRegion(null);
+    setPriceMax(null);
     setLimit(PAGE_SIZE);
     if (next) requestAnimationFrame(scrollToList);
   };
@@ -348,6 +381,7 @@ export function TelegramMiniApp({
     }
     setBrand(next);
     setRegion(null);
+    setPriceMax(null);
     setLimit(PAGE_SIZE);
     if (next) requestAnimationFrame(scrollToList);
   };
@@ -362,24 +396,55 @@ export function TelegramMiniApp({
     setLimit(PAGE_SIZE);
   };
 
+  const pickPrice = (next: number | null) => {
+    try {
+      telegramApp()?.HapticFeedback?.selectionChanged();
+    } catch {
+      /* facultatif */
+    }
+    setPriceMax((current) => (current === next ? null : next));
+    setLimit(PAGE_SIZE);
+  };
+
+  // Bandeau : la roulette de la souris fait défiler HORIZONTALEMENT.
+  // On ne piège le scroll que s'il reste une marge horizontale (sinon la
+  // page continue de défiler verticalement).
+  const showBanner = onAccueil && !isSearching;
+  useEffect(() => {
+    const el = bannerRef.current;
+    if (!el || !showBanner) return;
+    const onWheel = (event: WheelEvent) => {
+      if (Math.abs(event.deltaY) <= 0) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const atStart = el.scrollLeft <= 0;
+      const atEnd = el.scrollLeft >= max;
+      if ((event.deltaY > 0 && atEnd) || (event.deltaY < 0 && atStart)) return;
+      el.scrollLeft += event.deltaY;
+      event.preventDefault();
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, [showBanner]);
+
   /* ---------- Bouton retour natif : remonte d'un niveau ---------- */
-  const filtered = Boolean(kind || brand || region || query);
+  const filtered = Boolean(brand || region || query || priceMax);
   useEffect(() => {
     const app = telegramApp();
     const back = app?.BackButton;
     if (!back) return;
     const onBack = () => {
       if (query) setQuery("");
+      else if (priceMax) setPriceMax(null);
       else if (region) setRegion(null);
       else if (brand) setBrand(null);
-      else setKind(null);
       setLimit(PAGE_SIZE);
     };
     if (filtered) back.show();
     else back.hide();
     back.onClick(onBack);
     return () => back.offClick(onBack);
-  }, [filtered, query, region, brand]);
+  }, [filtered, query, priceMax, region, brand]);
 
   /* ---------- Ouverture d'une fiche ---------- */
   const openProduct = (product: MiniAppProduct) => {
@@ -409,10 +474,10 @@ export function TelegramMiniApp({
 
   const title = (product: MiniAppProduct) => (ar ? product.titleAr : product.titleEn);
 
-  const productsGrid = (
-    <section className={`${styles.grid}${shown.length === 1 ? ` ${styles.gridSingle}` : ""}`}>
-      {shown.length === 0 && <p className={styles.empty}>{copy.empty}</p>}
-      {shown.map((product, index) => (
+  const renderGrid = (items: readonly MiniAppProduct[]) => (
+    <section className={`${styles.grid}${items.length === 1 ? ` ${styles.gridSingle}` : ""}`}>
+      {items.length === 0 && <p className={styles.empty}>{copy.empty}</p>}
+      {items.map((product, index) => (
         <button
           key={product.slug}
           type="button"
@@ -431,9 +496,9 @@ export function TelegramMiniApp({
                 src={product.image}
                 alt=""
                 fill
-                sizes={shown.length === 1 ? "230px" : "(max-width: 419px) calc((100vw - 44px) / 2), (max-width: 559px) calc((100vw - 56px) / 3), 168px"}
+                sizes={items.length === 1 ? "230px" : "(max-width: 419px) calc((100vw - 44px) / 2), (max-width: 559px) calc((100vw - 56px) / 3), 168px"}
                 quality={70}
-                priority={kind !== null && index < 2}
+                priority={(brand !== null || isSearching) && index < 2}
                 className={product.fit === "contain" ? styles.contain : undefined}
               />
             ) : (
@@ -504,7 +569,7 @@ export function TelegramMiniApp({
         </header>
 
         {/* Bandeau (accueil uniquement) */}
-        {kind === null && (
+        {onAccueil && !isSearching && (
           <section className={styles.hero}>
             <span className={styles.badge}>
               <i />
@@ -514,7 +579,7 @@ export function TelegramMiniApp({
             <button
               type="button"
               className={styles.heroBtn}
-              onClick={() => categoriesRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              onClick={() => bannerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
             >
               {copy.heroCta} {ar ? "←" : "→"}
             </button>
@@ -547,181 +612,163 @@ export function TelegramMiniApp({
           )}
         </label>
 
-        {kind === null ? (
-          /* ================= ACCUEIL : familles + populaires ================= */
+        {onAccueil && !isSearching ? (
+          /* ================= ACCUEIL : bandeau marques + populaires ================= */
           <>
-            <section ref={categoriesRef} className={styles.section}>
-              <div className={styles.head}>
-                <h2>{copy.categories}</h2>
-              </div>
-              <div className={styles.cats}>
-                {categories.map((category, index) => (
-                  <button
-                    key={category.kind}
-                    type="button"
-                    className={styles.cat}
-                    onClick={() => pickKind(category.kind)}
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={category.image} alt="" width={400} height={400} loading={index < 2 ? "eager" : "lazy"} fetchPriority={index === 0 ? "high" : "auto"} decoding="async" />
-                    <span className={styles.catLabel}>
-                      <strong>{ar ? category.ar : category.en}</strong>
-                      <small>{copy.count(category.count)}</small>
-                    </span>
-                    <span className={styles.enter} aria-hidden="true">
-                      {ar ? "‹" : "›"}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </section>
-
-            <div ref={listRef} className={styles.head}>
-              <h2>{query ? copy.results : copy.products}</h2>
-              <span>{copy.count(visible.length)}</span>
-            </div>
-            {productsGrid}
-            {visible.length > shown.length && (
-              <button type="button" className={styles.more} onClick={() => setLimit((value) => value + PAGE_SIZE)}>
-                {copy.more} ({visible.length - shown.length})
-              </button>
-            )}
-          </>
-        ) : (
-          /* ============ NAVIGATION : catégorie → marque → région ============ */
-          <>
-            <nav className={styles.crumbs}>
-              <button
-                type="button"
-                className={styles.crumb}
-                onClick={() => (brand ? pickBrand(null) : pickKind(null))}
-              >
-                <span aria-hidden="true">{ar ? "→" : "←"}</span>
-                {brand ? (ar ? activeCategory?.ar : activeCategory?.en) ?? copy.categories : copy.backToCategories}
-              </button>
+            {/* Filtres de famille : quelles marques afficher dans le bandeau. */}
+            <nav className={styles.chips} aria-label={copy.families}>
+              {familyChips.map((chip) => (
+                <button
+                  key={chip.kind ?? "all"}
+                  type="button"
+                  className={`${styles.chip} ${family === chip.kind ? styles.chipActive : ""}`}
+                  onClick={() => pickFamily(chip.kind)}
+                >
+                  {chip.label}
+                </button>
+              ))}
             </nav>
 
-            {brand === null ? (
-              /* --- Niveau 2 : les marques de la famille --- */
-              <>
-                <div ref={listRef} className={styles.head}>
-                  <h2>{ar ? activeCategory?.ar : activeCategory?.en}</h2>
-                  <span>{copy.brandsCount(brandEntries.length)}</span>
-                </div>
-                {query ? (
-                  <>
-                    <div className={styles.head}>
-                      <h2>{copy.results}</h2>
-                      <span>{copy.count(visible.length)}</span>
-                    </div>
-                    {productsGrid}
-                    {visible.length > shown.length && (
-                      <button
-                        type="button"
-                        className={styles.more}
-                        onClick={() => setLimit((value) => value + PAGE_SIZE)}
-                      >
-                        {copy.more} ({visible.length - shown.length})
-                      </button>
-                    )}
-                  </>
-                ) : (
-                <div className={styles.brands}>
-                  {brandEntries.map((entry) => (
+            {/* Bandeau scrollable : une image par marque, sans prix/devise/régions. */}
+            <section ref={bannerRef} className={styles.section}>
+              <div className={styles.head}>
+                <h2>{copy.banner}</h2>
+                <span>{copy.count(bannerBrands.length)}</span>
+              </div>
+              <div className={styles.banner}>
+                <div className={styles.bannerRow}>
+                  {bannerBrands.map((entry) => (
                     <button
                       key={entry.name}
                       type="button"
-                      className={styles.brandCard}
+                      className={styles.brandTile}
                       onClick={() => pickBrand(entry.name)}
                     >
                       <span
-                        className={styles.brandThumb}
-                        style={
-                          entry.image
-                            ? undefined
-                            : { background: `linear-gradient(145deg, ${entry.color}, #141a26)` }
-                        }
+                        className={styles.brandTileThumb}
+                        style={entry.image ? undefined : { background: `linear-gradient(145deg, ${entry.color}, #141a26)` }}
                       >
                         {entry.image ? (
                           <Image
                             src={entry.image}
                             alt=""
                             fill
-                            sizes="56px"
+                            sizes="116px"
                             quality={70}
-                            className={styles.brandThumbImg}
+                            className={styles.brandTileImg}
                           />
                         ) : (
-                          <span className={styles.brandFallback} aria-hidden="true">
+                          <span className={styles.brandTileFallback} aria-hidden="true">
                             {miniAppInitials(entry.name)}
                           </span>
                         )}
                       </span>
-                      <span className={styles.brandLabel}>
-                        <strong>{miniAppBrandLabel(entry.name, locale)}</strong>
-                        {locale === "ar" && <small>{entry.name}</small>}
-                      </span>
-                      <span className={styles.brandCount}>{copy.count(entry.count)}</span>
-                      <span className={styles.brandEnter} aria-hidden="true">
+                      <span className={styles.brandTileName}>{miniAppBrandLabel(entry.name, locale)}</span>
+                      <span className={styles.brandTileEnter} aria-hidden="true">
                         {ar ? "‹" : "›"}
                       </span>
                     </button>
                   ))}
                 </div>
-                )}
-              </>
-            ) : (
-              /* --- Niveau 3 : produits de la marque, filtre par région --- */
-              <>
-                <div ref={listRef} className={styles.head}>
-                  <h2>{miniAppBrandHeading(brand, locale)}</h2>
-                  <span>{copy.count(visible.length)}</span>
-                </div>
+              </div>
+            </section>
 
-                {regionChips.length > 1 && (
-                  <nav className={styles.chips} aria-label="regions">
-                    <button
-                      type="button"
-                      className={`${styles.chip} ${region === null ? styles.chipActive : ""}`}
-                      onClick={() => pickRegion(null)}
-                    >
-                      {copy.allRegions}
-                    </button>
-                    {regionChips.map((code) => (
-                      <button
-                        key={code}
-                        type="button"
-                        className={`${styles.chip} ${region === code ? styles.chipActive : ""}`}
-                        onClick={() => pickRegion(code)}
-                      >
-                        {miniAppRegionLabel(code, locale)}
-                      </button>
-                    ))}
-                  </nav>
-                )}
+            <div ref={listRef} className={styles.head}>
+              <h2>{copy.products}</h2>
+              <span>{copy.count(popularProducts.length)}</span>
+            </div>
+            {renderGrid(popularProducts)}
+          </>
+        ) : onAccueil ? (
+          /* ============ ACCUEIL : recherche ============ */
+          <>
+            <div ref={listRef} className={styles.head}>
+              <h2>{copy.results}</h2>
+              <span>{copy.count(accueilResults.length)}</span>
+            </div>
+            {renderGrid(accueilShown)}
+            {accueilResults.length > accueilShown.length && (
+              <button type="button" className={styles.more} onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+                {copy.more} ({accueilResults.length - accueilShown.length})
+              </button>
+            )}
+          </>
+        ) : (
+          /* ============ VUE MARQUE : recherche + régions + tranches de prix ============ */
+          <>
+            <nav className={styles.crumbs}>
+              <button
+                type="button"
+                className={styles.crumb}
+                onClick={() => pickBrand(null)}
+              >
+                <span aria-hidden="true">{ar ? "→" : "←"}</span>
+                {copy.backToCategories}
+              </button>
+            </nav>
 
-                {/* Légende : les pays couverts par chaque code non-pays (MENA, GLOBAL, EU…). */}
-                {regionChips.some((code) => miniAppRegionNote(code, locale)) && (
-                  <div className={styles.legend}>
-                    {regionChips.map((code) => {
-                      const note = miniAppRegionNote(code, locale);
-                      if (!note) return null;
-                      return (
-                        <small key={code}>
-                          🗺️ {miniAppRegionLabel(code, locale)} : {note}
-                        </small>
-                      );
-                    })}
-                  </div>
-                )}
+            <div ref={listRef} className={styles.head}>
+              <h2>{miniAppBrandHeading(brand, locale)}</h2>
+              <span>{copy.count(brandVisible.length)}</span>
+            </div>
 
-                {productsGrid}
-                {visible.length > shown.length && (
-                  <button type="button" className={styles.more} onClick={() => setLimit((value) => value + PAGE_SIZE)}>
-                    {copy.more} ({visible.length - shown.length})
+            {/* Filtre régions. */}
+            {brandRegions.length > 1 && (
+              <nav className={styles.chips} aria-label={copy.allRegions}>
+                <button
+                  type="button"
+                  className={`${styles.chip} ${region === null ? styles.chipActive : ""}`}
+                  onClick={() => pickRegion(null)}
+                >
+                  {copy.allRegions}
+                </button>
+                {brandRegions.map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    className={`${styles.chip} ${region === code ? styles.chipActive : ""}`}
+                    onClick={() => pickRegion(code)}
+                  >
+                    {miniAppRegionLabel(code, locale)}
                   </button>
-                )}
-              </>
+                ))}
+              </nav>
+            )}
+
+            {/* Filtre prix : tranches dynamiques (Tout, <10, <20, <50, <100). */}
+            <nav className={styles.chips} aria-label={copy.prices}>
+              {priceChips.map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  className={`${styles.chip} ${priceMax === chip.max ? styles.chipActive : ""}`}
+                  onClick={() => pickPrice(chip.max)}
+                >
+                  {chip.label}
+                </button>
+              ))}
+            </nav>
+
+            {/* Légende : les pays couverts par chaque code non-pays (MENA, GLOBAL, EU…). */}
+            {brandRegions.some((code) => miniAppRegionNote(code, locale)) && (
+              <div className={styles.legend}>
+                {brandRegions.map((code) => {
+                  const note = miniAppRegionNote(code, locale);
+                  if (!note) return null;
+                  return (
+                    <small key={code}>
+                      🗺️ {miniAppRegionLabel(code, locale)} : {note}
+                    </small>
+                  );
+                })}
+              </div>
+            )}
+
+            {renderGrid(brandShown)}
+            {brandVisible.length > brandShown.length && (
+              <button type="button" className={styles.more} onClick={() => setLimit((value) => value + PAGE_SIZE)}>
+                {copy.more} ({brandVisible.length - brandShown.length})
+              </button>
             )}
           </>
         )}
