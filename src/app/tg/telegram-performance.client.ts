@@ -16,6 +16,9 @@ function renderImgDiagnostics(): void {
     i: number;
     zone: "bande" | "grille" | "autre";
     fichier: string;
+    src: boolean;
+    cur: boolean;
+    via: "currentSrc" | "src" | "vide";
     complete: boolean;
     natural: string;
     rect: string;
@@ -47,12 +50,15 @@ function renderImgDiagnostics(): void {
     }
   };
 
-  const rows = Array.from(document.querySelectorAll("img"))
+  const imgs = Array.from(document.querySelectorAll("img"));
+  const rows = imgs
     .map((el, i): ImgRow | null => {
       const img = el as HTMLImageElement;
-      const src = img.currentSrc || img.getAttribute("src") || "";
+      const srcAttr = img.getAttribute("src") || "";
+      const current = img.currentSrc || "";
       // Lecture seule : exclure les photos utilisateur (CDN Telegram) — aucune donnée sensible.
-      if (/^data:/.test(src) || /telegram\.org|t\.me|web\.t\.me/.test(src)) return null;
+      if (/^data:/.test(srcAttr) || /telegram\.org|t\.me|web\.t\.me/.test(srcAttr)) return null;
+      const util = current || srcAttr;
       const r = img.getBoundingClientRect();
       const pr = img.parentElement ? img.parentElement.getBoundingClientRect() : null;
       const cs = getComputedStyle(img);
@@ -62,6 +68,7 @@ function renderImgDiagnostics(): void {
       const ph = pr ? Math.round(pr.height) : 0;
       const complete = img.complete;
       const nw = img.naturalWidth;
+      const nh = img.naturalHeight;
       let status: Status;
       if (!complete) status = "chargement";
       else if (nw === 0) status = "erreur-vide";
@@ -71,9 +78,12 @@ function renderImgDiagnostics(): void {
       return {
         i,
         zone: classify(img),
-        fichier: fileName(src),
+        fichier: fileName(util),
+        src: srcAttr.length > 0,
+        cur: current.length > 0,
+        via: current ? "currentSrc" : srcAttr ? "src" : "vide",
         complete,
-        natural: `${nw}x${img.naturalHeight}`,
+        natural: `${nw}x${nh}`,
         rect: `${w}x${h}`,
         parent: `${pw}x${ph}`,
         disp: cs.display,
@@ -83,6 +93,18 @@ function renderImgDiagnostics(): void {
       };
     })
     .filter((r): r is ImgRow => r !== null);
+
+  // Totaux GLOBALISÉS distincts : le nombre réel d'images, sans supposer
+  // un nombre fixe (le catalogue peut être vide ou plus grand).
+  const totalImgs = imgs.length;
+  const exclusData = imgs.filter((el) => /^data:/.test(el.getAttribute("src") || "")).length;
+  const exclusTelegram = imgs.filter((el) =>
+    /telegram\.org|t\.me|web\.t\.me/.test(el.getAttribute("src") || ""),
+  ).length;
+  const contenantsBande = document.querySelectorAll('[class*="brandTile"]').length;
+  const contenantsGrille = document.querySelectorAll('[class*="cover"]').length;
+  const totals: Record<"bande" | "grille" | "autre", number> = { bande: 0, grille: 0, autre: 0 };
+  for (const row of rows) totals[row.zone] += 1;
 
   const counters: Record<
     "bande" | "grille",
@@ -130,11 +152,14 @@ function renderImgDiagnostics(): void {
   const zoneLabel = (z: "bande" | "grille") => (z === "bande" ? "BANDEAU" : "GRILLE");
   summary.textContent =
     "Compteurs\n" +
+    `TOTAL <img> : ${totalImgs} (bande=${totals.bande}, grille=${totals.grille}, autre=${totals.autre})\n` +
+    `Exclus : data:=${exclusData}, telegram=${exclusTelegram}\n` +
+    `Contenus : bandeau=${contenantsBande}, grille=${contenantsGrille}\n` +
     (["bande", "grille"] as const)
       .map((z) => {
         const c = counters[z];
         return `${zoneLabel(z)} : détectées=${c.détectées}, chargées=${c.chargées}, ` +
-          `erreur=${c.erreur}, dimensions=0=${c.dimensions}, invisibles=${c.invisibles}`;
+          `erreur=${c.erreur}, dimensions=${c.dimensions}, invisibles=${c.invisibles}`;
       })
       .join("\n");
   overlay.appendChild(summary);
@@ -154,7 +179,7 @@ function renderImgDiagnostics(): void {
     .map(
       (r) =>
         `[${r.zone.toUpperCase()}] #${r.i} -> ${statusLabel(r.status)}\n` +
-        `   fichier=${r.fichier}\n` +
+        `   fichier=${r.fichier} src=${r.src ? "ok" : "absent"} cur=${r.cur ? "ok" : "absent"} via=${r.via}\n` +
         `   complete=${r.complete} natural=${r.natural} rect=${r.rect} parent=${r.parent}\n` +
         `   disp=${r.disp} vis=${r.vis} op=${r.op}`,
     )
@@ -167,9 +192,24 @@ function renderImgDiagnostics(): void {
 export function startMiniAppDiagnostics(): () => void {
   if (new URLSearchParams(location.search).get("perf") !== "1") return () => {};
   performance.mark("tg_hydrated");
-  // Diagnostic images : état immédiat + redone après 2s pour capter le chargement async.
-  renderImgDiagnostics();
-  const imgTimer = window.setTimeout(renderImgDiagnostics, 2000);
+  // Diagnostic images : état immédiat, puis redos après `load` et différés,
+  // sans supposer que l'événement `load` n'a pas déjà été déclenché.
+  const timers: number[] = [];
+  const listeners: Array<{ target: EventTarget; type: string; handler: () => void }> = [];
+  const schedule = (ms: number) => {
+    const id = window.setTimeout(renderImgDiagnostics, ms);
+    timers.push(id);
+  };
+  renderImgDiagnostics(); // 1) hydratation
+  schedule(1500); // 2) filet intermédiaire
+  schedule(3000); // 3) filet différé
+  const runAfterLoad = () => renderImgDiagnostics();
+  if (document.readyState === "complete") {
+    runAfterLoad(); // `load` déjà passé → on ne l'attend pas, on passe au différé.
+  } else {
+    window.addEventListener("load", runAfterLoad, { once: true });
+    listeners.push({ target: window, type: "load", handler: runAfterLoad });
+  }
   const vitals: Record<string, number> = {};
   const observers: PerformanceObserver[] = [];
   for (const type of ["paint", "largest-contentful-paint", "longtask"]) {
@@ -227,7 +267,8 @@ export function startMiniAppDiagnostics(): () => void {
   const target = window as Window & { nokhbaTgPerformance?: typeof snapshot };
   target.nokhbaTgPerformance = snapshot;
   return () => {
-    window.clearTimeout(imgTimer);
+    timers.forEach((id) => window.clearTimeout(id));
+    listeners.forEach((l) => l.target.removeEventListener(l.type, l.handler));
     observers.forEach((observer) => observer.disconnect());
     delete target.nokhbaTgPerformance;
   };
