@@ -13,6 +13,7 @@ import {
   formatMiniAppUsd,
   miniAppBrandHeading,
   miniAppBrandLabel,
+  miniAppBrandBase,
   miniAppInitials,
   miniAppOpensExternally,
   miniAppProductHref,
@@ -139,6 +140,8 @@ const COPY = {
 } as const;
 
 const PAGE_SIZE = 24;
+/** Marques affichées dans le bandeau par lot (évite de saturer la Mini App). */
+const BANNER_PAGE = 30;
 
 /* Icônes du sélecteur de thème (soleil / lune), en `currentColor`. */
 function SunIcon() {
@@ -236,6 +239,10 @@ export function TelegramMiniApp({
   const [query, setQuery] = useState("");
   const [priceMax, setPriceMax] = useState<number | null>(null);
   const [limit, setLimit] = useState(PAGE_SIZE);
+  /* Nombre de marques affichées dans le bandeau : on ne rend jamais plus de
+   * BANNER_PAGE de vignettes à la fois (sinon des centaines d'images optimisées
+   * saturent la Mini App Telegram). Un bouton « + » en charge davantage. */
+  const [bannerLimit, setBannerLimit] = useState(BANNER_PAGE);
   /* Nouvelle identité bleu nuit par défaut ; tout choix explicite reste prioritaire. */
   const [theme, setTheme] = useState<AppTheme>("dark");
   const themeInteracted = useRef(false);
@@ -330,6 +337,8 @@ export function TelegramMiniApp({
     [family, products],
   );
   const bannerBrands = useMemo(() => buildMiniAppBrands(bannerProducts), [bannerProducts]);
+  // Limite de vignettes rendues dans le bandeau, avec un bouton « +N ».
+  const bannerShown = useMemo(() => bannerBrands.slice(0, bannerLimit), [bannerBrands, bannerLimit]);
   const familyChips = useMemo(() => buildMiniAppFamilyChips(categories, locale), [categories, locale]);
   const priceChips = useMemo<MiniAppPriceChip[]>(() => buildMiniAppPriceChips(locale), [locale]);
 
@@ -346,7 +355,7 @@ export function TelegramMiniApp({
 
   // Vue marque : produits de la marque + filtres régions / prix / recherche.
   const brandProducts = useMemo(
-    () => (brand ? products.filter((product) => product.platform === brand) : []),
+    () => (brand ? products.filter((product) => miniAppBrandBase(product.platform) === brand) : []),
     [brand, products],
   );
   const brandRegions = useMemo(
@@ -637,7 +646,7 @@ export function TelegramMiniApp({
               </div>
               <div className={styles.banner}>
                 <div className={styles.bannerRow}>
-                  {bannerBrands.map((entry) => (
+                  {bannerShown.map((entry) => (
                     <button
                       key={entry.name}
                       type="button"
@@ -671,6 +680,15 @@ export function TelegramMiniApp({
                   ))}
                 </div>
               </div>
+              {bannerBrands.length > bannerShown.length && (
+                <button
+                  type="button"
+                  className={styles.more}
+                  onClick={() => setBannerLimit((value) => value + BANNER_PAGE)}
+                >
+                  {copy.more} ({bannerBrands.length - bannerShown.length})
+                </button>
+              )}
             </section>
 
             <div ref={listRef} className={styles.head}>

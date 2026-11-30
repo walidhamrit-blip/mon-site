@@ -156,8 +156,9 @@ export function buildMiniAppCategories(
 export function topMiniAppBrands(products: readonly MiniAppProduct[], limit = 12): string[] {
   const counts = new Map<string, number>();
   for (const product of products) {
-    if (!product.platform) continue;
-    counts.set(product.platform, (counts.get(product.platform) ?? 0) + 1);
+    const brand = miniAppBrandBase(product.platform);
+    if (!brand) continue;
+    counts.set(brand, (counts.get(brand) ?? 0) + 1);
   }
   return Array.from(counts)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -178,7 +179,9 @@ export interface MiniAppBrand {
 export function buildMiniAppBrands(products: readonly MiniAppProduct[]): MiniAppBrand[] {
   const groups = new Map<string, { count: number; image: string | null; color: string }>();
   for (const product of products) {
-    const name = product.platform;
+    // Groupe par MARQUE de base (sans région) : « Amazon (AE) » et
+    // « Amazon (US) » forment une seule marque « Amazon ».
+    const name = miniAppBrandBase(product.platform);
     if (!name) continue;
     const group = groups.get(name);
     if (group) group.count += 1;
@@ -193,6 +196,17 @@ export function buildMiniAppBrands(products: readonly MiniAppProduct[]): MiniApp
 export function miniAppBrandLabel(brand: string, locale: MiniAppLocale): string {
   if (locale !== "ar") return brand;
   return BRAND_LABELS_AR[brand.trim().toLowerCase()] ?? brand;
+}
+
+/**
+ * Base de marque : on retire le suffixe de région/store porté par le nom de
+ * plateforme (« Amazon (AE) » → « Amazon », « Apex Legends™ (Xbox) » →
+ * « Apex Legends™ »). Sans cela, chaque variante régionale devient une
+ * « marque » distincte et le bandeau explose en centaines de vignettes —
+ * la Mini App Telegram sature et plante.
+ */
+export function miniAppBrandBase(platform: string): string {
+  return (platform ?? "").replace(/\s*\([^)]*\)\s*$/, "").trim();
 }
 
 /** Titre de vue marque : « بلايستيشن (PlayStation) » en arabe (les deux lisible). */
@@ -259,7 +273,9 @@ export function filterMiniAppProducts(
   const terms = normalizeMiniAppQuery(filter.query).split(" ").filter(Boolean);
   return products.filter((product) => {
     if (filter.kind && product.kind !== filter.kind) return false;
-    if (filter.brand && product.platform !== filter.brand) return false;
+    // Filtre par MARQUE de base (sans région), pour que toutes les régions d'une
+    // même marque (« Amazon (AE) », « Amazon (US) ») soient rassemblées.
+    if (filter.brand && miniAppBrandBase(product.platform) !== filter.brand) return false;
     if (filter.region && !product.regions.includes(filter.region)) return false;
     if (priceMax !== null && !(product.fromUsd < priceMax)) return false;
     if (!terms.length) return true;
