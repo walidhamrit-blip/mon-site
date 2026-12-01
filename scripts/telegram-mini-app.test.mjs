@@ -27,6 +27,7 @@ import {
   telegramMiniAppCsp,
   topMiniAppBrands,
 } from "../src/lib/telegram-mini-app-core.ts";
+import { PUBLIC_DIGITAL_STATUSES } from "../src/lib/digital-types.ts";
 import {
   mainMenuKeyboard,
   telegramMenuButton,
@@ -65,7 +66,7 @@ const visual = () => ({ src: "/game-covers/x.jpg", fit: "cover" });
 
 /* ------------------------------ Catalogue ------------------------------ */
 
-test("seuls les produits disponibles avec un montant vendable sont affichés", () => {
+test("les statuts publics (coming_soon + available) avec un montant vendable sont affichés", () => {
   const items = buildMiniAppProducts(
     [
       product(),
@@ -76,9 +77,82 @@ test("seuls les produits disponibles avec un montant vendable sont affichés", (
     ],
     visual,
   );
-  assert.deepEqual(items.map((item) => item.slug), ["steam-wallet-global"]);
+  // `coming_soon` est public (comme sur le site et le bot) : accepté ; `available` accepté.
+  assert.deepEqual(items.map((item) => item.slug), ["steam-wallet-global", "soon"]);
   // Prix « à partir de » = plus petit montant DISPONIBLE (1 $ indisponible ignoré).
   assert.equal(items[0].fromUsd, 6.31);
+});
+
+test("les statuts non publics (draft, archived) restent exclus de la Mini App", () => {
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "avail", status: "available" }),
+      product({ slug: "draft", status: "draft" }),
+      product({ slug: "archived", status: "archived" }),
+    ],
+    visual,
+  );
+  // Seul le statut public `available` passe ; draft et archived sont rejetés.
+  assert.deepEqual(items.map((item) => item.slug), ["avail"]);
+});
+
+test("catalogue synthétique de 993 produits : filtre, pagination, compteurs, coming_soon", () => {
+  // Catalogue représentatif : 735 coming_soon + 258 available = 993 publics,
+  // + 5 draft + 4 archived (doit rester exclus). Reproduit le volume réel.
+  const PAGE = 24; // miroir de PAGE_SIZE du composant client Mini App
+  const KINDS = ["gift_card", "game_topup", "software_key", "subscription_code"];
+  const mk = (slug, status, kind) => product({ slug, status, kind });
+  const soon = Array.from({ length: 735 }, (_, i) => mk(`soon-${i}`, "coming_soon", KINDS[i % KINDS.length]));
+  const avail = Array.from({ length: 258 }, (_, i) => mk(`avail-${i}`, "available", KINDS[i % KINDS.length]));
+  const drafts = Array.from({ length: 5 }, (_, i) => mk(`draft-${i}`, "draft", KINDS[i % KINDS.length]));
+  const arch = Array.from({ length: 4 }, (_, i) => mk(`arch-${i}`, "archived", KINDS[i % KINDS.length]));
+
+  const items = buildMiniAppProducts([...soon, ...avail, ...drafts, ...arch], visual);
+
+  // 1 + 4 : 993 retenus ; composition exacte ; coming_soon inclus ; non-publics exclus.
+  assert.equal(items.length, 993);
+  const byPrefix = items.reduce((a, p) => {
+    const s = p.slug.split("-")[0];
+    a[s] = (a[s] ?? 0) + 1;
+    return a;
+  }, {});
+  assert.equal(byPrefix.soon, 735);
+  assert.equal(byPrefix.avail, 258);
+  assert.equal(byPrefix.draft, undefined);
+  assert.equal(byPrefix.arch, undefined);
+
+  // 2 : pagination par tranches = 993, sans doublon ni perte.
+  const pages = [];
+  for (let i = 0; i < items.length; i += PAGE) pages.push(items.slice(i, i + PAGE));
+  const paginated = pages.flat();
+  assert.equal(paginated.length, 993);
+  const seen = new Set(paginated.map((p) => p.slug));
+  assert.equal(seen.size, 993, "aucun doublon dans la pagination");
+  for (const p of items) assert.ok(seen.has(p.slug), `aucune perte : ${p.slug}`);
+
+  // 3 : compteurs de catégories = nombre réel de produits publics par kind.
+  const cats = buildMiniAppCategories(CATEGORIES, items);
+  const byKind = items.reduce((a, p) => {
+    a[p.kind] = (a[p.kind] ?? 0) + 1;
+    return a;
+  }, {});
+  for (const c of cats) assert.equal(c.count, byKind[c.kind], `compteur ${c.kind}`);
+  assert.equal(cats.reduce((a, c) => a + c.count, 0), 993, "somme des compteurs = 993");
+});
+
+test("aucune régression du catalogue principal : filtre public partagé et complet", () => {
+  // Le catalogue principal filtre par PUBLIC_DIGITAL_STATUSES (coming_soon + available) :
+  // la correction ne resserre pas cet ensemble.
+  assert.deepEqual([...PUBLIC_DIGITAL_STATUSES].sort(), ["available", "coming_soon"]);
+  // La Mini App applique le même ensemble : tous les statuts publics sont retenus.
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "s", status: "coming_soon" }),
+      product({ slug: "a", status: "available" }),
+    ],
+    visual,
+  );
+  assert.equal(items.length, 2);
 });
 
 test("la charge utile ne transporte que les champs affichés", () => {
@@ -338,8 +412,43 @@ test("puces de famille : Tout (total) + chaque famille non vide, localisées", (
   assert.deepEqual(en.map((c) => c.count), [2, 1, 1]);
   assert.equal(en[0].label, "All");
   assert.equal(en[1].label, "Gift cards");
+  assert.equal(en[0].image, null);
+  assert.equal(en[1].image, "/telegram-mini-app/gift-card.webp");
+  assert.equal(en[2].image, "/telegram-mini-app/game-topup.webp");
   const ar = buildMiniAppFamilyChips(categories, "ar");
   assert.equal(ar[1].label, "بطاقات هدايا");
+});
+
+test("cartes familles : quatre images existantes, comptes et filtrage préservés en arabe et anglais", () => {
+  const kinds = ["gift_card", "game_topup", "software_key", "subscription_code"];
+  const images = [
+    "/telegram-mini-app/gift-card.webp",
+    "/telegram-mini-app/game-topup.webp",
+    "/telegram-mini-app/software-key.webp",
+    "/telegram-mini-app/subscription-code.webp",
+  ];
+  const items = buildMiniAppProducts(
+    kinds.flatMap((kind, index) => Array.from({ length: index + 1 }, (_, n) =>
+      product({ slug: `${kind}-${n}`, kind, platform: kind }),
+    )),
+    visual,
+  );
+  const categories = buildMiniAppCategories(CATEGORIES, items);
+  for (const locale of ["en", "ar"]) {
+    const chips = buildMiniAppFamilyChips(categories, locale);
+    assert.deepEqual(chips.map((chip) => chip.kind), [null, ...kinds]);
+    assert.deepEqual(chips.map((chip) => chip.image), [null, ...images]);
+    assert.deepEqual(chips.map((chip) => chip.count), [10, 1, 2, 3, 4]);
+    assert.deepEqual(chips.slice(1).map((chip) => chip.label), CATEGORIES.map((c) => c[locale]));
+    for (const chip of chips) {
+      const filtered = filterMiniAppProducts(items, {
+        kind: chip.kind, brand: null, region: null, query: "", priceMax: null,
+      });
+      assert.equal(filtered.length, chip.count);
+      if (chip.kind) assert.ok(filtered.every((item) => item.kind === chip.kind));
+    }
+  }
+  for (const image of images) assert.ok(existsSync(join(root, "public", image.slice(1))), image);
 });
 
 test("filtre prix : tranche < max garde uniquement les produits sous le seuil", () => {

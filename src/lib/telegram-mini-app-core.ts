@@ -20,7 +20,7 @@
  * le composant client et par un test `node --test`.
  */
 
-import type { DigitalKind } from "./digital-types";
+import { PUBLIC_DIGITAL_STATUSES, type DigitalKind, type DigitalStatus } from "./digital-types.ts";
 import { BRAND_LABELS_AR, regionName, REGION_NOTES } from "./catalog-labels.ts";
 
 /** Chemin public de la Mini App (déclaré dans BotFather / `setChatMenuButton`). */
@@ -116,7 +116,8 @@ export function buildMiniAppProducts(
 ): MiniAppProduct[] {
   const items: MiniAppProduct[] = [];
   for (const product of products) {
-    if (product.status !== "available") continue;
+    // Mêmes statuts publics que le site et le bot (`coming_soon` + `available`).
+    if (!PUBLIC_DIGITAL_STATUSES.includes(product.status as DigitalStatus)) continue;
     const fromUsd = miniAppFromUsd(product);
     if (fromUsd === null) continue;
     const visual = visualFor(product);
@@ -348,6 +349,8 @@ export interface MiniAppFamilyChip {
   kind: string | null;
   label: string;
   count: number;
+  /** Visuel local de la famille (`/telegram-mini-app/*.webp`), `null` pour « Tout ». */
+  image: string | null;
 }
 
 /** Familles du bandeau (localisées), « Tout » en tête avec le total. */
@@ -357,11 +360,12 @@ export function buildMiniAppFamilyChips(
 ): MiniAppFamilyChip[] {
   const total = categories.reduce((sum, category) => sum + category.count, 0);
   return [
-    { kind: null, label: locale === "ar" ? "الكل" : "All", count: total },
+    { kind: null, label: locale === "ar" ? "الكل" : "All", count: total, image: null },
     ...categories.map((category) => ({
       kind: category.kind,
       label: locale === "ar" ? category.ar : category.en,
       count: category.count,
+      image: category.image,
     })),
   ];
 }
