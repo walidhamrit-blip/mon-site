@@ -492,6 +492,10 @@
 
 .brandTileThumb {
   position: relative;
+  /* `display:block` indispensable : .brandTileThumb est un <span> (inline),
+     où width/height sont ignorés et le conteneur s'effondre à 0 — l'image
+     (absolute, 100%×100%) devenait 0×0. En bloc, il remplit la tuile 116×174. */
+  display: block;
   width: 100%;
   height: 100%;
   overflow: hidden;
