@@ -152,6 +152,19 @@ export function parseCatalogFilters(
   return { kind, platform, region, price, sort, q };
 }
 
+/** Category paths override legacy query facets, including on browser back. */
+export function catalogKindFromPath(pathname: string): DigitalKind | null {
+  const match = /^\/codes\/category\/([^/]+)\/?$/.exec(pathname);
+  return match && (DIGITAL_KINDS as readonly string[]).includes(match[1])
+    ? match[1] as DigitalKind
+    : null;
+}
+
+export function parseCatalogFiltersFromUrl(url: URL, valid?: CatalogFilterValidValues): CatalogFilters {
+  const filters = parseCatalogFilters(url.searchParams, valid);
+  return { ...filters, kind: catalogKindFromPath(url.pathname) ?? filters.kind };
+}
+
 /**
  * Réécrit l'adresse avec les filtres donnés, en préservant les autres
  * paramètres (`lang`, …). Les valeurs par défaut sont retirées : l'adresse
@@ -159,11 +172,17 @@ export function parseCatalogFilters(
  */
 export function applyCatalogFiltersToUrl(current: URL, filters: CatalogFilters): URL {
   const url = new URL(current.href);
+  // Category identity lives in the path, not in a contradictory ?kind=.
+  const categoryKind = catalogKindFromPath(url.pathname);
+  if (categoryKind) {
+    url.pathname = filters.kind === "all" ? "/codes" : `/codes/category/${filters.kind}`;
+    url.searchParams.delete("page");
+  }
   const setOrDelete = (key: string, value: string, isDefault: boolean) => {
     if (isDefault) url.searchParams.delete(key);
     else url.searchParams.set(key, value);
   };
-  setOrDelete("kind", filters.kind, filters.kind === "all");
+  setOrDelete("kind", filters.kind, filters.kind === "all" || Boolean(categoryKind));
   setOrDelete("platform", filters.platform, filters.platform === "all");
   setOrDelete("region", filters.region, filters.region === "all");
   setOrDelete("price", filters.price, filters.price === "all");

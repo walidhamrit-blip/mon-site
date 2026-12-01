@@ -13,7 +13,12 @@ await build({
   stdin: {
     contents: `export * from "./src/lib/digital-categories";
       export { generateMetadata, default as Page } from "./src/app/(site)/codes/category/[kind]/page";
-      export { renderToStaticMarkup } from "react-dom/server";`,
+      import { renderToStaticMarkup as render } from "react-dom/server";
+      import { createElement } from "react";
+      import { I18nProvider } from "./src/lib/i18n";
+      export function renderToStaticMarkup(node) {
+        return render(createElement(I18nProvider, {defaultLocale: globalThis.__renderLocale || globalThis.__categoryLocale || "en"}, node));
+      }`,
     resolveDir: process.cwd(),
   },
   outfile, bundle: true, platform: "node", format: "cjs", jsx: "automatic",
@@ -23,7 +28,7 @@ await build({
       const fixtures = {
         "next/link": `import {createElement} from 'react'; export default function Link({children,...props}) { return createElement('a',props,children); }`,
         "@/components/localized-link": `import {createElement} from 'react'; export function LocalizedLink({children,...props}) { return createElement('a',props,children); }`,
-        "next/navigation": `export function notFound() { throw new Error('NOT_FOUND'); }`,
+        "next/navigation": `export function notFound() { throw new Error('NOT_FOUND'); } export function permanentRedirect(url) { throw new Error('REDIRECT:' + url); } export function useRouter() { return { push() {} }; }`,
         "@/lib/store": `export async function getSiteDataCached() { return {config: {url:'https://store.example',market:null,appearance:{primaryLocale:globalThis.__categoryLocale || 'en'},phone:''}}; }`,
         "@/lib/digital-store": `export async function getDigitalCatalog() { return globalThis.__categoryProducts; } export function digitalCatalogStatus() { return {degraded:!!globalThis.__categoryDegraded}; }`,
         // Cache de données partagé (Next `unstable_cache`) : le test rend la
@@ -40,7 +45,8 @@ const category = createRequire(import.meta.url)(outfile);
 const products = Array.from({ length: 55 }, (_, index) => ({
   id: `gift-${index}`, slug: `gift-${index}`, kind: "gift_card", platform: "Steam",
   titleEn: `Gift ${index}`, titleAr: `هدية ${index}`, regions: ["GLOBAL"],
-  status: "available", denominations: [],
+  status: "available", image: "/digital-products/steam-wallet.jpg", color: "#334455", featuresAr: [], featuresEn: [],
+  denominations: [{ id: `denom-${index}`, label: "$5", faceValue: "5 USD", priceUsd: 5, available: true, region: "GLOBAL" }],
 }));
 const props = (kind = "gift_card", page) => ({ params: Promise.resolve({ kind }), searchParams: Promise.resolve({ page }) });
 const read = (path) => readFileSync(path, "utf8");
@@ -55,83 +61,112 @@ test("A07: four distinct bilingual categories and collision-free URLs", () => {
   assert.equal(new Set(category.digitalCategories.map((item) => item.descriptionEn)).size, 4);
 });
 
-test("A07: strict page validation, complete traversal and no cross-category leakage", () => {
+test("legacy page validation stays strict; sitemap only lists complete categories", () => {
   for (const value of ["0", "-1", "1.5", "abc", "01", "", ["1", "2"], "9007199254740992"]) assert.equal(category.parseCategoryPage(value), null);
   assert.equal(category.parseCategoryPage(undefined), 1);
   assert.equal(category.parseCategoryPage("2"), 2);
-  const mixed = [...products, { ...products[0], id: "other", kind: "game_topup" }];
-  const seen = [1, 2, 3].flatMap((page) => category.categoryProducts(mixed, "gift_card", page).products);
-  assert.equal(seen.length, 55);
-  assert.equal(new Set(seen.map(({ id }) => id)).size, 55);
-  assert.equal(category.categoryProducts(mixed, "gift_card").pageCount, 3);
-  assert.equal(category.categoryProducts(mixed, "software_key").pageCount, 1);
-  const paths = category.categorySitemapPaths(mixed, false);
-  assert.ok(paths.includes("/codes/category/gift_card?page=3"));
-  assert.ok(!paths.includes("/codes/category/gift_card?page=4"));
-  assert.equal(category.categorySitemapPaths(mixed, true).length, 4);
+  const paths = category.categorySitemapPaths();
+  assert.equal(paths.length, 4);
+  assert.ok(paths.includes("/codes/category/gift_card"));
+  assert.ok(paths.every((path) => !path.includes("?page=")));
 });
 
-test("A07: rendered HTML has category H1, real product anchors, numbered/previous/next links and self canonical", async () => {
-  globalThis.__categoryProducts = products;
-  const html = category.renderToStaticMarkup(await category.Page(props("gift_card", "2")));
-  assert.match(html, /<h1[^>]*>Gift cards.*Page 2<\/h1>/);
-  assert.equal((html.match(/href="\/codes\/gift-/g) || []).length, 24);
-  assert.match(html, /rel="prev" href="\/codes\/category\/gift_card"/);
-  assert.match(html, /rel="next" href="\/codes\/category\/gift_card\?page=3"/);
-  assert.match(html, /aria-current="page" aria-label="Page 2"/);
-  const meta = await category.generateMetadata(props("gift_card", "2"));
-  assert.equal(meta.alternates.canonical, "https://store.example/codes/category/gift_card?page=2");
-  assert.match(meta.description, /^Page 2\./);
-  const firstMeta = await category.generateMetadata(props());
-  assert.equal(firstMeta.alternates.canonical, "https://store.example/codes/category/gift_card");
-  assert.notEqual(meta.title, firstMeta.title);
-  assert.match(html, /"position":25/);
+test("category renders ALL illustrated cards, filters and product anchors immediately", async () => {
+  globalThis.__categoryProducts = [...products, { ...products[0], id: "other", slug: "other-topup", kind: "game_topup" }];
+  const html = category.renderToStaticMarkup(await category.Page(props()));
+  assert.match(html, /<h1[^>]*>Gift cards<\/h1>/);
+  // Two product anchors per card: cover and details. All 55, not just 24.
+  assert.equal((html.match(/href="\/codes\/gift-/g) || []).length, 110);
+  assert.doesNotMatch(html, /href="\/codes\/other-topup"/);
+  assert.match(html, /<img[^>]+steam-wallet/);
+  assert.match(html, /Search the catalogue/);
+  assert.match(html, /id="catalog-filters"/);
+  assert.match(html, /Any price/);
+  assert.match(html, /Price ↑/);
+  assert.doesNotMatch(html, /Category pagination/);
+  assert.match(html, /"numberOfItems":55/);
+  assert.match(html, /"position":55/);
+  assert.ok(html.indexOf('id="catalog-filters"') < html.indexOf('<section class="site-container border-t'));
+  const meta = await category.generateMetadata(props());
+  assert.equal(meta.alternates.canonical, "https://store.example/codes/category/gift_card");
 });
 
-test("A07: unknown/out-of-range URLs 404; empty categories remain useful; outage is noindex without demo links", async () => {
+test("old numbered URLs redirect to the complete catalogue, preserving locale and filters", async () => {
+  for (const page of ["1", "2", "99"]) {
+    const input = { params: Promise.resolve({ kind: "gift_card" }), searchParams: Promise.resolve({ page, lang: "en", q: "Steam", region: "US" }) };
+    await assert.rejects(category.Page(input), /REDIRECT:\/codes\/category\/gift_card\?lang=en&q=Steam&region=US/);
+  }
+});
+
+test("unknown/malformed URLs 404; empty categories are useful; outages never show demo cards", async () => {
   globalThis.__categoryProducts = products;
-  for (const input of [props("unknown"), props("gift_card", "0"), props("gift_card", "4")]) await assert.rejects(category.Page(input), /NOT_FOUND/);
+  for (const input of [props("unknown"), props("gift_card", "0")]) await assert.rejects(category.Page(input), /NOT_FOUND/);
   const empty = category.renderToStaticMarkup(await category.Page(props("software_key")));
-  assert.match(empty, /No products in this category/);
+  assert.match(empty, /Does not exist — no matching product/);
+  assert.match(empty, /Search the catalogue/);
   assert.doesNotMatch(empty, /Category pagination/);
   globalThis.__categoryDegraded = true;
   try {
-    const html = category.renderToStaticMarkup(await category.Page(props("gift_card", "9")));
+    const html = category.renderToStaticMarkup(await category.Page(props()));
     assert.match(html, /Maintenance/);
-    assert.doesNotMatch(html, /href="\/codes\/gift-|"ItemList"/);
+    assert.doesNotMatch(html, /href="\/codes\/gift-|"ItemList"|id="catalog-filters"/);
     const meta = await category.generateMetadata(props());
     assert.equal(meta.robots.index, false);
   } finally { globalThis.__categoryDegraded = false; }
 });
 
-test("A07: Arabic H1 and metadata stay aligned with the configured locale", async () => {
+test("category search stays strict and respects URL filters from the first render", async () => {
+  globalThis.__categoryProducts = products.map((product) => ({ ...product, descriptionEn: "Pay with Binance" }));
+  const input = { params: Promise.resolve({kind: "gift_card"}), searchParams: Promise.resolve({q: "binance", kind: "game_topup"}) };
+  const html = category.renderToStaticMarkup(await category.Page(input));
+  assert.match(html, /Does not exist — no matching product/);
+  assert.doesNotMatch(html, /href="\/codes\/gift-/);
+});
+
+test("shared category links apply search, platform, region and price before hydration", async () => {
+  globalThis.__categoryProducts = products.map((product, index) => index === 54 ? {
+    ...product, platform: "Xbox", regions: ["US"],
+    denominations: [{ ...product.denominations[0], region: "US", priceUsd: 20 }],
+  } : product);
+  const input = {
+    params: Promise.resolve({kind: "gift_card"}),
+    searchParams: Promise.resolve({q: "Gift 54", platform: "xbox", region: "us", price: "10-30"}),
+  };
+  const html = category.renderToStaticMarkup(await category.Page(input));
+  assert.equal((html.match(/href="\/codes\/gift-/g) || []).length, 2);
+  assert.match(html, /href="\/codes\/gift-54"/);
+  assert.match(html, /value="Gift 54"/);
+  assert.match(html, /1 of 55 products/);
+});
+
+test("Arabic category title, illustrated grid and filters stay aligned with metadata", async () => {
   globalThis.__categoryProducts = products;
   globalThis.__categoryLocale = "ar";
   try {
-    const html = category.renderToStaticMarkup(await category.Page(props("gift_card", "2")));
-    assert.match(html, /<h1[^>]*>بطاقات هدايا — الصفحة 2<\/h1>/);
-    assert.match(html, /aria-label="الصفحة 2"/);
-    const meta = await category.generateMetadata(props("gift_card", "2"));
-    assert.match(meta.description, /^الصفحة 2/);
+    const html = category.renderToStaticMarkup(await category.Page(props()));
+    assert.match(html, /<h1[^>]*>بطاقات هدايا<\/h1>/);
+    assert.match(html, /بحث في الكتالوج/);
+    assert.match(html, /<img[^>]+steam-wallet/);
+    const meta = await category.generateMetadata(props());
     assert.match(meta.title, /بطاقات هدايا/);
-  } finally { globalThis.__categoryLocale = "en"; }
+  } finally { globalThis.__categoryLocale = "en"; delete globalThis.__renderLocale; }
 });
 
 test("A07: discovery is wired into the store, product breadcrumbs and sitemap without removing legacy kind filters", () => {
   // Une seule barre de catégories sur /codes : les pastilles `?kind=` qui
   // filtrent le catalogue en place. La rangée de liens vers les rayons
-  // `/codes/category/<kind>` n'y est plus dupliquée ; elle reste sur les
-  // pages de rayon (navigation transversale) et les fiches produit gardent
-  // le lien vers leur catégorie.
+  // `/codes/category/<kind>` n'y est plus dupliquée ; les rayons utilisent
+  // désormais les mêmes filtres et cartes illustrées que le catalogue.
+  // Les fiches produit gardent le lien vers leur catégorie.
   const storeView = read("src/components/digital-store-view.tsx");
   assert.doesNotMatch(storeView, /<DigitalCategoryNavigation ar=/);
   assert.match(storeView, /codes\?kind=/);
-  assert.match(read("src/app/(site)/codes/category/[kind]/page.tsx"), /<DigitalCategoryNavigation ar=\{ar\} current=\{category\.kind\} \/>/);
+  assert.match(read("src/app/(site)/codes/category/[kind]/page.tsx"), /<DigitalCategoryCatalog products=\{products\} initialFilters=\{initialFilters\} \/>/);
   assert.match(read("src/app/(site)/codes/page.tsx"), /parseCatalogFilters\(params, \{/);
   assert.match(read("src/lib/catalog-filters.ts"), /DIGITAL_KINDS/);
   assert.match(read("src/app/(site)/codes/[slug]/page.tsx"), /path: categoryHref\(category.kind\)/);
   const sitemap = read("src/app/sitemap.ts");
-  assert.match(sitemap, /categorySitemapPaths\(catalog, digitalCatalogStatus\(\).degraded\)/);
+  assert.match(sitemap, /categorySitemapPaths\(\)/);
   assert.match(sitemap, /\.\.\.digitalRoutes/);
   assert.match(sitemap, /\.\.\.categoryRoutes/);
   const audit = read("scripts/seo-check.mjs");
@@ -144,15 +179,16 @@ test("A08: category ?lang=en overrides the default locale with self canonical an
   globalThis.__categoryProducts = products;
   globalThis.__categoryLocale = "ar";
   try {
-    const props = { params: Promise.resolve({ kind: "gift_card" }), searchParams: Promise.resolve({ page: "2", lang: "en" }) };
+    const props = { params: Promise.resolve({ kind: "gift_card" }), searchParams: Promise.resolve({ lang: "en" }) };
+    globalThis.__renderLocale = "en";
     const html = category.renderToStaticMarkup(await category.Page(props));
-    assert.match(html, /<h1[^>]*>Gift cards.*Page 2<\/h1>/);
+    assert.match(html, /<h1[^>]*>Gift cards<\/h1>/);
     const meta = await category.generateMetadata(props);
-    assert.equal(meta.alternates.canonical, "https://store.example/codes/category/gift_card?page=2&lang=en");
+    assert.equal(meta.alternates.canonical, "https://store.example/codes/category/gift_card?lang=en");
     assert.deepEqual(meta.alternates.languages, {
-      ar: "https://store.example/codes/category/gift_card?page=2",
-      en: "https://store.example/codes/category/gift_card?page=2&lang=en",
-      "x-default": "https://store.example/codes/category/gift_card?page=2",
+      ar: "https://store.example/codes/category/gift_card",
+      en: "https://store.example/codes/category/gift_card?lang=en",
+      "x-default": "https://store.example/codes/category/gift_card",
     });
-  } finally { globalThis.__categoryLocale = "en"; }
+  } finally { globalThis.__categoryLocale = "en"; delete globalThis.__renderLocale; }
 });

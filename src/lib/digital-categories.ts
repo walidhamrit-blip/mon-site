@@ -1,6 +1,5 @@
-import type { DigitalKind, DigitalProduct } from "./digital-types";
+import type { DigitalKind } from "./digital-types";
 import type { Faq } from "./site-types";
-import { sortByDemand } from "./digital-priority";
 
 export interface DigitalCategoryMeta {
   kind: DigitalKind;
@@ -251,8 +250,6 @@ export const digitalCategories = [
   },
 ] as const satisfies ReadonlyArray<DigitalCategoryMeta>;
 
-export const CATEGORY_PAGE_SIZE = 24;
-
 export function getDigitalCategory(kind: string) {
   return digitalCategories.find((category) => category.kind === kind);
 }
@@ -270,19 +267,7 @@ export function parseCategoryPage(value: string | string[] | undefined): number 
   return Number.isSafeInteger(page) ? page : null;
 }
 
-export function categoryProducts(products: DigitalProduct[], kind: DigitalKind, page = 1) {
-  const matching = sortByDemand(products.filter((product) => product.kind === kind));
-  return {
-    total: matching.length,
-    pageCount: Math.max(1, Math.ceil(matching.length / CATEGORY_PAGE_SIZE)),
-    products: matching.slice((page - 1) * CATEGORY_PAGE_SIZE, page * CATEGORY_PAGE_SIZE),
-  };
-}
-
-/** First pages remain useful category guides even when a family is temporarily empty. */
-export function categorySitemapPaths(products: DigitalProduct[], degraded: boolean) {
-  return digitalCategories.flatMap(({ kind }) => {
-    const pageCount = degraded ? 1 : categoryProducts(products, kind).pageCount;
-    return Array.from({ length: pageCount }, (_, index) => categoryHref(kind, index + 1));
-  });
+/** One complete illustrated catalogue per category; no paginated duplicates. */
+export function categorySitemapPaths() {
+  return digitalCategories.map(({ kind }) => categoryHref(kind));
 }

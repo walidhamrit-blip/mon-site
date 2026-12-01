@@ -67,8 +67,8 @@ test("les grilles denses passent sur une colonne sur les petits téléphones", (
     /grid grid-cols-1 gap-3 min-\[360px\]:grid-cols-2 lg:grid-cols-3/,
   );
   assert.match(
-    read("src/app/(site)/codes/category/[kind]/page.tsx"),
-    /grid grid-cols-1 gap-3 min-\[380px\]:grid-cols-2 sm:gap-4 lg:grid-cols-4/,
+    read("src/components/digital-catalog.tsx"),
+    /grid grid-cols-1 gap-3 min-\[360px\]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4/,
   );
   assert.match(
     read("src/components/sections/cta-form.tsx"),
