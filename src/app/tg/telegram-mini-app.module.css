@@ -803,10 +803,12 @@
 
 .cover {
   position: relative;
-  /* Pas d'aspect-ratio (support incertain dans certains WebViews Telegram) :
-     padding-bottom 150% donne un ratio 2/3 et fonctionne partout. */
-  height: 0;
-  padding-bottom: 150%;
+  /* Ratio 2:3 via aspect-ratio (indépendant de box-sizing) : sous
+     `box-sizing: border-box`, la technique `height:0; padding-bottom:150%`
+     effondrait le conteneur à une hauteur nulle et rendait les jaquettes
+     0×0. `display:block` garantit que la règle s'applique (.cover est un <span>). */
+  display: block;
+  aspect-ratio: 2 / 3;
   border-radius: 12px;
   overflow: hidden;
   color: #fff;
