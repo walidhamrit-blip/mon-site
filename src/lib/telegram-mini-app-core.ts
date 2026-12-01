@@ -349,6 +349,8 @@ export interface MiniAppFamilyChip {
   kind: string | null;
   label: string;
   count: number;
+  /** Visuel local de la famille (`/telegram-mini-app/*.webp`), `null` pour « Tout ». */
+  image: string | null;
 }
 
 /** Familles du bandeau (localisées), « Tout » en tête avec le total. */
@@ -358,11 +360,12 @@ export function buildMiniAppFamilyChips(
 ): MiniAppFamilyChip[] {
   const total = categories.reduce((sum, category) => sum + category.count, 0);
   return [
-    { kind: null, label: locale === "ar" ? "الكل" : "All", count: total },
+    { kind: null, label: locale === "ar" ? "الكل" : "All", count: total, image: null },
     ...categories.map((category) => ({
       kind: category.kind,
       label: locale === "ar" ? category.ar : category.en,
       count: category.count,
+      image: category.image,
     })),
   ];
 }

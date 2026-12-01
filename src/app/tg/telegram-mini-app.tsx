@@ -626,18 +626,44 @@ export function TelegramMiniApp({
         {onAccueil && !isSearching ? (
           /* ================= ACCUEIL : bandeau marques + populaires ================= */
           <>
-            {/* Filtres de famille : quelles marques afficher dans le bandeau. */}
-            <nav className={styles.chips} aria-label={copy.families}>
-              {familyChips.map((chip) => (
-                <button
-                  key={chip.kind ?? "all"}
-                  type="button"
-                  className={`${styles.chip} ${family === chip.kind ? styles.chipActive : ""}`}
-                  onClick={() => pickFamily(chip.kind)}
-                >
-                  {chip.label}
-                </button>
-              ))}
+            {/* Cartes catégories illustrées : filtrent les marques du bandeau. */}
+            <nav className={styles.categoryRow} aria-label={copy.families}>
+              {familyChips.map((chip) => {
+                const active = family === chip.kind;
+                return (
+                  <button
+                    key={chip.kind ?? "all"}
+                    type="button"
+                    aria-pressed={active}
+                    className={`${styles.categoryCard} ${active ? styles.categoryCardActive : ""}`}
+                    onClick={() => pickFamily(chip.kind)}
+                  >
+                    <span className={styles.categoryThumb}>
+                      {chip.image ? (
+                        /* <img> simple (visuel local fixe) : pas de loader Next. */
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={chip.image}
+                          alt=""
+                          className={styles.categoryImg}
+                          decoding="async"
+                        />
+                      ) : (
+                        <span className={styles.categoryFallback} aria-hidden="true">
+                          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+                            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+                            <rect x="14" y="14" width="7" height="7" rx="1.5" />
+                          </svg>
+                        </span>
+                      )}
+                      <span className={styles.categoryCount}>{chip.count}</span>
+                    </span>
+                    <span className={styles.categoryLabel}>{chip.label}</span>
+                  </button>
+                );
+              })}
             </nav>
 
             {/* Bandeau scrollable : une image par marque, sans prix/devise/régions. */}

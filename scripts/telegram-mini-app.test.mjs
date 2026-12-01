@@ -412,8 +412,43 @@ test("puces de famille : Tout (total) + chaque famille non vide, localisées", (
   assert.deepEqual(en.map((c) => c.count), [2, 1, 1]);
   assert.equal(en[0].label, "All");
   assert.equal(en[1].label, "Gift cards");
+  assert.equal(en[0].image, null);
+  assert.equal(en[1].image, "/telegram-mini-app/gift-card.webp");
+  assert.equal(en[2].image, "/telegram-mini-app/game-topup.webp");
   const ar = buildMiniAppFamilyChips(categories, "ar");
   assert.equal(ar[1].label, "بطاقات هدايا");
+});
+
+test("cartes familles : quatre images existantes, comptes et filtrage préservés en arabe et anglais", () => {
+  const kinds = ["gift_card", "game_topup", "software_key", "subscription_code"];
+  const images = [
+    "/telegram-mini-app/gift-card.webp",
+    "/telegram-mini-app/game-topup.webp",
+    "/telegram-mini-app/software-key.webp",
+    "/telegram-mini-app/subscription-code.webp",
+  ];
+  const items = buildMiniAppProducts(
+    kinds.flatMap((kind, index) => Array.from({ length: index + 1 }, (_, n) =>
+      product({ slug: `${kind}-${n}`, kind, platform: kind }),
+    )),
+    visual,
+  );
+  const categories = buildMiniAppCategories(CATEGORIES, items);
+  for (const locale of ["en", "ar"]) {
+    const chips = buildMiniAppFamilyChips(categories, locale);
+    assert.deepEqual(chips.map((chip) => chip.kind), [null, ...kinds]);
+    assert.deepEqual(chips.map((chip) => chip.image), [null, ...images]);
+    assert.deepEqual(chips.map((chip) => chip.count), [10, 1, 2, 3, 4]);
+    assert.deepEqual(chips.slice(1).map((chip) => chip.label), CATEGORIES.map((c) => c[locale]));
+    for (const chip of chips) {
+      const filtered = filterMiniAppProducts(items, {
+        kind: chip.kind, brand: null, region: null, query: "", priceMax: null,
+      });
+      assert.equal(filtered.length, chip.count);
+      if (chip.kind) assert.ok(filtered.every((item) => item.kind === chip.kind));
+    }
+  }
+  for (const image of images) assert.ok(existsSync(join(root, "public", image.slice(1))), image);
 });
 
 test("filtre prix : tranche < max garde uniquement les produits sous le seuil", () => {
