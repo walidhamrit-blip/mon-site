@@ -65,7 +65,7 @@ const visual = () => ({ src: "/game-covers/x.jpg", fit: "cover" });
 
 /* ------------------------------ Catalogue ------------------------------ */
 
-test("seuls les produits disponibles avec un montant vendable sont affichés", () => {
+test("les statuts publics (coming_soon + available) avec un montant vendable sont affichés", () => {
   const items = buildMiniAppProducts(
     [
       product(),
@@ -76,9 +76,23 @@ test("seuls les produits disponibles avec un montant vendable sont affichés", (
     ],
     visual,
   );
-  assert.deepEqual(items.map((item) => item.slug), ["steam-wallet-global"]);
+  // `coming_soon` est public (comme sur le site et le bot) : accepté ; `available` accepté.
+  assert.deepEqual(items.map((item) => item.slug), ["steam-wallet-global", "soon"]);
   // Prix « à partir de » = plus petit montant DISPONIBLE (1 $ indisponible ignoré).
   assert.equal(items[0].fromUsd, 6.31);
+});
+
+test("les statuts non publics (draft, archived) restent exclus de la Mini App", () => {
+  const items = buildMiniAppProducts(
+    [
+      product({ slug: "avail", status: "available" }),
+      product({ slug: "draft", status: "draft" }),
+      product({ slug: "archived", status: "archived" }),
+    ],
+    visual,
+  );
+  // Seul le statut public `available` passe ; draft et archived sont rejetés.
+  assert.deepEqual(items.map((item) => item.slug), ["avail"]);
 });
 
 test("la charge utile ne transporte que les champs affichés", () => {
