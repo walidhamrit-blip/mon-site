@@ -9,6 +9,7 @@ import { useTheme } from "./theme-provider";
 import { ThemeSwitcher, ThemeList } from "./theme-switcher";
 import { LocaleSwitcher } from "./locale-switcher";
 import { CurrencySwitcher } from "./currency-switcher";
+import { SiteSearch } from "./site-search";
 import { useSiteConfig } from "@/components/site-provider";
 import { marketLabels, resolveMarket } from "@/lib/market";
 import { primaryNavigation } from "@/lib/site-hierarchy";
@@ -410,6 +411,11 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                 {open ? <X className="h-4 w-4" aria-hidden="true" /> : <Menu className="h-4 w-4" aria-hidden="true" />}
               </button>
             </div>
+          </div>
+        </div>
+        <div className="site-container px-4 pb-3 sm:px-6">
+          <div className="mx-auto max-w-3xl">
+            <SiteSearch />
           </div>
         </div>
       </header>

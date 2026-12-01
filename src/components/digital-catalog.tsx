@@ -1,6 +1,7 @@
 "use client";
 
-import { useDeferredValue, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { matchesDigitalSearch } from "@/lib/search";
 import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { m } from "framer-motion";
@@ -243,14 +244,10 @@ export function DigitalCatalog({
 
   /* ----------------------------- Filtrage ----------------------------- */
 
-  // La recherche est recalculée sur tout le catalogue (jusqu'à 2 000 fiches) :
-  // la valeur différée garde le champ de saisie réactif à chaque frappe, la
-  // grille suit juste après. Le compteur de filtres actifs, lui, suit la
-  // frappe immédiate.
-  const deferredQuery = useDeferredValue(query);
-
+  // Une recherche littérale sur le nom ou la plateforme uniquement : les
+  // descriptions peuvent citer Binance comme paiement pour n'importe quel jeu.
+  // Pas de valeur différée : ne jamais montrer les anciens jeux sous une nouvelle saisie.
   const filtered = useMemo(() => {
-    const needle = deferredQuery.trim().toLowerCase();
     const range = PRICE_RANGES.find((item) => item.id === priceRange) ?? PRICE_RANGES[0];
 
     const rows = products.filter((product) => {
@@ -265,20 +262,7 @@ export function DigitalCatalog({
         const price = lowestPriceUsd(product);
         if (price == null || price < range.min || price >= range.max) return false;
       }
-      if (!needle) return true;
-      const haystack = [
-        product.titleAr,
-        product.titleEn,
-        product.descriptionAr,
-        product.descriptionEn,
-        product.platform,
-        product.slug,
-        ...product.featuresAr,
-        ...product.featuresEn,
-      ]
-        .join(" ")
-        .toLowerCase();
-      return haystack.includes(needle);
+      return matchesDigitalSearch(product, query);
     });
 
     if (sort === "popular") {
@@ -294,7 +278,7 @@ export function DigitalCatalog({
       );
     }
     return rows;
-  }, [products, deferredQuery, kind, platform, region, priceRange, sort, ar]);
+  }, [products, query, kind, platform, region, priceRange, sort, ar]);
 
   const activeFilters =
     (kind !== "all" ? 1 : 0) +
@@ -665,17 +649,17 @@ export function DigitalCatalog({
             </div>
 
             {filtered.length === 0 ? (
-              <div className="card-surface p-10 text-center sm:p-14">
+              <div role="status" className="card-surface p-10 text-center sm:p-14">
                 <div className="mx-auto grid h-12 w-12 place-items-center rounded-2xl bg-[var(--accent)]/15 text-[var(--accent)]">
                   <Package className="h-6 w-6" aria-hidden="true" />
                 </div>
                 <h2 className="mt-4 text-xl font-black">
-                  {ar ? "لا يوجد منتج مطابق" : "No matching product"}
+                  {ar ? "غير موجود — لا يوجد منتج مطابق" : "Does not exist — no matching product"}
                 </h2>
                 <p className="mx-auto mt-2 max-w-md text-sm text-[var(--muted-foreground)]">
                   {ar
-                    ? "جرّب تعديل الفلاتر، أو اطلب اللعبة مباشرة وسنجهّزها لك."
-                    : "Try adjusting the filters, or ask us and we will source it for you."}
+                    ? "لا يوجد منتج يطابق بحثك والفلاتر المحددة. جرّب اسماً آخر أو امسح الفلاتر."
+                    : "No product matches your search and selected filters. Try another name or clear the filters."}
                 </p>
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
                   <button
