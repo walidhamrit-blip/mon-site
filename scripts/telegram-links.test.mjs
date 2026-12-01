@@ -9,6 +9,7 @@ import {
   telegramShopUrl,
 } from "../src/lib/telegram-links.ts";
 import { DIGITAL_KINDS } from "../src/lib/digital-types.ts";
+import { storeCategories } from "../src/lib/site-hierarchy.ts";
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -26,6 +27,30 @@ test("liens boutique : un lien par rayon, dans la langue de la page", () => {
 
 test("les rayons des liens Telegram suivent exactement ceux du catalogue", () => {
   assert.deepEqual([...SHOP_LINK_KINDS], [...DIGITAL_KINDS]);
+});
+
+test("le panneau Telegram conserve le lien du rayon courant et ceux de tous les rayons", () => {
+  const cta = read("src/components/telegram-shop-cta.tsx");
+  const panel = cta.slice(cta.indexOf("export function TelegramShopPanel"));
+  const kinds = storeCategories.filter((category) => category.kind !== "all").map((category) => category.kind);
+  assert.deepEqual([...kinds].sort(), [...DIGITAL_KINDS].sort());
+
+  // La page transmet son rayon au panneau, qui le transmet au lien principal.
+  assert.match(panel, /const current = concreteKind\(kind\)/);
+  assert.match(panel, /<TelegramShopLink bot=\{bot\} ar=\{ar\} kind=\{current\}/);
+  // Les autres raccourcis restent construits à partir de tous les rayons.
+  assert.match(cta, /storeCategories\.filter\(\(category\) => category\.kind !== "all"\)/);
+  assert.match(panel, /categories\.map\(\(category\) =>/);
+  assert.match(panel, /<TelegramShopLink\s+bot=\{bot\}\s+ar=\{ar\}\s+kind=\{category\.kind\}/);
+  assert.match(cta, /telegramShopUrl\(bot, \{ kind: target, locale: ar \? "ar" : "en" \}\)/);
+
+  for (const locale of ["ar", "en"]) {
+    const urls = kinds.map((kind) => telegramShopUrl("NokhbaGamebot", { kind, locale }));
+    assert.equal(new Set(urls).size, DIGITAL_KINDS.length);
+    for (const [index, kind] of kinds.entries()) {
+      assert.equal(urls[index], `https://t.me/NokhbaGamebot?start=shop-${locale}-${kind}`);
+    }
+  }
 });
 
 test("bot absent ou invalide : aucun lien (jamais de lien mort)", () => {
@@ -75,7 +100,6 @@ test("un lien Telegram visible pour chaque rayon : menu, /codes, pages de rayon"
   assert.match(read("src/app/(site)/codes/page.tsx"), /telegramBot=\{process\.env\.TELEGRAM_BOT_USERNAME\}/);
 
   const category = read("src/app/(site)/codes/category/[kind]/page.tsx");
-  assert.match(category, /<TelegramShopStrip bot=\{telegramBot\} ar=\{ar\} kind=\{category\.kind\}/);
   assert.match(category, /<TelegramShopPanel bot=\{telegramBot\} ar=\{ar\} kind=\{category\.kind\}/);
 
   const cta = read("src/components/telegram-shop-cta.tsx");
