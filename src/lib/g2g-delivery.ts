@@ -222,8 +222,10 @@ export async function processG2gDeliveryQueue(limit = 20): Promise<{
   );
 
   // Le candidat est réévalué au moment de la prise de possession.
+  // Le corps complet (dont les charges fournisseur) n'est utile qu'après
+  // la prise de possession atomique ci-dessous, qui fait déjà RETURNING.
   const due = await db
-    .select()
+    .select({ id: g2gDeliveries.id })
     .from(g2gDeliveries)
     .where(and(
       sql`${g2gDeliveries.deliveryAttempts} < ${G2G_DELIVERY_MAX_ATTEMPTS}`,
