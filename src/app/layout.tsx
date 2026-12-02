@@ -5,7 +5,7 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import WebsiteProviders from "@/components/website-provider-loader";
 import type { ThemeMode } from "@/components/theme-provider";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared } from "@/lib/catalog-cache";
 import { siteConfig } from "@/lib/config";
 import { resolveThemeId, DEFAULT_THEME_ID, themeBootScript, themeCss } from "@/lib/themes";
 import { JsonLd } from "@/components/json-ld";
@@ -37,7 +37,7 @@ export async function generateMetadata(): Promise<Metadata> {
   if ((await headers()).get(TELEGRAM_SURFACE_HEADER) === "telegram") {
     return { title: "Nokhba — Telegram Store", robots: { index: false, follow: false } };
   }
-  const { config } = await getSiteDataCached();
+  const { config } = await getSiteDataCachedShared();
   const market = resolveMarket(config.market);
   const globalReach = Boolean(config.market?.globalReach) || market.id === "global";
   const baseUrl = config.url || siteConfig.url;
@@ -149,7 +149,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </html>
     );
   }
-  const { config, content } = await getSiteDataCached();
+  const { config, content } = await getSiteDataCachedShared();
 
   // Apparence principale du site (choisie dans /admin → Réglages) :
   // langue principale, thème principal et mode clair/sombre servent de

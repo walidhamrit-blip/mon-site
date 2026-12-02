@@ -1,7 +1,7 @@
 import { measureTelegram } from "@/lib/telegram-performance";
 import { normalizeLegacyWebsiteContent } from "@/lib/website-content-migration";
 import { cache } from "react";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { settings } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
@@ -74,6 +74,26 @@ const KEY_LAYOUT = "content_layout";
 const KEY_APPS_PAGE = "content_apps_page";
 const KEY_PRODUCTS_PAGE = "content_products_page";
 const KEY_VISUALS = "content_visuals";
+
+export const SETTINGS_KEYS = {
+  config: KEY_CONFIG,
+  phoneCardPaymentsEnabled: KEY_PHONE_CARD_PAYMENTS_ENABLED,
+  demos: KEY_DEMOS,
+  faqs: KEY_FAQS,
+  testimonials: KEY_TESTIMONIALS,
+  hero: KEY_HERO,
+  ribbon: KEY_RIBBON,
+  whyUs: KEY_WHY_US,
+  process: KEY_PROCESS,
+  headings: KEY_HEADINGS,
+  layout: KEY_LAYOUT,
+  appsPage: KEY_APPS_PAGE,
+  productsPage: KEY_PRODUCTS_PAGE,
+  visuals: KEY_VISUALS,
+} as const;
+
+/** Liste fermée : ne jamais charger catalogues, journaux ou budgets fournisseur ici. */
+const SITE_DATA_SETTING_KEYS = [...Object.values(SETTINGS_KEYS), PROCESS_STEP_06_MARKER];
 
 export interface SiteData {
   config: typeof siteConfig;
@@ -557,7 +577,12 @@ export function buildSiteData(rows: { key: string; value: unknown }[]): SiteData
 export async function getSiteData(): Promise<SiteData> {
   try {
     await measureTelegram("db_schema", () => ensureSchema());
-    const rows = await measureTelegram("db_settings", () => db.select().from(settings));
+    // Filtrage SQL, pas JavaScript : le catalogue FazerCards partage cette
+    // table et ne doit jamais transiter pour afficher le thème ou le SEO.
+    const rows = await measureTelegram("db_settings", () => db
+      .select({ key: settings.key, value: settings.value })
+      .from(settings)
+      .where(inArray(settings.key, SITE_DATA_SETTING_KEYS)));
     return buildSiteData(rows);
   } catch (error) {
     console.error(
@@ -616,20 +641,3 @@ export async function deleteSetting(key: string): Promise<void> {
   const { invalidateSiteCaches } = await import("@/lib/cache-invalidate");
   invalidateSiteCaches();
 }
-
-export const SETTINGS_KEYS = {
-  config: KEY_CONFIG,
-  phoneCardPaymentsEnabled: KEY_PHONE_CARD_PAYMENTS_ENABLED,
-  demos: KEY_DEMOS,
-  faqs: KEY_FAQS,
-  testimonials: KEY_TESTIMONIALS,
-  hero: KEY_HERO,
-  ribbon: KEY_RIBBON,
-  whyUs: KEY_WHY_US,
-  process: KEY_PROCESS,
-  headings: KEY_HEADINGS,
-  layout: KEY_LAYOUT,
-  appsPage: KEY_APPS_PAGE,
-  productsPage: KEY_PRODUCTS_PAGE,
-  visuals: KEY_VISUALS,
-} as const;
