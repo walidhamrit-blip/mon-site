@@ -34,12 +34,15 @@ import {
 } from "@/lib/delivery-queue-core";
 import { getDigitalProductBySlug } from "@/lib/digital-store";
 import {
+  denominationMinQuantity,
   denominationUnitPrice,
   effectiveFulfillment,
+  MIN_DIGITAL_ORDER_USD,
   type DigitalSupplier,
 } from "@/lib/digital-types";
 import {
   checkSupplierUnitPrice,
+  MAX_DIGITAL_QUANTITY,
   maskEmail,
   normalizeDigitalStatus,
   parseManualCodes,
@@ -213,6 +216,24 @@ export async function createDigitalCheckout(
     throw new DigitalOrderError(quoted.ok ? "product_not_found" : quoted.error, 400, quoted.ok ? "Produit introuvable." : quoted.message);
   }
   const { quote } = quoted;
+
+  // Quantité minimale d'achat (seuil de commande 1,50 USDT), tous moyens de
+  // paiement confondus : min = plafond(1,50 / prix unitaire). Contrôle fait
+  // ici et non dans `quoteDigitalOrder`, qui sert aussi au prix unitaire SEO.
+  const orderedDenomination = product.denominations.find((d) => d.id === quote.denominationId);
+  const requiredMinQuantity = Math.max(
+    orderedDenomination?.minQuantity ?? 1,
+    denominationMinQuantity(quote.unitPriceUsd, MAX_DIGITAL_QUANTITY),
+  );
+  if (quote.quantity < requiredMinQuantity) {
+    throw new DigitalOrderError(
+      "below_min_quantity",
+      400,
+      requiredMinQuantity > MAX_DIGITAL_QUANTITY
+        ? `Quantité minimale : ${requiredMinQuantity} unités, supérieure au maximum de ${MAX_DIGITAL_QUANTITY} par commande — choisissez un montant plus élevé.`
+        : `Quantité minimale : ${requiredMinQuantity} unités (commande minimale ${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT).`,
+    );
+  }
 
   const fulfillment = effectiveFulfillment(product);
   if (fulfillment === "auto" && reloadlyEnvironmentMismatch()) {

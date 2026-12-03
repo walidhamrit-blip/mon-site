@@ -1,5 +1,5 @@
 import { getDigitalPlatforms, getDigitalRegions } from "@/lib/digital-store";
-import { lowestPriceUsd } from "@/lib/digital-types";
+import { effectiveDenominationMinQuantity, lowestPriceUsd } from "@/lib/digital-types";
 import { absoluteUrl } from "@/lib/seo";
 import {
   getPublicCatalogCached,
@@ -56,6 +56,8 @@ export async function GET() {
         priceUsd: denomination.priceUsd,
         noteAr: denomination.noteAr,
         noteEn: denomination.noteEn,
+        // Quantité minimale d'achat (commande ≥ 1,50 USDT) : plafond(1,50 / prix).
+        minQuantity: effectiveDenominationMinQuantity(denomination),
       })),
   }));
 

@@ -449,11 +449,11 @@ test("la caisse refuse une facture sous le minimum crypto", () => {
   assert.match(dialogFlat, /MIN_CRYPTO_INVOICE_USD/);
   assert.match(dialogFlat, /belowMinimum/);
   // Le bouton reste bloqué pendant le contrôle d'identifiant, sous le minimum
-  // (crypto ou carte bancaire PayGate), tant que le devis LYD carte n'est pas
+  // (crypto, quantité minimale d'achat ≥ 1,50 USDT ou carte bancaire PayGate), tant que le devis LYD carte n'est pas
   // disponible, et au-delà du plafond carte téléphonique (20 USDT).
   assert.match(
     dialogFlat,
-    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| belowCardMinimum \|\| aboveLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
+    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
   );
 });
 
@@ -468,7 +468,7 @@ test("le plafond d'achat est refusé AVANT l'encaissement", () => {
   );
   const dialogFlat = code(dialog);
   assert.match(dialogFlat, /aboveLimit/);
-  assert.match(dialogFlat, /!selected \|\| belowMinimum \|\| belowCardMinimum \|\| aboveLimit/);
+  assert.match(dialogFlat, /!selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit/);
 });
 
 /* ------------- Catalogue persisté (rendu de page sans synchro) ---------- */

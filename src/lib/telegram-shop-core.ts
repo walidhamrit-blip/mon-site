@@ -1156,7 +1156,7 @@ export function shopInitialQuantity(
   );
   const minQty =
     minUsd > 0 && denomination.priceUsd > 0
-      ? Math.max(1, Math.ceil(minUsd / denomination.priceUsd))
+      ? Math.max(1, Math.ceil(minUsd / denomination.priceUsd - 1e-9))
       : 1;
   if (minQty > 1 && minQty <= maxQty) {
     return { qty: minQty, autoAdjusted: true, minQty };

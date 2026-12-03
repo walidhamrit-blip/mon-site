@@ -459,6 +459,13 @@ export const digitalDenominations = pgTable("digital_denominations", {
    * seule base de calcul fiable quand la face n'est pas en dollars.
    */
   supplierCostUsd: text("supplier_cost_usd"),
+  /**
+   * Quantité minimale d'achat pour atteindre le seuil de commande minimale
+   * (1,50 USDT) : le plus petit entier `q` tel que `q × prix ≥ 1,50`.
+   * Calculée au seed/mapping = plafond(1,50 / prix unitaire), bornée par la
+   * quantité maximale. Défaut 1 = pas de minimum imposé.
+   */
+  minQuantity: integer("min_quantity").notNull().default(1),
 });
 
 export type DigitalProductRow = typeof digitalProducts.$inferSelect;

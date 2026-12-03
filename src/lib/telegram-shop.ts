@@ -43,7 +43,7 @@ import {
 } from "@/lib/telegram-shop-core";
 import { resolveFazercardsCheckoutProduct } from "@/lib/digital-overrides-core";
 import { siteBaseUrl } from "@/lib/site-url";
-import { denominationLabel } from "@/lib/digital-types";
+import { denominationLabel, MIN_DIGITAL_ORDER_USD } from "@/lib/digital-types";
 import { orderRefFromText } from "@/lib/telegram-core";
 import { formatWatchConfirmation, watchOrderFromTelegram } from "@/lib/telegram-delivery";
 import {
@@ -599,7 +599,13 @@ async function shiftQuantity(
       1,
       Math.min(denomination.maxQuantity ?? SHOP_MAX_QUANTITY, SHOP_MAX_QUANTITY),
     );
-  const next = Math.min(Math.max(1, stateQty(state) + delta), maxQty);
+  // Plancher : quantité minimale d'achat (commande ≥ 1,50 USDT), bornée par
+  // le maximum — le bouton « − » ne descend jamais sous ce seuil.
+  const floorQty = Math.min(
+    maxQty,
+    shopInitialQuantity(denomination, Math.max(fazercardsMinOrderUsd(), MIN_DIGITAL_ORDER_USD)).minQty,
+  );
+  const next = Math.min(Math.max(floorQty, stateQty(state) + delta), maxQty);
   const view = shopDenominationView(
     product,
     denomination,

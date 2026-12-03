@@ -23,6 +23,7 @@ import {
   DIGITAL_STATUS_LABELS,
   denominationLabel,
   displayedRegions,
+  effectiveDenominationMinQuantity,
   isSellable,
   regionLabel,
   type DigitalProduct,
@@ -310,6 +311,17 @@ export function DigitalProductDetails({
                               </span>
                             )}
                         </span>
+                        {/* Quantité minimale d'achat (commande ≥ 1,50 USDT). */}
+                        {effectiveDenominationMinQuantity(denomination) > 1 && (
+                            <span
+                              className="mt-0.5 block text-[11px] font-bold text-amber-700 dark:text-amber-300"
+                              data-testid="digital-min-quantity"
+                            >
+                              {ar
+                                ? `الحد الأدنى للكمية: ${effectiveDenominationMinQuantity(denomination)} وحدات`
+                                : `Minimum quantity: ${effectiveDenominationMinQuantity(denomination)} units`}
+                            </span>
+                          )}
                       </span>
                       <span className="ms-auto flex shrink-0 items-center gap-2.5">
                         <span className="text-[15px] font-black text-[var(--accent)]">

@@ -225,6 +225,12 @@ export interface DigitalDenomination {
   fields?: { key: string; label: string; type: string }[];
   /** Quantité maximale autorisée par le fournisseur pour ce montant. */
   maxQuantity?: number | null;
+  /**
+   * Quantité minimale d'achat pour atteindre le seuil de commande minimale
+   * (1,50 USDT) : le plus petit entier tel que `quantité × prix ≥ 1,50`.
+   * `1` = pas de minimum imposé. Calculée par `denominationMinQuantity`.
+   */
+  minQuantity?: number | null;
   /** Identifiant d'offre chez FazerCards (`offer_id` / `card_id` / `key_id`). */
   supplierOfferId?: string;
 }
@@ -441,6 +447,53 @@ export type DigitalSupplier = "fazercards" | "reloadly";
  * donc bornée vers le HAUT pour atteindre ce minimum.
  */
 export const MIN_CRYPTO_INVOICE_USD = 1.5;
+
+/**
+ * Seuil de commande minimale, en USD/USDT, partagé par tous les moyens de
+ * paiement (crypto, carte bancaire, carte téléphonique, paiement manuel).
+ * Toute commande doit atteindre au moins ce montant : la quantité minimale
+ * d'une dénomination en découle (`denominationMinQuantity`). Réutilise le
+ * seuil historique de la facture crypto pour rester cohérent avec l'existant.
+ */
+export const MIN_DIGITAL_ORDER_USD = MIN_CRYPTO_INVOICE_USD;
+
+/**
+ * Quantité minimale d'achat d'une dénomination pour atteindre le seuil de
+ * commande minimale (1,50 USDT) : le plus petit entier `q` tel que
+ * `q × prix ≥ MIN_DIGITAL_ORDER_USD`.
+ *
+ *  - prix ≥ seuil            → 1
+ *  - prix < seuil            → plafond(seuil / prix) — NON plafonné par la
+ *                              quantité maximale : si le minimum dépasse le
+ *                              maximum par commande, ce montant ne peut pas
+ *                              être commandé seul (jamais de commande < 1,50)
+ *  - maxQty = 1 (top-up)     → 1 (offre unique : exception validée)
+ *
+ * Exemples : 0,10 → 15 · 0,25 → 6 · 0,50 → 3 · 0,75 → 2 · 1,00 → 2 · 1,50 → 1.
+ */
+export function denominationMinQuantity(priceUsd: number, maxQty = 10): number {
+  if (!Number.isFinite(priceUsd) || priceUsd <= 0) return 1;
+  if (priceUsd >= MIN_DIGITAL_ORDER_USD) return 1;
+  // Tolérance 1e-9 : en flottant, 1,5 / 0,1 = 15,000000000000002 → plafond 16
+  // au lieu de 15. La tolérance n'enlève rien de réel (les prix sont en cents).
+  if (maxQty <= 1) return 1;
+  return Math.max(1, Math.ceil(MIN_DIGITAL_ORDER_USD / priceUsd - 1e-9));
+}
+
+/**
+ * Quantité minimale effective d'une dénomination : valeur persistée/mappée
+ * (`minQuantity`) si présente, sinon recalculée depuis le prix unitaire et la
+ * quantité maximale (fiches seed servies sans base, anciennes données).
+ */
+export function effectiveDenominationMinQuantity(
+  denomination: Pick<DigitalDenomination, "priceUsd" | "minQuantity" | "maxQuantity">,
+): number {
+  const maxQty = Math.max(1, Number(denomination.maxQuantity ?? 10) || 10);
+  if (maxQty <= 1) return 1;
+  const stored = Number(denomination.minQuantity);
+  if (Number.isInteger(stored) && stored > 1) return stored;
+  return denominationMinQuantity(denomination.priceUsd, maxQty);
+}
 
 /** Statuts visibles publiquement (le catalogue public ignore les brouillons). */
 export const PUBLIC_DIGITAL_STATUSES: DigitalStatus[] = ["coming_soon", "available"];

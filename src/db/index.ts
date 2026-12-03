@@ -260,7 +260,8 @@ export function ensureSchema(): Promise<void> {
           note_ar text,
           note_en text,
           available integer NOT NULL DEFAULT 1,
-          sort_order integer NOT NULL DEFAULT 0
+          sort_order integer NOT NULL DEFAULT 0,
+          min_quantity integer NOT NULL DEFAULT 1
         )
       `);
       await pool.query(
@@ -360,6 +361,13 @@ export function ensureSchema(): Promise<void> {
       );
       await pool.query(
         "ALTER TABLE digital_denominations ADD COLUMN IF NOT EXISTS supplier_cost_usd text",
+      );
+      // Quantité minimale d'achat (seuil de commande 1,50 USDT) : la valeur
+      // par défaut 1 préserve le comportement historique ; un backfill
+      // (voir drizzle/0000_add_min_quantity.sql) calcule la valeur réelle
+      // pour les montants dont le prix unitaire est < 1,50 USDT.
+      await pool.query(
+        "ALTER TABLE digital_denominations ADD COLUMN IF NOT EXISTS min_quantity integer NOT NULL DEFAULT 1",
       );
       await pool.query(
         "ALTER TABLE digital_orders ADD COLUMN IF NOT EXISTS email_last_error text",
