@@ -2,7 +2,8 @@
 
 import { AlertTriangle } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
-import { regionalOnlyRegions, regionLabel } from "@/lib/digital-types";
+import { regionalOnlyRegions } from "@/lib/digital-types";
+import { regionName } from "@/lib/catalog-labels";
 
 /**
  * Avertissement « carte régionale » — gras et clignotant.
@@ -40,7 +41,10 @@ export function RegionalAlert({
   const zones = regionalOnlyRegions(regions);
   if (zones.length === 0) return null;
 
-  const countries = zones.map((zone) => regionLabel(zone, locale)).join(ar ? "، " : ", ");
+  // Nom COMPLET (regionName, partagé bot + Mini App) : dans une phrase
+  // d'avertissement, « الشرق الأوسط وشمال إفريقيا » est plus clair que le
+  // code compact « MENA » des badges.
+  const countries = zones.map((zone) => regionName(zone, locale)).join(ar ? "، " : ", ");
   const message = ar
     ? `بطاقة إقليمية — لا تعمل إلا في ${countries} (حساب محلي إلزامي). لا تشترِها إن كان حسابك في بلد آخر.`
     : `Regional card — works only in ${countries} (local account required). Do not buy if your account is in another country.`;

@@ -37,6 +37,7 @@ import {
   DIGITAL_KIND_LABELS,
   denominationLabel,
   lowestPriceUsd,
+  primaryRegionOf,
   regionLabel,
   type DigitalKind,
   type DigitalProduct,
@@ -686,7 +687,10 @@ export function DigitalCatalog({
                   const visualFit = productVisualFit(product);
                   const from = lowestPriceUsd(product);
                   const KindIcon = FAMILY_ICONS[product.kind] ?? Tag;
-                  const primaryRegion = product.regions[0] ?? "GLOBAL";
+                  // Badge région = région du montant le moins cher vendable :
+                  // une variante MENA ne doit pas afficher « عالمية » comme
+                  // la variante mondiale (métadonnées « GLOBAL » périmées).
+                  const primaryRegion = primaryRegionOf(product);
                   const denominations = product.denominations
                     .filter((denomination) => denomination.available)
                     .slice(0, 4);

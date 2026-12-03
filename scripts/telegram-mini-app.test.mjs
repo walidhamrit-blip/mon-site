@@ -167,6 +167,7 @@ test("la charge utile ne transporte que les champs affichés", () => {
     "image",
     "kind",
     "platform",
+    "region",
     "regions",
     "slug",
     "titleAr",
@@ -274,13 +275,18 @@ test("libellés de marques : arabe reconnaissable, anglais d'origine", () => {
   assert.equal(miniAppBrandHeading("PlayStation", "en"), "PlayStation");
 });
 
-test("régions : noms complets bilingues, code inconnu affiché tel quel", () => {
+test("régions : libellés compacts bilingues, code inconnu affiché tel quel", () => {
   assert.equal(miniAppRegionLabel("sa", "ar"), "السعودية");
   assert.equal(miniAppRegionLabel("SA", "en"), "Saudi Arabia");
   assert.equal(miniAppRegionLabel("jp", "ar"), "اليابان");
   assert.equal(miniAppRegionLabel("jp", "en"), "Japan");
-  assert.match(miniAppRegionLabel("mena", "en"), /MENA — Middle East & North Africa/);
-  assert.match(miniAppRegionLabel("MENA", "ar"), /الشرق الأوسط وشمال إفريقيا/);
+  // Zone MENA : compacte (badge/puce) — « MENA » est le libellé attendu,
+  // même en arabe ; le nom complet reste dans la légende (regionNote).
+  assert.equal(miniAppRegionLabel("mena", "en"), "MENA");
+  assert.equal(miniAppRegionLabel("MENA", "ar"), "MENA");
+  // Global : graphie unifiée avec le bot (« عالمية », pas « عالمي »).
+  assert.equal(miniAppRegionLabel("global", "ar"), "عالمية");
+  assert.equal(miniAppRegionLabel("GLOBAL", "en"), "Global");
   assert.equal(miniAppRegionLabel("xx", "en"), "XX");
   assert.equal(miniAppRegionLabel("", "en"), "");
 });
@@ -311,6 +317,71 @@ test("puces de région d'une sélection : triées par nombre de produits", () =>
     visual,
   );
   assert.deepEqual(buildMiniAppRegionChips(items), ["SA", "AE", "GLOBAL", "MENA"]);
+});
+
+test("badge de région = région du montant le moins cher vendable (variante MENA ≠ mondiale)", () => {
+  // Scénario réel : deux fiches Blood Strike importées, métadonnées
+  // « GLOBAL » périmées sur la variante MENA — les deux badges ne doivent
+  // PAS afficher « عالمية » à l'identique.
+  const items = buildMiniAppProducts(
+    [
+      product({
+        slug: "bs-global",
+        titleAr: "شدن لعبٍ — Blood Strike",
+        titleEn: "Game Top-Up — Blood Strike (Global)",
+        regions: ["GLOBAL"],
+        denominations: [{ available: true, priceUsd: 1.5, region: "GLOBAL" }],
+      }),
+      product({
+        slug: "bs-mena",
+        titleAr: "شدن لعبٍ — Blood Strike (Mena)",
+        titleEn: "Game Top-Up — Blood Strike (Mena)",
+        regions: ["GLOBAL"],
+        denominations: [
+          { available: true, priceUsd: 1.5, region: "MENA" },
+          { available: true, priceUsd: 3.13, region: "MENA" },
+        ],
+      }),
+    ],
+    visual,
+  );
+  assert.equal(items[0].region, "GLOBAL");
+  assert.equal(items[1].region, "MENA", "le badge suit le montant vendu, pas la métadonnée");
+  // Régions fusionnées (métadonnées + montants vendables) pour les filtres :
+  assert.deepEqual(items[1].regions, ["GLOBAL", "MENA"]);
+  // Et le badge reste cohérent avec le prix affiché (le moins cher).
+  const mixed = buildMiniAppProducts(
+    [
+      product({
+        slug: "mixed",
+        regions: ["US"],
+        denominations: [
+          { available: true, priceUsd: 2, region: "US" },
+          { available: true, priceUsd: 1, region: "MENA" },
+        ],
+      }),
+    ],
+    visual,
+  );
+  assert.equal(mixed[0].region, "MENA");
+  assert.equal(mixed[0].fromUsd, 1);
+});
+
+test("titres de cartes : préfixe de famille et qualificatif de région retirés", () => {
+  const [item] = buildMiniAppProducts(
+    [
+      product({
+        slug: "bs-mena",
+        titleAr: "شدن لعبٍ — Blood Strike (Mena)",
+        titleEn: "Game Top-Up — Blood Strike (Mena)",
+        regions: ["MENA"],
+      }),
+    ],
+    visual,
+  );
+  // Même nom nettoyé que le site ; la région reste portée par le badge.
+  assert.equal(item.titleAr, "Blood Strike");
+  assert.equal(item.titleEn, "Blood Strike");
 });
 
 test("filtre par région et recherche par nom de région en clair (AR et EN)", () => {
