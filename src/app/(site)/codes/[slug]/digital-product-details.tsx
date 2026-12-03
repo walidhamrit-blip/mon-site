@@ -22,10 +22,12 @@ import {
   DIGITAL_KIND_LABELS,
   DIGITAL_STATUS_LABELS,
   denominationLabel,
+  displayedRegions,
   isSellable,
   regionLabel,
   type DigitalProduct,
 } from "@/lib/digital-types";
+import { REGION_NOTES } from "@/lib/catalog-labels";
 import { DigitalBuyDialog } from "@/components/digital-buy-dialog";
 import { RegionalAlert } from "@/components/regional-alert";
 import { gamePlatformSummary } from "@/lib/digital-platform-core";
@@ -81,6 +83,20 @@ export function DigitalProductDetails({
   const features = ar ? product.featuresAr : product.featuresEn;
   const available = product.denominations.filter((denomination) => denomination.available);
   const sellable = isSellable(product);
+  // Régions réellement vendables (montants disponibles) — des fiches
+  // importées gardent « GLOBAL » en métadonnée alors que tous leurs montants
+  // sont « MENA » : les puces suivent les montants, pas la métadonnée.
+  const regionChips = displayedRegions(product);
+  // Couverture des zones non-pays (MENA, EU, GLOBAL…) : « MENA = quels
+  // pays ? » est LA question posée avant l'achat d'une recharge régionale.
+  const regionNotes = Array.from(
+    new Set(
+      regionChips.flatMap((region) => {
+        const note = REGION_NOTES[String(region).trim().toUpperCase()];
+        return note ? [ar ? note.ar : note.en] : [];
+      }),
+    ),
+  );
   const [buyDenomination, setBuyDenomination] = useState<string | null>(null);
   // Plateforme du jeu + identifiant demandé (fiches de recharge uniquement).
   // Jaquette : l'image de la fiche (admin) sinon la couverture locale du jeu.
@@ -225,20 +241,34 @@ export function DigitalProductDetails({
                   avant les montants et avant tout achat. */}
               <RegionalAlert regions={product.regions} className="mt-5" />
 
-              {product.regions.length > 0 && (
-                <div className="mt-6 flex flex-wrap items-center gap-2">
-                  <span className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--muted-foreground)]">
-                    <Globe2 className="h-3.5 w-3.5 text-[var(--accent)]" />
-                    {ar ? "المناطق المتاحة" : "Available regions"}
-                  </span>
-                  {product.regions.map((region) => (
-                    <span
-                      key={region}
-                      className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted-foreground)]"
-                    >
-                      {regionLabel(region, locale)}
+              {regionChips.length > 0 && (
+                <div className="mt-6">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="flex items-center gap-1.5 text-[12px] font-bold text-[var(--muted-foreground)]">
+                      <Globe2 className="h-3.5 w-3.5 text-[var(--accent)]" />
+                      {ar ? "المناطق المتاحة" : "Available regions"}
                     </span>
-                  ))}
+                    {regionChips.map((region) => (
+                      <span
+                        key={region}
+                        className="rounded-full border border-[var(--border)] px-2.5 py-1 text-[11px] font-bold text-[var(--muted-foreground)]"
+                      >
+                        {regionLabel(region, locale)}
+                      </span>
+                    ))}
+                  </div>
+                  {regionNotes.length > 0 && (
+                    <div className="mt-2 space-y-1">
+                      {regionNotes.map((note) => (
+                        <p
+                          key={note}
+                          className="text-[11px] leading-5 text-[var(--muted-foreground)]"
+                        >
+                          {note}
+                        </p>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 

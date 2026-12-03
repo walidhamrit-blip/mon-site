@@ -67,6 +67,7 @@ export const REGION_NAMES: Record<string, { ar: string; en: string }> = {
   eu: { ar: "أوروبا", en: "Europe (EU)" },
   global: { ar: "عالمية", en: "Global" },
   mena: { ar: "الشرق الأوسط وشمال إفريقيا", en: "MENA — Middle East & North Africa" },
+  cis: { ar: "روسيا ورابطة الدول المستقلة", en: "CIS — Russia & Commonwealth of Independent States" },
   row: { ar: "باقي العالم", en: "Rest of World" },
   na: { ar: "أمريكا الشمالية", en: "North America" },
   latam: { ar: "أمريكا اللاتينية", en: "Latin America" },

@@ -515,8 +515,8 @@ export function TelegramMiniApp({
             ) : (
               <span className={styles.initials}>{miniAppInitials(product.platform || product.titleEn)}</span>
             )}
-            {product.regions[0] && (
-              <span className={styles.region}>{miniAppRegionLabel(product.regions[0], locale)}</span>
+            {product.region && (
+              <span className={styles.region}>{miniAppRegionLabel(product.region, locale)}</span>
             )}
           </span>
           <span className={styles.info}>

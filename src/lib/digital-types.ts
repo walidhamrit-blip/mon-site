@@ -17,6 +17,10 @@
  *    des ventes (le catalogue vit, la caisse n'existe pas encore).
  */
 
+// Libellés de région partagés avec le bot et la Mini App (`catalog-labels`
+// est un module pur, sans import Node/Next — importable par `node --test`).
+import { regionName } from "./catalog-labels.ts";
+
 /** Nature du produit digital. */
 export const DIGITAL_KINDS = [
   /** Code d'activation logiciel (licence, abonnement, clé permanente). */
@@ -98,11 +102,32 @@ export const DIGITAL_REGIONS = [
 
 export type DigitalRegion = (typeof DIGITAL_REGIONS)[number];
 
-/** Libellé lisible d'une région. */
+/**
+ * Libellé lisible et COMPACT d'une région — badges de cartes, puces de
+ * filtres, lignes de montants et noms structurés SEO.
+ *
+ * Les codes du switch restent compacts (le test `digital-seo.test.mjs`
+ * fige « Free Fire (MENA) » et « Free Fire (Europe) » dans les noms SEO) ;
+ * tout autre code retombe sur `regionName` (`catalog-labels.ts`), le nom
+ * partagé avec le bot et la Mini App. Plus aucun code de zone ne s'affiche
+ * brut (« MENA », « LATAM », « FR »…) : ils ont tous un libellé ar/EN.
+ */
 export function regionLabel(region: string, locale: "ar" | "en"): string {
-  switch (region.toUpperCase()) {
+  const value = String(region ?? "").trim();
+  switch (value.toUpperCase()) {
     case "GLOBAL":
-      return locale === "ar" ? "عالمي" : "Global";
+      // Unifié avec le bot et la Mini App (« عالمية », forme consacrée pour
+      // une version/une carte — l'ancien « عالمي » créait deux graphies).
+      return locale === "ar" ? "عالمية" : "Global";
+    case "MENA":
+      // Zone standard du gaming (Free Fire MENA, PUBG MENA, Blood Strike
+      // MENA…) : « MENA » reste le libellé attendu, même en arabe.
+      return "MENA";
+    case "CIS":
+      // Zone Steam/jeux (« Steam Wallet CIS ») : compacte pour les badges.
+      return locale === "ar" ? "روسيا والدول المستقلة" : "CIS";
+    case "ROW":
+      return locale === "ar" ? "باقي العالم" : "ROW";
     case "US":
       return locale === "ar" ? "الولايات المتحدة" : "United States";
     case "CA":
@@ -128,7 +153,7 @@ export function regionLabel(region: string, locale: "ar" | "en"): string {
     case "TN":
       return locale === "ar" ? "تونس" : "Tunisia";
     default:
-      return region;
+      return regionName(value, locale);
   }
 }
 
@@ -278,6 +303,53 @@ export function denominationLabel(
   return label || faceValue;
 }
 
+/**
+ * Nom d'affichage d'une fiche dans les listes (catalogue site, Mini App).
+ *
+ * Les fiches importées du fournisseur portent un préfixe de famille
+ * (« Game Top-Up — », « شحن لعبة — » — y compris la graphie fautive
+ * « شدن لعبٍ — » présente dans le catalogue réel) et un qualificatif
+ * opérationnel en fin de nom (« (Auto) », « (Global) », « (MENA) », « (SA) »).
+ * Ceux-là vivent dans des champs dédiés (kind, régions) : le nom affiché est
+ * donc nettoyé — le badge de région et la famille reprennent l'information.
+ */
+export function productDisplayName(
+  product: { titleAr: string; titleEn: string },
+  locale: "ar" | "en",
+): string {
+  const raw = (locale === "ar" ? product.titleAr : product.titleEn).trim();
+  const prefixes = [
+    "بطاقة هدايا — ",
+    "شحن لعبة — ",
+    "شدن لعبٍ — ",
+    "مفتاح لعبة — ",
+    "كود اشتراك — ",
+    "كود برمجي — ",
+    "Game Top-Up — ",
+    "Gift Card — ",
+    "Game Key — ",
+    "Subscription Code — ",
+    "Software Key — ",
+  ];
+  let name = raw;
+  for (const prefix of prefixes) {
+    if (name.startsWith(prefix)) {
+      name = name.slice(prefix.length);
+      break;
+    }
+  }
+  // Qualificatifs opérationnels en fin de nom : (Auto), (Global), (Fast),
+  // (Exclusive), (MENA), (SA), (EU), (IN)… ou leurs équivalents arabes.
+  name = name
+    .replace(
+      /\s*\((?:auto|global|fast|instant|exclusive|worldwide|mena|intl|[A-Z]{2,3})\)\s*$/i,
+      "",
+    )
+    .replace(/\s*\((?:عالمي|عالمية|تلقائي|تلقائية|حصري|حصرية|سريع|فوري)\)\s*$/i, "")
+    .trim();
+  return name || raw;
+}
+
 /** Fiche produit du catalogue digital. */
 export interface DigitalProduct {
   /** Identifiant stable (clé primaire en base). */
@@ -419,6 +491,62 @@ export function availableRegions(product: DigitalProduct): string[] {
   }
   for (const region of product.regions) regions.add(region.toUpperCase());
   return Array.from(regions);
+}
+
+/**
+ * Région à afficher en BADGE de carte : celle du montant le moins cher
+ * réellement vendable.
+ *
+ * `product.regions[0]` n'est pas fiable : des fiches importées gardent
+ * « GLOBAL » en métadonnée alors que tous leurs montants vendables sont
+ * « MENA » (ou l'inverse) — la variante MENA d'un jeu affichait alors le
+ * badge « عالمية » à l'identique de la variante mondiale. Le badge suit donc
+ * le prix affiché (« ابتداءً من ») : le montant le moins cher porte SA région.
+ */
+export function primaryRegionOf(product: {
+  regions?: readonly string[] | null;
+  denominations?: readonly { available?: boolean; priceUsd?: number; region?: string | null }[] | null;
+}): string {
+  const sellable = (product.denominations ?? [])
+    .filter(
+      (denomination) =>
+        Boolean(denomination?.available) &&
+        Number.isFinite(denomination?.priceUsd) &&
+        (denomination?.priceUsd ?? 0) > 0,
+    )
+    .map((denomination) => ({
+      priceUsd: denomination.priceUsd as number,
+      region: String(denomination.region ?? "").trim(),
+    }))
+    .filter((denomination) => denomination.region !== "")
+    .sort((a, b) => a.priceUsd - b.priceUsd);
+  if (sellable.length > 0) return sellable[0].region;
+  const first = (product.regions ?? [])
+    .map((region) => String(region ?? "").trim())
+    .find(Boolean);
+  return first || "GLOBAL";
+}
+
+/**
+ * Régions affichées comme « disponibles » sur une fiche : celles des
+ * montants réellement vendables, `product.regions` en secours (fiche sans
+ * montant). Contrairement à `availableRegions` (union, sémantique filtre),
+ * une métadonnée « GLOBAL » périmée ne fait PAS apparaître une région
+ * qu'aucun montant ne propose — l'acheteur voit ce qu'il peut vraiment
+ * acheter, et la légende de couverture (`REGION_NOTES`) reste juste.
+ */
+export function displayedRegions(product: DigitalProduct): string[] {
+  const regions = new Set<string>();
+  for (const denomination of product.denominations) {
+    if (denomination.available) {
+      const region = String(denomination.region ?? "").trim().toUpperCase();
+      if (region) regions.add(region);
+    }
+  }
+  if (regions.size > 0) return Array.from(regions);
+  return product.regions
+    .map((region) => String(region ?? "").trim().toUpperCase())
+    .filter(Boolean);
 }
 
 /** Slug normalisé : minuscules, tirets, sans accent. */

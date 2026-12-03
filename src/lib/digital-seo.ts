@@ -22,6 +22,7 @@
 import {
   DIGITAL_KIND_LABELS,
   lowestPriceUsd,
+  productDisplayName,
   regionLabel,
   regionalOnlyRegions,
   type DigitalProduct,
@@ -135,39 +136,12 @@ function regionsText(product: DigitalProduct, locale: Locale): string {
  * Les éditions qui font partie du nom (« Minecraft: Java & Bedrock »,
  * « Red Dead Redemption 2 ») sont conservées : seuls les suffixes listés
  * ci-dessous sont retirés, jamais une parenthèse arbitraire.
+ *
+ * L'implémentation vit dans `digital-types.ts` (le domaine, partagé avec la
+ * Mini App) ; ce module la réexporte pour compatibilité avec les importeurs
+ * historiques (`@/lib/digital-seo`).
  */
-export function productDisplayName(product: DigitalProduct, locale: Locale): string {
-  const raw = (locale === "ar" ? product.titleAr : product.titleEn).trim();
-  const prefixes = [
-    "بطاقة هدايا — ",
-    "شحن لعبة — ",
-    "مفتاح لعبة — ",
-    "كود اشتراك — ",
-    "كود برمجي — ",
-    "Game Top-Up — ",
-    "Gift Card — ",
-    "Game Key — ",
-    "Subscription Code — ",
-    "Software Key — ",
-  ];
-  let name = raw;
-  for (const prefix of prefixes) {
-    if (name.startsWith(prefix)) {
-      name = name.slice(prefix.length);
-      break;
-    }
-  }
-  // Qualificatifs opérationnels en fin de nom : (Auto), (Global), (Fast),
-  // (Exclusive), (MENA), (SA), (EU), (IN)… ou leurs équivalents arabes.
-  name = name
-    .replace(
-      /\s*\((?:auto|global|fast|instant|exclusive|worldwide|mena|intl|[A-Z]{2,3})\)\s*$/i,
-      "",
-    )
-    .replace(/\s*\((?:عالمي|عالمية|تلقائي|تلقائية|حصري|حصرية|سريع|فوري)\)\s*$/i, "")
-    .trim();
-  return name || raw;
-}
+export { productDisplayName };
 
 /**
  * Nom SEO d'une fiche produit : nom commercial + qualificatif de région.

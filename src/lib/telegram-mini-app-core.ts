@@ -20,7 +20,7 @@
  * le composant client et par un test `node --test`.
  */
 
-import { PUBLIC_DIGITAL_STATUSES, type DigitalKind, type DigitalStatus } from "./digital-types.ts";
+import { PUBLIC_DIGITAL_STATUSES, type DigitalKind, type DigitalStatus, productDisplayName, primaryRegionOf, regionLabel } from "./digital-types.ts";
 import { BRAND_LABELS_AR, regionName, REGION_NOTES } from "./catalog-labels.ts";
 
 /** Chemin public de la Mini App (déclaré dans BotFather / `setChatMenuButton`). */
@@ -66,6 +66,13 @@ export interface MiniAppProduct {
   color: string;
   /** Régions de la fiche (jusqu'à 6 : filtres région + badge). */
   regions: string[];
+  /**
+   * Région affichée en BADGE sur la vignette : celle du montant le moins
+   * cher vendable (`primaryRegionOf`) — jamais « GLOBAL » par défaut pour
+   * une variante régionale (MENA…) dont tous les montants sont régionaux.
+   * Toujours renseignée (« GLOBAL » en dernier repli).
+   */
+  region: string;
 }
 
 /** Photos des familles, dans l'ordre du catalogue du site. */
@@ -86,7 +93,7 @@ export interface MiniAppSourceProduct {
   titleAr: string;
   titleEn: string;
   regions?: readonly string[] | null;
-  denominations: readonly { available: boolean; priceUsd: number }[];
+  denominations: readonly { available: boolean; priceUsd: number; region?: string | null }[];
 }
 
 export interface MiniAppCategorySource {
@@ -121,17 +128,31 @@ export function buildMiniAppProducts(
     const fromUsd = miniAppFromUsd(product);
     if (fromUsd === null) continue;
     const visual = visualFor(product);
+    // Régions des montants réellement vendables : des fiches importées
+    // gardent « GLOBAL » en métadonnée alors que tous leurs montants sont
+    // « MENA » (ou l'inverse) — sans fusion, ni les puces de filtre ni la
+    // recherche ne voyaient la région réellement vendue.
+    const denominationRegions = product.denominations
+      .filter((item) => item.available && Number.isFinite(item.priceUsd) && item.priceUsd > 0)
+      .map((item) => String(item.region ?? "").trim())
+      .filter(Boolean);
+    const regions = Array.from(
+      new Set([...(product.regions ?? []).filter(Boolean), ...denominationRegions]),
+    ).slice(0, 6);
     items.push({
       slug: product.slug,
       kind: product.kind,
       platform: (product.platform ?? "").trim(),
-      titleAr: product.titleAr || product.titleEn,
-      titleEn: product.titleEn || product.titleAr,
+      // Même nom nettoyé que les cartes du site (préfixe de famille +
+      // qualificatif de région retirés — le badge porte la région).
+      titleAr: productDisplayName(product, "ar") || product.titleAr || product.titleEn,
+      titleEn: productDisplayName(product, "en") || product.titleEn || product.titleAr,
       fromUsd: Math.round(fromUsd * 100) / 100,
       image: visual.src,
       fit: visual.src ? visual.fit : "cover",
       color: product.color && HEX_COLOR.test(product.color) ? product.color : FALLBACK_COLOR,
-      regions: (product.regions ?? []).filter(Boolean).slice(0, 6),
+      regions,
+      region: primaryRegionOf(product),
     });
   }
   return items;
@@ -217,9 +238,9 @@ export function miniAppBrandHeading(brand: string, locale: MiniAppLocale): strin
   return ar ? `${ar} (${brand})` : brand;
 }
 
-/** Nom d'affichage d'une région : «السعودية» / «Saudi Arabia», «MENA — …». */
+/** Nom d'affichage COMPACT d'une région : « MENA », «عالمية», «السعودية». */
 export function miniAppRegionLabel(region: string, locale: MiniAppLocale): string {
-  return regionName(region, locale);
+  return regionLabel(region, locale);
 }
 
 /**
