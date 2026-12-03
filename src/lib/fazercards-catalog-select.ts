@@ -1,7 +1,8 @@
 /**
  * Sélection des catégories FazerCards à détailler à chaque synchronisation.
  *
- * Module PUR (aucun import, aucune I/O) pour pouvoir être testé directement
+ * Module PUR (aucune I/O ; seuls des imports eux-mêmes purs) pour pouvoir
+ * être testé directement
  * par `node --test` (Node ≥ 22.18 lit le TypeScript à syntaxe effaçable).
  *
  * Deux pannes constatées en production et corrigées ici :
@@ -23,10 +24,16 @@
  *        premières variantes étaient retenues — « Google Play (US) », classée
  *        en dernier par l'ordre alphabétique de l'API, n'était JAMAIS
  *        synchronisée (constaté le 03/11/2026).
- *     → matching normalisé + TOUTES les catégories prioritaires sont
+ *   → matching normalisé + TOUTES les catégories prioritaires sont
  *       sélectionnées à chaque synchro ; le plafond ne borne plus que la
  *       fenêtre glissante sur le reste du catalogue.
+ *
+ * Imports PUREMENT purs (`digital-types` / `catalog-labels` sont eux-mêmes
+ * sans I/O) : le module reste testable directement par `node --test`.
  */
+
+import { DIGITAL_REGIONS } from "./digital-types.ts";
+import { REGION_NAMES } from "./catalog-labels.ts";
 
 /**
  * Marques mises en tête de synchro, dans cet ordre.
@@ -203,4 +210,77 @@ export function selectCategories<T>(
     restTaken: taken.length,
     restLength: rest.length,
   };
+}
+
+/* ----------------- Région dérivée du nom de catégorie fournisseur ----------------- */
+
+/**
+ * Codes de région reconnus : les zones du domaine (`DIGITAL_REGIONS`) et les
+ * codes bilingues partagés avec le bot et la Mini App (`REGION_NAMES`).
+ *
+ * Le fournisseur met la région à la FIN du nom de catégorie (« Blood Strike
+ * (Mena) », « PlayStation (US) », « Netflix GLOBAL »), mais colle aussi des
+ * QUALIFICATIFS commerciaux (« PUBG Mobile (Fast) », « (Plus) ») : sans
+ * garde, « (Fast) » deviendrait une région « FAST » affichée telle quelle.
+ */
+const KNOWN_REGION_CODES: ReadonlySet<string> = new Set([
+  ...DIGITAL_REGIONS.map((code) => code.toUpperCase()),
+  ...Object.keys(REGION_NAMES).map((code) => code.toUpperCase()),
+]);
+
+/**
+ * Extrait la région d'un libellé de catégorie fournisseur :
+ * « PlayStation (US) » → « US », « Netflix GLOBAL » → « GLOBAL »,
+ * « Blood Strike (Mena) » → « MENA ». `null` quand le nom ne porte pas de
+ * région connue (le mappeur retombe alors sur « GLOBAL »).
+ */
+export function regionFromCategoryName(name: string): string | null {
+  const match = /\(([A-Za-z]{2,4})\)\s*$/.exec(name.trim());
+  if (match) {
+    const code = match[1].toUpperCase();
+    // « (Fast) », « (Plus) »… : qualificatif commercial, pas une région.
+    return KNOWN_REGION_CODES.has(code) ? code : null;
+  }
+  if (/\bGLOBAL\b/i.test(name)) return "GLOBAL";
+  return null;
+}
+
+/**
+ * Répare les COPIES STOCKÉES antérieures au correctif « région des
+ * recharges » : `mapTopupCategory` forçait « GLOBAL » sur toutes les fiches
+ * `game_topup`, alors que le nom de catégorie porte la région réelle
+ * (« Blood Strike (Mena) »). La synchro est tournante : sans réparation à la
+ * lecture, des fiches restaient « GLOBAL » des jours après déploiement.
+ *
+ * Ne touche qu'une fiche recharge ENTIÈREMENT « GLOBAL » (métadonnées ET
+ * tous les montants) dont le nom porte une région connue — jamais une fiche
+ * déjà correcte, une fiche d'une autre famille, ni un qualificatif
+ * commercial (« PUBG Mobile (Fast) » reste mondial).
+ */
+export function healStoredTopupRegion<
+  T extends {
+    kind: string;
+    platform: string;
+    regions: string[];
+    denominations: { region: string }[];
+  },
+>(product: T): T {
+  const namedRegion =
+    product.kind === "game_topup" ? regionFromCategoryName(product.platform) : null;
+  if (
+    namedRegion &&
+    product.denominations.length > 0 &&
+    product.denominations.every((denomination) => denomination.region.toUpperCase() === "GLOBAL") &&
+    product.regions.every((region) => region.toUpperCase() === "GLOBAL")
+  ) {
+    return {
+      ...product,
+      regions: [namedRegion],
+      denominations: product.denominations.map((denomination) => ({
+        ...denomination,
+        region: namedRegion,
+      })),
+    };
+  }
+  return product;
 }
