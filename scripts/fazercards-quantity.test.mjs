@@ -23,6 +23,7 @@ test("la validation intervient avant la facturation et la revue avant l'achat fo
   assert.ok(delivery.indexOf("requiresTopupQuantityReview(loaded.kind, loaded.quantity)") < delivery.indexOf("placeFazercardsOrder(loaded)"));
   assert.match(delivery, /return flagManual\(loaded, "Recharge multiple historique/);
   const ui = read("src/components/digital-buy-dialog.tsx");
-  assert.match(ui, /!singleTopup && paymentMethod === "nowpayments"/);
+  // Recharge directe : quantité bornée à 1, donc jamais relevée au minimum.
+  assert.match(ui, /const itemMax = singleTopup\s*\?\s*1/);
   assert.match(ui, /!singleTopup && <div className="flex items-center gap-2">/);
 });

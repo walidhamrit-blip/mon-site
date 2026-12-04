@@ -60,6 +60,7 @@ import {
 export { brandPriority, normalizeBrandText, PRIORITY_BRANDS, regionFromCategoryName, selectCategories };
 import {
   DIGITAL_KINDS,
+  denominationMinQuantity,
   type DigitalDenomination,
   type DigitalProduct,
 } from "@/lib/digital-types";
@@ -1330,18 +1331,24 @@ export function fazercardsProductToDigital(
 
   const denominations: DigitalDenomination[] = effective.denominations
     .filter((denomination) => Number.isFinite(denomination.priceUsd) && denomination.priceUsd > 0)
-    .map((denomination) => ({
-      id: denomination.id,
-      label: denomination.label,
-      faceValue: denomination.faceValue,
-      region: denomination.region.toUpperCase() || "GLOBAL",
-      priceUsd: denomination.priceUsd,
-      available: denomination.available,
-      supplierCostUsd: denomination.supplierCostUsd,
-      supplierOfferId: denomination.supplierOfferId,
-      fields: denomination.fields,
-      maxQuantity: fazercardsMaxQuantity(product.kind, denomination.maxOrderQuantity),
-    }));
+    .map((denomination) => {
+      const maxQuantity = fazercardsMaxQuantity(product.kind, denomination.maxOrderQuantity);
+      return {
+        id: denomination.id,
+        label: denomination.label,
+        faceValue: denomination.faceValue,
+        region: denomination.region.toUpperCase() || "GLOBAL",
+        priceUsd: denomination.priceUsd,
+        available: denomination.available,
+        supplierCostUsd: denomination.supplierCostUsd,
+        supplierOfferId: denomination.supplierOfferId,
+        fields: denomination.fields,
+        maxQuantity,
+        // Seuil de commande 1,50 USDT : plafond(1,50 / prix) ; top-up
+        // (1 unité max) → minimum 1.
+        minQuantity: denominationMinQuantity(denomination.priceUsd, maxQuantity),
+      };
+    });
 
   return {
     id: product.id,

@@ -23,6 +23,7 @@ import {
 } from "@/lib/digital-overrides-core";
 import {
   PUBLIC_DIGITAL_STATUSES,
+  denominationMinQuantity,
   type DigitalDenomination,
   type DigitalFulfillment,
   type DigitalProduct,
@@ -215,6 +216,7 @@ async function ensureSeeded(): Promise<void> {
               noteEn: denomination.noteEn ?? null,
               available: denomination.available ? 1 : 0,
               sortOrder: index,
+              minQuantity: denominationMinQuantity(denomination.priceUsd),
               reloadlyUnitPrice:
                 denomination.reloadlyUnitPrice != null
                   ? String(denomination.reloadlyUnitPrice)
@@ -285,6 +287,12 @@ function rowToDenomination(row: typeof digitalDenominations.$inferSelect): Digit
     reloadlyUnitPrice: row.reloadlyUnitPrice != null ? Number(row.reloadlyUnitPrice) : null,
     faceCurrency: row.faceCurrency ? String(row.faceCurrency).toUpperCase() : null,
     supplierCostUsd: columnToCost(row.supplierCostUsd),
+    // Quantité minimale persistée ; à défaut (ligne ancienne sans valeur),
+    // recalculée depuis le prix unitaire pour respecter le seuil de 1,50 USDT.
+    minQuantity:
+      row.minQuantity != null && Number(row.minQuantity) > 1
+        ? Number(row.minQuantity)
+        : denominationMinQuantity(Number.isFinite(price) ? price : 0),
   };
 }
 
@@ -670,6 +678,7 @@ export async function upsertDigitalProduct(product: DigitalProduct): Promise<voi
         noteEn: denomination.noteEn ?? null,
         available: denomination.available ? 1 : 0,
         sortOrder: index,
+        minQuantity: denominationMinQuantity(denomination.priceUsd),
         reloadlyUnitPrice:
           denomination.reloadlyUnitPrice != null &&
           Number(denomination.reloadlyUnitPrice) > 0

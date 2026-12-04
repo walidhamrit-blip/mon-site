@@ -8,7 +8,9 @@ import { useSiteConfig } from "@/components/site-provider";
 import { Price } from "@/components/price";
 import {
   MIN_CRYPTO_INVOICE_USD,
+  MIN_DIGITAL_ORDER_USD,
   denominationLabel,
+  denominationMinQuantity,
   regionLabel,
   type DigitalProduct,
 } from "@/lib/digital-types";
@@ -74,7 +76,21 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
       ? denominationId
       : available[0]?.id ?? "",
   );
-  const [quantity, setQuantity] = useState(1);
+  // Quantité initiale = quantité minimale d'achat du montant présélectionné
+  // (commande ≥ 1,50 USDT) ; les changements de montant la recalculent.
+  const [quantity, setQuantity] = useState(() => {
+    const initial = available.find((item) => item.id === denominationId) ?? available[0];
+    if (!initial) return 1;
+    const initialMax =
+      product.supplier === "fazercards" && product.kind === "game_topup"
+        ? 1
+        : Math.max(1, Math.min(MAX_QUANTITY, initial.maxQuantity ?? MAX_QUANTITY));
+    if (initialMax <= 1) return 1;
+    return Math.min(
+      initialMax,
+      Math.max(initial.minQuantity ?? 1, denominationMinQuantity(initial.priceUsd, initialMax)),
+    );
+  });
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
@@ -172,12 +188,21 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   const isFazercards = product.supplier === "fazercards";
   const singleTopup = isFazercards && product.kind === "game_topup";
   const maxQuantity = singleTopup ? 1 : Math.max(1, Math.min(MAX_QUANTITY, selected?.maxQuantity ?? MAX_QUANTITY));
-  // Facture crypto minimale : pour un article à 0,81 $, il faut au moins
-  // deux unités — sinon la passerelle refuse la facture après le clic.
-  const minQuantity =
-    isFazercards && !singleTopup && selected && selected.priceUsd > 0
-      ? Math.max(1, Math.ceil(MIN_CRYPTO_INVOICE_USD / selected.priceUsd))
+  // Quantité minimale d'achat (commande ≥ 1,50 USDT), TOUS moyens de
+  // paiement : plafond(1,50 / prix), bornée par la quantité maximale (un
+  // top-up limité à 1 unité reste à 1). Reflète la règle serveur. Si le
+  // minimum dépasse le maximum, ce montant ne peut pas être commandé seul.
+  const orderMinQuantity =
+    selected && maxQuantity > 1
+      ? Math.max(
+          selected.minQuantity ?? 1,
+          denominationMinQuantity(selected.priceUsd, maxQuantity),
+        )
       : 1;
+  const minExceedsMax = orderMinQuantity > maxQuantity;
+  // Facture crypto minimale : même seuil (1,50 $) — pour un article à
+  // 0,81 $, il faut au moins deux unités, sinon la passerelle refuse.
+  const minQuantity = orderMinQuantity;
   const minCardQuantity =
     isFazercards && cardGateway && selected && selected.priceUsd > 0
       ? Math.max(1, Math.ceil(cardGateway.minOrderUsd / selected.priceUsd))
@@ -203,7 +228,7 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
     paymentMethod === "phone_card" ||
     paymentMethod === "manual" ||
     paymentMethod === "paygate"
-      ? 1
+      ? orderMinQuantity
       : minQuantity;
   // Plafond d'achat automatique : au-delà, la commande basculerait en
   // livraison manuelle après paiement. Le navigateur reflète la règle
@@ -887,11 +912,15 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
                     setSelectedId(item.id);
                     // Pré-remplit la quantité minimale facturable.
                     const unit = item.priceUsd > 0 ? item.priceUsd : 0;
-                    const needed =
-                      isFazercards && !singleTopup && paymentMethod === "nowpayments" && unit > 0
-                        ? Math.max(1, Math.ceil(MIN_CRYPTO_INVOICE_USD / unit))
+                    const itemMax = singleTopup
+                      ? 1
+                      : Math.max(1, Math.min(MAX_QUANTITY, item.maxQuantity ?? MAX_QUANTITY));
+                    // Quantité minimale d'achat (≥ 1,50 USDT), tous moyens de paiement.
+                    const orderMin =
+                      itemMax > 1
+                        ? Math.max(item.minQuantity ?? 1, denominationMinQuantity(unit, itemMax))
                         : 1;
-                    setQuantity(Math.min(needed, MAX_QUANTITY));
+                    setQuantity(Math.min(orderMin, itemMax));
                     setBuyerFields({});
                     setIdConfirmed(false);
                   }}
@@ -946,6 +975,20 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             </button>
           </div>}
         </div>
+        {!singleTopup && orderMinQuantity > 1 && (
+          <p
+            className="mt-1.5 text-[11.5px] font-bold text-[var(--muted-foreground)]"
+            data-testid="digital-min-quantity"
+          >
+            {ar
+              ? `الحد الأدنى للكمية: ${orderMinQuantity} وحدات (طلب بقيمة ${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT على الأقل)`
+              : `Minimum quantity: ${orderMinQuantity} units (minimum order ${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT)`}
+            {minExceedsMax &&
+              (ar
+                ? ` — أعلى من الحد الأقصى (${maxQuantity}) لكل طلب، اختر فئة أعلى.`
+                : ` — above the per-order maximum (${maxQuantity}); please choose a higher amount.`)}
+          </p>
+        )}
 
         {/* Moyen de paiement : la carte téléphonique reste une revue humaine,
             jamais une confirmation automatique du crédit. */}
@@ -1070,7 +1113,12 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
                       type="button"
                       onClick={() => {
                         setSelectedId(minEligibleCardDenom.id);
-                        setQuantity(1);
+                        setQuantity(
+                          Math.max(
+                            minEligibleCardDenom.minQuantity ?? 1,
+                            denominationMinQuantity(minEligibleCardDenom.priceUsd),
+                          ),
+                        );
                         setError("");
                       }}
                       className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-lg bg-amber-600 px-3 py-2 text-[11.5px] font-black text-white transition-colors hover:bg-amber-700 cursor-pointer"
@@ -1545,6 +1593,8 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             busy ||
             !selected ||
             belowMinimum ||
+            minExceedsMax ||
+            quantity < orderMinQuantity ||
             belowCardMinimum ||
             aboveLimit ||
             idGate === "pending" ||

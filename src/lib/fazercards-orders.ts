@@ -1,4 +1,5 @@
 import { fazercardsMaxQuantity, requiresTopupQuantityReview } from "@/lib/fazercards-quantity";
+import { denominationMinQuantity, MIN_DIGITAL_ORDER_USD } from "@/lib/digital-types";
 // Commandes digitales FazerCards — « vendre à la commande ».
 //
 // Flux complet :
@@ -488,10 +489,31 @@ export async function createFazercardsCheckout(
     );
   }
 
+  // Quantité minimale d'achat (seuil de commande 1,50 USDT) — appliquée à
+  // TOUS les moyens de paiement (crypto, carte, carte téléphonique, manuel).
+  // min = plafond(1,50 / prix unitaire). Un top-up limité à 1 unité n'est
+  // jamais bloqué par cette règle (exception validée). Si le minimum dépasse
+  // le maximum par commande, le montant ne peut pas être commandé seul.
+  const requiredMinQuantity = denominationMinQuantity(unitPriceUsd, maxQuantity);
+  if (quantity < requiredMinQuantity) {
+    const exceedsMax = requiredMinQuantity > maxQuantity;
+    throw new FazercardsOrderError(
+      "below_min_quantity",
+      400,
+      locale === "ar"
+        ? exceedsMax
+          ? `الحد الأدنى للكمية: ${requiredMinQuantity} وحدات، وهو أعلى من الحد الأقصى (${maxQuantity}) لكل طلب — اختر فئة أعلى.`
+          : `الحد الأدنى للكمية: ${requiredMinQuantity} وحدات (${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT على الأقل لكل طلب).`
+        : exceedsMax
+          ? `Minimum quantity: ${requiredMinQuantity} units, above the per-order maximum (${maxQuantity}) — choose a higher amount.`
+          : `Minimum quantity: ${requiredMinQuantity} units (orders must be at least ${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT).`,
+    );
+  }
+
   // Facture trop petite : la passerelle crypto la refuserait. On l'annonce
   // AVANT le paiement, avec l'action à faire (augmenter la quantité).
   const minOrderUsd = fazercardsMinOrderUsd();
-  const minQuantity = Math.max(1, Math.ceil(minOrderUsd / unitPriceUsd));
+  const minQuantity = Math.max(1, Math.ceil(minOrderUsd / unitPriceUsd - 1e-9));
   if (!usesPhoneCard && !usesManualPayment && !usesPayGate && totalUsd < minOrderUsd) {
     throw new FazercardsOrderError(
       "below_minimum",
