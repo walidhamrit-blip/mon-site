@@ -17,6 +17,7 @@ import { DecimalInput } from "@/components/decimal-input";
 import { THEMES, resolveThemeId } from "@/lib/themes";
 import { MARKET_PRESETS } from "@/lib/market";
 import { CURRENCY_CATALOG, DEFAULT_RATES } from "@/lib/currency";
+import { DEFAULT_ALIGNMENT_OPTIONS } from "@/lib/competitor-pricing";
 
 const SERVICE_ICON_IDS = [
   "Palette",
@@ -119,12 +120,19 @@ export function SettingsForm({ initial, initialTab }: Props) {
           ? initial.fazercards.phoneCardManualRateUpdatedAt
           : null,
     },
+    pricingAlignment: {
+      ...DEFAULT_ALIGNMENT_OPTIONS,
+      ...(initial.pricingAlignment ?? {}),
+      lockedProductIds: [...(initial.pricingAlignment?.lockedProductIds ?? [])],
+    } as SiteConfigData["pricingAlignment"],
   });
   const [dirty, setDirty] = useState(false);
   const [toast, setToast] = useState<{ msg: string; kind: "ok" | "err" } | null>(
     null,
   );
   const [pending, startTransition] = useTransition();
+  // Édition des marges nettes minimums de l'alignement marché (boutique).
+  const [marginEditing, setMarginEditing] = useState(false);
 
   const flash = (msg: string, kind: "ok" | "err") => {
     setToast({ msg, kind });
@@ -1777,6 +1785,148 @@ export function SettingsForm({ initial, initialTab }: Props) {
                 Modifier les cartes cadeaux & produits (SEO/GEO) →
               </Link>
             </div>
+          </div>
+
+          <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:p-6 shadow-xs space-y-5">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#8A6D2F]">
+                Boutique digitale · Alignement marché
+              </span>
+              <h2 className="mt-1 text-lg font-extrabold text-stone-900">
+                Marge nette minimum d&apos;alignement
+              </h2>
+              <p className="mt-1 text-xs sm:text-sm text-stone-500 leading-relaxed max-w-2xl">
+                Garantie par la formule d&apos;alignement (voir{" "}
+                <code className="font-mono text-stone-700">src/lib/competitor-pricing.ts</code>) :
+                aucun prix recommandé ne descend sous la marge nette minimum. Si l&apos;alignement
+                marché donnerait une marge inférieure, le prix est relevé à{" "}
+                <strong>(coût + frais fixes) / (1 − commission − marge)</strong>.
+              </p>
+            </div>
+
+            <div className="grid gap-3.5 sm:grid-cols-2">
+              <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3">
+                <div className="text-[11px] font-bold uppercase tracking-wide text-stone-500">
+                  Marge minimum générale
+                </div>
+                <div className="mt-1 font-mono text-2xl font-black text-stone-900">
+                  {Number(form.pricingAlignment?.minMarginPercent ?? 1).toFixed(1)} %
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  Seuil garanti pour tous les produits à coût connu.
+                </div>
+              </div>
+              <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-4 py-3">
+                <div className="text-[11px] font-bold uppercase tracking-wide text-stone-500">
+                  Marge minimum articles ≤ {Number(form.pricingAlignment?.minMarginSmallThresholdUsd ?? 10).toFixed(0)} $
+                </div>
+                <div className="mt-1 font-mono text-2xl font-black text-stone-900">
+                  {Number(form.pricingAlignment?.minMarginPercentSmall ?? 1).toFixed(1)} %
+                </div>
+                <div className="mt-0.5 text-[11px] text-stone-500">
+                  Deuxième seuil configurable : prend le relais sur les petits
+                  paniers où le dollar de frais fixes pèse proportionnellement
+                  plus lourd.
+                </div>
+              </div>
+            </div>
+
+            {marginEditing ? (
+              <div className="space-y-4 rounded-xl border border-[#C6A664]/40 bg-[#C6A664]/10 p-4">
+                <p className="text-[12px] font-bold text-stone-800">
+                  Modification des marges minimums — appliquez puis
+                  enregistrez les réglages.
+                </p>
+                <div className="grid gap-3.5 sm:grid-cols-2">
+                  <Field
+                    label={`Marge nette minimum générale (%) — actuellement ${Number(
+                      form.pricingAlignment?.minMarginPercent ?? 1,
+                    ).toFixed(1)}`}
+                  >
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      step="0.5"
+                      dir="ltr"
+                      value={Number(form.pricingAlignment?.minMarginPercent ?? 1)}
+                      onChange={(e) =>
+                        patch({
+                          pricingAlignment: {
+                            ...form.pricingAlignment,
+                            minMarginPercent: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className={`${ADMIN_INPUT_CLS} font-mono text-base font-bold`}
+                    />
+                  </Field>
+                  <Field
+                    label={`Marge nette minimum articles ≤ ${Number(
+                      form.pricingAlignment?.minMarginSmallThresholdUsd ?? 10,
+                    ).toFixed(0)} $ (%) — actuellement ${Number(
+                      form.pricingAlignment?.minMarginPercentSmall ?? 1,
+                    ).toFixed(1)}`}
+                  >
+                    <input
+                      type="number"
+                      min={0}
+                      max={50}
+                      step="0.5"
+                      dir="ltr"
+                      value={Number(form.pricingAlignment?.minMarginPercentSmall ?? 1)}
+                      onChange={(e) =>
+                        patch({
+                          pricingAlignment: {
+                            ...form.pricingAlignment,
+                            minMarginPercentSmall: Number(e.target.value),
+                          },
+                        })
+                      }
+                      className={`${ADMIN_INPUT_CLS} font-mono text-base font-bold`}
+                    />
+                  </Field>
+                </div>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setMarginEditing(false)}
+                    className="h-9 px-3.5 rounded-xl bg-stone-900 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Check className="h-3.5 w-3.5 text-[#E5CA87]" aria-hidden="true" />
+                    Valider la modification
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch({
+                        pricingAlignment: {
+                          ...form.pricingAlignment,
+                          minMarginPercent: 1,
+                          minMarginPercentSmall: 1,
+                        },
+                      })
+                    }
+                    className="h-9 px-3.5 rounded-xl border border-stone-300 bg-stone-50 text-stone-600 text-xs font-semibold hover:bg-stone-100 inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                    Remettre à 1 % / 1 %
+                  </button>
+                  <span className="text-[11px] text-stone-500">
+                    Enregistrez avec le bouton « Enregistrer les réglages » en bas.
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setMarginEditing(true)}
+                className="h-9 px-4 rounded-xl border border-[#C6A664]/60 bg-[#C6A664]/15 text-[#8A6D2F] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer hover:bg-[#C6A664]/25"
+              >
+                <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                Modifier la marge minimum
+              </button>
+            )}
           </div>
 
           <PhoneCardPaymentsToggle enabled={initial.fazercards?.phoneCardPaymentsEnabled !== false} />

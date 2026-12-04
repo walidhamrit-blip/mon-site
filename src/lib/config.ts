@@ -442,6 +442,23 @@ export const siteConfig = {
      * le repli « coût + 1 % » vendait à perte sur chaque commande.
      */
     blockedMarginPercent: 1.5,
+    /**
+     * Marge nette MINIMUM garantie (audit du 04/12/2026) : aucun prix
+     * recommandé ne descend sous cette marge nette. Si l'alignement marché
+     * donnerait une marge < ce seuil, le prix est relevé à
+     * (coût + frais fixes) / (1 − commission − marge). Configurable depuis
+     * /admin → Réglages → Boutique & FazerCards.
+     */
+    minMarginPercent: 1,
+    /**
+     * Deuxième marge nette MINIMUM pour les articles d'un montant ≤ 10 $
+     * (petits paniers où le dollar de frais fixes pèse proportionnellement
+     * plus lourd). Configurable — prend le relais de `minMarginPercent`
+     * sur ces montants.
+     */
+    minMarginPercentSmall: 1,
+    /** Seuil de montant (en $) au-delà duquel `minMarginPercent` s'applique. */
+    minMarginSmallThresholdUsd: 10,
     /** Variation maximale en une application (garde-fou), en %. */
     maxStepPercent: 25,
     /**

@@ -60,6 +60,24 @@ export interface AlignmentOptions {
    * qui gagne de l'argent ». L'écran d'admin affiche l'écart au marché.
    */
   blockedMarginPercent?: number;
+  /**
+   * **Marge nette MINIMUM** garantie pour tout produit à coût connu (audit
+   * du 04/12/2026) : aucun prix recommandé ne peut donner une marge nette
+   * inférieure à ce pourcentage. Si l'alignement marché descendait sous ce
+   * seuil, le prix est relevé à :
+   *   prix = (coût + frais fixes) / (1 − commission % − marge nette %)
+   *
+   * Configurable depuis /admin → Réglages → Boutique & FazerCards.
+   */
+  minMarginPercent?: number;
+  /**
+   * **Deuxième marge nette MINIMUM** pour les articles d'un montant ≤
+   * 10 $ (petits paniers où le dollar de frais fixes pèse lourd).
+   * Configurable — prend le relais de `minMarginPercent` sur ces montants.
+   */
+  minMarginPercentSmall?: number;
+  /** Seuil de montant (en $) au-delà duquel `minMarginPercent` s'applique. */
+  minMarginSmallThresholdUsd?: number;
   /** Fiches dont le prix est fixé à la main : jamais réalignées. */
   lockedProductIds?: readonly string[];
 }
@@ -75,6 +93,10 @@ export const DEFAULT_ALIGNMENT_OPTIONS: AlignmentOptions = {
   maxStepPercent: 25,
   minRetailUsd: 1.5,
   blockedMarginPercent: 1.5,
+  // Marge nette minimum garantie (audit du 04/12/2026) : 1 %.
+  minMarginPercent: 1,
+  minMarginPercentSmall: 1,
+  minMarginSmallThresholdUsd: 10,
   lockedProductIds: [],
 };
 
@@ -158,6 +180,70 @@ export function netMarginUsd(
   return round2(priceUsd - costUsd - sellingCosts(priceUsd, options));
 }
 
+/**
+ * Marge nette minimum applicable à un montant donné.
+ *
+ * Les articles d'un montant ≤ `minMarginSmallThresholdUsd` (10 $ par
+ * défaut) utilisent `minMarginPercentSmall` — leur dollar de frais fixes
+ * pèse proportionnellement plus lourd, donc leur seuil est configurable
+ * séparément. Les montants au-dessus utilisent `minMarginPercent`.
+ */
+export function minMarginPercentForPrice(
+  priceUsd: number,
+  options: AlignmentOptions,
+): number {
+  const threshold = options.minMarginSmallThresholdUsd ?? 10;
+  if (isPositive(priceUsd) && priceUsd <= threshold) {
+    return clampPercent(options.minMarginPercentSmall ?? options.minMarginPercent ?? 0);
+  }
+  return clampPercent(options.minMarginPercent ?? 0);
+}
+
+/** Prix donnant exactement une marge nette cible (en % du prix). */
+export function priceForMarginPercent(
+  costUsd: number,
+  marginPercent: number,
+  options: AlignmentOptions,
+): number | null {
+  if (!isPositive(costUsd)) return null;
+  const share = 1 - options.feePercent / 100 - clampPercent(marginPercent) / 100;
+  const price = (costUsd + options.fixedFeeUsd) / Math.max(share, 0.05);
+  return round2(Math.max(price, options.minRetailUsd ?? 0));
+}
+
+/** Marge nette en % du prix (null si non calculable). */
+function netMarginPercent(
+  priceUsd: number,
+  costUsd: number,
+  options: AlignmentOptions,
+): number | null {
+  if (!isPositive(priceUsd) || !isPositive(costUsd)) return null;
+  const margin = netMarginUsd(priceUsd, costUsd, options);
+  return margin == null ? null : round2((margin / priceUsd) * 100);
+}
+
+/** Garantit que la marge nette d'un prix recommandé respecte le minimum. */
+function ensureMinMargin(
+  priceUsd: number,
+  costUsd: number,
+  options: AlignmentOptions,
+): number {
+  const minMargin = minMarginPercentForPrice(priceUsd, options);
+  if (minMargin <= 0) return priceUsd;
+  const currentPct = netMarginPercent(priceUsd, costUsd, options);
+  if (currentPct == null || currentPct + 0.004 >= minMargin) return priceUsd;
+  const floorPrice = priceForMarginPercent(costUsd, minMargin, options);
+  if (!isPositive(floorPrice)) return priceUsd;
+  // On ne relève que si la marge est sous le minimum : le plancher ne
+  // doit jamais faire baisser un prix déjà au-dessus du seuil.
+  return Math.max(priceUsd, floorPrice);
+}
+
+function clampPercent(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(Math.max(value, 0), 50);
+}
+
 export interface AlignInput {
   /** Prix affiché aujourd'hui (catalogue ou prix servi). */
   currentUsd: number;
@@ -224,7 +310,8 @@ export function alignPrice(
       );
       const fallbackChange =
         currentUsd > 0 ? round2(((fallbackUsd - currentUsd) / currentUsd) * 100) : null;
-      if (Math.abs(fallbackUsd - currentUsd) <= 0.004) {
+      const fallbackClamped = ensureMinMargin(fallbackUsd, input.costUsd, options);
+      if (Math.abs(fallbackClamped - currentUsd) <= 0.004) {
         const margin = netMarginUsd(currentUsd, input.costUsd, options);
         return {
           status: "aligned",
@@ -254,19 +341,19 @@ export function alignPrice(
           netMarginPercent: null,
         };
       }
-      const fallbackMargin = netMarginUsd(fallbackUsd, input.costUsd, options);
+      const fallbackMargin = netMarginUsd(fallbackClamped, input.costUsd, options);
       return {
         status: "cost_margin",
         currentUsd,
         benchmark,
         targetUsd,
         floorUsd,
-        recommendedUsd: fallbackUsd,
+        recommendedUsd: fallbackClamped,
         currentVsBenchmarkPercent,
         changePercent: fallbackChange,
         netMarginUsd: fallbackMargin,
         netMarginPercent:
-          fallbackMargin != null ? round2((fallbackMargin / fallbackUsd) * 100) : null,
+          fallbackMargin != null ? round2((fallbackMargin / fallbackClamped) * 100) : null,
       };
     }
     const margin = netMarginUsd(currentUsd, input.costUsd, options);
@@ -290,7 +377,13 @@ export function alignPrice(
     ? Math.max(targetUsd, floorUsd)
     : Math.min(currentUsd, targetUsd);
 
-  if (!isPositive(recommendedUsd) || Math.abs(recommendedUsd - currentUsd) <= 0.004) {
+  // Plancher de marge nette minimum : si l'alignement donnait une marge
+  // sous le seuil configurable (minMarginPercent, ou minMarginPercentSmall
+  // pour les montants ≤ 10 $), le prix est relevé au prix de ce seuil —
+  // dans la même logique d'alignement, sans casser la rentabilité.
+  const recommendedClamped = ensureMinMargin(recommendedUsd, input.costUsd, options);
+
+  if (!isPositive(recommendedClamped) || Math.abs(recommendedClamped - currentUsd) <= 0.004) {
     const margin = netMarginUsd(currentUsd, input.costUsd, options);
     return {
       status: "aligned",
@@ -308,7 +401,7 @@ export function alignPrice(
   }
 
   const changePercent = currentUsd > 0
-    ? round2(((recommendedUsd - currentUsd) / currentUsd) * 100)
+    ? round2(((recommendedClamped - currentUsd) / currentUsd) * 100)
     : null;
 
   if (changePercent != null && Math.abs(changePercent) > options.maxStepPercent) {
@@ -326,18 +419,18 @@ export function alignPrice(
     };
   }
 
-  const margin = netMarginUsd(recommendedUsd, input.costUsd, options);
+  const margin = netMarginUsd(recommendedClamped, input.costUsd, options);
   return {
-    status: recommendedUsd < currentUsd ? "lowered" : "raised",
+    status: recommendedClamped < currentUsd ? "lowered" : "raised",
     currentUsd,
     benchmark,
     targetUsd,
     floorUsd,
-    recommendedUsd,
+    recommendedUsd: recommendedClamped,
     currentVsBenchmarkPercent,
     changePercent,
     netMarginUsd: margin,
-    netMarginPercent: margin != null ? round2((margin / recommendedUsd) * 100) : null,
+    netMarginPercent: margin != null ? round2((margin / recommendedClamped) * 100) : null,
   };
 }
 

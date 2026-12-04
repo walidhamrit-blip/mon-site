@@ -788,6 +788,42 @@ export const siteConfigSchema = z.object({
     hostName: "Vercel Inc.",
     hostWebsite: "https://vercel.com",
   }),
+  /**
+   * Alignement des prix de la boutique sur le marché — inclut les deux
+   * marges nettes minimums (générale et petits paniers ≤ 10 $) configurables
+   * depuis /admin → Réglages → Boutique & FazerCards.
+   */
+  pricingAlignment: z
+    .object({
+      enabled: z.boolean(),
+      undercutPercent: z.coerce.number().min(0).max(50),
+      feePercent: z.coerce.number().min(0).max(90),
+      fixedFeeUsd: z.coerce.number().min(0).max(1_000_000),
+      minProfitUsd: z.coerce.number().min(0).max(1_000_000),
+      blockedMarginPercent: z.coerce.number().min(0).max(50),
+      /** Marge nette MINIMUM garantie — tous produits à coût connu. */
+      minMarginPercent: z.coerce.number().min(0).max(50),
+      /** Marge nette MINIMUM pour les articles ≤ 10 $. */
+      minMarginPercentSmall: z.coerce.number().min(0).max(50),
+      /** Seuil de montant (en $) pour la marge minimum petite. */
+      minMarginSmallThresholdUsd: z.coerce.number().min(0).max(1_000_000),
+      maxStepPercent: z.coerce.number().min(0).max(200),
+      minRetailUsd: z.coerce.number().min(0).max(1_000_000).optional(),
+      lockedProductIds: z.array(z.string().min(1).max(100)).max(500),
+    })
+    .default({
+      enabled: true,
+      undercutPercent: 1.5,
+      feePercent: 1.4,
+      fixedFeeUsd: 1,
+      minProfitUsd: 0.5,
+      blockedMarginPercent: 1.5,
+      minMarginPercent: 1,
+      minMarginPercentSmall: 1,
+      minMarginSmallThresholdUsd: 10,
+      maxStepPercent: 25,
+      lockedProductIds: [],
+    }),
 });
 
 /* ---------- Statut d'une demande ---------- */

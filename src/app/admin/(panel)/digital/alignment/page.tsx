@@ -186,6 +186,13 @@ export default async function AdminAlignmentPage() {
           « Marge nette » affiche donc un montant positif, mais le prix passe alors au-dessus du
           marché — c&apos;est le prix de la rentabilité sur un petit montant.
         </p>
+        <p className="mt-1">
+          <strong>Marge nette minimum garantie</strong> : aucun prix recommandé ne descend sous{" "}
+          <strong>{options.minMarginPercent ?? 0} %</strong> de marge nette (configurable depuis
+          /admin → Réglages), et sous <strong>{options.minMarginPercentSmall ?? 0} %</strong> pour
+          les articles d&apos;un montant ≤ {options.minMarginSmallThresholdUsd ?? 10} $. Si
+          l&apos;alignement donnait une marge inférieure, le prix est relevé au seuil.
+        </p>
       </div>
 
       <AlignmentTable rows={rows} />

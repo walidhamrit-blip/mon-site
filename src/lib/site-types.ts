@@ -257,6 +257,36 @@ export interface SiteConfigData {
   trust: TrustConfigData;
   /** Identité légale publiée sur /mentions-legales. */
   legal: LegalConfigData;
+  /**
+   * Alignement des prix de la boutique sur le marché (voir
+   * `src/lib/competitor-pricing.ts`). Configurable depuis /admin →
+   * Réglages → Boutique & FazerCards.
+   */
+  pricingAlignment: {
+    enabled: boolean;
+    /** Décote visée sous la référence revendeur (%). */
+    undercutPercent: number;
+    /** Commission passerelle (% du prix de vente). */
+    feePercent: number;
+    /** Frais fixes par commande (réseau + retrait), en USD. */
+    fixedFeeUsd: number;
+    /** Profit minimal par vente, en USD. */
+    minProfitUsd: number;
+    /** Marge nette garantie quand le marché passe sous le plancher (%). */
+    blockedMarginPercent: number;
+    /** Marge nette MINIMUM garantie (tous produits à coût connu). */
+    minMarginPercent: number;
+    /** Marge nette MINIMUM pour les articles ≤ 10 $ (configurable). */
+    minMarginPercentSmall: number;
+    /** Seuil de montant (en $) pour la marge minimum petite. */
+    minMarginSmallThresholdUsd: number;
+    /** Variation maximale en une application (garde-fou), en %. */
+    maxStepPercent: number;
+    /** Prix public plancher absolu. */
+    minRetailUsd?: number;
+    /** Fiches dont le prix est décidé à la main : jamais réalignées. */
+    lockedProductIds: string[];
+  };
 }
 
 /** Profil de marché éditable depuis /admin → Réglages. */
