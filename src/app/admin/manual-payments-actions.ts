@@ -2,7 +2,7 @@
 
 /**
  * Actions admin de la file de vérification des paiements manuels
- * (Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy).
+ * (Skrill, Neteller, Airtm, D17, Volet, WebMoney, Kashy et IZI Zitouna).
  *
  * Principe identique à la carte téléphonique : l'acceptation est un geste
  * HUMAIN qui atteste la réception réelle de l'argent. Ensuite seulement :

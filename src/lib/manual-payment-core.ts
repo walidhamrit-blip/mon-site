@@ -1,6 +1,7 @@
 // Noyau PUR des moyens de paiement manuels sans passerelle :
 // Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy (TND),
-// Binance Pay, OKX Pay, Bybit Pay, RedotPay et USDT direct (BEP20, TRC20, TON, Polygon, Solana).
+// IZI Zitouna (TND), Binance Pay, OKX Pay, Bybit Pay, RedotPay et USDT direct
+// (BEP20, TRC20, TON, Polygon, Solana).
 //
 // Principe identique aux cartes de recharge téléphonique : le client envoie
 // l'argent LUI-MÊME sur le compte de l'agence, puis déclare sa preuve
@@ -20,6 +21,7 @@ export const MANUAL_PAYMENT_METHODS = [
   "advcash",
   "webmoney",
   "kashy",
+  "izi_zitouna",
   "binance_pay",
   "okx_pay",
   "bybit_pay",
@@ -56,6 +58,10 @@ export const MANUAL_PAYMENT_METHOD_CURRENCIES: Record<
   // the same currency. The rate is therefore always required.
   webmoney: ["WMZ", "LYD", "EUR", "TND"],
   kashy: ["TND"],
+  // IZI (Zitouna Paiement) est un compte de paiement tunisien libellé en TND :
+  // transfert entre membres via le numéro de téléphone, ou virement bancaire
+  // via le RIB du compte. La devise est donc verrouillée sur le TND.
+  izi_zitouna: ["TND"],
   binance_pay: ["USDT", "USD"],
   okx_pay: ["USDT", "USD"],
   bybit_pay: ["USDT", "USD"],
@@ -75,6 +81,7 @@ export const MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY: Record<ManualPaymentMethod,
   advcash: "USD",
   webmoney: "WMZ",
   kashy: "TND",
+  izi_zitouna: "TND",
   binance_pay: "USDT",
   okx_pay: "USDT",
   bybit_pay: "USDT",
@@ -119,6 +126,8 @@ export const MANUAL_PAYMENT_LIMITS = {
   account: 160,
   beneficiary: 120,
   qrImage: 1000,
+  /** RIB bancaire (virement entrant) : 20 chiffres tunisiens ou IBAN court. */
+  bankRib: 40,
 } as const;
 
 export const MANUAL_PAYMENT_METHOD_LABELS: Record<ManualPaymentMethod, string> = {
@@ -129,6 +138,7 @@ export const MANUAL_PAYMENT_METHOD_LABELS: Record<ManualPaymentMethod, string> =
   advcash: "Volet (AdvCash)",
   webmoney: "WebMoney (WMZ)",
   kashy: "Kashy (TND)",
+  izi_zitouna: "IZI Zitouna (TND)",
   binance_pay: "Binance Pay (ID)",
   okx_pay: "OKX Pay (UID)",
   bybit_pay: "Bybit Pay (UID)",
@@ -156,6 +166,9 @@ export const MANUAL_PAYMENT_METHOD_KIND: Record<
   advcash: "id",
   webmoney: "id",
   kashy: "phone",
+  // IZI : l'identifiant du compte est le numéro de téléphone du membre
+  // (transfert peer-to-peer) ; le RIB sert aux virements bancaires.
+  izi_zitouna: "phone",
   binance_pay: "id",
   okx_pay: "id",
   bybit_pay: "id",
@@ -193,6 +206,13 @@ export interface ManualPaymentMethodSettings {
   instructions: string;
   /** Image QR code personnalisée (chemin `/api/media/...` ou URL HTTPS), facultative. */
   qrImage?: string;
+  /**
+   * RIB bancaire alternatif (virement entrant), facultatif. Utilisé par les
+   * comptes de paiement qui acceptent aussi un virement depuis une banque
+   * (ex. IZI Zitouna : transfert entre membres par numéro de téléphone OU
+   * virement bancaire sur le RIB du compte de paiement).
+   */
+  bankRib?: string;
 }
 
 export type ManualPaymentsConfig = Record<ManualPaymentMethod, ManualPaymentMethodSettings>;
@@ -206,7 +226,24 @@ export const DEFAULT_MANUAL_PAYMENT_SETTINGS: ManualPaymentMethodSettings = {
   feePercent: 0,
   instructions: "",
   qrImage: "",
+  bankRib: "",
 };
+
+/**
+ * Normalise le RIB bancaire facultatif : majuscules, uniquement chiffres,
+ * lettres (format IBAN) et espaces, espaces multiples réduits. Une valeur
+ * invalide est nettoyée au lieu de fermer la méthode : le RIB ne sert qu'à
+ * l'affichage, le compte principal reste la destination de référence.
+ */
+export function normalizeManualPaymentBankRib(value: unknown): string {
+  return String(value ?? "")
+    .replace(/[\u0000-\u001f\u007f]/g, " ")
+    .toUpperCase()
+    .replace(/[^0-9A-Z ]/g, "")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, MANUAL_PAYMENT_LIMITS.bankRib);
+}
 
 export function defaultManualPaymentsConfig(): ManualPaymentsConfig {
   return Object.fromEntries(
@@ -257,6 +294,7 @@ export function normalizeManualPaymentsConfig(input: unknown): ManualPaymentsCon
       : defaultCurrency;
     const rate = normalizeManualPaymentRate(raw.rate);
     const qrImage = normalizeManualPaymentQrImage(raw.qrImage);
+    const bankRib = normalizeManualPaymentBankRib(raw.bankRib);
     result[method] = {
       // Une seule notion d'ouverture : cochée, compte présent, et taux
       // disponible hors USD/USDT. Aucun appelant ne peut ainsi proposer un
@@ -272,6 +310,7 @@ export function normalizeManualPaymentsConfig(input: unknown): ManualPaymentsCon
       feePercent: normalizeManualPaymentFee(raw.feePercent),
       instructions,
       qrImage,
+      bankRib,
     };
   }
   return result;
@@ -547,8 +586,8 @@ export function validateManualPaymentInput(
 
 export function manualPaymentUnavailableNotice(locale: "ar" | "en"): string {
   return locale === "ar"
-    ? "الدفع اليدوي (Binance Pay / OKX / Bybit / RedotPay / USDT المباشر / Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) متوقف مؤقتاً لأن التحقق اليدوي غير متاح. لا تُحوّل أي مبلغ؛ يمكنك اختيار الدفع الآلي بالعملات الرقمية. الطلبات السابقة تبقى قابلة للمعالجة."
-    : "Manual payment (Binance Pay / OKX / Bybit / RedotPay / Direct USDT / Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) is temporarily paused because manual verification is unavailable. Do not transfer any money; automated crypto payment remains available. Existing orders can still be processed.";
+    ? "الدفع اليدوي (Binance Pay / OKX / Bybit / RedotPay / USDT المباشر / Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) متوقف مؤقتاً لأن التحقق اليدوي غير متاح. لا تُحوّل أي مبلغ؛ يمكنك اختيار الدفع الآلي بالعملات الرقمية. الطلبات السابقة تبقى قابلة للمعالجة."
+    : "Manual payment (Binance Pay / OKX / Bybit / RedotPay / Direct USDT / Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) is temporarily paused because manual verification is unavailable. Do not transfer any money; automated crypto payment remains available. Existing orders can still be processed.";
 }
 
 export function manualPaymentUnavailableShort(locale: "ar" | "en"): string {

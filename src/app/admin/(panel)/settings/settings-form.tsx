@@ -1654,7 +1654,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
         <div className="space-y-6">
           <div className="rounded-xl border border-[#C6A664]/40 bg-[#C6A664]/10 px-4 py-3 text-xs leading-relaxed text-stone-700 sm:text-sm">
             <p className="font-bold text-stone-900">
-              Configuration des moyens Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy.
+              Configuration des moyens Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna.
             </p>
             <p className="mt-1">
               Renseignez puis activez chaque compte. La file de vérification
@@ -1782,7 +1782,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
           <PhoneCardPaymentsToggle enabled={initial.fazercards?.phoneCardPaymentsEnabled !== false} />
 
           <div className="rounded-2xl border border-[#C6A664]/40 bg-[#C6A664]/10 px-4 py-3 text-xs leading-relaxed text-stone-700 sm:text-sm">
-            <p className="font-bold text-stone-900">Comptes Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy</p>
+            <p className="font-bold text-stone-900">Comptes Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet, WebMoney, Kashy et IZI Zitouna</p>
             <p className="mt-1">
               Les moyens de paiement manuels se règlent maintenant dans l’onglet dédié{" "}
               <button

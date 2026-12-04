@@ -18,9 +18,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   brandPriority,
+  healStoredTopupRegion,
   nextRestOffset,
   normalizeBrandText,
   PRIORITY_BRANDS,
+  regionFromCategoryName,
   REST_WINDOW_FLOOR,
   selectCategories,
 } from "../src/lib/fazercards-catalog-select.ts";
@@ -161,4 +163,86 @@ test("nextRestOffset : la rotation n'avance que sur le réellement traité", () 
   assert.equal(nextRestOffset(0, 0, 0), 0);
   // Entrées invalides sans exception.
   assert.ok(Number.isFinite(nextRestOffset(Number.NaN, Number.NaN, 60)));
+});
+
+/* ------------------ Région dérivée du nom fournisseur ------------------ */
+
+test("regionFromCategoryName : « (Mena) » est une région, « (Fast) » un qualificatif", () => {
+  // Panne vécue : les recharges (« Blood Strike (Mena) ») étaient toutes
+  // marquées « GLOBAL » — la région vient du nom de la catégorie fournisseur.
+  assert.equal(regionFromCategoryName("Blood Strike (Mena)"), "MENA");
+  assert.equal(regionFromCategoryName("Free Fire (MENA)"), "MENA");
+  assert.equal(regionFromCategoryName("PlayStation (US)"), "US");
+  assert.equal(regionFromCategoryName("Steam Wallet (TR)"), "TR");
+  assert.equal(regionFromCategoryName("Netflix GLOBAL"), "GLOBAL");
+  assert.equal(regionFromCategoryName("PUBG Mobile global"), "GLOBAL");
+  // Qualificatifs commerciaux : JAMAIS confondus avec des régions.
+  assert.equal(regionFromCategoryName("PUBG Mobile (Fast)"), null);
+  assert.equal(regionFromCategoryName("PlayStation Store (Plus)"), null);
+  assert.equal(regionFromCategoryName("Steam Wallet"), null);
+  assert.equal(regionFromCategoryName(""), null);
+});
+
+test("healStoredTopupRegion : la copie stockée « GLOBAL » est réparée depuis le nom", () => {
+  const stored = {
+    kind: "game_topup",
+    platform: "Blood Strike (Mena)",
+    regions: ["GLOBAL"],
+    denominations: [{ region: "GLOBAL" }, { region: "GLOBAL" }],
+  };
+  const healed = healStoredTopupRegion(stored);
+  assert.deepEqual(healed.regions, ["MENA"]);
+  for (const denomination of healed.denominations) {
+    assert.equal(denomination.region, "MENA");
+  }
+  // Les autres champs passent à l'identique (aucune perte).
+  assert.equal(healed.platform, "Blood Strike (Mena)");
+  assert.equal(healed.denominations.length, 2);
+});
+
+test("healStoredTopupRegion : ne touche ni une fiche correcte, ni un qualificatif, ni une autre famille", () => {
+  // Fiche déjà régionale : intacte.
+  const mena = {
+    kind: "game_topup",
+    platform: "Blood Strike (Mena)",
+    regions: ["GLOBAL"],
+    denominations: [{ region: "GLOBAL" }, { region: "MENA" }],
+  };
+  assert.equal(healStoredTopupRegion(mena), mena);
+
+  // Qualificatif commercial : reste mondiale.
+  const fast = {
+    kind: "game_topup",
+    platform: "PUBG Mobile (Fast)",
+    regions: ["GLOBAL"],
+    denominations: [{ region: "GLOBAL" }],
+  };
+  assert.equal(healStoredTopupRegion(fast), fast);
+
+  // Recharge sans région dans le nom : reste mondiale.
+  const plain = {
+    kind: "game_topup",
+    platform: "Blood Strike",
+    regions: ["GLOBAL"],
+    denominations: [{ region: "GLOBAL" }],
+  };
+  assert.equal(healStoredTopupRegion(plain), plain);
+
+  // Carte cadeau (autre famille) : le mappeur dédié s'en charge déjà.
+  const gift = {
+    kind: "gift_card",
+    platform: "PlayStation (US)",
+    regions: ["GLOBAL"],
+    denominations: [{ region: "GLOBAL" }],
+  };
+  assert.equal(healStoredTopupRegion(gift), gift);
+
+  // Fiche sans montant : rien à réparer.
+  const empty = {
+    kind: "game_topup",
+    platform: "Blood Strike (Mena)",
+    regions: ["GLOBAL"],
+    denominations: [],
+  };
+  assert.equal(healStoredTopupRegion(empty), empty);
 });

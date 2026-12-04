@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   BadgeCheck,
   LayoutDashboard,
+  Activity,
   Inbox,
   Wallet,
   Repeat,
@@ -70,6 +71,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
   const groups: NavGroup[] = [
     { title: "Vue d’ensemble", items: [
       { href: "/admin", label: "Tableau de bord", sublabel: "Parcours publics & activité", icon: LayoutDashboard, exact: true },
+      { href: "/admin/controle", label: "Contrôle & supervision", sublabel: "Santé services & indicateurs", icon: Activity },
     ] },
     { title: "Boutique digitale", items: [
       { href: "/admin/digital", label: "Catalogue & fournisseurs", sublabel: "FazerCards, solde & disponibilité", icon: Gift },

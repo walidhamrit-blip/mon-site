@@ -27,6 +27,7 @@ const manualMethodLabels: Record<string, string> = {
   advcash: "Volet",
   webmoney: "WebMoney",
   kashy: "Kashy",
+  izi_zitouna: "IZI Zitouna",
   binance_pay: "Binance Pay",
   okx_pay: "OKX Pay",
   bybit_pay: "Bybit Pay",

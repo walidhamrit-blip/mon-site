@@ -204,7 +204,7 @@ export type PhoneCardPayment = typeof phoneCardPayments.$inferSelect;
 export type NewPhoneCardPayment = typeof phoneCardPayments.$inferInsert;
 
 /**
- * Paiement manuel sans passerelle : Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy.
+ * Paiement manuel sans passerelle : Skrill, Neteller, Airtm, D17, Volet, WebMoney, Kashy et IZI Zitouna.
  *
  * Le client transfère LUI-MÊME le montant sur le compte de l'agence, puis
  * déclare sa preuve (titulaire, compte expéditeur, identifiant de
@@ -223,11 +223,13 @@ export const manualPayments = pgTable("manual_payments", {
     .notNull()
     .unique()
     .references(() => orders.ref, { onDelete: "cascade" }),
-  /** skrill | neteller | airtm | d17 | advcash | webmoney | kashy */
+  /** skrill | neteller | airtm | d17 | advcash | webmoney | kashy | izi_zitouna */
   method: text("method").notNull(),
   /** Compte de l'agence à créditer, tel qu'affiché au client. */
   targetAccount: text("target_account").notNull(),
   targetBeneficiary: text("target_beneficiary"),
+  /** RIB bancaire alternatif affiché au client (ex. IZI Zitouna), s'il existait. */
+  targetBankRib: text("target_bank_rib"),
   /** Total dû de la commande en USD (recalculé côté serveur). */
   amountUsd: text("amount_usd").notNull(),
   /** Devise envoyée par le client + taux + majoration du devis accepté. */

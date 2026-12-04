@@ -98,7 +98,7 @@ const createPaymentSchema = z
     utm: z.string().max(500).optional(),
     paymentMethod: z.enum(["nowpayments", "paygate", "manual"]).optional(),
     /**
-     * Paiement manuel sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) :
+     * Paiement manuel sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) :
      * le client a envoyé l'argent lui-même et déclare sa preuve. Aucune
      * facture crypto n'est alors créée ; seul un administrateur peut
      * accepter le paiement (voir /admin/paiements-manuels).
@@ -282,7 +282,7 @@ async function createFlexibleManualOrder(
 }
 
 /**
- * Enregistre un paiement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) sur une
+ * Enregistre un paiement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) sur une
  * commande DÉJÀ créée, sans facture crypto.
  *
  * Utilisé par les trois tunnels : formule / paiement flexible / tranche. La

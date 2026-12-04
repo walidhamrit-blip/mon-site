@@ -18,7 +18,7 @@ import {
   isValidPayGateWallet,
 } from "@/lib/paygate-core";
 
-/* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) ---------- */
+/* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) ---------- */
 
 /**
  * Une méthode de paiement manuel, telle que saisie dans /admin → Réglages.
@@ -66,6 +66,16 @@ const manualPaymentMethodBaseSchema = (
         }
       }, "Utilisez un chemin local (/…) ou une URL HTTPS")
       .default(""),
+    // RIB bancaire alternatif (virement entrant, ex. IZI Zitouna) :
+    // facultatif, chiffres / lettres majuscules / espaces uniquement.
+    bankRib: z
+      .string()
+      .trim()
+      .max(MANUAL_PAYMENT_LIMITS.bankRib,
+        `Le RIB ne peut pas dépasser ${MANUAL_PAYMENT_LIMITS.bankRib} caractères.`)
+      .refine((value) => value === "" || /^[0-9A-Z ]+$/.test(value),
+        "Le RIB ne peut contenir que des chiffres, des espaces et des lettres majuscules.")
+      .default(""),
   });
 
 export const manualPaymentMethodSchema = manualPaymentMethodBaseSchema;
@@ -98,7 +108,7 @@ export const manualPaymentsConfigSchema = z.object(
 
 export function defaultManualPaymentConfig(
   currency: ManualPaymentMethodSettings["currency"] = "USD",
-): ManualPaymentMethodSettings & { qrImage: string } {
+): ManualPaymentMethodSettings & { qrImage: string; bankRib: string } {
   return {
     enabled: false,
     account: "",
@@ -108,6 +118,7 @@ export function defaultManualPaymentConfig(
     feePercent: 0,
     instructions: "",
     qrImage: "",
+    bankRib: "",
   };
 }
 
@@ -746,7 +757,7 @@ export const siteConfigSchema = z.object({
       phoneCardManualRateUpdatedAt: null,
     }),
   /**
-   * Paiements manuels sans passerelle (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy).
+   * Paiements manuels sans passerelle (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna).
    *
    * `.default()` obligatoire : les configurations déjà enregistrées en base
    * n'ont pas ce bloc, et un enregistrement depuis l'admin ne doit pas
@@ -758,7 +769,7 @@ export const siteConfigSchema = z.object({
       method,
       defaultManualPaymentConfig(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY[method]),
     ]),
-  ) as Record<(typeof MANUAL_PAYMENT_METHODS)[number], ManualPaymentMethodSettings & { qrImage: string }>),
+  ) as Record<(typeof MANUAL_PAYMENT_METHODS)[number], ManualPaymentMethodSettings & { qrImage: string; bankRib: string }>),
   /**
    * Passerelle Carte Bancaire → USDC Polygon (PayGate.to).
    * `.default()` indispensable pour la compatibilité avec les configs déjà en base.

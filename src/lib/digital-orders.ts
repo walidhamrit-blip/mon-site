@@ -685,7 +685,7 @@ export async function deliverPaidDigitalOrder(
     };
   }
 
-  // Même garde pour les paiements manuels (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) :
+  // Même garde pour les paiements manuels (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) :
   // aucun achat fournisseur avant que l'administrateur n'ait constaté la
   // réception de l'argent.
   const manualGate = await manualPaymentDeliveryGate(loaded.ref);
@@ -1017,7 +1017,7 @@ export interface PublicDigitalOrder {
   /** URL de la page de paiement par carte ou crypto (exposée uniquement au porteur du jeton tant que la commande est en attente). */
   paymentUrl?: string | null;
   phoneCardStatus: "pending" | "approved" | "rejected" | null;
-  /** Moyen manuel utilisé (skrill | neteller | airtm | d17 | advcash | webmoney | kashy), si applicable. */
+  /** Moyen manuel utilisé (skrill | neteller | airtm | d17 | advcash | webmoney | kashy | izi_zitouna), si applicable. */
   manualPaymentMethod: string | null;
   manualPaymentStatus: "pending" | "approved" | "rejected" | null;
   /** Message d'attente / d'action, sans détail technique. */
@@ -1373,7 +1373,7 @@ export async function deliverDigitalOrderManually(
       ok: false,
       delivered: 0,
       error:
-        "Livraison verrouillée : acceptez d’abord le paiement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy) dans la file de vérification.",
+        "Livraison verrouillée : acceptez d’abord le paiement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) dans la file de vérification.",
     };
   }
 

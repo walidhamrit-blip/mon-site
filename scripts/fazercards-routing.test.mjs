@@ -414,9 +414,28 @@ test("les slugs restent uniques (clés en plusieurs régions)", () => {
 
 test("une carte cadeau garde sa région réelle (pas « GLOBAL » par défaut)", () => {
   const flat = code(catalog);
-  assert.match(flat, /export function regionFromCategoryName\(/);
+  // La dérivation vit dans le module pur `fazercards-catalog-select.ts`
+  // (tests comportementaux : fazercards-catalog-select.test.mjs) ; les deux
+  // mappeurs (cartes cadeaux ET recharges) l'utilisent.
+  assert.match(flat, /regionFromCategoryName,/);
   assert.match(flat, /const region = regionFromCategoryName\(cat\.name\) \?\? "GLOBAL"/);
   assert.match(flat, /regions: \[region\]/);
+});
+
+test("une recharge garde sa région réelle (« Blood Strike (Mena) » ≠ mondiale)", () => {
+  // Panne vécue : `mapTopupCategory` forçait « GLOBAL » partout — les deux
+  // variantes « Blood Strike » et « Blood Strike (Mena) » affichaient le
+  // même badge « عالمية » et la caisse vendait une recharge MENA comme
+  // mondiale. Le mappeur topup dérive la région du nom comme les cartes.
+  const start = code(catalog).indexOf("function mapTopupCategory");
+  assert.notEqual(start, -1, "mapTopupCategory introuvable");
+  const end = code(catalog).indexOf("function mapGiftCardCategory");
+  const body = code(catalog).slice(start, end);
+  assert.match(body, /const region = regionFromCategoryName\(cat\.name\) \?\? "GLOBAL"/);
+  assert.match(body, /region,/);
+  assert.match(body, /countryCode: region/);
+  assert.match(body, /regions: \[region\]/);
+  assert.doesNotMatch(body, /region: "GLOBAL"/);
 });
 
 /* -------------------- Catalogue réel : défauts observés --------------- */

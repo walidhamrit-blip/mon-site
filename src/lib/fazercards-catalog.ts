@@ -53,9 +53,11 @@ import {
   normalizeBrandText,
   PRIORITY_BRANDS,
   selectCategories,
+  regionFromCategoryName,
+  healStoredTopupRegion,
 } from "@/lib/fazercards-catalog-select";
 
-export { brandPriority, normalizeBrandText, PRIORITY_BRANDS, selectCategories };
+export { brandPriority, normalizeBrandText, PRIORITY_BRANDS, regionFromCategoryName, selectCategories };
 import {
   DIGITAL_KINDS,
   denominationMinQuantity,
@@ -205,13 +207,20 @@ function mapTopupCategory(
   offers: FazercardsTopupOffer[],
   fields: { key: string; label: string; type: string }[],
 ): FazercardsProduct {
+  // ⚠️ La région est portée par le NOM de la catégorie (« Blood Strike
+  // (Mena) », « PUBG Mobile (Global) ») — comme pour les cartes cadeaux.
+  // Elle était forcée à « GLOBAL » : les deux variantes d'un même jeu
+  // (« Blood Strike » et « Blood Strike (Mena) ») affichaient alors le même
+  // badge « عالمية », la caisse annonçait des montants mondiaux pour une
+  // recharge MENA et le filtre région de la Mini App ne la trouvait pas.
+  const region = regionFromCategoryName(cat.name) ?? "GLOBAL";
   const denominations: FazercardsDenomination[] = offers.map((offer) => {
     const cost = toPriceUsd(offer.price_usd);
     return {
       id: offer.offer_id,
       label: offer.name,
       faceValue: `${offer.name}`,
-      region: "GLOBAL",
+      region,
       priceUsd: retailPriceForCost(cost).priceUsd,
       available: true,
       stock: null,
@@ -229,13 +238,13 @@ function mapTopupCategory(
     kind: "game_topup",
     platform: cat.name,
     categoryId: cat.category_id,
-    countryCode: "GLOBAL",
+    countryCode: region,
     titleAr: titleFor("game_topup", cat.name, "ar"),
     titleEn: titleFor("game_topup", cat.name, "en"),
     descriptionAr: `شحن رصيد لعبة ${cat.name} — تسليم فوري إلى بريدك الإلكتروني بعد تأكيد الدفع.`,
     descriptionEn: `Top-up for ${cat.name} — instant delivery to your e-mail after payment.`,
     image: DEFAULT_IMAGE,
-    regions: ["GLOBAL"],
+    regions: [region],
     denominations,
     fulfillment: "auto",
     marginPercent: productMarginPercent(denominations),
@@ -484,13 +493,8 @@ async function collectCategories<T>(
 // (voir l'en-tête de section ci-dessus) : toutes les marques prioritaires
 // d'abord, puis fenêtre glissante sur le reste.
 
-/** Extrait la région d'un libellé de catégorie : « PlayStation (US) » → US. */
-export function regionFromCategoryName(name: string): string | null {
-  const match = /\(([A-Za-z]{2,4})\)\s*$/.exec(name.trim());
-  if (match) return match[1].toUpperCase();
-  if (/\bGLOBAL\b/i.test(name)) return "GLOBAL";
-  return null;
-}
+/** Extrait la région d'un libellé de catégorie : déplacé dans le module pur
+ * `fazercards-catalog-select.ts` (testable par `node --test`), réexporté ici. */
 
 /**
  * Rend les slugs uniques.
@@ -1309,16 +1313,23 @@ export function fazercardsProductToDigital(
   product: FazercardsProduct,
   index: number,
 ): DigitalProduct {
+  // ⚠️ Réparation à la lecture des copies stockées AVANT le correctif
+  // « région des recharges » (voir `healStoredTopupRegion`) : la synchro est
+  // tournante, la ré-dérivation du nom rend la correction visible dès le
+  // premier rendu. Les surcharges admin (appliquées après) restent
+  // prioritaires.
+  const effective = healStoredTopupRegion(product);
+
   const regions = Array.from(
     new Set(
-      product.denominations
+      effective.denominations
         .map((denomination) => denomination.region.toUpperCase())
-        .concat(product.regions.map((region) => region.toUpperCase()))
+        .concat(effective.regions.map((region) => region.toUpperCase()))
         .filter((region) => region !== ""),
     ),
   );
 
-  const denominations: DigitalDenomination[] = product.denominations
+  const denominations: DigitalDenomination[] = effective.denominations
     .filter((denomination) => Number.isFinite(denomination.priceUsd) && denomination.priceUsd > 0)
     .map((denomination) => {
       const maxQuantity = fazercardsMaxQuantity(product.kind, denomination.maxOrderQuantity);

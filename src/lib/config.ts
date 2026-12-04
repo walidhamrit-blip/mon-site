@@ -176,7 +176,7 @@ export const siteConfig = {
   },
 
   /**
-   * Paiements manuels sans passerelle : Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy (TND).
+   * Paiements manuels sans passerelle : Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna (TND).
    *
    * TOUT est fermé et vide par défaut, volontairement : aucune méthode n'est
    * proposée au client avant que l'administrateur n'ait saisi le compte à
@@ -250,6 +250,16 @@ export const siteConfig = {
       rate: null as number | null,
       feePercent: 0,
       instructions: "",
+    },
+    izi_zitouna: {
+      enabled: false as boolean,
+      account: "",
+      beneficiary: "",
+      currency: "TND" as "USD" | "LYD" | "EUR" | "TND" | "WMZ" | "USDT",
+      rate: null as number | null,
+      feePercent: 0,
+      instructions: "",
+      bankRib: "",
     },
     binance_pay: {
       enabled: false as boolean,
