@@ -1,5 +1,6 @@
 // Passerelle entre la configuration vivante (serveur) et l'interface client
-// des paiements manuels (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy).
+// des paiements manuels (Skrill / Neteller / Airtm / D17 / Volet / WebMoney /
+// Kashy / IZI Zitouna).
 //
 // Le navigateur n'a PAS besoin de la configuration entière : juste de quoi
 // afficher la méthode, le compte à créditer, le taux et la majoration. On ne
@@ -25,6 +26,8 @@ export interface PublicManualPaymentOption {
   instructions: string;
   /** Image QR code personnalisée (facultative, sinon QR généré localement pour les méthodes crypto). */
   qrImage?: string;
+  /** RIB bancaire alternatif pour le virement (ex. IZI Zitouna), s'il est renseigné. */
+  bankRib?: string;
 }
 
 /**
@@ -54,6 +57,7 @@ export function publicManualPaymentOptions(
       feePercent: settings.feePercent,
       instructions: settings.instructions,
       ...(settings.qrImage ? { qrImage: settings.qrImage } : {}),
+      ...(settings.bankRib ? { bankRib: settings.bankRib } : {}),
     });
   }
   return options;

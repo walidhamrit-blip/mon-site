@@ -75,7 +75,7 @@ const PHONE_CARD_LABELS: Record<DeliveryLocale, string> = {
 
 /**
  * Étape « confirmation » pour un paiement manuel (Skrill, Neteller, Airtm,
- * D17, Volet, WebMoney ou Kashy) : le client a envoyé l'argent lui-même,
+ * D17, Volet, WebMoney, Kashy ou IZI Zitouna) : le client a envoyé l'argent lui-même,
  * l'étape est la vérification humaine de la réception — pas une blockchain.
  */
 const MANUAL_PAYMENT_LABELS: Record<DeliveryLocale, string> = {
@@ -158,7 +158,7 @@ export interface DeliveryProgressInput {
   paymentMethod?: string | null;
   /** pending | approved | rejected (cartes téléphoniques). */
   phoneCardStatus?: string | null;
-  /** pending | approved | rejected (paiements manuels Skrill/Neteller/Airtm/D17/Volet/WebMoney/Kashy). */
+  /** pending | approved | rejected (paiements manuels Skrill/Neteller/Airtm/D17/Volet/WebMoney/Kashy/IZI Zitouna). */
   manualPaymentStatus?: string | null;
   /** Statut brut NOWPayments : waiting, confirming, confirmed, sending, finished… */
   ipnStatus?: string | null;

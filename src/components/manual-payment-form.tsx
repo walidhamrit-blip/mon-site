@@ -18,7 +18,8 @@ import { CryptoQrCode } from "@/components/crypto-qr-code";
 
 /**
  * Champs de preuve de paiement pour un virement manuel
- * (Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy).
+ * (Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm,
+ * D17, Volet, WebMoney, Kashy et IZI Zitouna).
  *
  * Rendu partagé par les trois tunnels (boutique de codes, création de sites,
  * abonnements) : la consigne, le montant exact et les trois champs sont donc
@@ -78,6 +79,7 @@ export function ManualPaymentForm({
 }) {
   const ar = locale === "ar";
   const [copied, setCopied] = useState(false);
+  const [copiedRib, setCopiedRib] = useState(false);
   const option = useMemo(
     () => options.find((item) => item.method === draft.method) ?? options[0] ?? null,
     [options, draft.method],
@@ -145,6 +147,17 @@ export function ManualPaymentForm({
       setTimeout(() => setCopied(false), 2000);
     } catch {
       // Presse-papiers indisponible : le compte reste lisible à l'écran.
+    }
+  };
+
+  const copyBankRib = async () => {
+    if (!option.bankRib) return;
+    try {
+      await navigator.clipboard.writeText(option.bankRib);
+      setCopiedRib(true);
+      setTimeout(() => setCopiedRib(false), 2000);
+    } catch {
+      // Presse-papiers indisponible : le RIB reste lisible à l'écran.
     }
   };
 
@@ -228,6 +241,33 @@ export function ManualPaymentForm({
             customImageUrl={option.qrImage}
             locale={locale}
           />
+        )}
+        {option.bankRib && (
+          // Destination alternative : certaines méthodes (ex. IZI Zitouna)
+          // acceptent aussi un virement bancaire en plus du transfert entre
+          // membres. Le RIB est copiable pour éviter les fautes de frappe.
+          <div className="mt-2 border-t border-[var(--accent)]/20 pt-2">
+            <div className="text-[10.5px] font-black uppercase tracking-wide text-[var(--muted-foreground)]">
+              {ar ? "أو بتحويل بنكي — RIB" : "Ou par virement bancaire — RIB"}
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <p className="mt-0.5 break-all font-mono text-[12.5px] font-bold" dir="ltr">
+                {option.bankRib}
+              </p>
+              <button
+                type="button"
+                onClick={copyBankRib}
+                aria-label={ar ? "نسخ الـ RIB" : "Copy the bank RIB"}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--border)] bg-[var(--background)] hover:border-[var(--accent)]"
+              >
+                {copiedRib ? (
+                  <Check className="h-4 w-4 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                ) : (
+                  <Copy className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
         )}
         {quote && (!isDollarPeggedManualCurrency(quote.payCurrency) || quote.feePercent > 0) && (
           <p className="mt-2 border-t border-[var(--accent)]/20 pt-2 text-[11px] leading-5 text-[var(--muted-foreground)]" dir="ltr">

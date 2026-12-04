@@ -148,7 +148,7 @@ export interface LegalConfigData {
 }
 
 /**
- * Réglages d'un moyen de paiement manuel (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy).
+ * Réglages d'un moyen de paiement manuel (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna).
  *
  * Le montant à envoyer est calculé côté serveur :
  *   montant envoyé = total USD × taux de la devise × (1 + majoration).
@@ -172,6 +172,11 @@ export interface ManualPaymentMethodConfigData {
   instructions: string;
   /** Image QR code personnalisée (chemin local ou URL HTTPS), facultative. */
   qrImage?: string;
+  /**
+   * RIB bancaire alternatif pour les virements entrants (facultatif ;
+   * utilisé notamment par IZI Zitouna en complément du numéro de téléphone).
+   */
+  bankRib?: string;
 }
 
 export type ManualPaymentsConfigData = Record<
@@ -244,7 +249,7 @@ export interface SiteConfigData {
     phoneCardManualRateUpdatedAt: string | null;
   };
   /**
-   * Paiements manuels sans passerelle (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy).
+   * Paiements manuels sans passerelle (Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna).
    *
    * Chaque méthode a son interrupteur : activer Skrill n'active rien d'autre.
    * Le compte à créditer n'est JAMAIS écrit en dur dans le code — il est

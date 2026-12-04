@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Garde-fous des paiements manuels sans passerelle :
- * Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney et Kashy.
+ * Skrill, Neteller, Airtm, D17, Volet (AdvCash), WebMoney, Kashy et IZI Zitouna.
  *
  * Règle centrale : rien n'est encaissé ni livré automatiquement. Le client
  * déclare son virement (compte expéditeur + identifiant de transaction),
@@ -19,6 +19,8 @@ import {
   MANUAL_PAYMENT_METHODS,
   MANUAL_PAYMENT_METHOD_CURRENCIES,
   MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY,
+  MANUAL_PAYMENT_METHOD_KIND,
+  MANUAL_PAYMENT_METHOD_LABELS,
   availableManualPaymentMethods,
   calculateManualPaymentQuote,
   formatManualPaymentAmount,
@@ -29,6 +31,7 @@ import {
   manualPaymentMethodReady,
   manualPaymentPublicNotice,
   manualPaymentQuoteMatches,
+  normalizeManualPaymentBankRib,
   normalizeManualPaymentMethod,
   normalizeManualPaymentQrImage,
   normalizeManualPaymentsConfig,
@@ -102,6 +105,7 @@ test("les moyens manuels demandés existent, avec leurs devises", () => {
       "advcash",
       "webmoney",
       "kashy",
+      "izi_zitouna",
       "binance_pay",
       "okx_pay",
       "bybit_pay",
@@ -116,6 +120,7 @@ test("les moyens manuels demandés existent, avec leurs devises", () => {
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.advcash], ["USD"]);
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.webmoney], ["WMZ", "LYD", "EUR", "TND"]);
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.kashy], ["TND"]);
+  assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.izi_zitouna], ["TND"]);
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.binance_pay], ["USDT", "USD"]);
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.okx_pay], ["USDT", "USD"]);
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.bybit_pay], ["USDT", "USD"]);
@@ -124,6 +129,7 @@ test("les moyens manuels demandés existent, avec leurs devises", () => {
   assert.deepEqual([...MANUAL_PAYMENT_METHOD_CURRENCIES.usdt_trc20], ["USDT"]);
   assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.webmoney, "WMZ");
   assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.kashy, "TND");
+  assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.izi_zitouna, "TND");
   assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.binance_pay, "USDT");
   assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.redotpay, "USDT");
   assert.equal(MANUAL_PAYMENT_METHOD_DEFAULT_CURRENCY.usdt_bep20, "USDT");
@@ -220,6 +226,82 @@ test("les nouveaux moyens sont normalisés et configurés séparément", () => {
   assert.equal(cryptoConfigured.usdt_bep20.currency, "USDT");
   assert.equal(cryptoConfigured.usdt_bep20.enabled, true);
   assert.equal(cryptoConfigured.redotpay.enabled, true);
+});
+
+test("IZI Zitouna : portefeuille TND avec identifiant téléphonique et RIB bancaire", () => {
+  // Identifiant = numéro de téléphone (transfert entre membres), devise TND.
+  assert.equal(MANUAL_PAYMENT_METHOD_KIND.izi_zitouna, "phone");
+  assert.equal(MANUAL_PAYMENT_METHOD_LABELS.izi_zitouna, "IZI Zitouna (TND)");
+
+  // RIB : nettoyage des séparateurs et des caractères invalides.
+  assert.equal(normalizeManualPaymentBankRib(" 10-000-0123456789012345 "), "100000123456789012345");
+  assert.equal(normalizeManualPaymentBankRib("10  000  0123456789012 34"), "10 000 0123456789012 34");
+  assert.equal(normalizeManualPaymentBankRib("tn59 1000 6"), "TN59 1000 6");
+  assert.equal(normalizeManualPaymentBankRib("RIB<script>"), "RIBSCRIPT");
+  assert.equal(normalizeManualPaymentBankRib(undefined), "");
+  assert.equal(normalizeManualPaymentBankRib("123456789012345678901234567890123456789012345").length, 40);
+
+  // Le réglage porteur d'un RIB passe la normalisation sans rien casser.
+  const izi = {
+    ...SKRILL,
+    account: "+216 20 000 000",
+    beneficiary: "IZI Agence",
+    currency: "TND",
+    rate: 3.1,
+    feePercent: 2,
+    enabled: true,
+    bankRib: "10 000 0123456789012345",
+  };
+  const normalized = normalizeManualPaymentsConfig({ izi_zitouna: izi });
+  assert.equal(normalized.izi_zitouna.enabled, true);
+  assert.equal(normalized.izi_zitouna.currency, "TND");
+  assert.equal(normalized.izi_zitouna.bankRib, "10 000 0123456789012345");
+  assert.equal(normalized.izi_zitouna.account, "+216 20 000 000");
+  assert.deepEqual(availableManualPaymentMethods({ izi_zitouna: izi }), ["izi_zitouna"]);
+
+  // Devise verrouillée : une autre devise soumise retombe sur le TND.
+  const forced = normalizeManualPaymentsConfig({
+    izi_zitouna: { ...SKRILL, currency: "USD", rate: null, enabled: true },
+  });
+  assert.equal(forced.izi_zitouna.currency, "TND");
+  assert.equal(forced.izi_zitouna.enabled, false);
+  assert.equal(manualPaymentMethodReady({ ...SKRILL, currency: "TND", rate: null }), false);
+
+  // Devis : 1 USD = 3.1 TND + 2 % de majoration → 100 USD = 316.20 TND.
+  const quote = calculateManualPaymentQuote(100, "izi_zitouna", izi);
+  assert.equal(quote?.payCurrency, "TND");
+  assert.equal(quote?.payRate, 3.1);
+  assert.equal(quote?.payAmount, 316.2);
+  assert.equal(quote && manualPaymentQuoteMatches({ ...quote }, quote), true);
+  assert.equal(formatManualPaymentAmount(316.2, "TND"), "316.20 TND");
+
+  // La preuve client se valide comme pour les autres moyens.
+  const proof = validateManualPaymentInput({
+    method: "izi_zitouna",
+    senderName: "Ahmed",
+    senderAccount: "+216 98 000 000",
+    transactionRef: "IZI-881122",
+  });
+  assert.equal(proof.ok, true);
+  if (proof.ok) assert.equal(proof.value.method, "izi_zitouna");
+
+  // L'option publique expose le compte ET le RIB alternatif.
+  const options = publicManualPaymentOptions({ izi_zitouna: izi });
+  assert.deepEqual(options.map((option) => option.method), ["izi_zitouna"]);
+  assert.equal(options[0]?.account, "+216 20 000 000");
+  assert.equal(options[0]?.bankRib, "10 000 0123456789012345");
+
+  // Câblage UI : RIB saisi dans les réglages, affiché au client et à l'admin.
+  const settingsCode = code(read("src/app/admin/(panel)/settings/manual-payments-settings.tsx"));
+  assert.match(settingsCode, /method === "izi_zitouna"/);
+  assert.match(settingsCode, /bankRib/);
+  const formCode = code(read("src/components/manual-payment-form.tsx"));
+  assert.match(formCode, /option\.bankRib/);
+  assert.match(formCode, /copyBankRib/);
+  const layerCode = code(read("src/lib/manual-payments.ts"));
+  assert.match(layerCode, /targetBankRib: normalizeManualPaymentBankRib/);
+  const tableCode = code(read("src/app/admin/(panel)/paiements-manuels/manual-payments-table.tsx"));
+  assert.match(tableCode, /row\.targetBankRib/);
 });
 
 test("le schéma Zod accepte un objet partiel historique et les nouvelles devises USDT", () => {
