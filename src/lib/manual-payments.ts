@@ -1,5 +1,5 @@
 // Stockage et revue admin des paiements manuels sans passerelle
-// (Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy).
+// (Skrill, Neteller, Airtm, D17, Volet, WebMoney, Kashy et IZI Zitouna).
 //
 // Serveur uniquement. Contrairement aux cartes téléphoniques, il n'y a ici
 // aucun secret à chiffrer : on conserve seulement une PREUVE DÉCLARÉE
@@ -27,6 +27,7 @@ import {
   manualPaymentCurrencyAndRate,
   manualPaymentMethodReady,
   MANUAL_PAYMENT_METHOD_LABELS,
+  normalizeManualPaymentBankRib,
   normalizeManualPaymentMethod,
   normalizeManualPaymentReviewStatus,
   resolveManualPaymentGate,
@@ -56,6 +57,8 @@ export interface PreparedManualPayment {
   method: NonNullable<ReturnType<typeof normalizeManualPaymentMethod>>;
   targetAccount: string;
   targetBeneficiary: string | null;
+  /** RIB bancaire alternatif affiché au client (ex. IZI Zitouna), sinon null. */
+  targetBankRib: string | null;
   senderName: string;
   senderAccount: string;
   transactionRef: string;
@@ -107,6 +110,7 @@ export function prepareManualPayment(
     method,
     targetAccount: settings.account.trim(),
     targetBeneficiary: settings.beneficiary.trim() || null,
+    targetBankRib: normalizeManualPaymentBankRib(settings.bankRib) || null,
     senderName,
     senderAccount,
     transactionRef,
@@ -140,6 +144,7 @@ export async function insertPreparedManualPayment(
     method: prepared.method,
     targetAccount: prepared.targetAccount,
     targetBeneficiary: prepared.targetBeneficiary,
+    targetBankRib: prepared.targetBankRib,
     amountUsd: prepared.quote.amountUsd.toFixed(2),
     payCurrency: prepared.quote.payCurrency,
     payRate: prepared.quote.payRate.toFixed(6),
@@ -279,6 +284,7 @@ export interface AdminManualPaymentRow {
   payAmount: string;
   targetAccount: string;
   targetBeneficiary: string | null;
+  targetBankRib: string | null;
   senderName: string;
   senderAccount: string;
   transactionRef: string;
@@ -367,6 +373,7 @@ export async function listManualPayments(limit = 100): Promise<AdminManualPaymen
     payAmount: payment.payAmount,
     targetAccount: payment.targetAccount,
     targetBeneficiary: payment.targetBeneficiary,
+    targetBankRib: payment.targetBankRib,
     senderName: payment.senderName,
     senderAccount: payment.senderAccount,
     transactionRef: payment.transactionRef,

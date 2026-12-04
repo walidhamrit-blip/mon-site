@@ -98,7 +98,7 @@ const reserveSchema = z.object({
   utm: z.string().max(500).optional(),
   paymentMethod: z.enum(["nowpayments", "paygate", "manual"]).optional(),
   /**
-   * Acompte réglé par virement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy).
+   * Acompte réglé par virement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna).
    * Aucune facture crypto n'est alors créée et la réservation n'est
    * confirmée qu'après vérification humaine de la réception.
    */

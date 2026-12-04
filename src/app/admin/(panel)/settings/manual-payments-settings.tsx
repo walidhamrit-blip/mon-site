@@ -26,6 +26,7 @@ const METHOD_HINTS: Record<ManualPaymentMethod, string> = {
   advcash: "Identifiant Volet / AdvCash qui reçoit les fonds (USD uniquement).",
   webmoney: "Identifiant WebMoney qui reçoit les fonds (devise WMZ : indiquez le taux).",
   kashy: "Numéro de téléphone / identifiant Kashy qui reçoit les fonds (TND uniquement).",
+  izi_zitouna: "Numéro de téléphone IZI qui reçoit les transferts entre membres (TND uniquement ; virement bancaire possible via le RIB ci-dessous).",
   binance_pay: "Binance Pay ID ou Binance UID qui reçoit le transfert interne (0 frais).",
   okx_pay: "OKX UID / identifiant interne OKX Pay qui reçoit les fonds.",
   bybit_pay: "Bybit UID / identifiant interne Bybit Pay qui reçoit les fonds.",
@@ -65,6 +66,7 @@ export function ManualPaymentsSettings({
     feePercent: 0,
     instructions: "",
     qrImage: "",
+    bankRib: "",
   });
 
   const update = (method: ManualPaymentMethod, patch: Partial<ManualPaymentMethodConfigData>) => {
@@ -106,7 +108,7 @@ export function ManualPaymentsSettings({
           Paiements manuels · sans passerelle
         </span>
         <h2 className="mt-1 text-lg font-extrabold text-stone-900">
-          Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet, WebMoney et Kashy
+          Binance Pay, OKX, Bybit, RedotPay, USDT direct, Skrill, Neteller, Airtm, D17, Volet, WebMoney, Kashy et IZI Zitouna
         </h2>
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-stone-500 sm:text-sm">
           Le client transfère lui-même l’argent sur le compte, UID ou adresse indiqué, puis
@@ -251,6 +253,30 @@ export function ManualPaymentsSettings({
                     ariaLabel={`Majoration ${method}`}
                   />
                 </label>
+
+                {method === "izi_zitouna" && (
+                  // IZI Zitouna accepte aussi un virement bancaire : le client
+                  // peut alimenter son compte depuis une banque via le RIB du
+                  // compte de paiement. Facultatif — sans RIB, seul le
+                  // transfert entre membres (numéro de téléphone) est proposé.
+                  <label className="block sm:col-span-2">
+                    <span className="mb-1 block text-[11px] font-bold text-stone-500">
+                      RIB bancaire du compte IZI — virement bancaire (facultatif)
+                    </span>
+                    <input
+                      value={settings.bankRib ?? ""}
+                      onChange={(event) => update(method, { bankRib: event.target.value })}
+                      dir="ltr"
+                      maxLength={MANUAL_PAYMENT_LIMITS.bankRib}
+                      placeholder="Ex. 10 000 0123456789012345 (20 chiffres du RIB)"
+                      className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 font-mono text-[12.5px] outline-none focus:border-[#8A6D2F]"
+                    />
+                    <span className="mt-1 block text-[11px] text-stone-500">
+                      Affiché au client comme destination alternative (« virement bancaire ») en plus
+                      du transfert entre membres par numéro de téléphone.
+                    </span>
+                  </label>
+                )}
 
                 <label className="block sm:col-span-2">
                   <span className="mb-1 block text-[11px] font-bold text-stone-500">

@@ -485,7 +485,7 @@ export function ensureSchema(): Promise<void> {
         "CREATE INDEX IF NOT EXISTS phone_card_payments_status_idx ON phone_card_payments (status, created_at DESC)",
       );
 
-      // Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy).
+      // Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna).
       // Même logique de revue que les cartes téléphoniques, sans secret à
       // chiffrer : on ne stocke qu'une preuve de transfert déclarée.
       await pool.query(`
@@ -513,6 +513,11 @@ export function ensureSchema(): Promise<void> {
       `);
       await pool.query(
         "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS subscription_id integer",
+      );
+      // RIB bancaire alternatif (virement entrant, ex. IZI Zitouna) figé au
+      // moment de la commande, comme le compte principal.
+      await pool.query(
+        "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS target_bank_rib text",
       );
       await pool.query(
         "CREATE INDEX IF NOT EXISTS manual_payments_status_idx ON manual_payments (status, created_at DESC)",
