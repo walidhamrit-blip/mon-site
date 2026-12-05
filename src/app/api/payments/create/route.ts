@@ -446,6 +446,19 @@ async function payExistingOrder(
   // Paiement manuel d'une tranche : on enregistre la preuve sur cette
   // commande précise. La tranche reste en attente jusqu'à vérification.
   if (manualPayment) {
+    // Une facture PayGate/crypto ou une déclaration carte téléphonique déjà
+    // ouverte verrouille le canal ; ne pas rattacher une seconde preuve.
+    if (
+      order.paymentMethod === "paygate" ||
+      order.paymentMethod === "phone_card" ||
+      Boolean(order.paymentId || order.paymentUrl || order.payAddress)
+    ) {
+      return errorResponse("payment_channel_locked", 409, {
+        source: "input",
+        status: null,
+        message: "Un autre canal de paiement a déjà été ouvert pour cette commande. Aucun second canal ni preuve supplémentaire ne peut être ajouté.",
+      });
+    }
     const response = await attachManualPayment(
       req,
       order.ref,
