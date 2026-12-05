@@ -5,6 +5,7 @@ import {
   getFazercardsCatalog,
 } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { invalidateCatalogCaches } from "@/lib/cache-invalidate";
 
 /**
  * Rafraîchissement du catalogue FazerCards (cron Vercel).
@@ -70,6 +71,7 @@ export async function GET(req: Request) {
       force: true,
       timeBudgetMs: fazercardsSyncTimeBudgetMs(),
     });
+    invalidateCatalogCaches();
     const durationMs = Date.now() - startedAt;
     console.info(
       `[fazercards][cron] ${catalog.products.length} produits synchronisés en ${durationMs} ms`,
