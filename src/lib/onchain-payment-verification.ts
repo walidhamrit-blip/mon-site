@@ -173,24 +173,33 @@ async function verifyTron(
     const events = (body.data ?? []).filter((event) =>
       event.event_name === "Transfer" && event.contract_address === contract && event.result,
     );
-    const match = events.find((event) =>
-      event.result?.to === recipient.trim() &&
-      (!sender.trim() || event.result?.from === sender.trim()),
+    const matchingEvents = events.filter((event) =>
+      event.result?.to === recipient.trim() && event.result?.from === sender.trim() &&
+      Boolean(event.result?.value) && Boolean(event.block_timestamp),
     );
-    if (!match?.result?.value || !match.block_timestamp) {
+    if (matchingEvents.length === 0) {
       return { status: "contradictory", reason: "Aucun transfert USDT confirmé vers le portefeuille attendu depuis l'expéditeur déclaré." };
     }
-    const age = now.getTime() - match.block_timestamp;
+    const blockTimestamp = matchingEvents[0].block_timestamp!;
+    if (matchingEvents.some((event) => event.block_timestamp !== blockTimestamp)) {
+      return { status: "pending", reason: "Horodatages des événements de transfert incohérents." };
+    }
+    const age = now.getTime() - blockTimestamp;
     if (age < 0 || age > 72 * 60 * 60 * 1000) {
       return { status: "contradictory", reason: "Transaction hors de la fenêtre de validité de 72 heures." };
     }
-    const receivedUnits = BigInt(match.result.value);
+    let receivedUnits = 0n;
+    try {
+      for (const event of matchingEvents) receivedUnits += BigInt(event.result!.value!);
+    } catch {
+      return { status: "pending", reason: "Données de transfert TRON illisibles." };
+    }
     if (receivedUnits < expectedUnits) return { status: "contradictory", reason: "Montant USDT reçu inférieur au devis." };
     return {
       status: "verified",
       receivedAmount: unitsToAmount(receivedUnits, 6),
-      sender: match.result.from ?? "",
-      recipient: match.result.to ?? "",
+      sender: matchingEvents[0].result!.from!,
+      recipient: matchingEvents[0].result!.to!,
       network: "TRON",
     };
   } catch (error) {
