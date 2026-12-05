@@ -51,7 +51,7 @@ export function LoginForm() {
     </form>
 
     <div className="mt-6 border-t border-stone-200 pt-4">
-      <p className="text-xs font-bold text-stone-700">Accès d'urgence</p>
+      <p className="text-xs font-bold text-stone-700">Accès d&apos;urgence</p>
       <p className="mt-1 text-xs leading-5 text-stone-500">
         Si vous suspectez une session compromise, révoquez toutes les sessions actives. Le mot de passe administrateur est demandé pour confirmer.
       </p>
