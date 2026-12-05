@@ -28,12 +28,12 @@ function amountToUnits(amount: string, decimals: number): bigint | null {
   if (!/^\d+(?:\.\d+)?$/.test(normalized)) return null;
   const [whole, fraction = ""] = normalized.split(".");
   if (fraction.length > decimals) return null;
-  return BigInt(whole) * 10n ** BigInt(decimals) +
+  return BigInt(whole) * BigInt(10) ** BigInt(decimals) +
     BigInt((fraction + "0".repeat(decimals)).slice(0, decimals) || "0");
 }
 
 function unitsToAmount(value: bigint, decimals: number): string {
-  const scale = 10n ** BigInt(decimals);
+  const scale = BigInt(10) ** BigInt(decimals);
   const whole = value / scale;
   const fraction = (value % scale).toString().padStart(decimals, "0").replace(/0+$/, "");
   return fraction ? `${whole}.${fraction}` : whole.toString();
