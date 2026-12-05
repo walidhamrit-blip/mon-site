@@ -418,6 +418,7 @@ export async function reviewManualPayment(
   refInput: string,
   decision: "approved" | "rejected",
   noteInput?: string,
+  verification?: { receivedAmount?: string; referenceSuffix?: string; adminIp?: string | null },
 ): Promise<ReviewManualPaymentResult> {
   await ensureSchema();
   const ref = refInput.trim().toUpperCase();
@@ -430,12 +431,37 @@ export async function reviewManualPayment(
   // Une preuve peut porter sur une commande (`orders`) OU sur un abonnement
   // (aucune commande produit : le virement règle la période).
   const paymentRows = await db
-    .select({ subscriptionId: manualPayments.subscriptionId })
+    .select({
+      subscriptionId: manualPayments.subscriptionId,
+      payAmount: manualPayments.payAmount,
+      transactionRef: manualPayments.transactionRef,
+    })
     .from(manualPayments)
     .where(eq(manualPayments.orderRef, ref))
     .limit(1);
   if (!paymentRows[0]) return { ok: false, error: "Paiement manuel introuvable." };
   const subscriptionId = paymentRows[0].subscriptionId;
+  let verifiedAmount: string | null = null;
+  let verifiedRefSuffix: string | null = null;
+  if (decision === "approved") {
+    const rawAmount = String(verification?.receivedAmount ?? "").trim().replace(",", ".");
+    const received = Number(rawAmount);
+    const expected = Number(paymentRows[0].payAmount);
+    const suffix = String(verification?.referenceSuffix ?? "").trim().toUpperCase();
+    const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
+    const expectedSuffix = canonicalRef.slice(-4);
+    if (!rawAmount || !Number.isFinite(received) || received <= 0 || !Number.isFinite(expected)) {
+      return { ok: false, error: "Saisissez le montant réellement reçu, dans la devise demandée." };
+    }
+    if (received + 1e-9 < expected) {
+      return { ok: false, error: `Montant insuffisant : ${received} reçu, ${expected} attendu.` };
+    }
+    if (expectedSuffix.length !== 4 || suffix !== expectedSuffix) {
+      return { ok: false, error: "Les quatre derniers caractères de la référence ne correspondent pas." };
+    }
+    verifiedAmount = received.toFixed(2);
+    verifiedRefSuffix = suffix;
+  }
 
   const result = await db.transaction(async (tx) => {
     const existing = subscriptionId
@@ -450,7 +476,15 @@ export async function reviewManualPayment(
     const now = new Date();
     const reviewed = await tx
       .update(manualPayments)
-      .set({ status: decision, reviewedAt: now, reviewNote: note, updatedAt: now })
+      .set({
+        status: decision,
+        reviewedAt: now,
+        reviewNote: note,
+        verifiedAmount: decision === "approved" ? verifiedAmount : null,
+        verifiedRefSuffix: decision === "approved" ? verifiedRefSuffix : null,
+        reviewedByIp: verification?.adminIp ?? null,
+        updatedAt: now,
+      })
       .where(and(eq(manualPayments.orderRef, ref), eq(manualPayments.status, "pending")))
       .returning();
     if (!reviewed[0]) {

@@ -528,6 +528,14 @@ export function ensureSchema(): Promise<void> {
       await pool.query(
         "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS target_bank_rib text",
       );
+      // Preuve de contrôle admin : montant réellement reçu, suffixe confirmé
+      // et IP normalisée de l'administrateur ayant validé/refusé.
+      await pool.query(`
+        ALTER TABLE manual_payments
+          ADD COLUMN IF NOT EXISTS verified_amount text,
+          ADD COLUMN IF NOT EXISTS verified_ref_suffix text,
+          ADD COLUMN IF NOT EXISTS reviewed_by_ip text
+      `);
       // Anti-rejeu des preuves : normalisation historique idempotente avant
       // l'index unique. Les doublons existants sont conservés et balisés ;
       // ils ne bloquent donc pas le déploiement ni l'examen admin.

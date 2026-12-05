@@ -58,6 +58,8 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
   const [pendingRef, setPendingRef] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
+  const [receivedAmounts, setReceivedAmounts] = useState<Record<string, string>>({});
+  const [referenceSuffixes, setReferenceSuffixes] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
   const notify = (ok: boolean, text: string) => {
@@ -67,6 +69,10 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
 
   const review = (row: AdminManualPaymentRow, decision: "approved" | "rejected", autoDeliver = false) => {
     if (decision === "approved") {
+      if (!(receivedAmounts[row.ref] ?? "").trim() || (referenceSuffixes[row.ref] ?? "").trim().length !== 4) {
+        notify(false, "Saisissez le montant réellement reçu et les quatre derniers caractères de la référence.");
+        return;
+      }
       const question = autoDeliver
         ? `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Le site achètera ensuite le code chez le fournisseur et l’enverra au client.`
         : `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Vous devrez saisir le code vous-même.`;
@@ -76,6 +82,8 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
     startTransition(async () => {
       const result = await reviewManualPaymentAction(row.ref, decision, notes[row.ref] ?? "", {
         autoDeliver: decision === "approved" && autoDeliver,
+        receivedAmount: receivedAmounts[row.ref] ?? "",
+        referenceSuffix: referenceSuffixes[row.ref] ?? "",
       });
       notify(result.ok, result.message ?? result.error ?? "Vérification terminée.");
       setPendingRef(null);
@@ -223,6 +231,35 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
 
                 {row.status === "pending" && (
                   <div className="mt-3 space-y-2.5">
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-bold text-stone-500">
+                          Montant réellement reçu ({row.payCurrency})
+                        </span>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={receivedAmounts[row.ref] ?? ""}
+                          onChange={(event) => setReceivedAmounts((current) => ({ ...current, [row.ref]: event.target.value }))}
+                          placeholder={row.payAmount}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-[12px] outline-none focus:border-[#C6A664]"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-bold text-stone-500">
+                          4 derniers caractères de la référence
+                        </span>
+                        <input
+                          value={referenceSuffixes[row.ref] ?? ""}
+                          onChange={(event) => setReferenceSuffixes((current) => ({ ...current, [row.ref]: event.target.value.slice(0, 4).toUpperCase() }))}
+                          maxLength={4}
+                          placeholder={row.transactionRef.slice(-4)}
+                          dir="ltr"
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 font-mono text-[12px] uppercase outline-none focus:border-[#C6A664]"
+                        />
+                      </label>
+                    </div>
                     <label className="block">
                       <span className="mb-1 block text-[11px] font-bold text-stone-500">
                         Note interne (obligatoire en cas de refus)

@@ -198,6 +198,12 @@ export const phoneCardPayments = pgTable("phone_card_payments", {
   subscriptionId: integer("subscription_id"),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNote: text("review_note"),
+  /** Montant effectivement constaté sur le relevé, dans la devise demandée. */
+  verifiedAmount: text("verified_amount"),
+  /** Quatre derniers caractères de la référence confirmés par l'admin. */
+  verifiedRefSuffix: text("verified_ref_suffix"),
+  /** IP normalisée de l'administrateur ayant pris la décision. */
+  reviewedByIp: text("reviewed_by_ip"),
 });
 
 export type PhoneCardPayment = typeof phoneCardPayments.$inferSelect;
