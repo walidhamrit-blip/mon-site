@@ -670,7 +670,7 @@ export function resolveManualPaymentGate(input: {
 }): { isManual: boolean; method: string | null; status: ManualPaymentReviewStatus } {
   const channel = String(input.paymentMethod ?? "").trim().toLowerCase();
   const recordMethod = normalizeManualPaymentMethod(input.recordMethod);
-  const knownNonManual = channel === "nowpayments" || channel === "phone_card";
+  const knownNonManual = channel === "nowpayments" || channel === "phone_card" || channel === "paygate";
   if (input.orderExists && knownNonManual && !input.recordExists) {
     return { isManual: false, method: null, status: "pending" };
   }

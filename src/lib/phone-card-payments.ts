@@ -133,11 +133,12 @@ export interface PhoneCardDeliveryGate {
 export async function phoneCardDeliveryGate(ref: string): Promise<PhoneCardDeliveryGate> {
   await ensureSchema();
   const paymentRows = await db
-    .select({ paymentMethod: orders.paymentMethod })
+    .select({ paymentMethod: orders.paymentMethod, paymentId: phoneCardPayments.id })
     .from(orders)
+    .leftJoin(phoneCardPayments, eq(phoneCardPayments.orderRef, orders.ref))
     .where(eq(orders.ref, ref))
     .limit(1);
-  if (paymentRows[0]?.paymentMethod !== "phone_card") {
+  if (paymentRows[0]?.paymentMethod !== "phone_card" && paymentRows[0]?.paymentId == null) {
     return { isPhoneCard: false, status: "pending" };
   }
   const rows = await db

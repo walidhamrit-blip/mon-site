@@ -40,6 +40,8 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
+import { manualPaymentDeliveryGate } from "@/lib/manual-payments";
+import { phoneCardDeliveryGate } from "@/lib/phone-card-payments";
 import {
   pendingCheckoutGuardResponse,
   paymentBlockGuardResponse,
@@ -462,6 +464,20 @@ async function payExistingOrder(
         .catch(() => null);
     }
     return response;
+  }
+
+  // Une déclaration manuelle/carte téléphonique verrouille le canal :
+  // aucune nouvelle facture crypto ou PayGate ne peut la remplacer.
+  const [manualGate, phoneGate] = await Promise.all([
+    manualPaymentDeliveryGate(order.ref),
+    phoneCardDeliveryGate(order.ref),
+  ]);
+  if (manualGate.isManual || phoneGate.isPhoneCard) {
+    return errorResponse("payment_channel_locked", 409, {
+      source: "input",
+      status: null,
+      message: "Un moyen de paiement a déjà été déclaré pour cette commande. La preuve doit être examinée par l'administration ; aucun autre canal ne peut être ouvert.",
+    });
   }
 
   const { config } = await getSiteData();
