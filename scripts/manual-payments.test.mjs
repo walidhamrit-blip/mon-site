@@ -766,6 +766,12 @@ test("la disponibilité générale est contrôlée côté serveur pour les tunne
 });
 
 
+test("le vérificateur Polygon utilise une adresse de contrat USDT complète et correcte", () => {
+  const verifier = readFileSync(join(root, "src/lib/onchain-payment-verification.ts"), "utf8");
+  assert.match(verifier, /0xc2132D05D31c914a87C6611C10748AEb04B58e8F/i);
+  assert.doesNotMatch(verifier, /0xc2132D05D31c914a87C6611C10748AaCBaBfF/i);
+});
+
 test("empreinte anti-rejeu canonique : normalisation et rail onchain partagé", () => {
   assert.equal(manualPaymentTransactionFingerprint("usdt_bep20", " 0xAbC-123 "), "onchain:0XABC123");
   assert.equal(manualPaymentTransactionFingerprint("usdt_trc20", "0xabc123"), "onchain:0XABC123");
