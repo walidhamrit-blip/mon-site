@@ -1,0 +1,28 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/subscriptions",
+      "schedule": "0 8 * * *"
+    },
+    {
+      "path": "/api/cron/fazercards-catalog",
+      "schedule": "0 4 * * *"
+    },
+    {
+      "path": "/api/cron/digital-orders",
+      "schedule": "*/5 * * * *"
+    },
+    {
+      "path": "/api/cron/fazercards-balance",
+      "schedule": "0 * * * *"
+    },
+    {
+      "path": "/api/cron/g2g-delivery",
+      "schedule": "* * * * *"
+    },
+    {
+      "path": "/api/cron/g2g-stock-price",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+# Dépendances
+/node_modules
+
+# Next.js
+/.next
+/out
+/build
+
+# Environnement / secrets
+.env
+.env.*
+!.env.example
+
+# Scripts de test locaux
+.scratch/
+/.cache/
+
+# Rapports GEO générés par scripts/geo-citations.mjs (artefact CI)
+/reports
+
+# Divers
+*.tsbuildinfo
+next-env.d.ts
+.DS_Store
+.vercel
+npm-debug.log*
+
+# Images sources brutes (recherche) — seules les versions traitées dans
+# public/ sont versionnées.
+/image-search/
+
+# Sauvegardes locales de la base (données personnelles, jamais versionnées)
+/backups/
+covers-raw/

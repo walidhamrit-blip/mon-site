@@ -1,0 +1,302 @@
+name: Client badge audit
+
+# Vérifie chaque semaine que les sites clients livrés portent bien le badge
+# « Website by Nukhba » (crédit facultatif vers le domaine de l'agence dans le
+# pied de page). L'URL du site vient de la variable de dépôt `SITE_URL`.
+#
+# - mesure : `verified` / `nofollow` / `missing` / `down` par client ;
+# - pull request `chore(badge)` quand un statut change (page /badge) ;
+# - ouvre ou met à jour une issue listant les sites à corriger.
+#
+# Aucune clé n'est nécessaire.
+
+on:
+  schedule:
+    - cron: "30 7 * * 1"
+  # Relance immédiate quand l'audit ou la liste des démos change sur main.
+  # `public/badge/clients.json` est volontairement absent : ce fichier est
+  # produit par l'audit, l'inclure créerait une boucle.
+  push:
+    branches: [main]
+    paths:
+      - "scripts/badge-audit.mjs"
+      - "src/lib/badge.ts"
+      - "src/lib/content.ts"
+      - ".github/workflows/badge-audit.yml"
+  workflow_dispatch:
+    inputs:
+      only:
+        description: "Slugs à vérifier (séparés par des virgules, vide = tous)"
+        required: false
+        default: ""
+
+concurrency:
+  group: badge-audit
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      # URL publique du site — variable de dépôt (Settings → Secrets and
+      # variables → Actions → Variables). Repli sur le domaine actuel.
+      SITE_URL: ${{ vars.SITE_URL || 'https://nokhba.net.ly' }}
+
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v5
+
+      - name: Installation Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Installation des dépendances
+        run: npm ci
+
+      - name: Audit du badge
+        id: audit
+        env:
+          BADGE_BASE_URL: ${{ env.SITE_URL }}
+        run: |
+          ARGS="--concurrency=3"
+          if [ -n "${{ inputs.only }}" ]; then
+            ARGS="$ARGS --only=${{ inputs.only }}"
+          fi
+          npm run badge:audit -- $ARGS
+
+      - name: Synthèse
+        id: summary
+        if: always()
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const dir = "reports";
+            let summary = { total: 0, verified: 0, nofollow: 0, missing: 0, down: 0, pending: 0 };
+            let clients = [];
+            if (fs.existsSync(dir)) {
+              const files = fs
+                .readdirSync(dir)
+                .filter((name) => name.startsWith("badge-audit-"))
+                .sort();
+              if (files.length > 0) {
+                const report = JSON.parse(
+                  fs.readFileSync(path.join(dir, files[files.length - 1]), "utf8"),
+                );
+                summary = report.summary ?? summary;
+                clients = report.clients ?? [];
+              }
+            }
+            const siteUrl = (process.env.SITE_URL || "https://nokhba.net.ly").replace(/\/+$/, "");
+            const siteHost = siteUrl.replace(/^https?:\/\//i, "");
+            const pending = clients.filter(
+              (c) => c.status === "missing",
+            );
+            const lines = [
+              `- ✅ liens présents non qualifiés : **${summary.verified}**`,
+              `- ✅ nofollow accepté : **${summary.nofollow ?? 0}**`,
+              `- ➖ sans badge : **${summary.missing ?? 0}**`,
+              `- ✖ hors ligne : **${summary.down ?? 0}**`,
+              `- total suivi : ${summary.total ?? 0}`,
+            ];
+            if (pending.length > 0) {
+              lines.push("", "### Crédits absents (accord client requis)", "");
+              for (const client of pending) {
+                lines.push(
+                  `- **${client.slug}** — ${client.url} — ${
+                    client.status === "nofollow" ? "lien en `nofollow`" : `aucun lien vers ${siteHost}`
+                  }`,
+                );
+              }
+            }
+            lines.push(
+              "",
+              `Extrait prêt à coller : ${siteUrl}/badge`,
+              "",
+              `Run : ${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`,
+            );
+            fs.writeFileSync(process.env.GITHUB_OUTPUT, `body<<EOF\n${lines.join("\n")}\nEOF\n`, {
+              flag: "a",
+            });
+            fs.writeFileSync(
+              process.env.GITHUB_OUTPUT,
+              `verified=${summary.verified ?? 0}\nnofollow=${summary.nofollow ?? 0}\nmissing=${summary.missing ?? 0}\ndown=${summary.down ?? 0}\n`,
+              { flag: "a" },
+            );
+          '
+
+      - name: Publication du rapport
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: badge-audit-report
+          path: reports/
+          retention-days: 90
+
+      # Une branche de mise à jour laissée par un run précédent (PR non
+      # créée, run interrompu) empêche l'ouverture de la PR au run suivant :
+      # la branche existe déjà et diverge de main. On la supprime donc avant
+      # de tenter la PR — sauf si une PR ouverte y est encore rattachée, auquel
+      # cas sa branche doit être conservée.
+      - name: Nettoyage de la branche de mise à jour
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          open_prs=$(gh pr list --head chore/badge-status --state open --json number --jq 'length' 2>/dev/null || echo 0)
+          if [ "$open_prs" != "0" ]; then
+            echo "PR ouverte sur chore/badge-status : branche conservée."
+          else
+            git push origin --delete chore/badge-status 2>/dev/null \
+              && echo "Branche de mise à jour obsolète supprimée." \
+              || echo "Aucune branche de mise à jour à supprimer."
+          fi
+
+      # Pull request plutôt que push direct : main peut être protégée, et un
+      # changement de statut mérite une trace lisible dans l'historique.
+      # L'action ne fait rien (sortie propre) si le fichier est inchangé.
+      # La PR de mise à jour est une *proposition* de mise à jour des
+      # statuts : le verdict de l'audit passe par le rapport publié et par
+      # l'issue « sites à corriger » (créée ci-dessous, quoi qu'il arrive).
+      # Son échec ne doit donc pas rendre l'audit entier rouge — il est
+      # signalé en avertissement, pas masqué.
+      - name: Proposition de mise à jour du statut
+        id: pr
+        continue-on-error: true
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: chore/badge-status
+          delete-branch: true
+          add-paths: |
+            public/badge/clients.json
+          commit-message: "chore(badge): statut des badges clients"
+          title: "chore(badge): statut des badges clients"
+          body: |
+            Statut du badge « Website by Nukhba » sur chaque site client, mis à
+            jour par `npm run badge:audit` (audit automatique du HTML).
+
+            ${{ steps.summary.outputs.body }}
+
+            Extrait à transmettre aux clients concernés : ${{ env.SITE_URL }}/badge
+
+      # `always()` : ces deux étapes portent le résultat utile de l'audit.
+      # Sans lui, l'échec d'une étape précédente les fait sauter — et
+      # l'audit ne signalerait plus jamais les sites à corriger.
+      - name: Avertissement — PR de mise à jour non ouverte
+        if: always() && steps.pr.outcome == 'failure'
+        run: |
+          echo "::warning::La PR de mise à jour des statuts n'a pas pu être ouverte (étape non bloquante). L'audit a bien abouti : le rapport est publié et l'issue « sites à corriger » fait foi."
+
+      - name: Issue — sites sans badge
+        if: always() && steps.summary.outputs.missing != '0'
+        uses: actions/github-script@v8
+        env:
+          # Le corps du rapport est multi-ligne : l'injecter dans une chaîne
+          # JS produirait des retours à la ligne dans le source et une
+          # SyntaxError. Une variable d'environnement le transporte intact.
+          REPORT_BODY: ${{ steps.summary.outputs.body }}
+        with:
+          script: |
+            const title = "Badge client : sites à corriger (netlinking)";
+            const body = [
+              "Audit hebdomadaire du badge « Website by Nukhba ».",
+              "",
+              process.env.REPORT_BODY,
+            ].join("\n");
+            // Le label n'est pas créé avec le dépôt : l'API refuse de
+            // rattacher une issue à un label inexistant (422). On s'assure
+            // donc qu'il existe avant de l'utiliser.
+            const LABEL = "badge-client";
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: LABEL,
+              });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: LABEL,
+                color: "C6A664",
+                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+              });
+            }
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: LABEL,
+            });
+            const existing = issues.find((issue) => issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body,
+              });
+            } else {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+                labels: [LABEL],
+              });
+            }
+
+      - name: Clôture de l'issue quand tout est bon
+        if: always() && steps.summary.outputs.missing == '0'
+        uses: actions/github-script@v8
+        with:
+          script: |
+            const title = "Badge client : sites à corriger (netlinking)";
+            // Même garde-fou que dans l'étape d'ouverture : le label doit
+            // exister pour que le filtre trouve une éventuelle issue.
+            const LABEL = "badge-client";
+            try {
+              await github.rest.issues.getLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: LABEL,
+              });
+            } catch {
+              await github.rest.issues.createLabel({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                name: LABEL,
+                color: "C6A664",
+                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+              });
+            }
+            const { data: issues } = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: "open",
+              labels: LABEL,
+            });
+            const existing = issues.find((issue) => issue.title === title);
+            if (existing) {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                body: "Tous les sites clients suivis portent désormais le badge. Fermeture automatique. ✅",
+              });
+              await github.rest.issues.update({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: existing.number,
+                state: "closed",
+              });
+            }
