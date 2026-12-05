@@ -18,7 +18,7 @@ const EVM_NETWORKS = {
     name: "Polygon",
     chainId: "0x89",
     decimals: 6,
-    contract: (process.env.USDT_POLYGON_CONTRACT ?? "0xc2132D05D31c914a87C6611C10748AaCBaBfF").toLowerCase(),
+    contract: (process.env.USDT_POLYGON_CONTRACT ?? "0xc2132D05D31c914a87C6611C10748AEb04B58e8F").toLowerCase(),
     rpc: process.env.POLYGON_RPC_URL ?? "https://polygon-rpc.com",
   },
 } as const;
