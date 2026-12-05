@@ -4,6 +4,8 @@ import { db, ensureSchema, pool } from "@/db";
 import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
+import { getSiteData } from "@/lib/store";
+import { mailLeadRecipient, sendEmail } from "@/lib/mailer";
 import { sessionTokenIssuedAt } from "@/lib/session-token";
 
 function requestFingerprint(headers: Headers): string | null {
@@ -139,12 +141,23 @@ export async function alertAdminPaymentAbuse(input: {
       ip: input.ip,
       details: `Blocage anti-abus activé · e-mail ${(input.email ?? "inconnu").slice(0, 100)}`,
     });
+    const message = `Identité bloquée après plusieurs preuves de paiement refusées. IP : ${input.ip ?? "indisponible"} ; e-mail : ${input.email ?? "inconnu"}.`;
     const { adminChatId } = telegramConfig();
     if (adminChatId) {
       await sendTelegramMessage(
         adminChatId,
-        `🚫 Anti-abus paiement : identité bloquée après plusieurs preuves refusées.\nIP : ${input.ip ?? "indisponible"}\nE-mail : ${input.email ?? "inconnu"}`,
+        `🚫 Anti-abus paiement : ${message}`,
       );
+    }
+    const { config } = await getSiteData();
+    if (config.email) {
+      const recipient = mailLeadRecipient(config.email);
+      await sendEmail({
+        to: recipient,
+        subject: "Alerte sécurité : identité bloquée après refus de paiements",
+        text: message,
+        html: `<p>${message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`,
+      });
     }
   } catch (error) {
     console.warn("[admin-security] alerte blocage paiement impossible :", error instanceof Error ? error.message : error);
