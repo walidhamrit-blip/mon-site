@@ -472,7 +472,7 @@ test("la caisse refuse une facture sous le minimum crypto", () => {
   // disponible, et au-delà du plafond carte téléphonique (20 USDT).
   assert.match(
     dialogFlat,
-    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
+    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit \|\| manualPaymentOverLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
   );
 });
 

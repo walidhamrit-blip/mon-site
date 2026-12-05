@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { eq } from "drizzle-orm";
-import { db, ensureSchema, pool } from "@/db";
+import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { db, ensureSchema } from "@/db";
 import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
@@ -25,15 +25,18 @@ export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
     const ip = clientIpKeyFromHeaders(headers);
     const fingerprint = requestFingerprint(headers);
     if (!ip && !fingerprint) return false;
-    const recent = await pool.query(
-      `SELECT count(*)::int AS count
-       FROM admin_security_events
-       WHERE event_type IN ('login_failed', 'login_rate_limited')
-         AND created_at >= now() - interval '15 minutes'
-         AND (($1::text IS NOT NULL AND ip = $1) OR ($2::text IS NOT NULL AND fingerprint = $2))`,
-      [ip, fingerprint],
-    );
-    return Number(recent.rows[0]?.count ?? 0) >= 5;
+    const identity = [];
+    if (ip) identity.push(eq(adminSecurityEvents.ip, ip));
+    if (fingerprint) identity.push(eq(adminSecurityEvents.fingerprint, fingerprint));
+    const [recent] = await db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(adminSecurityEvents)
+      .where(and(
+        inArray(adminSecurityEvents.eventType, ["login_failed", "login_rate_limited"]),
+        gte(adminSecurityEvents.createdAt, new Date(Date.now() - 15 * 60 * 1000)),
+        or(...identity),
+      ));
+    return Number(recent?.count ?? 0) >= 5;
   } catch (error) {
     console.warn("[admin-security] limite persistante indisponible :", error instanceof Error ? error.message : error);
     return false;
