@@ -64,7 +64,13 @@ export async function POST(req: Request) {
   const payload = typeof body === "object" && body !== null
     ? body as { action?: unknown; identityKey?: unknown; identityType?: unknown; reason?: unknown }
     : {};
-  const action = payload.action === "block" ? "block" : "unblock";
+  const action = payload.action == null ? "unblock" : payload.action;
+  if (action !== "block" && action !== "unblock") {
+    return NextResponse.json(
+      { ok: false, error: "invalid_action" },
+      { status: 400 },
+    );
+  }
   const identityKey = String(payload.identityKey ?? "").trim();
   if (!identityKey || identityKey.length > 254) {
     return NextResponse.json(
