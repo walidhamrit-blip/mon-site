@@ -727,7 +727,7 @@ test("un canal déjà déclaré interdit de créer une facture PayGate ou crypto
   assert.match(route, /payment_channel_locked/);
   assert.match(core, /channel === "paygate"/);
   assert.match(core, /isAutomaticallyVerifiableOnchainMethod/);
-  assert.match(core, /method === "usdt_ton"/);
+  assert.doesNotMatch(core, /method === "usdt_ton"/);
   const phone = code(read("src/lib/phone-card-payments.ts"));
   assert.match(phone, /leftJoin\(phoneCardPayments/);
 });
