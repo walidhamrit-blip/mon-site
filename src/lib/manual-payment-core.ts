@@ -131,7 +131,7 @@ export function manualPaymentTransactionFingerprint(
     .normalize("NFKC")
     .trim()
     .toUpperCase()
-    .replace(/[\\s-]+/g, "");
+    .replace(/[\s-]+/g, "");
   return `${rail}:${reference}`;
 }
 
