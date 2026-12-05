@@ -10,7 +10,7 @@
 // statut qui autorise la livraison, et il n'est atteint que par un geste
 // humain authentifié.
 
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { readManualPaymentsAvailability } from "@/lib/manual-payment-availability";
 import {
@@ -558,4 +558,19 @@ export function manualPaymentQuoteLabel(payment: {
   amountUsd: string;
 }): string {
   return `${formatManualPaymentAmount(Number(payment.payAmount), payment.payCurrency as never)} (commande ${Number(payment.amountUsd).toFixed(2)} USD)`;
+}
+
+
+/** Canal réellement enregistré à la création de la commande (source DB). */
+export async function listDigitalOrderPaymentMethods(
+  refs: string[],
+): Promise<Record<string, string>> {
+  const clean = [...new Set(refs.map((ref) => String(ref).trim()).filter(Boolean))];
+  if (clean.length === 0) return {};
+  await ensureSchema();
+  const rows = await db
+    .select({ ref: orders.ref, paymentMethod: orders.paymentMethod })
+    .from(orders)
+    .where(inArray(orders.ref, clean));
+  return Object.fromEntries(rows.map((row) => [row.ref, row.paymentMethod]));
 }
