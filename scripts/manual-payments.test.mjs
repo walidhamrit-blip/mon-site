@@ -626,7 +626,9 @@ test("l'acceptation marque la commande payée sans déclencher d'achat", () => {
   assert.match(layer, /status: effectiveDecision,\s*reviewedAt: now/);
   // Une preuve déjà traitée n'est jamais rejouée.
   assert.match(layer, /eq\(manualPayments\.status, "pending"\)/);
-  assert.match(layer, /attempt < 3/);
+  // Un refus de preuve vaut un seul échec ; trois refus distincts sont nécessaires.
+  assert.match(layer, /recordPaymentFailure\(keys\)/);
+  assert.doesNotMatch(layer, /attempt < 3/);
 });
 
 test("l'admin reçoit une file de vérification dédiée", () => {

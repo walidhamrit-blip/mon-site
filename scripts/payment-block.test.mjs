@@ -35,25 +35,24 @@ const {
 
 /* ------------------------------ Réglages env ------------------------------ */
 
-test("le seuil par défaut est 5 (demande initiale : 5 tentatives)", () => {
-  assert.equal(PAYMENT_BLOCK_DEFAULT_THRESHOLD, 5);
-  assert.equal(paymentBlockThreshold({}), 5);
-  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: " 5 " }), 5);
+test("le seuil par défaut est fixe à 3 échecs consécutifs", () => {
+  assert.equal(PAYMENT_BLOCK_DEFAULT_THRESHOLD, 3);
+  assert.equal(paymentBlockThreshold({}), 3);
+  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: " 5 " }), 3);
 });
 
-test("un seuil absurde retombe sur 5 et reste borné [1, 20]", () => {
-  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "abc" }), 5);
-  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "0" }), 1);
-  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "-3" }), 1);
-  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "99" }), 20);
+test("les anciennes variables ne peuvent pas assouplir le seuil de 3 échecs", () => {
+  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "abc" }), 3);
+  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "0" }), 3);
+  assert.equal(paymentBlockThreshold({ PAYMENT_FAILURE_BLOCK_THRESHOLD: "99" }), 3);
 });
 
-test("la durée de blocage par défaut est 24 h, 0 = permanent, bornée", () => {
-  assert.equal(PAYMENT_BLOCK_DEFAULT_DURATION_HOURS, 24);
-  assert.equal(paymentBlockDurationHours({}), 24);
+test("tous les blocages sont permanents, même si une ancienne durée est configurée", () => {
+  assert.equal(PAYMENT_BLOCK_DEFAULT_DURATION_HOURS, 0);
+  assert.equal(paymentBlockDurationHours({}), 0);
   assert.equal(paymentBlockDurationHours({ PAYMENT_BLOCK_DURATION_HOURS: "0" }), 0);
-  assert.equal(paymentBlockDurationHours({ PAYMENT_BLOCK_DURATION_HOURS: "-5" }), 24);
-  assert.equal(paymentBlockDurationHours({ PAYMENT_BLOCK_DURATION_HOURS: "99999" }), 24 * 30);
+  assert.equal(paymentBlockDurationHours({ PAYMENT_BLOCK_DURATION_HOURS: "24" }), 0);
+  assert.equal(paymentBlockDurationHours({ PAYMENT_BLOCK_DURATION_HOURS: "99999" }), 0);
 });
 
 /* --------------------------- Clés d'identité ------------------------------ */
@@ -71,20 +70,20 @@ test("une valeur vide ou invalide ne crée pas de clé", () => {
 
 /* --------------------------- Décision de blocage --------------------------- */
 
-test("4 échecs puis 1 de plus franchit exactement le seuil de 5", () => {
+test("2 échecs puis le 3e franchit exactement le seuil", () => {
   const decision = decidePaymentBlockAfterFailure({
-    previousConsecutiveFailures: 4,
+    previousConsecutiveFailures: 2,
     alreadyBlocked: false,
-    threshold: 5,
+    threshold: 3,
   });
-  assert.deepEqual(decision, { blocked: true, justBlocked: true, consecutiveFailures: 5 });
+  assert.deepEqual(decision, { blocked: true, justBlocked: true, consecutiveFailures: 3 });
 });
 
 test("un échec isolé ne bloque pas", () => {
   const decision = decidePaymentBlockAfterFailure({
     previousConsecutiveFailures: 0,
     alreadyBlocked: false,
-    threshold: 5,
+    threshold: 3,
   });
   assert.equal(decision.blocked, false);
   assert.equal(decision.justBlocked, false);
@@ -94,7 +93,7 @@ test("un client déjà bloqué le reste (jamais rétrogradé)", () => {
   const decision = decidePaymentBlockAfterFailure({
     previousConsecutiveFailures: 7,
     alreadyBlocked: true,
-    threshold: 5,
+    threshold: 3,
   });
   assert.equal(decision.blocked, true);
   assert.equal(decision.justBlocked, false);
@@ -126,12 +125,12 @@ test("durée 0 = permanent : jamais d'expiration", () => {
 /* --------------------------- Fusion e-mail + IP --------------------------- */
 
 test("aucune ligne : pas de blocage, toutes les tentatives disponibles", () => {
-  const view = mergePaymentBlockRows([], 5, 24);
+  const view = mergePaymentBlockRows([], 3, 0);
   assert.deepEqual(view, {
     blocked: false,
     attempts: 0,
-    threshold: 5,
-    remaining: 5,
+    threshold: 3,
+    remaining: 3,
     blockedAt: null,
     expiresAt: null,
     lastFailureAt: null,
@@ -144,26 +143,26 @@ test("bloqué si l'UNE des identités l'est (e-mail OU IP)", () => {
       { identityType: "email", identityKey: "a@b.co", consecutiveFailures: 5, totalFailures: 5, totalSuccesses: 0, blocked: true, blockedAt: new Date("2026-01-01T00:00:00Z"), lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
       { identityType: "ip", identityKey: "1.2.3.4", consecutiveFailures: 2, totalFailures: 2, totalSuccesses: 0, blocked: false, blockedAt: null, lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
     ],
-    5,
-    24,
+    3,
+    0,
     new Date("2026-01-01T01:00:00Z"),
   );
   assert.equal(view.blocked, true);
   assert.equal(view.remaining, 0);
-  assert.equal(view.expiresAt, "2026-01-02T00:00:00.000Z");
+  assert.equal(view.expiresAt, null);
 });
 
-test("un blocage expiré s'affiche comme non bloqué (relâchement auto)", () => {
+test("un blocage reste actif même plusieurs jours après (réactivation admin seulement)", () => {
   const view = mergePaymentBlockRows(
     [
       { identityType: "email", identityKey: "a@b.co", consecutiveFailures: 5, totalFailures: 5, totalSuccesses: 0, blocked: true, blockedAt: new Date("2026-01-01T00:00:00Z"), lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
     ],
-    5,
-    24,
+    3,
+    0,
     new Date("2026-01-05T00:00:00Z"),
   );
-  assert.equal(view.blocked, false);
-  assert.equal(view.blockedAt, null);
+  assert.equal(view.blocked, true);
+  assert.equal(view.blockedAt, "2026-01-01T00:00:00.000Z");
   assert.equal(view.expiresAt, null);
 });
 
@@ -173,21 +172,21 @@ test("le compteur affiché est le plus proche du seuil (jamais plus clément que
       { identityType: "email", identityKey: "a@b.co", consecutiveFailures: 4, totalFailures: 4, totalSuccesses: 0, blocked: false, blockedAt: null, lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
       { identityType: "ip", identityKey: "1.2.3.4", consecutiveFailures: 2, totalFailures: 2, totalSuccesses: 0, blocked: false, blockedAt: null, lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
     ],
-    5,
-    24,
+    3,
+    0,
   );
   assert.equal(view.attempts, 4);
-  assert.equal(view.remaining, 1);
+  assert.equal(view.remaining, 0);
   assert.equal(view.blocked, false);
 });
 
 /* ------------------------------ Messages ---------------------------------- */
 
 test("le message cite le canal WhatsApp et est localisé", () => {
-  const frLike = paymentBlockMessage("en", { attempts: 5, threshold: 5, expiresAt: null });
+  const frLike = paymentBlockMessage("en", { attempts: 3, threshold: 3, expiresAt: null });
   assert.match(frLike, /WhatsApp/);
-  assert.match(frLike, /5/);
-  const ar = paymentBlockMessage("ar", { attempts: 5, threshold: 5, expiresAt: "2026-01-02T00:00:00.000Z" });
+  assert.match(frLike, /3/);
+  const ar = paymentBlockMessage("ar", { attempts: 3, threshold: 3, expiresAt: "2026-01-02T00:00:00.000Z" });
   assert.match(ar, /واتساب/);
 });
 
@@ -210,14 +209,14 @@ test("la charge utile 403 est prête pour le navigateur", () => {
     [
       { identityType: "email", identityKey: "a@b.co", consecutiveFailures: 5, totalFailures: 5, totalSuccesses: 0, blocked: true, blockedAt: new Date("2026-01-01T00:00:00Z"), lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
     ],
-    5,
-    24,
+    3,
+    0,
     new Date("2026-01-01T01:00:00Z"),
   );
   const payload = paymentBlockPayload(view, { whatsapp: "218913442640", locale: "en" });
   assert.equal(payload.error ?? payload.reason, "consecutive_failed_payments");
   assert.equal(payload.attempts, 5);
-  assert.equal(payload.threshold, 5);
+  assert.equal(payload.threshold, 3);
   assert.equal(payload.remaining, 0);
   assert.equal(payload.supportUrl, "/en/contact");
   assert.match(payload.whatsappUrl, /^https:\/\/wa\.me\/218913442640/);
@@ -226,7 +225,7 @@ test("la charge utile 403 est prête pour le navigateur", () => {
 
 test("sans numéro WhatsApp configuré, le lien retombe sur la page support", () => {
   const payload = paymentBlockPayload(
-    mergePaymentBlockRows([], 5, 24),
+    mergePaymentBlockRows([], 3, 0),
     { whatsapp: "", locale: "ar" },
   );
   assert.equal(payload.whatsappUrl, "/contact");
@@ -239,13 +238,13 @@ test("l'aperçu ne révèle que le compteur, jamais le détail des lignes", () =
     [
       { identityType: "email", identityKey: "a@b.co", consecutiveFailures: 3, totalFailures: 9, totalSuccesses: 6, blocked: false, blockedAt: null, lastFailureAt: new Date("2026-01-01T00:00:00Z"), lastSuccessAt: null },
     ],
-    5,
-    24,
+    3,
+    0,
   );
   assert.deepEqual(paymentAttemptsPreview(view), {
     failures: 3,
-    threshold: 5,
-    remaining: 2,
+    threshold: 3,
+    remaining: 0,
     blocked: false,
   });
 });

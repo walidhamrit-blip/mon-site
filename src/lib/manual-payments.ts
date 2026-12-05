@@ -598,12 +598,8 @@ export async function reviewManualPayment(
           ipKey: clientIpKeyFromString(orderRow.checkoutIp),
         };
         if (effectiveDecision === "rejected") {
-          // Une preuve mensongère est pondérée x3 : deux refus atteignent
-          // le seuil anti-abus standard de cinq échecs.
-          let blockView: { blocked: boolean } | null = null;
-          for (let attempt = 0; attempt < 3; attempt += 1) {
-            blockView = await recordPaymentFailure(keys);
-          }
+          // Un refus de preuve compte comme un seul échec consécutif.
+          const blockView = await recordPaymentFailure(keys);
           if (blockView?.blocked) {
             await alertAdminPaymentAbuse({ ip: orderRow.checkoutIp, email: orderRow.email });
           }

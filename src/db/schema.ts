@@ -1039,6 +1039,10 @@ export const paymentFailureBlocks = pgTable(
     totalSuccesses: integer("total_successes").notNull().default(0),
     /** Blocage actif (durée réglable, voir `PAYMENT_BLOCK_DURATION_HOURS`). */
     blocked: boolean("blocked").notNull().default(false),
+    /** failed_attempts | suspected_fraud */
+    blockReason: text("block_reason"),
+    blockNote: text("block_note"),
+    blockedByAdmin: boolean("blocked_by_admin").notNull().default(false),
     blockedAt: timestamp("blocked_at", { withTimezone: true }),
     lastFailureAt: timestamp("last_failure_at", { withTimezone: true }),
     lastSuccessAt: timestamp("last_success_at", { withTimezone: true }),

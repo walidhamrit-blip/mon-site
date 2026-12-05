@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
 
 import type { PaymentBlockAdminRow } from "@/lib/payment-block";
-import { paymentBlockThreshold, paymentBlockDurationHours } from "@/lib/payment-block-core";
+import { paymentBlockThreshold } from "@/lib/payment-block-core";
 
 function adminDate(value: string | null): string {
   if (!value) return "—";
@@ -36,12 +36,44 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [identityType, setIdentityType] = useState<"email" | "ip">("email");
+  const [identityKey, setIdentityKey] = useState("");
+  const [reason, setReason] = useState("");
   const threshold = paymentBlockThreshold();
-  const durationHours = paymentBlockDurationHours();
 
   const notify = (ok: boolean, text: string) => {
     setToast({ ok, text });
     setTimeout(() => setToast(null), 8000);
+  };
+
+  const blockIdentity = async () => {
+    const cleanKey = identityKey.trim();
+    const cleanReason = reason.trim();
+    if (!cleanKey || !cleanReason) {
+      notify(false, "Saisissez une identité et le motif du blocage.");
+      return;
+    }
+    setBusyKey("manual-block");
+    try {
+      const res = await fetch("/api/admin/payment-blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "block", identityType, identityKey: cleanKey, reason: cleanReason }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; blocked?: boolean; message?: string };
+      if (res.ok && data.ok) {
+        notify(true, `Blocage permanent activé pour ${cleanKey}.`);
+        setIdentityKey("");
+        setReason("");
+        router.refresh();
+      } else {
+        notify(false, data.message ?? "Blocage impossible : vérifiez l'identité.");
+      }
+    } catch {
+      notify(false, "Réseau indisponible — blocage non effectué.");
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const unblock = async (row: PaymentBlockAdminRow) => {
@@ -50,7 +82,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
       const res = await fetch("/api/admin/payment-blocks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identityKey: row.identityKey }),
+        body: JSON.stringify({ action: "unblock", identityKey: row.identityKey }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; unblocked?: boolean };
       if (res.ok && data.ok) {
@@ -77,26 +109,47 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
     return `https://wa.me/${digits}`;
   };
 
+  const manualBlockForm = (
+    <form onSubmit={(event) => { event.preventDefault(); void blockIdentity(); }} className="grid gap-3 rounded-2xl border border-red-200 bg-red-50/60 p-4 sm:grid-cols-[130px_minmax(180px,1fr)_minmax(220px,1.2fr)_auto] sm:items-end">
+      <label className="block text-[11px] font-bold text-stone-700">
+        Type d’identité
+        <select value={identityType} onChange={(event) => setIdentityType(event.target.value as "email" | "ip")} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]">
+          <option value="email">E-mail</option><option value="ip">Adresse IP</option>
+        </select>
+      </label>
+      <label className="block text-[11px] font-bold text-stone-700">
+        E-mail ou IP
+        <input value={identityKey} onChange={(event) => setIdentityKey(event.target.value)} placeholder={identityType === "email" ? "client@exemple.com" : "192.0.2.10"} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]" maxLength={254} required />
+      </label>
+      <label className="block text-[11px] font-bold text-stone-700">
+        Motif de suspicion de fraude
+        <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ex. preuve falsifiée / activité suspecte" className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]" maxLength={500} required />
+      </label>
+      <button type="submit" disabled={busyKey === "manual-block"} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-red-700 px-4 py-2.5 text-[11.5px] font-bold text-white hover:bg-red-800 disabled:opacity-60">
+        {busyKey === "manual-block" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+        Bloquer définitivement
+      </button>
+    </form>
+  );
+
   if (rows.length === 0) {
     return (
-      <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-semibold text-emerald-800">
-        Aucun blocage actif ni compteur en cours. Le seuil est de {threshold}{" "}
-        paiements consécutifs sans succès ; la durée de blocage est de{" "}
-        {durationHours === 0 ? "durée illimitée (déblocage manuel uniquement)" : `${durationHours} h`}{" "}
-        (variables `PAYMENT_FAILURE_BLOCK_THRESHOLD` et `PAYMENT_BLOCK_DURATION_HOURS`).
-      </p>
+      <div className="space-y-3">
+        {manualBlockForm}
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-semibold text-emerald-800">
+          Aucun blocage ni compteur en cours. Le seuil est de {threshold} échecs consécutifs ; tout blocage est permanent jusqu’à réactivation manuelle.
+        </p>
+        {toast && <p className="text-[12px] font-semibold text-stone-700">{toast.text}</p>}
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {manualBlockForm}
       <p className="text-[12px] text-stone-600">
-        Seuil de blocage : <strong>{threshold}</strong> paiements consécutifs sans aucun succès.
-        Durée :{" "}
-        <strong>
-          {durationHours === 0 ? "jusqu’à déblocage manuel" : `${durationHours} h (relâchement automatique)`}
-        </strong>
-        . Le compteur revient à zéro dès qu’un paiement réussit.
+        Seuil automatique : <strong>{threshold} échecs consécutifs</strong>. Tous les blocages sont permanents.
+        Un paiement réussi ne réactive pas une identité déjà bloquée ; seule l’action manuelle ci-dessous le peut.
       </p>
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
         <table className="w-full min-w-[760px] text-start text-[12.5px]">
@@ -129,6 +182,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                         </p>
                         <p className="text-[11px] text-stone-500">
                           {TYPE_LABELS[row.identityType as keyof typeof TYPE_LABELS] ?? row.identityType}
+                          {row.blockedByAdmin ? " · blocage manuel / suspicion de fraude" : row.blockReason === "failed_attempts" ? " · blocage automatique" : ""}
                           {row.totalFailures > 0 ? ` · ${row.totalFailures} échec(s) au total` : ""}
                         </p>
                       </div>
@@ -145,7 +199,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                       }`}
                     >
                       {row.consecutiveFailures} / {threshold}
-                      {row.blocked ? " — bloqué" : ""}
+                      {row.blocked ? " — permanent" : ""}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-stone-700">
@@ -153,7 +207,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                   </td>
                   <td className="px-4 py-3 text-stone-600">{adminDate(row.lastFailureAt)}</td>
                   <td className="px-4 py-3 text-stone-600">
-                    {row.blocked ? adminDate(row.blockedAt) : "—"}
+                    {row.blocked ? <>{adminDate(row.blockedAt)}{row.blockNote ? <p className="mt-1 max-w-[220px] text-[10px] text-red-700">{row.blockNote}</p> : null}</> : "—"}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">

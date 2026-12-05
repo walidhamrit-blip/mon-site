@@ -36,7 +36,7 @@ import {
   pendingCheckoutPayload,
   pendingCheckoutWindowHours,
 } from "@/lib/payment-block-core";
-import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { clientIpKeyFromHeaders, clientIpKeyFromString } from "@/lib/rate-limit";
 import { getSiteData } from "@/lib/store";
 
 /** Clés d'identité d'une tentative de paiement (les deux peuvent être absentes). */
@@ -194,6 +194,7 @@ export async function recordPaymentFailure(
           lastFailureAt: now,
           blocked: freshDecision,
           blockedAt: freshDecision ? now : null,
+          blockReason: freshDecision ? "failed_attempts" : null,
         })
         // Échec supplémentaire sur une identité connue : incrément atomique
         // et blocage collant dès que le seuil est atteint (jamais rétrogradé).
@@ -209,6 +210,11 @@ export async function recordPaymentFailure(
               WHEN ${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + 1 >= ${threshold}
                 THEN coalesce(${paymentFailureBlocks.blockedAt}, ${now})
               ELSE ${paymentFailureBlocks.blockedAt}
+            END`,
+            blockReason: sql`CASE
+              WHEN ${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + 1 >= ${threshold}
+                THEN coalesce(${paymentFailureBlocks.blockReason}, 'failed_attempts')
+              ELSE ${paymentFailureBlocks.blockReason}
             END`,
           },
         });
@@ -229,8 +235,8 @@ export async function recordPaymentFailure(
 }
 
 /**
- * Paiement réussi : remise à zéro des échecs consécutifs et levée du
- * blocage pour chaque identité connue de la requête de confirmation.
+ * Paiement réussi : remise à zéro des échecs si l'identité n'est pas bloquée.
+ * Un blocage actif est permanent et reste en place jusqu'à l'action admin.
  * Les totaux (audit) sont conservés.
  */
 export async function recordPaymentSuccess(
@@ -241,9 +247,9 @@ export async function recordPaymentSuccess(
     await ensureSchema();
     const now = new Date();
     const reset = {
-      consecutiveFailures: 0,
-      blocked: false,
-      blockedAt: null,
+      // Un paiement déjà en attente peut réussir après le blocage : il est
+      // comptabilisé, mais ne réactive jamais automatiquement l'identité.
+      consecutiveFailures: sql`CASE WHEN ${paymentFailureBlocks.blocked} THEN ${paymentFailureBlocks.consecutiveFailures} ELSE 0 END`,
       totalSuccesses: sql`${paymentFailureBlocks.totalSuccesses} + 1`,
       lastSuccessAt: now,
       updatedAt: now,
@@ -422,6 +428,9 @@ export interface PaymentBlockAdminRow {
   totalFailures: number;
   totalSuccesses: number;
   blocked: boolean;
+  blockReason: string | null;
+  blockNote: string | null;
+  blockedByAdmin: boolean;
   blockedAt: string | null;
   lastFailureAt: string | null;
   lastSuccessAt: string | null;
@@ -446,11 +455,58 @@ export async function listPaymentBlockIdentities(): Promise<PaymentBlockAdminRow
     totalFailures: row.totalFailures,
     totalSuccesses: row.totalSuccesses,
     blocked: row.blocked,
+    blockReason: row.blockReason,
+    blockNote: row.blockNote,
+    blockedByAdmin: row.blockedByAdmin,
     blockedAt: row.blockedAt?.toISOString() ?? null,
     lastFailureAt: row.lastFailureAt?.toISOString() ?? null,
     lastSuccessAt: row.lastSuccessAt?.toISOString() ?? null,
     updatedAt: row.updatedAt?.toISOString() ?? null,
   }));
+}
+
+/**
+ * Blocage manuel permanent par l'administrateur pour suspicion de fraude.
+ * L'identité est validée et normalisée avant d'être enregistrée.
+ */
+export async function blockPaymentIdentity(
+  identityType: "email" | "ip",
+  rawKey: string,
+  reason: string,
+): Promise<boolean> {
+  const key = identityType === "email"
+    ? paymentBlockEmailKey(rawKey)
+    : clientIpKeyFromString(rawKey);
+  const note = reason.trim().slice(0, 500);
+  if (!key || !note) return false;
+  await ensureSchema();
+  const now = new Date();
+  const updated = await db
+    .insert(paymentFailureBlocks)
+    .values({
+      identityType,
+      identityKey: key,
+      email: identityType === "email" ? key : null,
+      ip: identityType === "ip" ? key : null,
+      blocked: true,
+      blockedAt: now,
+      blockReason: "suspected_fraud",
+      blockNote: note,
+      blockedByAdmin: true,
+    })
+    .onConflictDoUpdate({
+      target: [paymentFailureBlocks.identityType, paymentFailureBlocks.identityKey],
+      set: {
+        blocked: true,
+        blockedAt: sql`coalesce(${paymentFailureBlocks.blockedAt}, ${now})`,
+        blockReason: "suspected_fraud",
+        blockNote: note,
+        blockedByAdmin: true,
+        updatedAt: now,
+      },
+    })
+    .returning({ id: paymentFailureBlocks.id });
+  return updated.length > 0;
 }
 
 /**
@@ -467,6 +523,9 @@ export async function unblockPaymentIdentity(rawKey: string): Promise<boolean> {
       blocked: false,
       blockedAt: null,
       consecutiveFailures: 0,
+      blockReason: null,
+      blockNote: null,
+      blockedByAdmin: false,
       updatedAt: new Date(),
     })
     .where(eq(paymentFailureBlocks.identityKey, key))

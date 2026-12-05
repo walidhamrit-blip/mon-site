@@ -360,10 +360,14 @@ support ou WhatsApp** (message pré-rempli vers `siteConfig.whatsapp`).
 - Compteur **durable en base** (`payment_failure_blocks`), par e-mail
   normalisé et par IP (capturée à la création de la commande,
   `orders.checkout_ip` — même une rotation d'e-mails est rattrapée par
-  l'IP) ; un paiement réussi remet tout à zéro.
-- Seuil et durée réglables : `PAYMENT_FAILURE_BLOCK_THRESHOLD` (défaut 5) et
-  `PAYMENT_BLOCK_DURATION_HOURS` (défaut 24 ; `0` = jusqu'à déblocage manuel).
-- Déblocage en un clic : `/admin/blocages-paiement` (nav « Paiements bloqués »).
+  l'IP). Le compteur repart à zéro après un succès tant que l'identité n'est
+  pas déjà bloquée.
+- **3 échecs consécutifs = blocage permanent** ; aucune expiration automatique.
+  Un paiement réussi après coup ne lève pas le blocage.
+- L'admin peut aussi bloquer immédiatement un e-mail ou une IP en cas de
+  suspicion de fraude, avec un motif conservé dans l'historique.
+- Réactivation exclusivement par l'admin : `/admin/blocages-paiement`
+  (nav « Paiements bloqués »).
 - Les pages de suivi affichent l'avertissement « X tentatives restantes »
   avant que le blocage ne s'applique.
 - **Plafond de commandes impayées simultanées** : au-delà de

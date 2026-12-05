@@ -10,11 +10,9 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 /**
- * Identités (e-mail / IP) qui enchaînent les tentatives de paiement sans
- * aucun succès. Au 5ᵉ échec consécutif, le site refuse toute nouvelle
- * création de paiement avec un message « contacter le support ou WhatsApp »
- * ; cette page est l'action de support correspondante : débloquer en un
- * clic après vérification avec le client.
+ * Identités (e-mail / IP) bloquées après 3 échecs consécutifs ou manuellement
+ * en cas de suspicion de fraude. Tous les blocages sont permanents et ne
+ * peuvent être levés que depuis ce panneau après vérification.
  */
 export default async function AdminPaymentBlocksPage() {
   let rows: Awaited<ReturnType<typeof listPaymentBlockIdentities>> = [];
@@ -31,10 +29,10 @@ export default async function AdminPaymentBlocksPage() {
         <div>
           <h1 className="text-[20px] font-black text-stone-900">Paiements bloqués</h1>
           <p className="mt-1 max-w-3xl text-[12.5px] leading-6 text-stone-600">
-            Compteur d&apos;échecs de paiement consécutifs par e-mail et par IP. Un
-            paiement réussi remet tout à zéro ; au seuil, le client est bloqué au
-            checkout avec un message l&apos;invitant à contacter le support ou
-            WhatsApp. Après vérification avec lui, débloquez ici.
+            Blocage permanent après 3 échecs de paiement consécutifs. Vous pouvez aussi
+            bloquer immédiatement un e-mail ou une IP en cas de suspicion de fraude.
+            Un paiement réussi ne lève jamais un blocage actif : seule la réactivation
+            manuelle depuis ce panneau permet au client de payer à nouveau.
           </p>
         </div>
       </header>
