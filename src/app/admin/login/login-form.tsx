@@ -11,6 +11,7 @@ export function LoginForm() {
   const [revokeState, revokeAction, revokePending] = useActionState(emergencyRevokeAdminSessions, initialState);
 
   return (
+    <div className="space-y-4">
     <form action={formAction} className="space-y-4">
       <div>
         <label
@@ -74,6 +75,7 @@ export function LoginForm() {
           {revokePending ? "Révocation en cours…" : "Révoquer toutes les sessions"}
         </button>
       </form>
+    </div>
     </div>
   );
 }
