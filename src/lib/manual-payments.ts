@@ -597,7 +597,7 @@ export async function reviewManualPayment(
         if (effectiveDecision === "rejected") {
           // Une preuve mensongère est pondérée x3 : deux refus atteignent
           // le seuil anti-abus standard de cinq échecs.
-          let blockView = null;
+          let blockView: { blocked: boolean } | null = null;
           for (let attempt = 0; attempt < 3; attempt += 1) {
             blockView = await recordPaymentFailure(keys);
           }

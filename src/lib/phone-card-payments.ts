@@ -370,7 +370,7 @@ export async function reviewPhoneCardPayment(
           ipKey: clientIpKeyFromString(order.checkoutIp),
         };
         if (decision === "rejected") {
-          let blockView = null;
+          let blockView: { blocked: boolean } | null = null;
           for (let attempt = 0; attempt < 3; attempt += 1) {
             blockView = await recordPaymentFailure(keys);
           }
