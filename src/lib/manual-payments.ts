@@ -32,6 +32,7 @@ import {
   normalizeManualPaymentReviewStatus,
   resolveManualPaymentGate,
   manualPaymentQuoteMatches,
+  manualPaymentTransactionFingerprint,
   validateManualPaymentInput,
   type ManualPaymentInput,
   type ManualPaymentQuote,
@@ -153,6 +154,7 @@ export async function insertPreparedManualPayment(
     senderName: prepared.senderName,
     senderAccount: prepared.senderAccount,
     transactionRef: prepared.transactionRef,
+    txFingerprint: manualPaymentTransactionFingerprint(prepared.method, prepared.transactionRef),
     note: prepared.note,
   });
 }

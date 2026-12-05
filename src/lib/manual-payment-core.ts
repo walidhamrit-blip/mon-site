@@ -117,6 +117,24 @@ export function isDirectCryptoWalletMethod(method: ManualPaymentMethod): boolean
   return method.startsWith("usdt_");
 }
 
+/**
+ * Empreinte canonique d'une preuve. Les réseaux USDT directs partagent un
+ * espace de références : une même transaction ne peut pas être redéclarée
+ * en changeant simplement BEP20/TRC20/Polygon.
+ */
+export function manualPaymentTransactionFingerprint(
+  method: ManualPaymentMethod,
+  transactionRef: string,
+): string {
+  const rail = isDirectCryptoWalletMethod(method) ? "onchain" : method;
+  const reference = String(transactionRef ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toUpperCase()
+    .replace(/[\\s-]+/g, "");
+  return `${rail}:${reference}`;
+}
+
 /** Longueurs maximales partagées entre le formulaire et la validation serveur. */
 export const MANUAL_PAYMENT_LIMITS = {
   senderName: 120,

@@ -242,6 +242,8 @@ export const manualPayments = pgTable("manual_payments", {
   senderAccount: text("sender_account").notNull(),
   /** Identifiant de transaction déclaré (jamais exposé côté public). */
   transactionRef: text("transaction_ref").notNull(),
+  /** Empreinte anti-rejeu globale ; les réseaux USDT partagent le rail onchain. */
+  txFingerprint: text("tx_fingerprint"),
   note: text("note"),
   /** pending | approved | rejected — seul approved autorise la livraison. */
   status: text("status").notNull().default("pending"),

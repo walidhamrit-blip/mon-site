@@ -513,6 +513,7 @@ export function ensureSchema(): Promise<void> {
           sender_name text NOT NULL,
           sender_account text NOT NULL,
           transaction_ref text NOT NULL,
+          tx_fingerprint text,
           note text,
           status text NOT NULL DEFAULT 'pending',
           reviewed_at timestamptz,
@@ -526,6 +527,34 @@ export function ensureSchema(): Promise<void> {
       // moment de la commande, comme le compte principal.
       await pool.query(
         "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS target_bank_rib text",
+      );
+      // Anti-rejeu des preuves : normalisation historique idempotente avant
+      // l'index unique. Les doublons existants sont conservés et balisés ;
+      // ils ne bloquent donc pas le déploiement ni l'examen admin.
+      await pool.query("ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS tx_fingerprint text");
+      await pool.query(`
+        WITH normalized AS (
+          SELECT id,
+            CASE WHEN method LIKE 'usdt\\_%' ESCAPE '\\' THEN 'onchain' ELSE lower(method) END AS rail,
+            upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g')) AS reference,
+            row_number() OVER (
+              PARTITION BY
+                CASE WHEN method LIKE 'usdt\\_%' ESCAPE '\\' THEN 'onchain' ELSE lower(method) END,
+                upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g'))
+              ORDER BY created_at, id
+            ) AS duplicate_number
+          FROM manual_payments
+          WHERE tx_fingerprint IS NULL OR tx_fingerprint = ''
+        )
+        UPDATE manual_payments AS payment
+        SET tx_fingerprint = normalized.rail || ':' || normalized.reference ||
+          CASE WHEN normalized.duplicate_number = 1 THEN ''
+               ELSE '#legacy-dup-' || payment.id::text END
+        FROM normalized
+        WHERE payment.id = normalized.id
+      `);
+      await pool.query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS manual_payments_tx_fingerprint_unique ON manual_payments (tx_fingerprint) WHERE tx_fingerprint IS NOT NULL",
       );
       await pool.query(
         "CREATE INDEX IF NOT EXISTS manual_payments_status_idx ON manual_payments (status, created_at DESC)",
