@@ -153,6 +153,9 @@ async function verifyTron(
   }
   const expectedUnits = amountToUnits(expectedAmount, 6);
   if (expectedUnits === null) return { status: "contradictory", reason: "Devis USDT invalide." };
+  if (!recipient.trim() || !sender.trim()) {
+    return { status: "contradictory", reason: "Adresse destinataire ou expéditeur manquante." };
+  }
   const base = (process.env.TRONGRID_API_URL ?? "https://api.trongrid.io").replace(/\/$/, "");
   const headers: Record<string, string> = {};
   if (process.env.TRONGRID_API_KEY) headers["TRON-PRO-API-KEY"] = process.env.TRONGRID_API_KEY;
