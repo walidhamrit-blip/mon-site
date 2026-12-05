@@ -566,7 +566,11 @@ export async function reviewManualPayment(
           ipKey: clientIpKeyFromString(orderRow.checkoutIp),
         };
         if (decision === "rejected") {
-          await recordPaymentFailure(keys);
+          // Une preuve mensongère est pondérée x3 : deux refus atteignent
+          // le seuil anti-abus standard de cinq échecs.
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            await recordPaymentFailure(keys);
+          }
         } else {
           await recordPaymentSuccess(keys);
         }

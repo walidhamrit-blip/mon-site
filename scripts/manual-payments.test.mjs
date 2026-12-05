@@ -626,6 +626,7 @@ test("l'acceptation marque la commande payée sans déclencher d'achat", () => {
   assert.match(layer, /status: decision, reviewedAt/);
   // Une preuve déjà traitée n'est jamais rejouée.
   assert.match(layer, /eq\(manualPayments\.status, "pending"\)/);
+  assert.match(layer, /attempt < 3/);
 });
 
 test("l'admin reçoit une file de vérification dédiée", () => {

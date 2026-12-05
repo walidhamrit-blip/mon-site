@@ -24,6 +24,9 @@ import {
   type PhoneCardReviewStatus,
 } from "@/lib/phone-card-core";
 import { displayLyd } from "@/lib/client-credits-core";
+import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
+import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
 import type {
   PhoneCardLydQuote,
   PhoneCardQuoteReference,
@@ -258,7 +261,7 @@ export async function reviewPhoneCardPayment(
     return { ok: false, error: "Indiquez le motif du refus pour le suivi interne." };
   }
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const existingDigital = await tx
       .select({ status: digitalOrders.status })
       .from(digitalOrders)
@@ -350,4 +353,31 @@ export async function reviewPhoneCardPayment(
 
     return { ok: true, status: decision, payment: reviewed[0] };
   });
+
+  // Les refus de cartes téléphoniques alimentent le compteur durable commun.
+  if (result.ok) {
+    try {
+      const [order] = await db
+        .select({ email: orders.email, checkoutIp: orders.checkoutIp })
+        .from(orders)
+        .where(eq(orders.ref, ref))
+        .limit(1);
+      if (order) {
+        const keys = {
+          emailKey: paymentBlockEmailKey(order.email),
+          ipKey: clientIpKeyFromString(order.checkoutIp),
+        };
+        if (decision === "rejected") {
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            await recordPaymentFailure(keys);
+          }
+        } else {
+          await recordPaymentSuccess(keys);
+        }
+      }
+    } catch (error) {
+      console.warn("[phone-card-payments] compteur anti-abus indisponible :", error instanceof Error ? error.message : error);
+    }
+  }
+  return result;
 }
