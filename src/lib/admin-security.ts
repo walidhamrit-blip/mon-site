@@ -39,7 +39,7 @@ export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
     return Number(recent?.count ?? 0) >= 5;
   } catch (error) {
     console.warn("[admin-security] limite persistante indisponible :", error instanceof Error ? error.message : error);
-    return false;
+    return true;
   }
 }
 
