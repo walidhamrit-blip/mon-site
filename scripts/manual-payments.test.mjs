@@ -790,6 +790,8 @@ test("la vérification EVM attend les confirmations, vérifie le bloc canonique 
   assert.match(verifier, /minimumConfirmations/);
   assert.match(verifier, /block\.hash\.toLowerCase\(\) !== receipt\.blockHash\.toLowerCase\(\)/);
   assert.match(verifier, /receivedUnits \+= BigInt\(transfer\.data!\)/);
+  assert.match(verifier, /matchingEvents/);
+  assert.match(verifier, /receivedUnits \+= BigInt\(event\.result!\.value!\)/);
   assert.match(verifier, /!expectedSender/);
   assert.match(verifier, /!sender\.trim\(\)/);
 });
