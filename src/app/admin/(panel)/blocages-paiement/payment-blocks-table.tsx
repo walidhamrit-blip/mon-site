@@ -134,24 +134,22 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
 
   if (rows.length === 0) {
     return (
-      <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-semibold text-emerald-800">
-        Aucun blocage actif ni compteur en cours. Le seuil est de {threshold}{" "}
-        paiements consécutifs sans succès ; la durée de blocage est de{" "}
-        {durationHours === 0 ? "durée illimitée (déblocage manuel uniquement)" : `${durationHours} h`}{" "}
-        (variables `PAYMENT_FAILURE_BLOCK_THRESHOLD` et `PAYMENT_BLOCK_DURATION_HOURS`).
-      </p>
+      <div className="space-y-3">
+        {manualBlockForm}
+        <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-semibold text-emerald-800">
+          Aucun blocage ni compteur en cours. Le seuil est de {threshold} échecs consécutifs ; tout blocage est permanent jusqu’à réactivation manuelle.
+        </p>
+        {toast && <p className="text-[12px] font-semibold text-stone-700">{toast.text}</p>}
+      </div>
     );
   }
 
   return (
     <div className="space-y-3">
+      {manualBlockForm}
       <p className="text-[12px] text-stone-600">
-        Seuil de blocage : <strong>{threshold}</strong> paiements consécutifs sans aucun succès.
-        Durée :{" "}
-        <strong>
-          {durationHours === 0 ? "jusqu’à déblocage manuel" : `${durationHours} h (relâchement automatique)`}
-        </strong>
-        . Le compteur revient à zéro dès qu’un paiement réussit.
+        Seuil automatique : <strong>{threshold} échecs consécutifs</strong>. Tous les blocages sont permanents.
+        Un paiement réussi ne réactive pas une identité déjà bloquée ; seule l’action manuelle ci-dessous le peut.
       </p>
       <div className="overflow-x-auto rounded-2xl border border-stone-200 bg-white shadow-sm">
         <table className="w-full min-w-[760px] text-start text-[12.5px]">
