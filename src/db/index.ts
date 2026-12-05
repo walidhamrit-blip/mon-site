@@ -932,11 +932,17 @@ export function ensureSchema(): Promise<void> {
           total_failures integer NOT NULL DEFAULT 0,
           total_successes integer NOT NULL DEFAULT 0,
           blocked boolean NOT NULL DEFAULT false,
+          block_reason text,
+          block_note text,
+          blocked_by_admin boolean NOT NULL DEFAULT false,
           blocked_at timestamptz,
           last_failure_at timestamptz,
           last_success_at timestamptz
         )
       `);
+      await pool.query("ALTER TABLE payment_failure_blocks ADD COLUMN IF NOT EXISTS block_reason text");
+      await pool.query("ALTER TABLE payment_failure_blocks ADD COLUMN IF NOT EXISTS block_note text");
+      await pool.query("ALTER TABLE payment_failure_blocks ADD COLUMN IF NOT EXISTS blocked_by_admin boolean NOT NULL DEFAULT false");
       await pool.query(`
         CREATE UNIQUE INDEX IF NOT EXISTS payment_failure_blocks_identity_unique
         ON payment_failure_blocks (identity_type, identity_key)
