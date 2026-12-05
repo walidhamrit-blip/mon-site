@@ -36,7 +36,7 @@ import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
 import { getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
-import type { DigitalProduct } from "@/lib/digital-types";
+import { DIGITAL_KINDS, type DigitalKind, type DigitalProduct } from "@/lib/digital-types";
 import {
   CACHE_TAGS,
   DIGITAL_CATALOG_REVALIDATE_SECONDS,
@@ -71,11 +71,45 @@ export interface SharedCatalogSnapshot {
  * écritures admin du catalogue et le cron ; la durée de vie de 60 s garantit
  * qu'une vitrine ne reste jamais plus d'une minute sur une version périmée.
  */
-export const getPublicCatalogCached = unstable_cache(
-  async (): Promise<SharedCatalogSnapshot> => {
-    const products = await getDigitalCatalog({ publicOnly: true });
-    return { products, degraded: digitalCatalogStatus().degraded };
-  },
-  ["public-catalog"],
-  { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
-);
+/**
+ * Chaque famille est une entrée indépendante du Data Cache.
+ *
+ * Le catalogue fournisseur complet dépasse la limite Next.js de 2 Mo par
+ * entrée (≈3,4 Mo en production). Le découpage par kind évite qu'une seule
+ * fiche volumineuse fasse échouer la sérialisation de tout le catalogue.
+ * Les pages continuent d'agréger le même snapshot public.
+ */
+function getPublicCatalogKindCached(kind: DigitalKind) {
+  return unstable_cache(
+    async (): Promise<SharedCatalogSnapshot> => {
+      const products = await getDigitalCatalog({ publicOnly: true });
+      return {
+        products: products.filter((product) => product.kind === kind),
+        degraded: digitalCatalogStatus().degraded,
+      };
+    },
+    ["public-catalog", kind],
+    {
+      revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS,
+      tags: [CACHE_TAGS.catalog],
+    },
+  );
+}
+
+const publicCatalogKindCaches = Object.fromEntries(
+  DIGITAL_KINDS.map((kind) => [kind, getPublicCatalogKindCached(kind)]),
+) as Record<DigitalKind, ReturnType<typeof getPublicCatalogKindCached>>;
+
+/**
+ * Agrège les entrées par famille. Chaque entrée mise en cache reste
+ * suffisamment petite pour respecter la limite du Data Cache Next.js.
+ */
+export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
+  const snapshots = await Promise.all(
+    DIGITAL_KINDS.map((kind) => publicCatalogKindCaches[kind]()),
+  );
+  return {
+    products: snapshots.flatMap((snapshot) => snapshot.products),
+    degraded: snapshots.some((snapshot) => snapshot.degraded),
+  };
+}
