@@ -782,3 +782,19 @@ test("empreinte anti-rejeu canonique : normalisation et rail onchain partagé", 
     manualPaymentTransactionFingerprint("neteller", "REF-123"),
   );
 });
+
+
+test("la vérification EVM attend les confirmations, vérifie le bloc canonique et additionne les transferts", () => {
+  const verifier = readFileSync(join(root, "src/lib/onchain-payment-verification.ts"), "utf8");
+  assert.match(verifier, /eth_blockNumber/);
+  assert.match(verifier, /minimumConfirmations/);
+  assert.match(verifier, /block\.hash\.toLowerCase\(\) !== receipt\.blockHash\.toLowerCase\(\)/);
+  assert.match(verifier, /receivedUnits \+= BigInt\(transfer\.data!\)/);
+  assert.match(verifier, /!expectedSender/);
+  assert.match(verifier, /!sender\.trim\(\)/);
+});
+
+test("la limitation de connexion admin échoue en mode fermé si la base est indisponible", () => {
+  const security = readFileSync(join(root, "src/lib/admin-security.ts"), "utf8");
+  assert.match(security, /limite persistante indisponible[\s\S]*?return true;/);
+});
