@@ -13,6 +13,8 @@
 // navigateur (affichage du devis), par le serveur (recalcul autoritaire avant
 // enregistrement) et par les tests.
 
+export const MANUAL_CODE_SHOP_MAX_USD = 25;
+
 export const MANUAL_PAYMENT_METHODS = [
   "skrill",
   "neteller",

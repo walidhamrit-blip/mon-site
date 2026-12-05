@@ -105,6 +105,7 @@ import {
 import {
   manualPaymentQuoteMatches,
   manualPaymentDeliveryRoute,
+  MANUAL_CODE_SHOP_MAX_USD,
   normalizeManualPaymentMethod,
   type ManualPaymentInput,
 } from "@/lib/manual-payment-core";
@@ -494,7 +495,7 @@ export async function createFazercardsCheckout(
   // Plafond de 25 USD réservé au paiement manuel de la boutique de codes.
   // Cette règle est volontairement limitée à ce tunnel : les paiements
   // manuels des abonnements et projets web ne sont pas concernés.
-  if (usesManualPayment && totalUsd > 25 + 1e-9) {
+  if (usesManualPayment && totalUsd > MANUAL_CODE_SHOP_MAX_USD + 1e-9) {
     throw new FazercardsOrderError(
       "manual_payment_amount_limit",
       400,
