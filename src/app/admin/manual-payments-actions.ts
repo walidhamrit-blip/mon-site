@@ -82,7 +82,7 @@ export async function reviewManualPaymentAction(
     revalidatePath("/admin/orders");
     revalidatePath("/admin/digital/orders");
 
-    if (decision === "rejected") {
+    if (result.status === "rejected") {
       return {
         ok: true,
         message:

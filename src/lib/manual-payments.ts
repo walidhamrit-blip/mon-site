@@ -42,6 +42,7 @@ import {
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
 import { clientIpKeyFromString } from "@/lib/rate-limit";
+import { verifyOnchainManualPayment } from "@/lib/onchain-payment-verification";
 
 export class ManualPaymentError extends Error {
   constructor(
@@ -423,7 +424,8 @@ export async function reviewManualPayment(
   await ensureSchema();
   const ref = refInput.trim().toUpperCase();
   if (!ref) return { ok: false, error: "Référence manquante." };
-  const note = (noteInput ?? "").trim().slice(0, 500) || null;
+  let note = (noteInput ?? "").trim().slice(0, 500) || null;
+  let effectiveDecision = decision;
   if (decision === "rejected" && !note) {
     return { ok: false, error: "Indiquez le motif du refus pour le suivi interne." };
   }
@@ -433,6 +435,9 @@ export async function reviewManualPayment(
   const paymentRows = await db
     .select({
       subscriptionId: manualPayments.subscriptionId,
+      method: manualPayments.method,
+      targetAccount: manualPayments.targetAccount,
+      senderAccount: manualPayments.senderAccount,
       payAmount: manualPayments.payAmount,
       transactionRef: manualPayments.transactionRef,
     })
@@ -444,23 +449,45 @@ export async function reviewManualPayment(
   let verifiedAmount: string | null = null;
   let verifiedRefSuffix: string | null = null;
   if (decision === "approved") {
-    const rawAmount = String(verification?.receivedAmount ?? "").trim().replace(",", ".");
-    const received = Number(rawAmount);
-    const expected = Number(paymentRows[0].payAmount);
-    const suffix = String(verification?.referenceSuffix ?? "").trim().toUpperCase();
-    const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
-    const expectedSuffix = canonicalRef.slice(-4);
-    if (!rawAmount || !Number.isFinite(received) || received <= 0 || !Number.isFinite(expected)) {
-      return { ok: false, error: "Saisissez le montant réellement reçu, dans la devise demandée." };
+    const method = paymentRows[0].method;
+    if (method === "usdt_bep20" || method === "usdt_trc20" || method === "usdt_polygon") {
+      const chain = await verifyOnchainManualPayment({
+        method: method as "usdt_bep20" | "usdt_trc20" | "usdt_polygon",
+        transactionRef: paymentRows[0].transactionRef,
+        targetAccount: paymentRows[0].targetAccount,
+        senderAccount: paymentRows[0].senderAccount,
+        expectedAmount: paymentRows[0].payAmount,
+      });
+      if (chain.status === "pending") {
+        return { ok: false, error: `Vérification réseau en attente : ${chain.reason} La preuve reste en attente, aucune livraison n'est autorisée.` };
+      }
+      if (chain.status === "contradictory") {
+        effectiveDecision = "rejected";
+        note = `Vérification on-chain contradictoire : ${chain.reason}`.slice(0, 500);
+      } else {
+        verifiedAmount = chain.receivedAmount;
+        const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
+        verifiedRefSuffix = canonicalRef.slice(-4);
+      }
+    } else {
+      const rawAmount = String(verification?.receivedAmount ?? "").trim().replace(",", ".");
+      const received = Number(rawAmount);
+      const expected = Number(paymentRows[0].payAmount);
+      const suffix = String(verification?.referenceSuffix ?? "").trim().toUpperCase();
+      const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
+      const expectedSuffix = canonicalRef.slice(-4);
+      if (!rawAmount || !Number.isFinite(received) || received <= 0 || !Number.isFinite(expected)) {
+        return { ok: false, error: "Saisissez le montant réellement reçu, dans la devise demandée." };
+      }
+      if (received + 1e-9 < expected) {
+        return { ok: false, error: `Montant insuffisant : ${received} reçu, ${expected} attendu.` };
+      }
+      if (expectedSuffix.length !== 4 || suffix !== expectedSuffix) {
+        return { ok: false, error: "Les quatre derniers caractères de la référence ne correspondent pas." };
+      }
+      verifiedAmount = received.toFixed(2);
+      verifiedRefSuffix = suffix;
     }
-    if (received + 1e-9 < expected) {
-      return { ok: false, error: `Montant insuffisant : ${received} reçu, ${expected} attendu.` };
-    }
-    if (expectedSuffix.length !== 4 || suffix !== expectedSuffix) {
-      return { ok: false, error: "Les quatre derniers caractères de la référence ne correspondent pas." };
-    }
-    verifiedAmount = received.toFixed(2);
-    verifiedRefSuffix = suffix;
   }
 
   const result = await db.transaction(async (tx) => {
@@ -477,11 +504,11 @@ export async function reviewManualPayment(
     const reviewed = await tx
       .update(manualPayments)
       .set({
-        status: decision,
+        status: effectiveDecision,
         reviewedAt: now,
         reviewNote: note,
-        verifiedAmount: decision === "approved" ? verifiedAmount : null,
-        verifiedRefSuffix: decision === "approved" ? verifiedRefSuffix : null,
+        verifiedAmount: effectiveDecision === "approved" ? verifiedAmount : null,
+        verifiedRefSuffix: effectiveDecision === "approved" ? verifiedRefSuffix : null,
         reviewedByIp: verification?.adminIp ?? null,
         updatedAt: now,
       })
@@ -506,15 +533,15 @@ export async function reviewManualPayment(
       await tx
         .update(orders)
         .set({
-          status: decision === "approved" ? "paid" : "failed",
-          ipnStatus: `manual_payment_${decision}`,
+          status: effectiveDecision === "approved" ? "paid" : "failed",
+          ipnStatus: `manual_payment_${effectiveDecision}`,
           updatedAt: now,
         })
         .where(eq(orders.ref, ref));
     }
 
     if (existing[0].digitalOrderId != null) {
-      if (decision === "approved") {
+      if (effectiveDecision === "approved") {
         // Jamais `paid` ici : ce statut laisserait le cron acheter tout seul.
         await tx
           .update(digitalOrders)
@@ -540,7 +567,7 @@ export async function reviewManualPayment(
 
     return {
       ok: true,
-      status: decision,
+      status: effectiveDecision,
       payment: reviewed[0],
       digitalOrderRef: existing[0].digitalOrderId != null ? ref : null,
       subscriptionId: subscriptionId ?? null,
@@ -565,7 +592,7 @@ export async function reviewManualPayment(
           emailKey: paymentBlockEmailKey(orderRow.email),
           ipKey: clientIpKeyFromString(orderRow.checkoutIp),
         };
-        if (decision === "rejected") {
+        if (effectiveDecision === "rejected") {
           // Une preuve mensongère est pondérée x3 : deux refus atteignent
           // le seuil anti-abus standard de cinq échecs.
           for (let attempt = 0; attempt < 3; attempt += 1) {
