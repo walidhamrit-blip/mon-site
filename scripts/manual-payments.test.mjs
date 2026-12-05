@@ -623,7 +623,7 @@ test("l'acceptation marque la commande payée sans déclencher d'achat", () => {
   // Jamais `paid` sur la commande digitale : ce statut laisserait le cron acheter.
   assert.match(layer, /status: "manual"/);
   assert.match(layer, /manual_payment_\$\{effectiveDecision\}/);
-  assert.match(layer, /status: decision, reviewedAt/);
+  assert.match(layer, /status: effectiveDecision, reviewedAt/);
   // Une preuve déjà traitée n'est jamais rejouée.
   assert.match(layer, /eq\(manualPayments\.status, "pending"\)/);
   assert.match(layer, /attempt < 3/);
