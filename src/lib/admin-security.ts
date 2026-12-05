@@ -58,10 +58,14 @@ export async function recordAdminSecurityEvent(
       details: details.slice(0, 240),
     });
     if (eventType === "login_failed") {
-      const recent = await pool.query(
-        "SELECT count(*)::int AS count FROM admin_security_events WHERE event_type = 'login_failed' AND created_at >= now() - interval '15 minutes'",
-      );
-      const count = Number(recent.rows[0]?.count ?? 0);
+      const [recent] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(adminSecurityEvents)
+        .where(and(
+          eq(adminSecurityEvents.eventType, "login_failed"),
+          gte(adminSecurityEvents.createdAt, new Date(Date.now() - 15 * 60 * 1000)),
+        ));
+      const count = Number(recent?.count ?? 0);
       if (count > 0 && count % 5 === 0) {
         const { adminChatId } = telegramConfig();
         if (adminChatId) {
