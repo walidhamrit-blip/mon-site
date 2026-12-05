@@ -77,41 +77,63 @@ async function verifyEvm(
       return { status: "pending", reason: "Le RPC configuré ne correspond pas au réseau attendu." };
     }
     const receipt = await rpc(network.rpc, "eth_getTransactionReceipt", [txHash]) as {
-      status?: string; blockNumber?: string; logs?: Array<{ address?: string; topics?: string[]; data?: string }>;
+      status?: string; blockNumber?: string; blockHash?: string; logs?: Array<{ address?: string; topics?: string[]; data?: string }>;
     } | null;
     if (!receipt) return { status: "pending", reason: "Transaction non encore indexée sur le réseau." };
     if (receipt.status?.toLowerCase() !== "0x1" || !receipt.blockNumber) {
       return { status: "contradictory", reason: "Transaction échouée ou sans bloc confirmé." };
     }
-    const block = await rpc(network.rpc, "eth_getBlockByNumber", [receipt.blockNumber, false]) as { timestamp?: string } | null;
-    if (!block?.timestamp) return { status: "pending", reason: "Horodatage du bloc indisponible." };
+    const block = await rpc(network.rpc, "eth_getBlockByNumber", [receipt.blockNumber, false]) as { timestamp?: string; hash?: string } | null;
+    if (!block?.timestamp || !block.hash || !receipt.blockHash) {
+      return { status: "pending", reason: "Bloc ou empreinte du bloc indisponible." };
+    }
+    if (block.hash.toLowerCase() !== receipt.blockHash.toLowerCase()) {
+      return { status: "pending", reason: "Le bloc de la transaction a changé ; nouvelle vérification nécessaire." };
+    }
+    const latestBlock = await rpc(network.rpc, "eth_blockNumber", []) as string;
+    if (!/^0x[0-9a-f]+$/i.test(latestBlock)) {
+      return { status: "pending", reason: "Hauteur du dernier bloc indisponible." };
+    }
+    const confirmations = BigInt(latestBlock) - BigInt(receipt.blockNumber) + 1n;
+    const minimumConfirmations = method === "usdt_bep20" ? 15n : 128n;
+    if (confirmations < minimumConfirmations) {
+      return { status: "pending", reason: `Confirmations insuffisantes : ${confirmations}/${minimumConfirmations}.` };
+    }
     const blockTime = Number(BigInt(block.timestamp)) * 1000;
     const age = now.getTime() - blockTime;
     if (!Number.isFinite(age) || age < 0 || age > 72 * 60 * 60 * 1000) {
       return { status: "contradictory", reason: "Transaction hors de la fenêtre de validité de 72 heures." };
     }
-    const transfers = (receipt.logs ?? []).filter((log) =>
-      (log.address ?? "").toLowerCase() === network.contract &&
-      log.topics?.[0]?.toLowerCase() === TRANSFER_TOPIC &&
-      Boolean(log.topics?.[1]) && Boolean(log.topics?.[2]) && Boolean(log.data),
-    );
     const expectedRecipient = normalizedAddress(recipientInput);
     const expectedSender = normalizedAddress(senderInput);
-    const match = transfers.find((log) => {
-      const sender = normalizedAddress(`0x${(log.topics?.[1] ?? "").slice(-40)}`);
-      const recipient = normalizedAddress(`0x${(log.topics?.[2] ?? "").slice(-40)}`);
-      return recipient === expectedRecipient && (!expectedSender || sender === expectedSender);
+    if (!expectedRecipient || !expectedSender) {
+      return { status: "contradictory", reason: "Adresse destinataire ou expéditeur manquante." };
+    }
+    const matchingTransfers = (receipt.logs ?? []).filter((log) => {
+      if ((log.address ?? "").toLowerCase() !== network.contract ||
+          log.topics?.[0]?.toLowerCase() !== TRANSFER_TOPIC ||
+          !log.topics?.[1] || !log.topics?.[2] || !log.data) return false;
+      const sender = normalizedAddress(`0x${log.topics[1].slice(-40)}`);
+      const recipient = normalizedAddress(`0x${log.topics[2].slice(-40)}`);
+      return recipient === expectedRecipient && sender === expectedSender;
     });
-    if (!match) return { status: "contradictory", reason: "Aucun transfert USDT confirmé vers le portefeuille attendu depuis l'expéditeur déclaré." };
-    const receivedUnits = BigInt(match.data ?? "0x0");
+    if (matchingTransfers.length === 0) {
+      return { status: "contradictory", reason: "Aucun transfert USDT confirmé vers le portefeuille attendu depuis l'expéditeur déclaré." };
+    }
+    let receivedUnits = 0n;
+    try {
+      for (const transfer of matchingTransfers) receivedUnits += BigInt(transfer.data!);
+    } catch {
+      return { status: "pending", reason: "Données de transfert USDT illisibles." };
+    }
     if (receivedUnits < expectedUnits) {
       return { status: "contradictory", reason: "Montant USDT reçu inférieur au devis." };
     }
     return {
       status: "verified",
       receivedAmount: unitsToAmount(receivedUnits, network.decimals),
-      sender: `0x${(match.topics?.[1] ?? "").slice(-40)}`,
-      recipient: `0x${(match.topics?.[2] ?? "").slice(-40)}`,
+      sender: `0x${matchingTransfers[0].topics![1].slice(-40)}`,
+      recipient: `0x${matchingTransfers[0].topics![2].slice(-40)}`,
       network: network.name,
     };
   } catch (error) {
