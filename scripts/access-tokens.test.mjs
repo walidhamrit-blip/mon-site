@@ -17,13 +17,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
+import { readFileSync } from "node:fs";
 
 
 const {
   trackingAccess, verifyTrackingToken, hashTrackingToken, createTrackingToken, maskEmail,
 } = await import("../src/lib/order-tracking.ts");
 const {
-  createSessionToken, verifySessionToken, checkPassword, sessionSecret,
+  createSessionToken, verifySessionToken, checkPassword, sessionSecret, sessionTokenIssuedAt,
 } = await import("../src/lib/session-token.ts");
 
 /* ===================== jetons de suivi ===================== */
@@ -96,6 +97,14 @@ test("session : un jeton fraîchement créé est valide 7 jours", async () => {
   assert.equal(await verifySessionToken(token), true);
 });
 
+test("session : l'émission est déduite de l'expiration sans changer le format v1", async () => {
+  const token = await createSessionToken();
+  const issuedAt = sessionTokenIssuedAt(token);
+  assert.ok(Number.isFinite(issuedAt));
+  assert.ok(Math.abs(Date.now() - issuedAt) < 2_000);
+  assert.equal(sessionTokenIssuedAt("invalid"), null);
+});
+
 test("session : signature HMAC-SHA256 interopérable avec node:crypto", async () => {
   const exp = Date.now() + 60_000;
   assert.equal(await verifySessionToken(forge(exp, SECRET)), true);
@@ -135,6 +144,17 @@ test("session : sans aucun secret, rien ne peut être signé ni accepté", async
   await assert.rejects(createSessionToken());
   assert.equal(await verifySessionToken(forge(Date.now() + 60_000, "peu-importe")), false);
   process.env.SESSION_SECRET = saved;
+});
+
+test("sécurité admin : révocation persistante vérifiée à chaque authentification", () => {
+  const auth = readFileSync(new URL("../src/lib/auth.ts", import.meta.url), "utf8");
+  const security = readFileSync(new URL("../src/lib/admin-security.ts", import.meta.url), "utf8");
+  const schema = readFileSync(new URL("../src/db/schema.ts", import.meta.url), "utf8");
+  assert.match(auth, /isAdminSessionRevoked/);
+  assert.match(security, /adminSecurityState/);
+  assert.match(security, /sessionsRevokedAt/);
+  assert.match(security, /supplier_balance_spent/);
+  assert.match(schema, /admin_security_events/);
 });
 
 test("mot de passe admin : ok / invalide / non configuré", () => {

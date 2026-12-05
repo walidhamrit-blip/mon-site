@@ -53,6 +53,7 @@ import { siteBaseUrl } from "@/lib/site-url";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
 import { getSiteData, resolveFazercardsMaxOrderUsd } from "@/lib/store";
+import { alertAdminSupplierSpend } from "@/lib/admin-security";
 import {
   sendDigitalCodePendingEmail,
   sendDigitalCodesEmail,
@@ -104,6 +105,7 @@ import {
 import {
   manualPaymentQuoteMatches,
   manualPaymentDeliveryRoute,
+  MANUAL_CODE_SHOP_MAX_USD,
   normalizeManualPaymentMethod,
   type ManualPaymentInput,
 } from "@/lib/manual-payment-core";
@@ -487,6 +489,19 @@ export async function createFazercardsCheckout(
         : `Phone card payment is limited to ${PHONE_CARD_MAX_ORDER_USD} USDT per order (total $${totalUsd.toFixed(
             2,
           )}). Reduce the quantity or choose another payment method.`,
+    );
+  }
+
+  // Plafond de 25 USD réservé au paiement manuel de la boutique de codes.
+  // Cette règle est volontairement limitée à ce tunnel : les paiements
+  // manuels des abonnements et projets web ne sont pas concernés.
+  if (usesManualPayment && totalUsd > MANUAL_CODE_SHOP_MAX_USD + 1e-9) {
+    throw new FazercardsOrderError(
+      "manual_payment_amount_limit",
+      400,
+      locale === "ar"
+        ? `الدفع اليدوي في متجر الأكواد محدود بـ 25 دولاراً لكل طلب (المجموع ${totalUsd.toFixed(2)} $). اختر وسيلة دفع أخرى أو قلّل الكمية.`
+        : `Manual payment in the code shop is limited to $25 per order (total $ ${totalUsd.toFixed(2)}). Choose another payment method or reduce the quantity.`,
     );
   }
 
@@ -1188,6 +1203,10 @@ export async function deliverPaidFazercardsOrder(
     if (!transactionId) {
       const purchase = await placeFazercardsOrder(loaded);
       transactionId = purchase.order.id;
+      await alertAdminSupplierSpend({
+        orderRef: loaded.ref,
+        supplierTransactionId: transactionId,
+      });
       await db
         .update(digitalOrders)
         .set({

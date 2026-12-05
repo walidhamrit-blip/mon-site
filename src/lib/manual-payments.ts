@@ -10,7 +10,7 @@
 // statut qui autorise la livraison, et il n'est atteint que par un geste
 // humain authentifié.
 
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { readManualPaymentsAvailability } from "@/lib/manual-payment-availability";
 import {
@@ -32,6 +32,8 @@ import {
   normalizeManualPaymentReviewStatus,
   resolveManualPaymentGate,
   manualPaymentQuoteMatches,
+  manualPaymentTransactionFingerprint,
+  isAutomaticallyVerifiableOnchainMethod,
   validateManualPaymentInput,
   type ManualPaymentInput,
   type ManualPaymentQuote,
@@ -41,6 +43,8 @@ import {
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
 import { clientIpKeyFromString } from "@/lib/rate-limit";
+import { verifyOnchainManualPayment } from "@/lib/onchain-payment-verification";
+import { alertAdminPaymentAbuse } from "@/lib/admin-security";
 
 export class ManualPaymentError extends Error {
   constructor(
@@ -153,6 +157,7 @@ export async function insertPreparedManualPayment(
     senderName: prepared.senderName,
     senderAccount: prepared.senderAccount,
     transactionRef: prepared.transactionRef,
+    txFingerprint: manualPaymentTransactionFingerprint(prepared.method, prepared.transactionRef),
     note: prepared.note,
   });
 }
@@ -222,7 +227,8 @@ export function isManualPaymentDuplicateError(error: unknown): boolean {
   const candidate = error as { code?: string; constraint?: string; message?: string } | null;
   return Boolean(
     candidate &&
-      (candidate.constraint === "manual_payments_order_ref_unique" ||
+      ((candidate.constraint === "manual_payments_order_ref_unique" ||
+        candidate.constraint === "manual_payments_tx_fingerprint_unique") ||
         (candidate.code === "23505" && /order_ref/i.test(candidate.message ?? ""))),
   );
 }
@@ -289,6 +295,8 @@ export interface AdminManualPaymentRow {
   senderAccount: string;
   transactionRef: string;
   note: string | null;
+  /** Preuve legacy conservée mais détectée comme doublon historique. */
+  legacyDuplicate: boolean;
   status: ManualPaymentReviewStatus;
   reviewedAt: string | null;
   reviewNote: string | null;
@@ -378,6 +386,7 @@ export async function listManualPayments(limit = 100): Promise<AdminManualPaymen
     senderAccount: payment.senderAccount,
     transactionRef: payment.transactionRef,
     note: payment.note,
+    legacyDuplicate: Boolean(payment.txFingerprint?.includes("#legacy-dup-")),
     status: normalizeManualPaymentReviewStatus(payment.status),
     reviewedAt: payment.reviewedAt?.toISOString() ?? null,
     reviewNote: payment.reviewNote,
@@ -415,11 +424,13 @@ export async function reviewManualPayment(
   refInput: string,
   decision: "approved" | "rejected",
   noteInput?: string,
+  verification?: { receivedAmount?: string; referenceSuffix?: string; adminIp?: string | null },
 ): Promise<ReviewManualPaymentResult> {
   await ensureSchema();
   const ref = refInput.trim().toUpperCase();
   if (!ref) return { ok: false, error: "Référence manquante." };
-  const note = (noteInput ?? "").trim().slice(0, 500) || null;
+  let note = (noteInput ?? "").trim().slice(0, 500) || null;
+  let effectiveDecision = decision;
   if (decision === "rejected" && !note) {
     return { ok: false, error: "Indiquez le motif du refus pour le suivi interne." };
   }
@@ -427,12 +438,62 @@ export async function reviewManualPayment(
   // Une preuve peut porter sur une commande (`orders`) OU sur un abonnement
   // (aucune commande produit : le virement règle la période).
   const paymentRows = await db
-    .select({ subscriptionId: manualPayments.subscriptionId })
+    .select({
+      subscriptionId: manualPayments.subscriptionId,
+      method: manualPayments.method,
+      targetAccount: manualPayments.targetAccount,
+      senderAccount: manualPayments.senderAccount,
+      payAmount: manualPayments.payAmount,
+      transactionRef: manualPayments.transactionRef,
+    })
     .from(manualPayments)
     .where(eq(manualPayments.orderRef, ref))
     .limit(1);
   if (!paymentRows[0]) return { ok: false, error: "Paiement manuel introuvable." };
   const subscriptionId = paymentRows[0].subscriptionId;
+  let verifiedAmount: string | null = null;
+  let verifiedRefSuffix: string | null = null;
+  if (decision === "approved") {
+    const method = paymentRows[0].method;
+    if (isAutomaticallyVerifiableOnchainMethod(method as Parameters<typeof isAutomaticallyVerifiableOnchainMethod>[0])) {
+      const chain = await verifyOnchainManualPayment({
+        method: method as "usdt_bep20" | "usdt_trc20" | "usdt_polygon",
+        transactionRef: paymentRows[0].transactionRef,
+        targetAccount: paymentRows[0].targetAccount,
+        senderAccount: paymentRows[0].senderAccount,
+        expectedAmount: paymentRows[0].payAmount,
+      });
+      if (chain.status === "pending") {
+        return { ok: false, error: `Vérification réseau en attente : ${chain.reason} La preuve reste en attente, aucune livraison n'est autorisée.` };
+      }
+      if (chain.status === "contradictory") {
+        effectiveDecision = "rejected";
+        note = `Vérification on-chain contradictoire : ${chain.reason}`.slice(0, 500);
+      } else {
+        verifiedAmount = chain.receivedAmount;
+        const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
+        verifiedRefSuffix = canonicalRef.slice(-4);
+      }
+    } else {
+      const rawAmount = String(verification?.receivedAmount ?? "").trim().replace(",", ".");
+      const received = Number(rawAmount);
+      const expected = Number(paymentRows[0].payAmount);
+      const suffix = String(verification?.referenceSuffix ?? "").trim().toUpperCase();
+      const canonicalRef = paymentRows[0].transactionRef.normalize("NFKC").toUpperCase().replace(/[\\s-]+/g, "");
+      const expectedSuffix = canonicalRef.slice(-4);
+      if (!rawAmount || !Number.isFinite(received) || received <= 0 || !Number.isFinite(expected)) {
+        return { ok: false, error: "Saisissez le montant réellement reçu, dans la devise demandée." };
+      }
+      if (received + 1e-9 < expected) {
+        return { ok: false, error: `Montant insuffisant : ${received} reçu, ${expected} attendu.` };
+      }
+      if (expectedSuffix.length !== 4 || suffix !== expectedSuffix) {
+        return { ok: false, error: "Les quatre derniers caractères de la référence ne correspondent pas." };
+      }
+      verifiedAmount = received.toFixed(2);
+      verifiedRefSuffix = suffix;
+    }
+  }
 
   const result = await db.transaction(async (tx) => {
     const existing = subscriptionId
@@ -447,7 +508,15 @@ export async function reviewManualPayment(
     const now = new Date();
     const reviewed = await tx
       .update(manualPayments)
-      .set({ status: decision, reviewedAt: now, reviewNote: note, updatedAt: now })
+      .set({
+        status: effectiveDecision,
+        reviewedAt: now,
+        reviewNote: note,
+        verifiedAmount: effectiveDecision === "approved" ? verifiedAmount : null,
+        verifiedRefSuffix: effectiveDecision === "approved" ? verifiedRefSuffix : null,
+        reviewedByIp: verification?.adminIp ?? null,
+        updatedAt: now,
+      })
       .where(and(eq(manualPayments.orderRef, ref), eq(manualPayments.status, "pending")))
       .returning();
     if (!reviewed[0]) {
@@ -469,15 +538,15 @@ export async function reviewManualPayment(
       await tx
         .update(orders)
         .set({
-          status: decision === "approved" ? "paid" : "failed",
-          ipnStatus: `manual_payment_${decision}`,
+          status: effectiveDecision === "approved" ? "paid" : "failed",
+          ipnStatus: `manual_payment_${effectiveDecision}`,
           updatedAt: now,
         })
         .where(eq(orders.ref, ref));
     }
 
     if (existing[0].digitalOrderId != null) {
-      if (decision === "approved") {
+      if (effectiveDecision === "approved") {
         // Jamais `paid` ici : ce statut laisserait le cron acheter tout seul.
         await tx
           .update(digitalOrders)
@@ -503,7 +572,7 @@ export async function reviewManualPayment(
 
     return {
       ok: true,
-      status: decision,
+      status: effectiveDecision,
       payment: reviewed[0],
       digitalOrderRef: existing[0].digitalOrderId != null ? ref : null,
       subscriptionId: subscriptionId ?? null,
@@ -528,8 +597,16 @@ export async function reviewManualPayment(
           emailKey: paymentBlockEmailKey(orderRow.email),
           ipKey: clientIpKeyFromString(orderRow.checkoutIp),
         };
-        if (decision === "rejected") {
-          await recordPaymentFailure(keys);
+        if (effectiveDecision === "rejected") {
+          // Une preuve mensongère est pondérée x3 : deux refus atteignent
+          // le seuil anti-abus standard de cinq échecs.
+          let blockView: { blocked: boolean } | null = null;
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            blockView = await recordPaymentFailure(keys);
+          }
+          if (blockView?.blocked) {
+            await alertAdminPaymentAbuse({ ip: orderRow.checkoutIp, email: orderRow.email });
+          }
         } else {
           await recordPaymentSuccess(keys);
         }
@@ -555,4 +632,19 @@ export function manualPaymentQuoteLabel(payment: {
   amountUsd: string;
 }): string {
   return `${formatManualPaymentAmount(Number(payment.payAmount), payment.payCurrency as never)} (commande ${Number(payment.amountUsd).toFixed(2)} USD)`;
+}
+
+
+/** Canal réellement enregistré à la création de la commande (source DB). */
+export async function listDigitalOrderPaymentMethods(
+  refs: string[],
+): Promise<Record<string, string>> {
+  const clean = [...new Set(refs.map((ref) => String(ref).trim()).filter(Boolean))];
+  if (clean.length === 0) return {};
+  await ensureSchema();
+  const rows = await db
+    .select({ ref: orders.ref, paymentMethod: orders.paymentMethod })
+    .from(orders)
+    .where(inArray(orders.ref, clean));
+  return Object.fromEntries(rows.map((row) => [row.ref, row.paymentMethod]));
 }

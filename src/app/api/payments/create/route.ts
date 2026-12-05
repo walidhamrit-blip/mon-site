@@ -25,7 +25,7 @@ import {
   trackingAccess,
   trackingQuery,
 } from "@/lib/order-tracking";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { localizedPath, type Locale } from "@/lib/locale";
 import {
@@ -33,6 +33,7 @@ import {
   isManualPaymentDuplicateError,
   ManualPaymentError,
   prepareManualPaymentForSite,
+  manualPaymentDeliveryGate,
 } from "@/lib/manual-payments";
 import {
   MANUAL_PAYMENT_CURRENCIES,
@@ -40,11 +41,11 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
+import { phoneCardDeliveryGate } from "@/lib/phone-card-payments";
 import {
   pendingCheckoutGuardResponse,
   paymentBlockGuardResponse,
 } from "@/lib/payment-block";
-import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 
 /* Limite la cadence de création de factures crypto par IP+UA. Bloque
@@ -445,6 +446,19 @@ async function payExistingOrder(
   // Paiement manuel d'une tranche : on enregistre la preuve sur cette
   // commande précise. La tranche reste en attente jusqu'à vérification.
   if (manualPayment) {
+    // Une facture PayGate/crypto ou une déclaration carte téléphonique déjà
+    // ouverte verrouille le canal ; ne pas rattacher une seconde preuve.
+    if (
+      order.paymentMethod === "paygate" ||
+      order.paymentMethod === "phone_card" ||
+      Boolean(order.paymentId || order.paymentUrl || order.payAddress)
+    ) {
+      return errorResponse("payment_channel_locked", 409, {
+        source: "input",
+        status: null,
+        message: "Un autre canal de paiement a déjà été ouvert pour cette commande. Aucun second canal ni preuve supplémentaire ne peut être ajouté.",
+      });
+    }
     const response = await attachManualPayment(
       req,
       order.ref,
@@ -462,6 +476,20 @@ async function payExistingOrder(
         .catch(() => null);
     }
     return response;
+  }
+
+  // Une déclaration manuelle/carte téléphonique verrouille le canal :
+  // aucune nouvelle facture crypto ou PayGate ne peut la remplacer.
+  const [manualGate, phoneGate] = await Promise.all([
+    manualPaymentDeliveryGate(order.ref),
+    phoneCardDeliveryGate(order.ref),
+  ]);
+  if (manualGate.isManual || phoneGate.isPhoneCard) {
+    return errorResponse("payment_channel_locked", 409, {
+      source: "input",
+      status: null,
+      message: "Un moyen de paiement a déjà été déclaré pour cette commande. La preuve doit être examinée par l'administration ; aucun autre canal ne peut être ouvert.",
+    });
   }
 
   const { config } = await getSiteData();

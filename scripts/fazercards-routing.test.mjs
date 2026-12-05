@@ -130,7 +130,7 @@ test("la livraison route les commandes fzr-… vers FazerCards", () => {
   // c'est lui, et lui seul, qui autorise un achat pour une carte téléphonique.
   assert.match(
     body,
-    /deliverPaidFazercardsOrder\(\s*loaded\.id,\s*\{\s*phoneCardApproved:\s*options\.phoneCardApproved === true,\s*manualPaymentApproved:\s*options\.manualPaymentApproved === true,?\s*\}/,
+    /deliverPaidFazercardsOrder\(\s*loaded\.id,\s*\{\s*adminOverride:\s*options\.adminOverride === true,\s*phoneCardApproved:\s*options\.phoneCardApproved === true,\s*manualPaymentApproved:\s*options\.manualPaymentApproved === true,?\s*\}/,
   );
   // Le routage doit précéder les contrôles Reloadly (config, produit relié).
   assert.ok(
@@ -472,7 +472,7 @@ test("la caisse refuse une facture sous le minimum crypto", () => {
   // disponible, et au-delà du plafond carte téléphonique (20 USDT).
   assert.match(
     dialogFlat,
-    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
+    /disabled=\{\s*busy \|\| !selected \|\| belowMinimum \|\| minExceedsMax \|\| quantity < orderMinQuantity \|\| belowCardMinimum \|\| aboveLimit \|\| manualPaymentOverLimit \|\| idGate === "pending" \|\| \(paymentMethod === "phone_card" && \(phoneQuotePending \|\| phoneCardOverLimit\)\)\s*\}/,
   );
 });
 

@@ -32,6 +32,7 @@ import {
   type ManualPaymentDraft,
 } from "@/components/manual-payment-form";
 import type { PublicManualPaymentOption } from "@/lib/manual-payment-public";
+import { MANUAL_CODE_SHOP_MAX_USD } from "@/lib/manual-payment-core";
 import {
   calculatePayGateCardQuote,
   type PublicPayGateOption,
@@ -241,6 +242,9 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
     : MAX_DIGITAL_ORDER_USD;
   const aboveLimit =
     selected != null && Math.round(total * 100) / 100 > maxOrderLimitUsd;
+  const manualPaymentOverLimit =
+    isFazercards && paymentMethod === "manual" &&
+    Math.round(total * 100) / 100 > MANUAL_CODE_SHOP_MAX_USD;
   const minCardTotal = Math.round((selected?.priceUsd ?? 0) * minCardQuantity * 100) / 100;
   const canBumpToCardMin =
     minCardQuantity <= maxQuantity && minCardTotal <= maxOrderLimitUsd;
@@ -508,6 +512,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
         );
         return;
       }
+    }
+    if (paymentMethod === "manual" && manualPaymentOverLimit) {
+      setError(
+        ar
+          ? `الدفع اليدوي في متجر الأكواد محدود بـ ${MANUAL_CODE_SHOP_MAX_USD} دولار لكل طلب. اختر وسيلة دفع أخرى أو قلّل الكمية.`
+          : `Manual payment in the code shop is limited to ${MANUAL_CODE_SHOP_MAX_USD} per order. Choose another payment method or reduce the quantity.`,
+      );
+      return;
     }
     if (paymentMethod === "manual") {
       const option = manualOptions.find((item) => item.method === manualDraft.method);
@@ -1051,6 +1063,8 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
               {manualOptions.length > 0 && (
                 <button
                   type="button"
+                  disabled={manualPaymentOverLimit}
+                  aria-describedby={manualPaymentOverLimit ? "manual-payment-limit-notice" : undefined}
                   onClick={() => {
                     setPaymentMethod("manual");
                     setError("");
@@ -1172,7 +1186,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
           </div>
         )}
 
-        {isFazercards && paymentMethod === "manual" && manualOptions.length > 0 && (
+        {manualPaymentOverLimit && (
+          <p id="manual-payment-limit-notice" className="mt-3 rounded-xl border border-amber-300/70 bg-amber-50 px-3.5 py-3 text-[12px] leading-5 text-amber-900">
+            {ar
+              ? `الدفع اليدوي في متجر الأكواد محدود بـ ${MANUAL_CODE_SHOP_MAX_USD} دولار لكل طلب. قلّل الكمية أو اختر وسيلة دفع أخرى.`
+              : `Manual payment in the code shop is limited to ${MANUAL_CODE_SHOP_MAX_USD} per order. Reduce the quantity or choose another payment method.`}
+          </p>
+        )}
+        {isFazercards && paymentMethod === "manual" && !manualPaymentOverLimit && manualOptions.length > 0 && (
           <div className="mt-3">
             <ManualPaymentForm
               options={manualOptions}
@@ -1597,6 +1618,7 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             quantity < orderMinQuantity ||
             belowCardMinimum ||
             aboveLimit ||
+            manualPaymentOverLimit ||
             idGate === "pending" ||
             (paymentMethod === "phone_card" && (phoneQuotePending || phoneCardOverLimit))
           }

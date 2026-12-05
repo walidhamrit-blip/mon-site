@@ -349,7 +349,12 @@ export async function pendingCheckoutGroupCount(
     .from(orders)
     .where(
       and(
-        eq(orders.status, "pending"),
+        or(
+          eq(orders.status, "pending"),
+          // Les preuves manuelles/cartes refusées restent dans le plafond
+          // anti-abus même si leur commande est passée en statut failed.
+          sql`${orders.ipnStatus} IN ('manual_payment_rejected', 'phone_card_rejected')`,
+        ),
         gte(orders.createdAt, cutoff),
         or(...identityConditions),
       ),

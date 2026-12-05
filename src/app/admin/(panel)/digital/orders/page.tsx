@@ -24,6 +24,7 @@ import {
   type AdminPhoneCardPaymentRow,
 } from "@/lib/phone-card-payments";
 import { describeDbError } from "@/lib/db-error";
+import { listDigitalOrderPaymentMethods } from "@/lib/manual-payments";
 
 export const dynamic = "force-dynamic";
 
@@ -42,6 +43,7 @@ export const metadata = {
 export default async function AdminDigitalOrdersPage() {
   let orders: AdminDigitalOrder[] = [];
   let phoneCardPayments: AdminPhoneCardPaymentRow[] = [];
+  let paymentMethods: Record<string, string> = {};
   let dbError: string | null = null;
   // Une seule requête en échec (par exemple une colonne manquante sur
   // `phone_card_payments`) ne doit pas effacer tout l'écran : les commandes
@@ -53,6 +55,11 @@ export default async function AdminDigitalOrdersPage() {
     dbError = describeDbError(error);
   }
   if (!dbError) {
+    try {
+      paymentMethods = await listDigitalOrderPaymentMethods(orders.map((order) => order.ref));
+    } catch (error) {
+      phoneCardError = describeDbError(error);
+    }
     try {
       phoneCardPayments = await listPhoneCardPayments(200);
     } catch (error) {
@@ -131,7 +138,7 @@ export default async function AdminDigitalOrdersPage() {
 
       <DigitalOrdersTable
         rows={orders.map((order) =>
-          toRow(order, phoneCardPayments.find((payment) => payment.ref === order.ref)),
+          toRow(order, phoneCardPayments.find((payment) => payment.ref === order.ref), paymentMethods[order.ref] ?? "unknown"),
         )}
       />
     </div>
@@ -142,6 +149,7 @@ export default async function AdminDigitalOrdersPage() {
 function toRow(
   order: AdminDigitalOrder,
   phoneCard?: AdminPhoneCardPaymentRow,
+  storedPaymentMethod = "unknown",
 ): AdminDigitalOrderRow {
   return {
     ref: order.ref,
@@ -159,7 +167,7 @@ function toRow(
     telegramChatId: order.telegramChatId,
     telegramUsername: order.telegramUsername,
     status: order.normalizedStatus,
-    paymentMethod: phoneCard ? "phone_card" : "nowpayments",
+    paymentMethod: phoneCard ? "phone_card" : storedPaymentMethod as AdminDigitalOrderRow["paymentMethod"],
     phoneCardStatus: phoneCard?.status ?? null,
     kind: order.kind,
     supplier: digitalOrderSupplier(order),

@@ -31,6 +31,7 @@ import {
   manualPaymentMethodReady,
   manualPaymentPublicNotice,
   manualPaymentQuoteMatches,
+  manualPaymentTransactionFingerprint,
   normalizeManualPaymentBankRib,
   normalizeManualPaymentMethod,
   normalizeManualPaymentQrImage,
@@ -621,10 +622,11 @@ test("l'acceptation marque la commande payée sans déclencher d'achat", () => {
   const layer = code(read("src/lib/manual-payments.ts"));
   // Jamais `paid` sur la commande digitale : ce statut laisserait le cron acheter.
   assert.match(layer, /status: "manual"/);
-  assert.match(layer, /manual_payment_\$\{decision\}/);
-  assert.match(layer, /status: decision, reviewedAt/);
+  assert.match(layer, /manual_payment_\$\{effectiveDecision\}/);
+  assert.match(layer, /status: effectiveDecision,\s*reviewedAt: now/);
   // Une preuve déjà traitée n'est jamais rejouée.
   assert.match(layer, /eq\(manualPayments\.status, "pending"\)/);
+  assert.match(layer, /attempt < 3/);
 });
 
 test("l'admin reçoit une file de vérification dédiée", () => {
@@ -717,6 +719,19 @@ test("un paiement manuel incomplet ou non approuvé bloque même si la commande 
   assert.equal(manualPaymentDeliveryRoute({ ...crypto, autoDeliver: false }), "supplier");
 });
 
+test("un canal déjà déclaré interdit de créer une facture PayGate ou crypto concurrente", () => {
+  const route = code(read("src/app/api/payments/create/route.ts"));
+  const core = code(read("src/lib/manual-payment-core.ts"));
+  assert.match(route, /manualPaymentDeliveryGate\(order\.ref\)/);
+  assert.match(route, /phoneCardDeliveryGate\(order\.ref\)/);
+  assert.match(route, /payment_channel_locked/);
+  assert.match(core, /channel === "paygate"/);
+  assert.match(core, /isAutomaticallyVerifiableOnchainMethod/);
+  assert.doesNotMatch(core, /method === "usdt_ton"/);
+  const phone = code(read("src/lib/phone-card-payments.ts"));
+  assert.match(phone, /leftJoin\(phoneCardPayments/);
+});
+
 test("FazerCards contrôle le paiement manuel avant de placer une commande", () => {
   const src = readFileSync(join(root, "src/lib/fazercards-orders.ts"), "utf8");
   const guard = src.indexOf("manualPaymentDeliveryGate(loaded.ref)");
@@ -748,4 +763,40 @@ test("la disponibilité générale est contrôlée côté serveur pour les tunne
   assert.match(phone, /readManualPaymentsAvailability\(\)/);
   assert.match(options, /availability.status !== "enabled"/);
   assert.match(options, /options: \[\]/);
+});
+
+
+test("le vérificateur Polygon utilise une adresse de contrat USDT complète et correcte", () => {
+  const verifier = readFileSync(join(root, "src/lib/onchain-payment-verification.ts"), "utf8");
+  assert.match(verifier, /0xc2132D05D31c914a87C6611C10748AEb04B58e8F/i);
+  assert.doesNotMatch(verifier, /0xc2132D05D31c914a87C6611C10748AaCBaBfF/i);
+});
+
+test("empreinte anti-rejeu canonique : normalisation et rail onchain partagé", () => {
+  assert.equal(manualPaymentTransactionFingerprint("usdt_bep20", " 0xAbC-123 "), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("usdt_trc20", "0xabc123"), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("usdt_polygon", "0xABC123"), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("binance_pay", "TX- 99"), "binance_pay:TX99");
+  assert.notEqual(
+    manualPaymentTransactionFingerprint("skrill", "REF-123"),
+    manualPaymentTransactionFingerprint("neteller", "REF-123"),
+  );
+});
+
+
+test("la vérification EVM attend les confirmations, vérifie le bloc canonique et additionne les transferts", () => {
+  const verifier = readFileSync(join(root, "src/lib/onchain-payment-verification.ts"), "utf8");
+  assert.match(verifier, /eth_blockNumber/);
+  assert.match(verifier, /minimumConfirmations/);
+  assert.match(verifier, /block\.hash\.toLowerCase\(\) !== receipt\.blockHash\.toLowerCase\(\)/);
+  assert.match(verifier, /receivedUnits \+= BigInt\(transfer\.data!\)/);
+  assert.match(verifier, /matchingEvents/);
+  assert.match(verifier, /receivedUnits \+= BigInt\(event\.result!\.value!\)/);
+  assert.match(verifier, /!expectedSender/);
+  assert.match(verifier, /!sender\.trim\(\)/);
+});
+
+test("la limitation de connexion admin échoue en mode fermé si la base est indisponible", () => {
+  const security = readFileSync(join(root, "src/lib/admin-security.ts"), "utf8");
+  assert.match(security, /limite persistante indisponible[\s\S]*?return true;/);
 });

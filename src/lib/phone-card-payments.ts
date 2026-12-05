@@ -24,6 +24,10 @@ import {
   type PhoneCardReviewStatus,
 } from "@/lib/phone-card-core";
 import { displayLyd } from "@/lib/client-credits-core";
+import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
+import { paymentBlockEmailKey } from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
+import { alertAdminPaymentAbuse } from "@/lib/admin-security";
 import type {
   PhoneCardLydQuote,
   PhoneCardQuoteReference,
@@ -130,11 +134,12 @@ export interface PhoneCardDeliveryGate {
 export async function phoneCardDeliveryGate(ref: string): Promise<PhoneCardDeliveryGate> {
   await ensureSchema();
   const paymentRows = await db
-    .select({ paymentMethod: orders.paymentMethod })
+    .select({ paymentMethod: orders.paymentMethod, paymentId: phoneCardPayments.id })
     .from(orders)
+    .leftJoin(phoneCardPayments, eq(phoneCardPayments.orderRef, orders.ref))
     .where(eq(orders.ref, ref))
     .limit(1);
-  if (paymentRows[0]?.paymentMethod !== "phone_card") {
+  if (paymentRows[0]?.paymentMethod !== "phone_card" && paymentRows[0]?.paymentId == null) {
     return { isPhoneCard: false, status: "pending" };
   }
   const rows = await db
@@ -258,7 +263,7 @@ export async function reviewPhoneCardPayment(
     return { ok: false, error: "Indiquez le motif du refus pour le suivi interne." };
   }
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const existingDigital = await tx
       .select({ status: digitalOrders.status })
       .from(digitalOrders)
@@ -350,4 +355,35 @@ export async function reviewPhoneCardPayment(
 
     return { ok: true, status: decision, payment: reviewed[0] };
   });
+
+  // Les refus de cartes téléphoniques alimentent le compteur durable commun.
+  if (result.ok) {
+    try {
+      const [order] = await db
+        .select({ email: orders.email, checkoutIp: orders.checkoutIp })
+        .from(orders)
+        .where(eq(orders.ref, ref))
+        .limit(1);
+      if (order) {
+        const keys = {
+          emailKey: paymentBlockEmailKey(order.email),
+          ipKey: clientIpKeyFromString(order.checkoutIp),
+        };
+        if (decision === "rejected") {
+          let blockView: { blocked: boolean } | null = null;
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            blockView = await recordPaymentFailure(keys);
+          }
+          if (blockView?.blocked) {
+            await alertAdminPaymentAbuse({ ip: order.checkoutIp, email: order.email });
+          }
+        } else {
+          await recordPaymentSuccess(keys);
+        }
+      }
+    } catch (error) {
+      console.warn("[phone-card-payments] compteur anti-abus indisponible :", error instanceof Error ? error.message : error);
+    }
+  }
+  return result;
 }

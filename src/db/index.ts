@@ -513,6 +513,7 @@ export function ensureSchema(): Promise<void> {
           sender_name text NOT NULL,
           sender_account text NOT NULL,
           transaction_ref text NOT NULL,
+          tx_fingerprint text,
           note text,
           status text NOT NULL DEFAULT 'pending',
           reviewed_at timestamptz,
@@ -526,6 +527,42 @@ export function ensureSchema(): Promise<void> {
       // moment de la commande, comme le compte principal.
       await pool.query(
         "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS target_bank_rib text",
+      );
+      // Preuve de contrôle admin : montant réellement reçu, suffixe confirmé
+      // et IP normalisée de l'administrateur ayant validé/refusé.
+      await pool.query(`
+        ALTER TABLE manual_payments
+          ADD COLUMN IF NOT EXISTS verified_amount text,
+          ADD COLUMN IF NOT EXISTS verified_ref_suffix text,
+          ADD COLUMN IF NOT EXISTS reviewed_by_ip text
+      `);
+      // Anti-rejeu des preuves : normalisation historique idempotente avant
+      // l'index unique. Les doublons existants sont conservés et balisés ;
+      // ils ne bloquent donc pas le déploiement ni l'examen admin.
+      await pool.query("ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS tx_fingerprint text");
+      await pool.query(`
+        WITH normalized AS (
+          SELECT id,
+            CASE WHEN left(method, 5) = 'usdt_' THEN 'onchain' ELSE lower(method) END AS rail,
+            upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g')) AS reference,
+            row_number() OVER (
+              PARTITION BY
+                CASE WHEN left(method, 5) = 'usdt_' THEN 'onchain' ELSE lower(method) END,
+                upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g'))
+              ORDER BY created_at, id
+            ) AS duplicate_number
+          FROM manual_payments
+          WHERE tx_fingerprint IS NULL OR tx_fingerprint = ''
+        )
+        UPDATE manual_payments AS payment
+        SET tx_fingerprint = normalized.rail || ':' || normalized.reference ||
+          CASE WHEN normalized.duplicate_number = 1 THEN ''
+               ELSE '#legacy-dup-' || payment.id::text END
+        FROM normalized
+        WHERE payment.id = normalized.id
+      `);
+      await pool.query(
+        "CREATE UNIQUE INDEX IF NOT EXISTS manual_payments_tx_fingerprint_unique ON manual_payments (tx_fingerprint) WHERE tx_fingerprint IS NOT NULL",
       );
       await pool.query(
         "CREATE INDEX IF NOT EXISTS manual_payments_status_idx ON manual_payments (status, created_at DESC)",
@@ -907,6 +944,32 @@ export function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS payment_failure_blocks_blocked_idx
         ON payment_failure_blocks (blocked, updated_at DESC)
+      `);
+
+      // Audit persistant de l'administration et date de révocation globale.
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_security_events (
+          id serial PRIMARY KEY,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          event_type text NOT NULL,
+          ip text,
+          fingerprint text,
+          details text
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS admin_security_events_created_idx
+        ON admin_security_events (created_at DESC)
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_security_state (
+          id integer PRIMARY KEY,
+          sessions_revoked_at timestamptz
+        )
+      `);
+      await pool.query(`
+        INSERT INTO admin_security_state (id, sessions_revoked_at)
+        VALUES (1, NULL) ON CONFLICT (id) DO NOTHING
       `);
     })().catch((error) => {
       schemaReady = null; // permet de réessayer au prochain accès

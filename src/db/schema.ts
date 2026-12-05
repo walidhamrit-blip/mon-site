@@ -242,6 +242,8 @@ export const manualPayments = pgTable("manual_payments", {
   senderAccount: text("sender_account").notNull(),
   /** Identifiant de transaction déclaré (jamais exposé côté public). */
   transactionRef: text("transaction_ref").notNull(),
+  /** Empreinte anti-rejeu globale ; les réseaux USDT partagent le rail onchain. */
+  txFingerprint: text("tx_fingerprint"),
   note: text("note"),
   /** pending | approved | rejected — seul approved autorise la livraison. */
   status: text("status").notNull().default("pending"),
@@ -253,6 +255,12 @@ export const manualPayments = pgTable("manual_payments", {
   subscriptionId: integer("subscription_id"),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNote: text("review_note"),
+  /** Montant effectivement constaté sur le relevé, dans la devise demandée. */
+  verifiedAmount: text("verified_amount"),
+  /** Quatre derniers caractères de la référence confirmés par l'admin. */
+  verifiedRefSuffix: text("verified_ref_suffix"),
+  /** IP normalisée de l'administrateur ayant pris la décision. */
+  reviewedByIp: text("reviewed_by_ip"),
 });
 
 export type ManualPayment = typeof manualPayments.$inferSelect;
@@ -1045,3 +1053,19 @@ export const paymentFailureBlocks = pgTable(
 
 export type PaymentFailureBlock = typeof paymentFailureBlocks.$inferSelect;
 export type NewPaymentFailureBlock = typeof paymentFailureBlocks.$inferInsert;
+
+/** Journal durable des événements de sécurité du panneau admin. */
+export const adminSecurityEvents = pgTable("admin_security_events", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  eventType: text("event_type").notNull(),
+  ip: text("ip"),
+  fingerprint: text("fingerprint"),
+  details: text("details"),
+});
+
+/** Horodatage global de révocation ; le format des cookies existants ne change pas. */
+export const adminSecurityState = pgTable("admin_security_state", {
+  id: integer("id").primaryKey(),
+  sessionsRevokedAt: timestamp("sessions_revoked_at", { withTimezone: true }),
+});

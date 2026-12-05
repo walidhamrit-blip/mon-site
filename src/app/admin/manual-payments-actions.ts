@@ -12,6 +12,8 @@
  */
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { requireAdmin } from "@/lib/auth";
 import {
   listManualPayments,
@@ -48,7 +50,7 @@ export async function reviewManualPaymentAction(
   ref: string,
   decision: "approved" | "rejected",
   note?: string,
-  options: { autoDeliver?: boolean } = {},
+  options: { autoDeliver?: boolean; receivedAmount?: string; referenceSuffix?: string } = {},
 ): Promise<ActionResult> {
   await requireAdmin();
   if (decision !== "approved" && decision !== "rejected") {
@@ -63,10 +65,16 @@ export async function reviewManualPaymentAction(
     const row = rows.find((item) => item.ref === orderRef);
     if (!row) return { ok: false, error: "Paiement manuel introuvable." };
 
+    const requestHeaders = await headers();
     const result: ReviewManualPaymentResult = await reviewManualPayment(
       orderRef,
       decision,
       note,
+      {
+        receivedAmount: options.receivedAmount,
+        referenceSuffix: options.referenceSuffix,
+        adminIp: clientIpKeyFromHeaders(requestHeaders),
+      },
     );
     if (!result.ok) return { ok: false, error: result.error ?? "Vérification impossible." };
 
@@ -74,7 +82,7 @@ export async function reviewManualPaymentAction(
     revalidatePath("/admin/orders");
     revalidatePath("/admin/digital/orders");
 
-    if (decision === "rejected") {
+    if (result.status === "rejected") {
       return {
         ok: true,
         message:

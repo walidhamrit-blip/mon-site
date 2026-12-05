@@ -13,6 +13,8 @@
 // navigateur (affichage du devis), par le serveur (recalcul autoritaire avant
 // enregistrement) et par les tests.
 
+export const MANUAL_CODE_SHOP_MAX_USD = 25;
+
 export const MANUAL_PAYMENT_METHODS = [
   "skrill",
   "neteller",
@@ -115,6 +117,29 @@ export function isCryptoManualPaymentMethod(method: ManualPaymentMethod): boolea
 
 export function isDirectCryptoWalletMethod(method: ManualPaymentMethod): boolean {
   return method.startsWith("usdt_");
+}
+
+/** Réseaux pour lesquels le serveur peut vérifier le reçu on-chain en RPC. */
+export function isAutomaticallyVerifiableOnchainMethod(method: ManualPaymentMethod): boolean {
+  return method === "usdt_bep20" || method === "usdt_trc20" || method === "usdt_polygon";
+}
+
+/**
+ * Empreinte canonique d'une preuve. Les réseaux USDT directs partagent un
+ * espace de références : une même transaction ne peut pas être redéclarée
+ * en changeant simplement BEP20/TRC20/Polygon.
+ */
+export function manualPaymentTransactionFingerprint(
+  method: ManualPaymentMethod,
+  transactionRef: string,
+): string {
+  const rail = isDirectCryptoWalletMethod(method) ? "onchain" : method;
+  const reference = String(transactionRef ?? "")
+    .normalize("NFKC")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+  return `${rail}:${reference}`;
 }
 
 /** Longueurs maximales partagées entre le formulaire et la validation serveur. */
@@ -652,7 +677,7 @@ export function resolveManualPaymentGate(input: {
 }): { isManual: boolean; method: string | null; status: ManualPaymentReviewStatus } {
   const channel = String(input.paymentMethod ?? "").trim().toLowerCase();
   const recordMethod = normalizeManualPaymentMethod(input.recordMethod);
-  const knownNonManual = channel === "nowpayments" || channel === "phone_card";
+  const knownNonManual = channel === "nowpayments" || channel === "phone_card" || channel === "paygate";
   if (input.orderExists && knownNonManual && !input.recordExists) {
     return { isManual: false, method: null, status: "pending" };
   }
