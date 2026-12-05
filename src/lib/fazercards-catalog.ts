@@ -37,7 +37,6 @@ import { siteConfig } from "@/lib/config";
 import { readDigitalOverrides } from "@/lib/digital-overrides";
 import { applyDigitalOverrides } from "@/lib/digital-overrides-core";
 import { marginTierFor, retailPriceForCost } from "@/lib/fazercards-pricing";
-import { revalidatePath } from "next/cache";
 import {
   readStoredFazercardsCatalog,
   writeStoredFazercardsCatalog,
@@ -1093,7 +1092,6 @@ function refreshFazercardsCatalog(
       // Copie partagée : les autres instances (et les rendus suivants)
       // lisent cette version en une requête, sans re-synchroniser.
       await writeStoredFazercardsCatalog(result, fetchedAt, result.rotation);
-      revalidateCatalogPages();
     }
     return result;
   })().finally(() => {
@@ -1148,16 +1146,6 @@ function scheduleBackgroundRefresh(ttlMs: number): void {
  * Best effort : hors contexte de requête Next (script, test), l'appel lève
  * et on l'ignore.
  */
-function revalidateCatalogPages(): void {
-  try {
-    revalidatePath("/codes", "layout");
-  } catch (error) {
-    console.warn(
-      "[fazercards][catalogue] revalidation impossible :",
-      error instanceof Error ? error.message : error,
-    );
-  }
-}
 
 function snapshot(
   entry: CatalogCacheEntry,
