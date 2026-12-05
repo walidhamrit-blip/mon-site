@@ -56,6 +56,10 @@ import {
   regionFromCategoryName,
   healStoredTopupRegion,
 } from "@/lib/fazercards-catalog-select";
+import {
+  coldStartResyncBudget,
+  shouldAttemptColdStartResync,
+} from "@/lib/fazercards-catalog-rescue";
 
 export { brandPriority, normalizeBrandText, PRIORITY_BRANDS, regionFromCategoryName, selectCategories };
 import {
@@ -1138,6 +1142,36 @@ function scheduleBackgroundRefresh(ttlMs: number): void {
 }
 
 /**
+ * Rattrapage SYNCHRONE d'une instance froide (dernier recours du chemin
+ * `noSync` sans aucune copie) : une resynchronisation courte — dossiers
+ * prioritaires d'abord, même fusion avec la copie persistée que le cron —
+ * pour que l'instance puisse servir le vrai catalogue au lieu des fiches de
+ * démonstration. Le budget est borné (`coldStartResyncBudget`) et le
+ * déclenchement throttlé (`shouldAttemptColdStartResync`) par l'appelant ;
+ * `catalogInflight` dédoublonne les rendus concurrents.
+ */
+async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
+  if (catalogInflight) {
+    try {
+      await catalogInflight;
+      return catalogCache !== null;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await refreshFazercardsCatalog(coldStartResyncBudget(timeBudgetMs));
+    return catalogCache !== null;
+  } catch (error) {
+    console.warn(
+      "[fazercards][catalogue] rattrapage d'instance froide impossible :",
+      error instanceof Error ? error.message : error,
+    );
+    return false;
+  }
+}
+
+/**
  * Purge le cache des pages qui affichent le catalogue.
  *
  * Sans cela, `/codes` reste servi depuis le cache ISR (pré-généré au build
@@ -1255,9 +1289,28 @@ export async function getFazercardsCatalog(
     }
   }
 
-  // Aucune copie disponible : sans synchronisation autorisée, l'appelant
-  // doit se rabattre sur le catalogue historique.
+  // Aucune copie disponible : instance froide sans copie en mémoire ET sans
+  // copie lisible en base. Sans rattrapage, la vitrine rend les fiches de
+  // démonstration pendant que les instances déjà hydratées servent le vrai
+  // catalogue (constat de production du 05/12/2026). Dernier recours : UNE
+  // resynchronisation courte et throttlée pour auto-hydrater l'instance ;
+  // si elle échoue, l'appelant applique son repli historique (qui est alors
+  // marqué dégradé par `digital-store`, jamais présenté comme un catalogue
+  // sain).
   if (options.noSync) {
+    if (
+      shouldAttemptColdStartResync({
+        inflight: catalogInflight !== null,
+        lastRefreshAttempt,
+        now: Date.now(),
+        ttlMs,
+      })
+    ) {
+      const rescued = await resyncColdInstance(options.timeBudgetMs);
+      if (rescued && catalogCache) {
+        return snapshot(catalogCache, { cached: false, stale: false });
+      }
+    }
     throw new Error("Catalogue FazerCards indisponible (aucune copie en cache).");
   }
 
