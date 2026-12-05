@@ -83,6 +83,12 @@ export function fazercardsConfigured(): boolean {
   return fazercardsApiKey().length > 0;
 }
 
+// Coupe-circuit de livraison automatique FazerCards — module sans dépendance
+// (testable isolément par `node --test`). Voir `fazercards-auto-delivery.ts`.
+export {
+  fazercardsAutoDeliveryEnabled,
+} from "./fazercards-auto-delivery.ts";
+
 /* ------------------------------ Erreurs ------------------------------ */
 
 export class FazercardsError extends Error {
