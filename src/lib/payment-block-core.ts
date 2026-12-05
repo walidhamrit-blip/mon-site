@@ -1,13 +1,14 @@
 /**
- * Blocage d'un client après 5 tentatives de paiement consécutives sans
+ * Blocage permanent d'un client après 3 tentatives de paiement consécutives sans
  * aucun succès — logique PURE (aucune base, aucun réseau).
  *
  * Règle métier (demande explicite) :
  *  - chaque paiement qui se termine sans succès (facture expirée,
  *    transaction rejetée, crypto jamais envoyée…) incrémente un compteur
  *    « échecs consécutifs » par identité (e-mail, puis IP en repli) ;
- *  - un paiement réussi remet le compteur à zéro ;
- *  - au seuil (5 par défaut, réglable via `PAYMENT_FAILURE_BLOCK_THRESHOLD`),
+ *  - un paiement réussi remet le compteur à zéro tant que l'identité n'est pas bloquée ;
+ *  - une fois bloquée, seule une réactivation manuelle depuis l'admin peut lever le blocage ;
+ *  - au seuil (3 échecs par défaut),
  *    l'identité est bloquée : toute nouvelle création de paiement est
  *    refusée avec un message invitant à contacter le support ou WhatsApp.
  *
@@ -16,11 +17,8 @@
  * en mémoire ne pourrait donc pas traverser les redéploiements ni compter
  * des tentatives espacées de plusieurs heures.
  *
- * Sécurité anti-blocage injuste :
- *  - un blocage laissé « pour toujours » piégerait un client légitime dont
- *    la carte a changé : la durée est réglable (`PAYMENT_BLOCK_DURATION_HOURS`,
- *    24 h par défaut, 0 = permanent) ;
- *  - le support peut toujours débloquer depuis /admin (voir
+ * Blocage permanent : aucune expiration automatique et aucun paiement réussi
+ * ne lève un blocage déjà actif. L'administrateur peut le lever depuis /admin (voir
  *    `src/app/api/admin/payment-blocks/route.ts`).
  *
  * La séparation core/lib suit la convention du dépôt (cf. `paygate-core.ts`
@@ -28,11 +26,11 @@
  * (voir `scripts/payment-block.test.mjs`).
  */
 
-/** Seuil par défaut : 5 tentatives de paiement consécutives sans succès. */
-export const PAYMENT_BLOCK_DEFAULT_THRESHOLD = 5;
+/** Seuil par défaut : 3 tentatives de paiement consécutives sans succès. */
+export const PAYMENT_BLOCK_DEFAULT_THRESHOLD = 3;
 
-/** Durée par défaut du blocage (heures). 0 = jusqu'à déblocage manuel. */
-export const PAYMENT_BLOCK_DEFAULT_DURATION_HOURS = 24;
+/** Tous les blocages sont permanents : seule une action admin les lève. */
+export const PAYMENT_BLOCK_DEFAULT_DURATION_HOURS = 0;
 
 /** Bornes du seuil lisible depuis l'environnement. */
 export const PAYMENT_BLOCK_THRESHOLD_MIN = 1;
@@ -102,32 +100,24 @@ function toInt(value: string | undefined): number | null {
 }
 
 /**
- * Seuil de blocage : `PAYMENT_FAILURE_BLOCK_THRESHOLD`, borné à [1, 20].
- * Une valeur absente ou absurde retombe sur 5 (jamais 0 : un seuil nul
- * bloquerait tous les clients au premier échec).
+ * Seuil de blocage fixe : 3 échecs consécutifs. Les anciennes variables
+ * d'environnement sont volontairement ignorées pour ne pas assouplir la règle.
  */
 export function paymentBlockThreshold(
   env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = toInt(env.PAYMENT_FAILURE_BLOCK_THRESHOLD);
-  if (raw == null) return PAYMENT_BLOCK_DEFAULT_THRESHOLD;
-  return Math.min(
-    PAYMENT_BLOCK_THRESHOLD_MAX,
-    Math.max(PAYMENT_BLOCK_THRESHOLD_MIN, raw),
-  );
+  void env;
+  return PAYMENT_BLOCK_DEFAULT_THRESHOLD;
 }
 
 /**
- * Durée du blocage en heures : `PAYMENT_BLOCK_DURATION_HOURS`.
- * 0 = blocage permanent (déblocage uniquement par le support). Toute
- * valeur hors [0, 30 jours] retombe sur la durée par défaut (24 h).
+ * Durée du blocage : toujours permanente. Les anciennes variables
+ * PAYMENT_BLOCK_DURATION_HOURS sont volontairement ignorées.
  */
 export function paymentBlockDurationHours(
-  env: Record<string, string | undefined> = process.env,
+  _env: Record<string, string | undefined> = process.env,
 ): number {
-  const raw = toInt(env.PAYMENT_BLOCK_DURATION_HOURS);
-  if (raw == null || raw < 0) return PAYMENT_BLOCK_DEFAULT_DURATION_HOURS;
-  return Math.min(PAYMENT_BLOCK_DURATION_MAX_HOURS, raw);
+  return 0;
 }
 
 /**
@@ -258,13 +248,9 @@ export function paymentBlockMessage(
   input: { attempts: number; threshold: number; expiresAt: string | null },
 ): string {
   if (locale === "ar") {
-    return input.expiresAt
-      ? `تم حظر إنشاء مدفوعات جديدة مؤقتاً بعد ${input.attempts} محاولات دفع فاشلة متتالية. راسل الدعم عبر واتساب لإعادة تفعيل حسابك قبل انتهاء مدة الحظر.`
-      : `تم حظر إنشاء مدفوعات جديدة بعد ${input.attempts} محاولات دفع فاشلة متتالية. راسل الدعم عبر واتساب لإعادة تفعيل حسابك.`;
+    return `تم حظر إنشاء مدفوعات جديدة نهائياً بعد ${input.attempts} محاولات دفع فاشلة متتالية. يجب التواصل مع الدعم لإعادة التفعيل يدوياً.`;
   }
-  return input.expiresAt
-    ? `New payments are temporarily blocked after ${input.attempts} consecutive failed payment attempts. Contact support on WhatsApp to have your access restored before the block expires.`
-    : `New payments are blocked after ${input.attempts} consecutive failed payment attempts. Contact support on WhatsApp to have your access restored.`;
+  return `New payments are permanently blocked after ${input.attempts} consecutive failed payment attempts. Contact support to request manual reactivation.`;
 }
 
 /** Chemin de la page support, localisé comme le reste du site. */
@@ -286,8 +272,8 @@ export function paymentBlockWhatsAppUrl(
   if (!digits) return null;
   const text =
     locale === "ar"
-      ? "مرحباً نخبة، يبدو أن الدفع محظر مؤقتاً على حسابي بعد عدة محاولات فاشلة. أرجو المساعدة في إعادة تفعيل الدفع."
-      : "Hello Nukhba, payment seems temporarily blocked on my account after several failed attempts. Could you please help me restore it?";
+      ? "مرحباً نخبة، تم حظر الدفع على حسابي بعد محاولات فاشلة. أرجو مراجعة الحظر وإعادة التفعيل يدوياً."
+      : "Hello Nukhba, payments are blocked on my identity after failed attempts. Please review and manually reactivate it.";
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 
