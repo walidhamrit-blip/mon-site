@@ -188,7 +188,7 @@ async function verifyTron(
     if (age < 0 || age > 72 * 60 * 60 * 1000) {
       return { status: "contradictory", reason: "Transaction hors de la fenêtre de validité de 72 heures." };
     }
-    let receivedUnits = 0n;
+    let receivedUnits = BigInt(0);
     try {
       for (const event of matchingEvents) receivedUnits += BigInt(event.result!.value!);
     } catch {
