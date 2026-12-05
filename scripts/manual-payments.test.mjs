@@ -31,6 +31,7 @@ import {
   manualPaymentMethodReady,
   manualPaymentPublicNotice,
   manualPaymentQuoteMatches,
+  manualPaymentTransactionFingerprint,
   normalizeManualPaymentBankRib,
   normalizeManualPaymentMethod,
   normalizeManualPaymentQrImage,
@@ -748,4 +749,16 @@ test("la disponibilité générale est contrôlée côté serveur pour les tunne
   assert.match(phone, /readManualPaymentsAvailability\(\)/);
   assert.match(options, /availability.status !== "enabled"/);
   assert.match(options, /options: \[\]/);
+});
+
+
+test("empreinte anti-rejeu canonique : normalisation et rail onchain partagé", () => {
+  assert.equal(manualPaymentTransactionFingerprint("usdt_bep20", " 0xAbC-123 "), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("usdt_trc20", "0xabc123"), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("usdt_polygon", "0xABC123"), "onchain:0XABC123");
+  assert.equal(manualPaymentTransactionFingerprint("binance_pay", "TX- 99"), "binance_pay:TX99");
+  assert.notEqual(
+    manualPaymentTransactionFingerprint("skrill", "REF-123"),
+    manualPaymentTransactionFingerprint("neteller", "REF-123"),
+  );
 });

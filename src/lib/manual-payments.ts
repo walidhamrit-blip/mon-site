@@ -224,7 +224,8 @@ export function isManualPaymentDuplicateError(error: unknown): boolean {
   const candidate = error as { code?: string; constraint?: string; message?: string } | null;
   return Boolean(
     candidate &&
-      (candidate.constraint === "manual_payments_order_ref_unique" ||
+      ((candidate.constraint === "manual_payments_order_ref_unique" ||
+        candidate.constraint === "manual_payments_tx_fingerprint_unique") ||
         (candidate.code === "23505" && /order_ref/i.test(candidate.message ?? ""))),
   );
 }

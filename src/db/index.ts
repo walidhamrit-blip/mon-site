@@ -535,11 +535,11 @@ export function ensureSchema(): Promise<void> {
       await pool.query(`
         WITH normalized AS (
           SELECT id,
-            CASE WHEN method LIKE 'usdt\\_%' ESCAPE '\\' THEN 'onchain' ELSE lower(method) END AS rail,
+            CASE WHEN left(method, 5) = 'usdt_' THEN 'onchain' ELSE lower(method) END AS rail,
             upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g')) AS reference,
             row_number() OVER (
               PARTITION BY
-                CASE WHEN method LIKE 'usdt\\_%' ESCAPE '\\' THEN 'onchain' ELSE lower(method) END,
+                CASE WHEN left(method, 5) = 'usdt_' THEN 'onchain' ELSE lower(method) END,
                 upper(regexp_replace(normalize(btrim(transaction_ref), NFKC), '[[:space:]-]+', '', 'g'))
               ORDER BY created_at, id
             ) AS duplicate_number
