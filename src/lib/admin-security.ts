@@ -16,6 +16,28 @@ function requestFingerprint(headers: Headers): string | null {
 }
 
 /** Journalise sans stocker mot de passe, cookie, jeton ou données sensibles. */
+/** Limiteur persistant multi-instance pour la connexion administrateur. */
+export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
+  try {
+    await ensureSchema();
+    const ip = clientIpKeyFromHeaders(headers);
+    const fingerprint = requestFingerprint(headers);
+    if (!ip && !fingerprint) return false;
+    const recent = await pool.query(
+      `SELECT count(*)::int AS count
+       FROM admin_security_events
+       WHERE event_type IN ('login_failed', 'login_rate_limited')
+         AND created_at >= now() - interval '15 minutes'
+         AND (($1::text IS NOT NULL AND ip = $1) OR ($2::text IS NOT NULL AND fingerprint = $2))`,
+      [ip, fingerprint],
+    );
+    return Number(recent.rows[0]?.count ?? 0) >= 5;
+  } catch (error) {
+    console.warn("[admin-security] limite persistante indisponible :", error instanceof Error ? error.message : error);
+    return false;
+  }
+}
+
 export async function recordAdminSecurityEvent(
   eventType: string,
   headers: Headers,
@@ -73,6 +95,10 @@ export async function revokeAllAdminSessions(headers: Headers): Promise<void> {
       set: { sessionsRevokedAt: now },
     });
   await recordAdminSecurityEvent("sessions_revoked", headers, "Révocation globale déclenchée depuis la page de connexion");
+  const { adminChatId } = telegramConfig();
+  if (adminChatId) {
+    await sendTelegramMessage(adminChatId, "🚨 Sécurité admin : toutes les sessions administrateur ont été révoquées depuis la page de connexion.");
+  }
 }
 
 

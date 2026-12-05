@@ -16,7 +16,7 @@ import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
-import { recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
+import { isAdminLoginBlocked, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -118,6 +118,10 @@ export async function login(
   // n'est pas confondu avec d'autres utilisateurs : la clé composite
   // (voir src/lib/rate-limit.ts) garde la limite par empreinte UA aussi.
   const h = await headers();
+  if (await isAdminLoginBlocked(h)) {
+    await recordAdminSecurityEvent("login_rate_limited", h, "Blocage persistant après plusieurs échecs");
+    return { ok: false, error: "Accès temporairement bloqué après plusieurs échecs. Réessayez dans 15 minutes." };
+  }
   const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
   if (!decision.allow) {
     await recordAdminSecurityEvent("login_rate_limited", h, "Limite de connexion atteinte");
