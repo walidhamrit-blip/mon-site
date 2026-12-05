@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { CheckCircle2, Loader2, MessageCircle, ShieldAlert, XCircle } from "lucide-react";
 
 import type { PaymentBlockAdminRow } from "@/lib/payment-block";
-import { paymentBlockThreshold, paymentBlockDurationHours } from "@/lib/payment-block-core";
+import { paymentBlockThreshold } from "@/lib/payment-block-core";
 
 function adminDate(value: string | null): string {
   if (!value) return "—";
@@ -36,12 +36,44 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
   const router = useRouter();
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [identityType, setIdentityType] = useState<"email" | "ip">("email");
+  const [identityKey, setIdentityKey] = useState("");
+  const [reason, setReason] = useState("");
   const threshold = paymentBlockThreshold();
-  const durationHours = paymentBlockDurationHours();
 
   const notify = (ok: boolean, text: string) => {
     setToast({ ok, text });
     setTimeout(() => setToast(null), 8000);
+  };
+
+  const blockIdentity = async () => {
+    const cleanKey = identityKey.trim();
+    const cleanReason = reason.trim();
+    if (!cleanKey || !cleanReason) {
+      notify(false, "Saisissez une identité et le motif du blocage.");
+      return;
+    }
+    setBusyKey("manual-block");
+    try {
+      const res = await fetch("/api/admin/payment-blocks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "block", identityType, identityKey: cleanKey, reason: cleanReason }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; blocked?: boolean; message?: string };
+      if (res.ok && data.ok) {
+        notify(true, `Blocage permanent activé pour ${cleanKey}.`);
+        setIdentityKey("");
+        setReason("");
+        router.refresh();
+      } else {
+        notify(false, data.message ?? "Blocage impossible : vérifiez l'identité.");
+      }
+    } catch {
+      notify(false, "Réseau indisponible — blocage non effectué.");
+    } finally {
+      setBusyKey(null);
+    }
   };
 
   const unblock = async (row: PaymentBlockAdminRow) => {
@@ -50,7 +82,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
       const res = await fetch("/api/admin/payment-blocks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identityKey: row.identityKey }),
+        body: JSON.stringify({ action: "unblock", identityKey: row.identityKey }),
       });
       const data = (await res.json().catch(() => ({}))) as { ok?: boolean; unblocked?: boolean };
       if (res.ok && data.ok) {
