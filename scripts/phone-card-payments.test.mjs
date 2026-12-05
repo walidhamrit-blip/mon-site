@@ -257,6 +257,20 @@ test("une carte qui ne couvre pas le devis ne peut jamais être acceptée", () =
   assert.match(table, /disabled=\{isBusy \|\| !\(notes\[row\.ref\] \?\? ""\)\.trim\(\)\}/);
 });
 
+test("le paiement manuel de la boutique de codes est plafonné à 25 USD", () => {
+  const checkout = code(read("src/lib/fazercards-orders.ts"));
+  assert.match(checkout, /usesManualPayment && totalUsd > 25 \+ 1e-9/);
+  assert.match(checkout, /manual_payment_amount_limit/);
+  assert.ok(
+    checkout.indexOf("usesManualPayment && totalUsd > 25") < checkout.indexOf("let invoice:"),
+    "le plafond précède toute facture ou création de commande",
+  );
+  // Les tunnels de projets web et abonnements utilisent manual-payments.ts
+  // et ne passent pas par createFazercardsCheckout.
+  const siteCheckout = code(read("src/app/api/payments/create/route.ts"));
+  assert.doesNotMatch(siteCheckout, /manual_payment_amount_limit/);
+});
+
 test("le paiement par carte téléphonique est plafonné à 20 USDT", () => {
   assert.equal(PHONE_CARD_MAX_ORDER_USD, 20);
 

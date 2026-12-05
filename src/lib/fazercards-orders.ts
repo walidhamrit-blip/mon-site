@@ -490,6 +490,19 @@ export async function createFazercardsCheckout(
     );
   }
 
+  // Plafond de 25 USD réservé au paiement manuel de la boutique de codes.
+  // Cette règle est volontairement limitée à ce tunnel : les paiements
+  // manuels des abonnements et projets web ne sont pas concernés.
+  if (usesManualPayment && totalUsd > 25 + 1e-9) {
+    throw new FazercardsOrderError(
+      "manual_payment_amount_limit",
+      400,
+      locale === "ar"
+        ? `الدفع اليدوي في متجر الأكواد محدود بـ 25 دولاراً لكل طلب (المجموع ${totalUsd.toFixed(2)} $). اختر وسيلة دفع أخرى أو قلّل الكمية.`
+        : `Manual payment in the code shop is limited to $25 per order (total $ ${totalUsd.toFixed(2)}). Choose another payment method or reduce the quantity.`,
+    );
+  }
+
   // Quantité minimale d'achat (seuil de commande 1,50 USDT) — appliquée à
   // TOUS les moyens de paiement (crypto, carte, carte téléphonique, manuel).
   // min = plafond(1,50 / prix unitaire). Un top-up limité à 1 unité n'est
