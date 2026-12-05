@@ -1159,6 +1159,13 @@ async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
       return false;
     }
   }
+  // La tentative est marquée AVANT de synchronizer, succès ou échec : sans
+  // cela, une panne fournisseur transformerait chaque rendu de page en une
+  // synchro de 8 s (le throttle ne verrait jamais la tentative échouée).
+  // Même sémantique que `scheduleBackgroundRefresh` : au plus une tentative
+  // toutes les demi-périodes de cache par instance. Les rendus concurrents
+  // convergent de toute façon sur `catalogInflight`.
+  lastRefreshAttempt = Date.now();
   try {
     await refreshFazercardsCatalog(coldStartResyncBudget(timeBudgetMs));
     return catalogCache !== null;

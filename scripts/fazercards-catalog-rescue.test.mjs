@@ -125,6 +125,32 @@ test("le chemin noSync tente le rattrapage AVANT de lever", () => {
   );
 });
 
+test("resyncColdInstance marque la tentative AVANT de synchroniser (anti-tempête)", () => {
+  // Constat de revue du 05/12/2026 : sans cette marque, un rattrapage ÉCHOUÉ
+  // laissait le throttle inerte et chaque rendu de page relançait une synchro
+  // de 8 s pendant une panne fournisseur.
+  const fnSource = catalogSource.slice(
+    catalogSource.indexOf("async function resyncColdInstance"),
+    catalogSource.indexOf("Purge le cache des pages"),
+  );
+  assert.ok(
+    fnSource.includes("lastRefreshAttempt = Date.now();"),
+    "la tentative doit être marquée dans resyncColdInstance",
+  );
+  assert.ok(
+    fnSource.indexOf("lastRefreshAttempt = Date.now();") <
+      fnSource.indexOf("await refreshFazercardsCatalog("),
+    "la marque doit précéder l'appel à refreshFazercardsCatalog",
+  );
+  // Un rattrapage sur une synchro déjà en vol n'en marque pas une nouvelle :
+  // il converge sur celle en cours.
+  assert.ok(
+    fnSource.indexOf("if (catalogInflight)") <
+      fnSource.indexOf("lastRefreshAttempt = Date.now();"),
+    "la convergence inflight doit précéder la marque",
+  );
+});
+
 /* ----------------------- Repli seed ≠ catalogue sain ---------------------- */
 
 test("digital-store : le repli seed est marqué dégradé quand le fournisseur est configuré", () => {
