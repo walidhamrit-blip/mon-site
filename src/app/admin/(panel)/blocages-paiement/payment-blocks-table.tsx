@@ -109,6 +109,29 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
     return `https://wa.me/${digits}`;
   };
 
+  const manualBlockForm = (
+    <form onSubmit={(event) => { event.preventDefault(); void blockIdentity(); }} className="grid gap-3 rounded-2xl border border-red-200 bg-red-50/60 p-4 sm:grid-cols-[130px_minmax(180px,1fr)_minmax(220px,1.2fr)_auto] sm:items-end">
+      <label className="block text-[11px] font-bold text-stone-700">
+        Type d’identité
+        <select value={identityType} onChange={(event) => setIdentityType(event.target.value as "email" | "ip")} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]">
+          <option value="email">E-mail</option><option value="ip">Adresse IP</option>
+        </select>
+      </label>
+      <label className="block text-[11px] font-bold text-stone-700">
+        E-mail ou IP
+        <input value={identityKey} onChange={(event) => setIdentityKey(event.target.value)} placeholder={identityType === "email" ? "client@exemple.com" : "192.0.2.10"} className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]" maxLength={254} required />
+      </label>
+      <label className="block text-[11px] font-bold text-stone-700">
+        Motif de suspicion de fraude
+        <input value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Ex. preuve falsifiée / activité suspecte" className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-[12px]" maxLength={500} required />
+      </label>
+      <button type="submit" disabled={busyKey === "manual-block"} className="inline-flex items-center justify-center gap-1.5 rounded-full bg-red-700 px-4 py-2.5 text-[11.5px] font-bold text-white hover:bg-red-800 disabled:opacity-60">
+        {busyKey === "manual-block" ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />}
+        Bloquer définitivement
+      </button>
+    </form>
+  );
+
   if (rows.length === 0) {
     return (
       <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-[12.5px] font-semibold text-emerald-800">
