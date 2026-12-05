@@ -235,8 +235,8 @@ export async function recordPaymentFailure(
 }
 
 /**
- * Paiement réussi : remise à zéro des échecs consécutifs et levée du
- * blocage pour chaque identité connue de la requête de confirmation.
+ * Paiement réussi : remise à zéro des échecs si l'identité n'est pas bloquée.
+ * Un blocage actif est permanent et reste en place jusqu'à l'action admin.
  * Les totaux (audit) sont conservés.
  */
 export async function recordPaymentSuccess(
