@@ -7,6 +7,7 @@ import { readPhoneCardAvailability } from "@/lib/phone-card-availability";
 import { getPublicPayGateOption, mergePayGateConfigWithEnv } from "@/lib/paygate";
 import { publicPayGateOption } from "@/lib/paygate-core";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { paymentBlockGuardResponse } from "@/lib/payment-block";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,6 +35,9 @@ export async function GET(req: Request) {
       { status: 429, headers: { "Retry-After": String(decision.retryAfterSec) } },
     );
   }
+
+  const blocked = await paymentBlockGuardResponse(req, null);
+  if (blocked) return blocked;
 
   const availability = await readManualPaymentsAvailability();
   const phoneCardAvailable = (await readPhoneCardAvailability()) === "enabled";
