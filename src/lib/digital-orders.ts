@@ -648,6 +648,7 @@ export async function deliverPaidDigitalOrder(
   idOrRef: number | string,
   options: {
     force?: boolean;
+    adminOverride?: boolean;
     phoneCardApproved?: boolean;
     manualPaymentApproved?: boolean;
   } = {},
@@ -714,6 +715,7 @@ export async function deliverPaidDigitalOrder(
   // Les archives de l’ancien fournisseur ne déclenchent plus aucun achat.
   if (digitalOrderSupplier(loaded) === "fazercards") {
     const routed = await deliverPaidFazercardsOrder(loaded.id, {
+      adminOverride: options.adminOverride === true,
       phoneCardApproved: options.phoneCardApproved === true,
       manualPaymentApproved: options.manualPaymentApproved === true,
     });

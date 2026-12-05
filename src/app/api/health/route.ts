@@ -9,6 +9,7 @@ import {
 import {
   checkFazercardsCredentials,
   fazercardsApiBase,
+  fazercardsAutoDeliveryEnabled,
   fazercardsConfigured,
 } from "@/lib/fazercards";
 import { fazercardsCatalogStatusLive } from "@/lib/fazercards-catalog";
@@ -263,6 +264,11 @@ export async function GET(req: Request) {
     credentialsValid: fazercardsCheck.valid,
     apiBase: fazercardsApiBase(),
     maxOrderUsd: await resolveFazercardsMaxOrderUsd(),
+    // Coupe-circuit de livraison automatique (FAZERCARDS_AUTO_DELIVERY).
+    // `false` = aucun achat fournisseur automatique, livraison manuelle seule.
+    autoDeliveryEnabled: fazercardsAutoDeliveryEnabled(
+      process.env.FAZERCARDS_AUTO_DELIVERY,
+    ),
     // Cache du catalogue : évite de deviner si la boutique affiche des
     // données fraîches (TTL 10 min par défaut).
     // Hydraté depuis la copie partagée : une instance neuve n'a pas de
@@ -312,6 +318,11 @@ export async function GET(req: Request) {
   if (!diagnostics.replyTo) {
     warnings.push(
       `Les e-mails partent de ${diagnostics.from} : sans EMAIL_REPLY_TO, un client qui répond à sa confirmation écrit à une boîte qui n'existe pas (rejet 550).`,
+    );
+  }
+  if (fazercards.autoDeliveryEnabled === false) {
+    warnings.push(
+      "Livraison automatique FazerCards COUPÉE (FAZERCARDS_AUTO_DELIVERY=0) : aucun code acheté automatiquement, traitement manuel uniquement — vérifier chaque paiement avant livraison.",
     );
   }
   /*

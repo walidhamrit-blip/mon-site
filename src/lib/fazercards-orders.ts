@@ -34,6 +34,7 @@ import {
   fazercardsDeliveryMaxOrderUsd,
   fazercardsMinOrderUsd,
   fazercardsOrder,
+  fazercardsAutoDeliveryEnabled,
   fazercardsTopupOrder,
   isFazercardsError,
   type FazercardsOrderResponse,
@@ -1032,7 +1033,12 @@ function sleep(ms: number): Promise<void> {
  */
 export async function deliverPaidFazercardsOrder(
   idOrRef: number | string,
-  options: { force?: boolean; phoneCardApproved?: boolean; manualPaymentApproved?: boolean } = {},
+  options: {
+    force?: boolean;
+    adminOverride?: boolean;
+    phoneCardApproved?: boolean;
+    manualPaymentApproved?: boolean;
+  } = {},
 ): Promise<FazercardsDeliveryResult> {
   const loaded = await loadFazercardsOrder(idOrRef);
   if (!loaded) return { outcome: "not_found", ref: String(idOrRef) };
@@ -1087,6 +1093,32 @@ export async function deliverPaidFazercardsOrder(
     .limit(1);
   if (payment[0]?.status !== "paid") {
     return { outcome: "not_paid", ref: loaded.ref, message: "Paiement non confirmé." };
+  }
+
+  // Coupe-circuit de livraison automatique FazerCards (`FAZERCARDS_AUTO_DELIVERY`).
+  // Quand il est désarmé (ex. =0), AUCUN achat fournisseur automatique n'est
+  // déclenché : la commande bascule en revue manuelle, en attente qu'un humain
+  // confirme le paiement et livre à la main. C'est le remède direct à
+  // l'incident « paiement non-carte non reçu mais commande livrée ».
+  //
+  // Le coupe-circuit n'est contourné QUE par une décision humaine explicite :
+  //   • `adminOverride`  — administrateur qui relance la livraison à la main ;
+  //   • `phoneCardApproved` / `manualPaymentApproved` — validation déjà faite
+  //     par un administrateur d'une carte téléphonique / d'un paiement manuel.
+  // La file de livraison (cron, `force:true`) et l'IPN RESTENT bloquées :
+  // `force` ne suffit pas à franchir le coupe-circuit, par conception.
+  const killSwitchOff = !fazercardsAutoDeliveryEnabled(
+    process.env.FAZERCARDS_AUTO_DELIVERY,
+  );
+  const humanOverride =
+    options.adminOverride === true ||
+    options.phoneCardApproved === true ||
+    options.manualPaymentApproved === true;
+  if (killSwitchOff && !humanOverride) {
+    return flagManual(
+      loaded,
+      "Livraison automatique FazerCards désactivée (FAZERCARDS_AUTO_DELIVERY=0) : aucun achat fournisseur automatique. Vérifiez la réception du paiement côté fournisseur, puis livrez manuellement.",
+    );
   }
 
   // Les anciennes commandes multiples exigent un rapprochement humain, même
