@@ -295,6 +295,8 @@ export interface AdminManualPaymentRow {
   senderAccount: string;
   transactionRef: string;
   note: string | null;
+  /** Preuve legacy conservée mais détectée comme doublon historique. */
+  legacyDuplicate: boolean;
   status: ManualPaymentReviewStatus;
   reviewedAt: string | null;
   reviewNote: string | null;
@@ -384,6 +386,7 @@ export async function listManualPayments(limit = 100): Promise<AdminManualPaymen
     senderAccount: payment.senderAccount,
     transactionRef: payment.transactionRef,
     note: payment.note,
+    legacyDuplicate: Boolean(payment.txFingerprint?.includes("#legacy-dup-")),
     status: normalizeManualPaymentReviewStatus(payment.status),
     reviewedAt: payment.reviewedAt?.toISOString() ?? null,
     reviewNote: payment.reviewNote,

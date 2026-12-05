@@ -163,6 +163,7 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <code className="font-mono text-[12px] font-bold text-stone-900">{row.ref}</code>
+                      {row.legacyDuplicate && <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Doublon historique à contrôler</span>}
                       <span className={`rounded-full border px-2 py-0.5 text-[10.5px] font-bold ${STATUS_TONES[row.status]}`}>
                         {STATUS_LABELS[row.status]}
                       </span>
