@@ -114,20 +114,20 @@ export async function revokeAllAdminSessions(headers: Headers): Promise<void> {
 /** Alerte immédiate après chaque achat fournisseur qui débite le solde marchand. */
 export async function alertAdminSupplierSpend(input: {
   orderRef: string;
-  amountUsd: number;
+  amountUsd?: number;
   supplierTransactionId: string;
 }): Promise<void> {
   try {
     await ensureSchema();
     await db.insert(adminSecurityEvents).values({
       eventType: "supplier_balance_spent",
-      details: `Commande ${input.orderRef.slice(0, 80)} · ${input.amountUsd.toFixed(2)} USD · transaction ${input.supplierTransactionId.slice(0, 80)}`,
+      details: `Commande ${input.orderRef.slice(0, 80)} · montant fournisseur ${Number.isFinite(input.amountUsd) ? input.amountUsd!.toFixed(2) + " USD" : "non communiqué par l'API"} · transaction ${input.supplierTransactionId.slice(0, 80)}`,
     });
     const { adminChatId } = telegramConfig();
     if (adminChatId) {
       await sendTelegramMessage(
         adminChatId,
-        `💸 Achat fournisseur FazerCards effectué\nCommande : ${input.orderRef}\nMontant : ${input.amountUsd.toFixed(2)} USD\nTransaction fournisseur : ${input.supplierTransactionId}`,
+        `💸 Achat fournisseur FazerCards effectué\nCommande : ${input.orderRef}\nMontant : ${Number.isFinite(input.amountUsd) ? input.amountUsd!.toFixed(2) + " USD" : "non communiqué par l'API"}\nTransaction fournisseur : ${input.supplierTransactionId}`,
       );
     }
   } catch (error) {

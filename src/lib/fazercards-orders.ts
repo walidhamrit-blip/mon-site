@@ -1205,7 +1205,6 @@ export async function deliverPaidFazercardsOrder(
       transactionId = purchase.order.id;
       await alertAdminSupplierSpend({
         orderRef: loaded.ref,
-        amountUsd: Number(loaded.totalUsd),
         supplierTransactionId: transactionId,
       });
       await db
