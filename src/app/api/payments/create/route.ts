@@ -25,7 +25,7 @@ import {
   trackingAccess,
   trackingQuery,
 } from "@/lib/order-tracking";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { localizedPath, type Locale } from "@/lib/locale";
 import {
@@ -33,6 +33,7 @@ import {
   isManualPaymentDuplicateError,
   ManualPaymentError,
   prepareManualPaymentForSite,
+  manualPaymentDeliveryGate,
 } from "@/lib/manual-payments";
 import {
   MANUAL_PAYMENT_CURRENCIES,
@@ -40,13 +41,11 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
-import { manualPaymentDeliveryGate } from "@/lib/manual-payments";
 import { phoneCardDeliveryGate } from "@/lib/phone-card-payments";
 import {
   pendingCheckoutGuardResponse,
   paymentBlockGuardResponse,
 } from "@/lib/payment-block";
-import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 
 /* Limite la cadence de création de factures crypto par IP+UA. Bloque
