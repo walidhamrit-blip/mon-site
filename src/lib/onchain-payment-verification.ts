@@ -94,8 +94,8 @@ async function verifyEvm(
     if (!/^0x[0-9a-f]+$/i.test(latestBlock)) {
       return { status: "pending", reason: "Hauteur du dernier bloc indisponible." };
     }
-    const confirmations = BigInt(latestBlock) - BigInt(receipt.blockNumber) + 1n;
-    const minimumConfirmations = method === "usdt_bep20" ? 15n : 128n;
+    const confirmations = BigInt(latestBlock) - BigInt(receipt.blockNumber) + BigInt(1);
+    const minimumConfirmations = method === "usdt_bep20" ? BigInt(15) : BigInt(128);
     if (confirmations < minimumConfirmations) {
       return { status: "pending", reason: `Confirmations insuffisantes : ${confirmations}/${minimumConfirmations}.` };
     }
@@ -120,7 +120,7 @@ async function verifyEvm(
     if (matchingTransfers.length === 0) {
       return { status: "contradictory", reason: "Aucun transfert USDT confirmé vers le portefeuille attendu depuis l'expéditeur déclaré." };
     }
-    let receivedUnits = 0n;
+    let receivedUnits = BigInt(0);
     try {
       for (const transfer of matchingTransfers) receivedUnits += BigInt(transfer.data!);
     } catch {
