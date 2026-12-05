@@ -78,6 +78,10 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
         ? `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Le site achètera ensuite le code chez le fournisseur et l’enverra au client.`
         : `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Vous devrez saisir le code vous-même.`;
       if (!window.confirm(question)) return;
+    } else if (decision === "approved" && !window.confirm(
+      `Confirmez-vous la vérification on-chain de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Le serveur contrôlera le réseau avant toute validation.`,
+    )) {
+      return;
     }
     setPendingRef(row.ref);
     startTransition(async () => {
@@ -202,6 +206,11 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
                     <div className="mt-0.5 break-all font-mono font-bold text-stone-900" dir="ltr">
                       {row.transactionRef}
                     </div>
+                    {row.method === "usdt_bep20" && <a className="mt-1 inline-block text-[10px] font-semibold text-blue-700 underline" href={`https://bscscan.com/tx/${encodeURIComponent(row.transactionRef)}`} target="_blank" rel="noreferrer">Voir sur BscScan</a>}
+                    {row.method === "usdt_polygon" && <a className="mt-1 inline-block text-[10px] font-semibold text-blue-700 underline" href={`https://polygonscan.com/tx/${encodeURIComponent(row.transactionRef)}`} target="_blank" rel="noreferrer">Voir sur PolygonScan</a>}
+                    {row.method === "usdt_trc20" && <a className="mt-1 inline-block text-[10px] font-semibold text-blue-700 underline" href={`https://tronscan.org/#/transaction/${encodeURIComponent(row.transactionRef)}`} target="_blank" rel="noreferrer">Voir sur TronScan</a>}
+                    {row.method === "usdt_ton" && <a className="mt-1 inline-block text-[10px] font-semibold text-blue-700 underline" href={`https://tonviewer.com/transaction/${encodeURIComponent(row.transactionRef)}`} target="_blank" rel="noreferrer">Voir sur TON Viewer</a>}
+                    {row.method === "usdt_sol" && <a className="mt-1 inline-block text-[10px] font-semibold text-blue-700 underline" href={`https://solscan.io/tx/${encodeURIComponent(row.transactionRef)}`} target="_blank" rel="noreferrer">Voir sur Solscan</a>}
                   </div>
                   <div className="sm:col-span-2 border-t border-stone-200 pt-2">
                     <div className="text-[10.5px] font-bold uppercase tracking-wide text-stone-500">
