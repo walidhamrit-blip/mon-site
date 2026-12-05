@@ -945,6 +945,32 @@ export function ensureSchema(): Promise<void> {
         CREATE INDEX IF NOT EXISTS payment_failure_blocks_blocked_idx
         ON payment_failure_blocks (blocked, updated_at DESC)
       `);
+
+      // Audit persistant de l'administration et date de révocation globale.
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_security_events (
+          id serial PRIMARY KEY,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          event_type text NOT NULL,
+          ip text,
+          fingerprint text,
+          details text
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS admin_security_events_created_idx
+        ON admin_security_events (created_at DESC)
+      `);
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_security_state (
+          id integer PRIMARY KEY,
+          sessions_revoked_at timestamptz
+        )
+      `);
+      await pool.query(`
+        INSERT INTO admin_security_state (id, sessions_revoked_at)
+        VALUES (1, NULL) ON CONFLICT (id) DO NOTHING
+      `);
     })().catch((error) => {
       schemaReady = null; // permet de réessayer au prochain accès
       throw error;

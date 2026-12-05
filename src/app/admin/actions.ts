@@ -15,7 +15,8 @@ import { ensureDemoSeoFields } from "@/lib/ai/seo-generator";
 import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
-import { checkRateLimitHeaders } from "@/lib/rate-limit";
+import { checkRateLimitHeaders, clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -119,6 +120,7 @@ export async function login(
   const h = await headers();
   const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
   if (!decision.allow) {
+    await recordAdminSecurityEvent("login_rate_limited", h, "Limite de connexion atteinte");
     return {
       ok: false,
       error: `Trop de tentatives. Réessayez dans ${Math.max(1, decision.retryAfterSec)} secondes.`,
@@ -133,9 +135,11 @@ export async function login(
     };
   }
   if (result !== "ok") {
+    await recordAdminSecurityEvent("login_failed", h, "Mot de passe invalide");
     return { ok: false, error: "Mot de passe incorrect." };
   }
 
+  await recordAdminSecurityEvent("login_success", h, "Connexion admin réussie");
   const token = await createSessionToken();
   const store = await cookies();
   const forwardedProto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
@@ -155,6 +159,28 @@ export async function login(
     maxAge: 7 * 24 * 60 * 60,
   });
   redirect("/admin");
+}
+
+/** Révocation d'urgence de toutes les sessions, accessible depuis /admin/login. */
+export async function emergencyRevokeAdminSessions(
+  _prev: ActionResult,
+  formData: FormData,
+): Promise<ActionResult> {
+  const h = await headers();
+  const decision = checkRateLimitHeaders({ windowMs: 15 * 60 * 1000, max: 3, prefix: "admin-revoke" }, h);
+  if (!decision.allow) {
+    await recordAdminSecurityEvent("revoke_rate_limited", h, "Limite de révocation atteinte");
+    return { ok: false, error: "Trop de tentatives. Réessayez plus tard." };
+  }
+  const result = checkPassword(String(formData.get("confirmPassword") ?? ""));
+  if (result !== "ok") {
+    await recordAdminSecurityEvent("revoke_failed", h, "Confirmation du mot de passe invalide");
+    return { ok: false, error: "Mot de passe administrateur incorrect." };
+  }
+  await revokeAllAdminSessions(h);
+  const store = await cookies();
+  for (const name of cookieCandidatesForDelete()) store.delete(name);
+  return { ok: true, message: "Toutes les sessions administrateur ont été révoquées. Reconnectez-vous." };
 }
 
 export async function logout(): Promise<void> {

@@ -1,0 +1,76 @@
+import { createHash } from "node:crypto";
+import { and, eq, gte, sql } from "drizzle-orm";
+import { db, ensureSchema, pool } from "@/db";
+import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
+import { sessionTokenIssuedAt } from "@/lib/session-token";
+
+function requestFingerprint(headers: Headers): string | null {
+  const ua = headers.get("user-agent") ?? "";
+  if (!ua) return null;
+  return createHash("sha256")
+    .update(`${ua}\n${headers.get("accept-language") ?? ""}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/** Journalise sans stocker mot de passe, cookie, jeton ou données sensibles. */
+export async function recordAdminSecurityEvent(
+  eventType: string,
+  headers: Headers,
+  details = "",
+): Promise<void> {
+  try {
+    await ensureSchema();
+    const ip = clientIpKeyFromHeaders(headers);
+    await db.insert(adminSecurityEvents).values({
+      eventType: eventType.slice(0, 80),
+      ip,
+      fingerprint: requestFingerprint(headers),
+      details: details.slice(0, 240),
+    });
+    if (eventType === "login_failed") {
+      const recent = await pool.query(
+        "SELECT count(*)::int AS count FROM admin_security_events WHERE event_type = 'login_failed' AND created_at >= now() - interval '15 minutes'",
+      );
+      const count = Number(recent.rows[0]?.count ?? 0);
+      if (count > 0 && count % 5 === 0) {
+        const { adminChatId } = telegramConfig();
+        if (adminChatId) {
+          await sendTelegramMessage(adminChatId, `⚠️ Sécurité admin : ${count} échecs de connexion enregistrés en 15 minutes. IP : ${ip ?? "indisponible"}.`);
+        }
+      }
+    }
+  } catch (error) {
+    console.warn("[admin-security] journal indisponible :", error instanceof Error ? error.message : error);
+  }
+}
+
+/** Vérifie la révocation globale sans modifier le format des sessions existantes. */
+export async function isAdminSessionRevoked(token: string): Promise<boolean> {
+  const issuedAt = sessionTokenIssuedAt(token);
+  if (issuedAt === null) return true;
+  await ensureSchema();
+  const rows = await db
+    .select({ sessionsRevokedAt: adminSecurityState.sessionsRevokedAt })
+    .from(adminSecurityState)
+    .where(eq(adminSecurityState.id, 1))
+    .limit(1);
+  const revokedAt = rows[0]?.sessionsRevokedAt;
+  return Boolean(revokedAt && issuedAt <= revokedAt.getTime());
+}
+
+/** Révoque les sessions émises avant l'instant courant. */
+export async function revokeAllAdminSessions(headers: Headers): Promise<void> {
+  await ensureSchema();
+  const now = new Date();
+  await db
+    .insert(adminSecurityState)
+    .values({ id: 1, sessionsRevokedAt: now })
+    .onConflictDoUpdate({
+      target: adminSecurityState.id,
+      set: { sessionsRevokedAt: now },
+    });
+  await recordAdminSecurityEvent("sessions_revoked", headers, "Révocation globale déclenchée depuis la page de connexion");
+}

@@ -1053,3 +1053,19 @@ export const paymentFailureBlocks = pgTable(
 
 export type PaymentFailureBlock = typeof paymentFailureBlocks.$inferSelect;
 export type NewPaymentFailureBlock = typeof paymentFailureBlocks.$inferInsert;
+
+/** Journal durable des événements de sécurité du panneau admin. */
+export const adminSecurityEvents = pgTable("admin_security_events", {
+  id: serial("id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  eventType: text("event_type").notNull(),
+  ip: text("ip"),
+  fingerprint: text("fingerprint"),
+  details: text("details"),
+});
+
+/** Horodatage global de révocation ; le format des cookies existants ne change pas. */
+export const adminSecurityState = pgTable("admin_security_state", {
+  id: integer("id").primaryKey(),
+  sessionsRevokedAt: timestamp("sessions_revoked_at", { withTimezone: true }),
+});

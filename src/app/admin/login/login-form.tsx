@@ -2,12 +2,13 @@
 
 import { useActionState } from "react";
 import { Lock } from "lucide-react";
-import { login, type ActionResult } from "@/app/admin/actions";
+import { emergencyRevokeAdminSessions, login, type ActionResult } from "@/app/admin/actions";
 
 const initialState: ActionResult = { ok: false };
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
+  const [revokeState, revokeAction, revokePending] = useActionState(emergencyRevokeAdminSessions, initialState);
 
   return (
     <form action={formAction} className="space-y-4">
@@ -47,5 +48,32 @@ export function LoginForm() {
         {pending ? "Connexion en cours…" : "Accéder au panneau"}
       </button>
     </form>
+
+    <div className="mt-6 border-t border-stone-200 pt-4">
+      <p className="text-xs font-bold text-stone-700">Accès d'urgence</p>
+      <p className="mt-1 text-xs leading-5 text-stone-500">
+        Si vous suspectez une session compromise, révoquez toutes les sessions actives. Le mot de passe administrateur est demandé pour confirmer.
+      </p>
+      <form action={revokeAction} className="mt-3 space-y-2">
+        <input
+          name="confirmPassword"
+          type="password"
+          required
+          autoComplete="current-password"
+          aria-label="Confirmer le mot de passe pour révoquer les sessions"
+          placeholder="Confirmer le mot de passe administrateur"
+          className="h-10 w-full rounded-xl border border-stone-300 bg-white px-3 text-sm outline-none focus:border-red-400"
+        />
+        {revokeState.error && <p className="text-xs font-medium text-red-700">{revokeState.error}</p>}
+        {revokeState.message && <p className="text-xs font-medium text-emerald-700">{revokeState.message}</p>}
+        <button
+          type="submit"
+          disabled={revokePending}
+          className="w-full h-10 rounded-xl border border-red-300 bg-red-50 text-xs font-bold text-red-800 hover:bg-red-100 disabled:opacity-50"
+        >
+          {revokePending ? "Révocation en cours…" : "Révoquer toutes les sessions"}
+        </button>
+      </form>
+    </div>
   );
 }

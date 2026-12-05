@@ -56,6 +56,15 @@ export async function createSessionToken(): Promise<string> {
   return `${payload}.${await sign(payload)}`;
 }
 
+/** Horodatage d'émission déduit de l'expiration, sans changer le format v1. */
+export function sessionTokenIssuedAt(token: string): number | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const exp = Number(parts[1]);
+  if (!Number.isFinite(exp)) return null;
+  return exp - SESSION_MS;
+}
+
 export async function verifySessionToken(token: string): Promise<boolean> {
   try {
     const parts = token.split(".");

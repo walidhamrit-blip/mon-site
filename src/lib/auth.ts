@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { verifySessionToken } from "@/lib/session-token";
+import { isAdminSessionRevoked } from "@/lib/admin-security";
 
 // La signature et la vérification du jeton vivent dans
 // `src/lib/session-token.ts` (aucune dépendance Next → testable par
@@ -31,7 +32,7 @@ export async function isAdminAuthenticated(): Promise<boolean> {
     for (const name of cookieCandidates()) {
       const token = store.get(name)?.value;
       if (!token) continue;
-      if (await verifySessionToken(token)) return true;
+      if (await verifySessionToken(token) && !(await isAdminSessionRevoked(token))) return true;
     }
     return false;
   } catch {
