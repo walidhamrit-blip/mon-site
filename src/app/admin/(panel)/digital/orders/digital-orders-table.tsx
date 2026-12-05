@@ -59,8 +59,14 @@ export interface AdminDigitalOrderRow {
   telegramChatId: string | null;
   telegramUsername: string | null;
   status: DigitalOrderStatus;
-  paymentMethod: "nowpayments" | "phone_card";
+  /** Canal RÉEL de paiement (post-arnaque : plus d'étiquette « nowpayments » par défaut). */
+  paymentMethod: "nowpayments" | "paygate" | "phone_card" | "manual";
   phoneCardStatus: "pending" | "approved" | "rejected" | null;
+  /** Statut de PAIEMENT de la ligne `orders` (« paid » = confirmé passerelle). */
+  orderPaymentStatus: string | null;
+  /** Preuve déclarée rattachée : moyen + statut de la revue admin (sinon null). */
+  manualPaymentMethod: string | null;
+  manualPaymentStatus: "pending" | "approved" | "rejected" | null;
   /** Famille du produit : une recharge (`game_topup`) ne produit aucun code. */
   kind: string;
   /** Fournisseur qui livre la commande (déduit du préfixe de slug). */
@@ -195,9 +201,70 @@ function playerIdCheckLabel(row: AdminDigitalOrderRow): React.ReactNode {
   );
 }
 
-/** Livraison manuelle autorisée : carte téléphonique acceptée, ou autre moyen. */
+/** Libellés du canal de paiement réel (post-arnaque : plus d'étiquette fausse). */
+const PAYMENT_CHANNEL_LABELS: Record<
+  AdminDigitalOrderRow["paymentMethod"],
+  string
+> = {
+  nowpayments: "Crypto (NOWPayments)",
+  paygate: "Carte bancaire (PayGate)",
+  phone_card: "Carte téléphonique",
+  manual: "Virement déclaré",
+};
+
+/** Badge du canal réel + état de la revue quand une preuve déclarée existe. */
+function paymentChannelBadge(row: AdminDigitalOrderRow): React.ReactNode {
+  const label = PAYMENT_CHANNEL_LABELS[row.paymentMethod] ?? row.paymentMethod;
+  const statusTone =
+    row.manualPaymentStatus === "approved"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+      : row.manualPaymentStatus === "rejected"
+        ? "border-red-200 bg-red-50 text-red-800"
+        : row.manualPaymentStatus === "pending"
+          ? "border-amber-200 bg-amber-50 text-amber-800"
+          : "";
+  const methodSuffix = row.manualPaymentMethod
+    ? ` · ${row.manualPaymentMethod.replace(/_/g, " ")}`
+    : "";
+  return (
+    <span
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[11px] font-semibold ${
+        statusTone || "border-stone-200 bg-stone-50 text-stone-600"
+      }`}
+    >
+      {label}
+      {methodSuffix}
+      {row.manualPaymentStatus === "approved" ? " · accepté" : ""}
+      {row.manualPaymentStatus === "pending" ? " · à vérifier" : ""}
+      {row.manualPaymentStatus === "rejected" ? " · refusé" : ""}
+    </span>
+  );
+}
+
+/**
+ * Livraison manuelle autorisée — VERROU PAR CANAL (post-arnaque) :
+ *  - carte téléphonique → seulement carte ACCEPTÉE par la revue admin ;
+ *  - virement déclaré (manual) → seulement paiement ACCEPTÉ par la revue
+ *    admin (montant vérifié + 4 derniers caractères confirmés) ;
+ *  - passerelles (crypto IPN, carte PayGate) → seulement commande PAYÉE
+ *    (statut digital payé/manuelle, OU confirmation IPN/callback `paid` sur
+ *    la ligne orders — une commande « failed » mais PAYÉE reste réparable) :
+ *    la relance ne doit jamais dépenser le solde fournisseur sur une vente
+ *    non réglée.
+ * Avant ce verrou, toutes les lignes non-téléphoniques étaient livrables —
+ * y compris les faux virements déclarés étiquetés « nowpayments ».
+ */
 function rowAllowsManualDelivery(row: AdminDigitalOrderRow): boolean {
-  return row.paymentMethod !== "phone_card" || row.phoneCardStatus === "approved";
+  if (row.paymentMethod === "phone_card") {
+    return row.phoneCardStatus === "approved";
+  }
+  if (row.paymentMethod === "manual") {
+    return row.manualPaymentStatus === "approved";
+  }
+  return (
+    ["paid", "manual", "delivered"].includes(row.status) ||
+    row.orderPaymentStatus === "paid"
+  );
 }
 
 /**
@@ -356,9 +423,12 @@ export function DigitalOrdersTable({ rows }: { rows: AdminDigitalOrderRow[] }) {
           const open = openRef === row.ref;
           const status = row.status as DigitalOrderStatus;
           const canRetry =
-            row.paymentMethod !== "phone_card" &&
             row.supplier === "fazercards" &&
-            ["paid", "manual", "failed"].includes(status);
+            ["paid", "manual", "failed"].includes(status) &&
+            // Verrou anti-arnaque : la relance ACHÈTE chez le fournisseur
+            // (débit du solde). Sur une preuve déclarée non acceptée ou une
+            // commande passerelle impayée, la relance reste masquée.
+            rowAllowsManualDelivery(row);
           const canDeliverManually = rowAllowsManualDelivery(row);
           const buyerFieldEntries = Object.entries(row.buyerFields ?? {});
           const isBusy = busy && pendingRef === row.ref;
@@ -420,6 +490,7 @@ export function DigitalOrdersTable({ rows }: { rows: AdminDigitalOrderRow[] }) {
                         ? "Livré"
                         : DIGITAL_ORDER_STATUS_LABELS[status]}
                   </span>
+                  {paymentChannelBadge(row)}
                   {row.nextRetryAt && row.fulfillmentStatus === "paid_fulfilling" && (
                     <span className="inline-flex items-center rounded-md border border-sky-200 bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
                       Auto · {row.attempts}/{DELIVERY_MAX_ATTEMPTS}
@@ -707,8 +778,13 @@ export function DigitalOrdersTable({ rows }: { rows: AdminDigitalOrderRow[] }) {
                   </div>
 
                   <p className="text-[11.5px] leading-5 text-stone-500">
-                    {row.paymentMethod === "phone_card" && !canDeliverManually
-                      ? "Paiement par carte téléphonique : utilisez la zone de vérification ci-dessus. La livraison reste verrouillée tant que la carte n’est pas acceptée."
+                    {(row.paymentMethod === "phone_card" || row.paymentMethod === "manual") &&
+                    !canDeliverManually
+                      ? row.paymentMethod === "phone_card"
+                        ? "Paiement par carte téléphonique : utilisez la zone de vérification ci-dessus. La livraison reste verrouillée tant que la carte n’est pas acceptée."
+                        : "Paiement par virement déclaré : la livraison reste verrouillée tant que la revue admin n’a pas accepté le paiement (montant constaté + 4 derniers caractères de la référence)."
+                      : !canDeliverManually && (row.paymentMethod === "nowpayments" || row.paymentMethod === "paygate")
+                      ? "Commande non confirmée par la passerelle : la relance et la livraison restent verrouillées tant que le paiement n’est pas confirmé (IPN / callback)."
                       : status === "delivered"
                       ? row.kind === "game_topup"
                         ? "Recharge créditée sur le compte du joueur — rien d'autre à faire."

@@ -10,6 +10,9 @@
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000; // 7 jours
 
+/** Durée de vie d'une session admin (ms) — exportée pour la révocation. */
+export const ADMIN_SESSION_MS = SESSION_MS;
+
 /**
  * Secret de signature : `SESSION_SECRET` prime sur `ADMIN_PASSWORD`.
  *
@@ -67,6 +70,28 @@ export async function verifySessionToken(token: string): Promise<boolean> {
     return timingSafeEqual(await sign(`v1.${expStr}`), sig);
   } catch {
     return false;
+  }
+}
+
+/**
+ * Instant d'ÉMISSION déduit du jeton : `issuedAt = exp - SESSION_MS`.
+ * Le jeton `v1.<exp>.<sig>` ne transporte pas de date d'émission (format
+ * conservé tel quel pour ne pas invalider les sessions existantes et ne pas
+ * toucher à SESSION_SECRET) ; la révocation globale compare donc cet instant
+ * déduit à `settings['admin:sessions_revoked_before_ms']`.
+ */
+export function sessionIssuedAt(token: string): number | null {
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+    const [version, expStr] = parts;
+    if (version !== "v1") return null;
+    const exp = Number(expStr);
+    if (!Number.isFinite(exp) || exp <= 0) return null;
+    const issuedAt = exp - SESSION_MS;
+    return issuedAt > 0 ? issuedAt : null;
+  } catch {
+    return null;
   }
 }
 

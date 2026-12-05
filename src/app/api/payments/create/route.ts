@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { and, eq, ne } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
-import { orders } from "@/db/schema";
+import { manualPayments, orders, phoneCardPayments } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
 import { getSiteData } from "@/lib/store";
 import { resolveDemoClassification, resolvePlanPriceBreakdown } from "@/lib/classification";
@@ -38,6 +38,7 @@ import {
   MANUAL_PAYMENT_CURRENCIES,
   MANUAL_PAYMENT_LIMITS,
   MANUAL_PAYMENT_METHODS,
+  isManualPaymentChannel,
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
 import {
@@ -430,6 +431,50 @@ async function payExistingOrder(
       source: "input",
       status: null,
       message: `La commande « ${order.ref} » est déjà payée`,
+    });
+  }
+
+  // ISOLATION DES CANAUX (post-arnaque). Une commande dont la preuve DÉCLARÉE
+  // (virement manuel, carte téléphonique) existe déjà est en vérification
+  // humaine : ni une nouvelle facture crypto, ni une session carte ne peuvent
+  // l'écraser — une callback/ipn qui confirmerait « payée » une commande dont
+  // la preuve déclarée n'a jamais été validée était exactement le contournement
+  // exploité pendant l'incident. L'admin reste la seule porte de sortie.
+  const existingChannel = String(order.paymentMethod ?? "").trim().toLowerCase();
+  const declaredProof = existingChannel === "phone_card" ||
+    existingChannel === "manual" ||
+    isManualPaymentChannel(existingChannel) ||
+    (await Promise.all([
+      db
+        .select({ ref: manualPayments.orderRef })
+        .from(manualPayments)
+        .where(eq(manualPayments.orderRef, order.ref))
+        .limit(1),
+      db
+        .select({ ref: phoneCardPayments.orderRef })
+        .from(phoneCardPayments)
+        .where(eq(phoneCardPayments.orderRef, order.ref))
+        .limit(1),
+    ])).some(([row]) => Boolean(row));
+  if (declaredProof && !manualPayment) {
+    return errorResponse("payment_channel_locked", 409, {
+      source: "input",
+      status: null,
+      message:
+        "Cette commande est déjà déclarée payée par un moyen vérifié manuellement (virement ou carte téléphonique). Elle est en cours de vérification : attendez notre réponse ou contactez-nous avec votre référence — aucun autre moyen de paiement ne peut y être rattaché.",
+    });
+  }
+
+  // Les commandes digitales (boutique de codes, DGC-…) n'acceptent JAMAIS une
+  // preuve déclarée rattachée après coup via cette route : le tunnel dédié
+  // applique le plafond de risque de 25 $ et les garde-fous de livraison, que
+  // cette route contournerait.
+  if (manualPayment && order.kind === "digital") {
+    return errorResponse("manual_payment_unavailable_for_digital", 409, {
+      source: "input",
+      status: null,
+      message:
+        "Un paiement manuel ne peut pas être rattaché à une commande de la boutique de codes. Reprenez le paiement depuis la fiche produit.",
     });
   }
 

@@ -16,7 +16,7 @@
  * Tolérance aux pannes : le compteur ne doit JAMAIS casser le tunnel de
  * paiement. Toute erreur de base → fail-open (la tentative passe) + log.
  */
-import { and, desc, eq, gte, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, or, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 
 import { db, ensureSchema } from "@/db";
@@ -167,10 +167,14 @@ export async function readPaymentBlockStatus(
  */
 export async function recordPaymentFailure(
   keys: PaymentBlockKeys,
+  options: { weight?: number } = {},
 ): Promise<PaymentBlockStatusView | null> {
   const threshold = paymentBlockThreshold();
   const durationHours = paymentBlockDurationHours();
   if (!keys.emailKey && !keys.ipKey) return null;
+  // Poids de l'échec : 1 pour une facture expirée (défaut), 3 pour une
+  // déclaration de paiement refusée (preuve falsifiée — anti-arnaque).
+  const weight = Math.max(1, Math.min(10, Math.round(Number(options.weight) || 1)));
   try {
     await ensureSchema();
     await releaseExpiredPaymentBlocks();
@@ -181,7 +185,7 @@ export async function recordPaymentFailure(
 
     for (const type of targets) {
       const key = type === "email" ? keys.emailKey! : keys.ipKey!;
-      const freshDecision = 1 >= threshold;
+      const freshDecision = weight >= threshold;
       await db
         .insert(paymentFailureBlocks)
         .values({
@@ -189,24 +193,25 @@ export async function recordPaymentFailure(
           identityKey: key,
           email: type === "email" ? key : null,
           ip: type === "ip" ? key : null,
-          consecutiveFailures: 1,
-          totalFailures: 1,
+          consecutiveFailures: weight,
+          totalFailures: weight,
           lastFailureAt: now,
           blocked: freshDecision,
           blockedAt: freshDecision ? now : null,
         })
-        // Échec supplémentaire sur une identité connue : incrément atomique
-        // et blocage collant dès que le seuil est atteint (jamais rétrogradé).
+        // Échec supplémentaire sur une identité connue : incrément pondéré
+        // atomique et blocage collant dès que le seuil est atteint (jamais
+        // rétrogradé).
         .onConflictDoUpdate({
           target: [paymentFailureBlocks.identityType, paymentFailureBlocks.identityKey],
           set: {
-            consecutiveFailures: sql`${paymentFailureBlocks.consecutiveFailures} + 1`,
-            totalFailures: sql`${paymentFailureBlocks.totalFailures} + 1`,
+            consecutiveFailures: sql`${paymentFailureBlocks.consecutiveFailures} + ${weight}`,
+            totalFailures: sql`${paymentFailureBlocks.totalFailures} + ${weight}`,
             lastFailureAt: now,
             updatedAt: now,
-            blocked: sql`(${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + 1 >= ${threshold})`,
+            blocked: sql`(${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + ${weight} >= ${threshold})`,
             blockedAt: sql`CASE
-              WHEN ${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + 1 >= ${threshold}
+              WHEN ${paymentFailureBlocks.blocked} OR ${paymentFailureBlocks.consecutiveFailures} + ${weight} >= ${threshold}
                 THEN coalesce(${paymentFailureBlocks.blockedAt}, ${now})
               ELSE ${paymentFailureBlocks.blockedAt}
             END`,
@@ -324,6 +329,13 @@ export async function paymentBlockGuardResponse(
  * les lignes évite qu'un checkout en 3 tranches (3 lignes d'un coup)
  * consomme tout le plafond.
  *
+ * Anti-arnaque (déclarations refusées) : les commandes dont la preuve
+ * déclarée a été REFUSÉE par un administrateur (`manual_payment_rejected`,
+ * `phone_card_rejected`) comptent AUSSI dans le plafond, même si elles ne
+ * sont plus `pending`. Sans cela, chaque refus admin « libérait » la place
+ * d'une commande impayée : l'arnaque au virement déclaré pouvait réessayer
+ * à l'infini en respectant le plafond apparent.
+ *
  * Erreurs de base → -1 : l'appelant fait fail-open (le plafond ne doit
  * jamais casser un checkout légitime).
  */
@@ -349,9 +361,20 @@ export async function pendingCheckoutGroupCount(
     .from(orders)
     .where(
       and(
-        eq(orders.status, "pending"),
         gte(orders.createdAt, cutoff),
         or(...identityConditions),
+        // Commandes impayées EN COURS + déclarations refusées récentes
+        // (l'ipnStatus trahit un refus admin de preuve déclarée).
+        or(
+          eq(orders.status, "pending"),
+          and(
+            eq(orders.status, "failed"),
+            inArray(orders.ipnStatus, [
+              "manual_payment_rejected",
+              "phone_card_rejected",
+            ]),
+          ),
+        ),
       ),
     );
   return Number(row?.groups ?? 0);

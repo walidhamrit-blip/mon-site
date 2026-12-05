@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { LoginForm } from "./login-form";
+import { RevokeSessionsButton } from "./revoke-sessions-button";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ export default async function AdminLoginPage() {
           </div>
 
           <LoginForm />
+          <RevokeSessionsButton />
         </div>
 
         <p className="mt-5 text-center text-xs text-stone-500">

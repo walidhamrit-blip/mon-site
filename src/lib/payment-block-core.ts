@@ -41,6 +41,16 @@ export const PAYMENT_BLOCK_THRESHOLD_MAX = 20;
 /** Bornes de la durée (heures). */
 export const PAYMENT_BLOCK_DURATION_MAX_HOURS = 24 * 30;
 
+/**
+ * Poids d'un refus de paiement DÉCLARÉ (virement manuel, carte téléphonique) :
+ * une déclaration refusée n'est pas un simple échec technique — c'est une
+ * preuve falsifiée ou un montant jamais envoyé. Elle pèse 3 (au seuil de 5,
+ * DEUX refus bloquent immédiatement l'e-mail ET l'IP) au lieu de 1 pour un
+ * échec de passerelle. Décision anti-arnaque : les fausses déclarations ne
+ * doivent plus pouvoir revenir toutes les heures avec un nouveau compte.
+ */
+export const DECLARED_PAYMENT_FAILURE_WEIGHT = 3;
+
 /** Types d'identité suivis dans `payment_failure_blocks`. */
 export type PaymentBlockIdentityType = "email" | "ip";
 

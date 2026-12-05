@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { orders, paygatePayments } from "@/db/schema";
+import { manualPayments, orders, paygatePayments, phoneCardPayments } from "@/db/schema";
 import { siteBaseUrl } from "@/lib/site-url";
 import { localizedPath } from "@/lib/locale";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { trackingAccess } from "@/lib/order-tracking";
 import { createPayGateCardSession, PayGateError } from "@/lib/paygate";
+import { isManualPaymentChannel } from "@/lib/manual-payment-core";
 
 /**
  * Bascule d'une commande EN ATTENTE vers le paiement par carte.
@@ -107,6 +108,35 @@ export async function GET(req: Request) {
       status: 404,
       headers: { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
     });
+  }
+
+  // ISOLATION DES CANAUX (post-arnaque) : une commande déjà payée par une
+  // preuve DÉCLARÉE (virement manuel, carte téléphonique) est en vérification
+  // humaine. Basculer son moyen vers la carte bancaire :
+  //  - écraserait `paymentMethod` et désynchroniserait la revue admin ;
+  //  - une callback PayGate confirmerait « payée » une commande dont la preuve
+  //    déclarée n'a jamais été validée — exactement le contournement exploité
+  //    pendant l'incident. Le client doit attendre la revue (ou nous écrire).
+  const declaredRecord = await Promise.all([
+    db
+      .select({ ref: manualPayments.orderRef })
+      .from(manualPayments)
+      .where(eq(manualPayments.orderRef, ref))
+      .limit(1),
+    db
+      .select({ ref: phoneCardPayments.orderRef })
+      .from(phoneCardPayments)
+      .where(eq(phoneCardPayments.orderRef, ref))
+      .limit(1),
+  ]);
+  const hasDeclaredProof = declaredRecord.some(([row]) => Boolean(row));
+  if (
+    order.paymentMethod === "phone_card" ||
+    order.paymentMethod === "manual" ||
+    isManualPaymentChannel(order.paymentMethod) ||
+    hasDeclaredProof
+  ) {
+    return redirectBack(req, ref, token, lang, "&payerr=manual_locked");
   }
 
   if (order.status !== "pending") {

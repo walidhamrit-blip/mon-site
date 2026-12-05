@@ -31,6 +31,7 @@ import {
   manualQuoteForOption,
   type ManualPaymentDraft,
 } from "@/components/manual-payment-form";
+import { MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD } from "@/lib/manual-payment-core";
 import type { PublicManualPaymentOption } from "@/lib/manual-payment-public";
 import {
   calculatePayGateCardQuote,
@@ -169,6 +170,9 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   // Plafond du moyen : au-delà de 20 USDT, aucun devis n'est demandé et
   // l'envoi est bloqué — le serveur refuse de toute façon (double garde).
   const phoneCardOverLimit = phoneQuoteAmount > PHONE_CARD_MAX_ORDER_USD;
+  // Plafond du virement déclaré (post-arnaque) : au-delà de 25 $, le tunnel
+  // manuel est masqué côté client aussi — le serveur refuse de toute façon.
+  const manualOverLimit = phoneQuoteAmount > MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD;
   const currentPhoneQuoteResult = phoneQuoteResult?.amount === phoneQuoteAmount ? phoneQuoteResult : null;
   const phoneQuote = currentPhoneQuoteResult?.quote ?? null;
   const phoneQuoteError = currentPhoneQuoteResult?.error ?? null;
@@ -510,6 +514,14 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
       }
     }
     if (paymentMethod === "manual") {
+      if (manualOverLimit) {
+        setError(
+          ar
+            ? `الدفع بالتحويل المُصرَّح به محدود بـ ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ لكل طلب. اختر الدفع بالعملات الرقمية أو البطاقة البنكية.`
+            : `Declared-transfer payment is limited to ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ per order. Choose crypto or card payment.`,
+        );
+        return;
+      }
       const option = manualOptions.find((item) => item.method === manualDraft.method);
       if (!option) {
         setError(
@@ -1174,6 +1186,13 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
 
         {isFazercards && paymentMethod === "manual" && manualOptions.length > 0 && (
           <div className="mt-3">
+            {manualOverLimit && (
+              <p className="mb-2 rounded-lg border border-red-300/70 bg-red-50 dark:bg-red-950/40 px-2.5 py-2 text-[11.5px] font-bold leading-5 text-red-700 dark:text-red-300">
+                {ar
+                  ? `الدفع بالتحويل المُصرَّح به محدود بـ ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ لكل طلب (المجموع ${phoneQuoteAmount.toFixed(2)} $). اختر الدفع بالعملات الرقمية أو البطاقة البنكية.`
+                  : `Declared-transfer payment is limited to ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ per order (total $${phoneQuoteAmount.toFixed(2)}). Choose crypto or card payment.`}
+              </p>
+            )}
             <ManualPaymentForm
               options={manualOptions}
               amountUsd={phoneQuoteAmount}
@@ -1598,7 +1617,8 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
             belowCardMinimum ||
             aboveLimit ||
             idGate === "pending" ||
-            (paymentMethod === "phone_card" && (phoneQuotePending || phoneCardOverLimit))
+            (paymentMethod === "phone_card" && (phoneQuotePending || phoneCardOverLimit)) ||
+            (paymentMethod === "manual" && manualOverLimit)
           }
           className="mt-4 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-black text-[var(--accent-foreground)] shadow-sm transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-60"
         >

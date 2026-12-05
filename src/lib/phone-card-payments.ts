@@ -24,6 +24,12 @@ import {
   type PhoneCardReviewStatus,
 } from "@/lib/phone-card-core";
 import { displayLyd } from "@/lib/client-credits-core";
+import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
+import {
+  DECLARED_PAYMENT_FAILURE_WEIGHT,
+  paymentBlockEmailKey,
+} from "@/lib/payment-block-core";
+import { clientIpKeyFromString } from "@/lib/rate-limit";
 import type {
   PhoneCardLydQuote,
   PhoneCardQuoteReference,
@@ -244,11 +250,17 @@ export interface ReviewPhoneCardResult {
   payment?: PhoneCardPayment;
 }
 
-/** Accepte ou refuse une carte en attente, puis synchronise les deux commandes. */
+/** Accepte ou refuse une carte en attente, puis synchronise les deux commandes.
+ *
+ * Post-arnaque : un refus pèse TRIPLE dans le compteur d'échecs (e-mail + IP
+ * bloqués dès deux cartes refusées au seuil 5) — exactement comme un virement
+ * manuel refusé. Sans ce comptage, chaque refus admin laissait le client
+ * re-déclarer une nouvelle carte à l'infini. */
 export async function reviewPhoneCardPayment(
   refInput: string,
   decision: "approved" | "rejected",
   noteInput?: string,
+  options: { reviewerIp?: string | null } = {},
 ): Promise<ReviewPhoneCardResult> {
   await ensureSchema();
   const ref = refInput.trim().toUpperCase();
@@ -257,8 +269,9 @@ export async function reviewPhoneCardPayment(
   if (decision === "rejected" && !note) {
     return { ok: false, error: "Indiquez le motif du refus pour le suivi interne." };
   }
+  const reviewerIp = typeof options.reviewerIp === "string" ? options.reviewerIp : null;
 
-  return db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const existingDigital = await tx
       .select({ status: digitalOrders.status })
       .from(digitalOrders)
@@ -268,7 +281,6 @@ export async function reviewPhoneCardPayment(
     if (existingDigital[0].status === "delivered") {
       return { ok: false, error: "Cette commande est déjà livrée : son paiement ne peut plus être modifié." };
     }
-
     const now = new Date();
 
     // Montant incomplet : la carte doit couvrir le devis accepté, sinon
@@ -302,7 +314,13 @@ export async function reviewPhoneCardPayment(
 
     const reviewed = await tx
       .update(phoneCardPayments)
-      .set({ status: decision, reviewedAt: now, reviewNote: note, updatedAt: now })
+      .set({
+        status: decision,
+        reviewedAt: now,
+        reviewNote: note,
+        updatedAt: now,
+        ...(reviewerIp ? { reviewedByIp: reviewerIp } : {}),
+      })
       .where(and(eq(phoneCardPayments.orderRef, ref), eq(phoneCardPayments.status, "pending")))
       .returning();
     if (!reviewed[0]) {
@@ -350,4 +368,39 @@ export async function reviewPhoneCardPayment(
 
     return { ok: true, status: decision, payment: reviewed[0] };
   });
+
+  // Compteur d'échecs consécutifs (blocage anti-abus, payment-block.ts),
+  // hors transaction (fail-open, ne doit jamais invalider une revue
+  // enregistrée) :
+  //  - une carte REFUSÉE pèse TRIPLE (weight 3) : deux refus suffisent à
+  //    bloquer e-mail + IP au seuil de 5 — les fausses déclarations ne
+  //    doivent plus pouvoir revenir toutes les heures avec une autre carte ;
+  //  - une carte ACCEPTÉE remet le compteur à zéro (paiement réussi).
+  if (result.ok) {
+    try {
+      const [orderRow] = await db
+        .select({ email: orders.email, checkoutIp: orders.checkoutIp })
+        .from(orders)
+        .where(eq(orders.ref, ref))
+        .limit(1);
+      if (orderRow) {
+        const keys = {
+          emailKey: paymentBlockEmailKey(orderRow.email),
+          ipKey: clientIpKeyFromString(orderRow.checkoutIp),
+        };
+        if (decision === "rejected") {
+          await recordPaymentFailure(keys, { weight: DECLARED_PAYMENT_FAILURE_WEIGHT });
+        } else {
+          await recordPaymentSuccess(keys);
+        }
+      }
+    } catch (error) {
+      console.warn(
+        "[phone-card] mise à jour du compteur d'échecs impossible :",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
+  return result;
 }

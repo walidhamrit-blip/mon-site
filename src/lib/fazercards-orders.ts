@@ -104,6 +104,7 @@ import {
   manualPaymentQuoteMatches,
   manualPaymentDeliveryRoute,
   normalizeManualPaymentMethod,
+  MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD,
   type ManualPaymentInput,
 } from "@/lib/manual-payment-core";
 import {
@@ -486,6 +487,25 @@ export async function createFazercardsCheckout(
         : `Phone card payment is limited to ${PHONE_CARD_MAX_ORDER_USD} USDT per order (total $${totalUsd.toFixed(
             2,
           )}). Reduce the quantity or choose another payment method.`,
+    );
+  }
+
+  // Plafond du virement DÉCLARÉ (post-arnaque) : une preuve « envoyé moi-même »
+  // (Skrill, Neteller, Airtm, D17, USDT direct, …) n'est vérifiable que par un
+  // humain devant son relevé. Au-delà de 25 $, le risque d'une fausse
+  // déclaration déclenchant une livraison automatique dépasse ce qu'un
+  // contrôle humain raisonnable couvre — le client passe en crypto ou carte
+  // bancaire (vérification automatique). Ce plafond ne concerne QUE la
+  // boutique de codes : les autres tunnels gardent leurs propres règles.
+  if (usesManualPayment && totalUsd > MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD + 1e-9) {
+    throw new FazercardsOrderError(
+      "manual_payment_amount_limit",
+      400,
+      locale === "ar"
+        ? `الدفع بالتحويل المُصرَّح به محدود بـ ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ لكل طلب (المجموع ${totalUsd.toFixed(2)} $). قلّل الكمية أو اختر الدفع بالعملات الرقمية أو البطاقة البنكية.`
+        : `Declared-transfer payment is limited to ${MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD} $ per order (total $${totalUsd.toFixed(
+            2,
+          )}). Reduce the quantity or choose crypto / card payment.`,
     );
   }
 

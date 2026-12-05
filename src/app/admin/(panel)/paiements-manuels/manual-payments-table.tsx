@@ -6,7 +6,9 @@ import {
   ArrowDownToLine,
   Check,
   CheckCircle2,
+  ExternalLink,
   Loader2,
+  ShieldAlert,
   Wallet,
   XCircle,
 } from "lucide-react";
@@ -14,6 +16,7 @@ import {
   deliverManualPaymentOrderAction,
   reviewManualPaymentAction,
 } from "@/app/admin/manual-payments-actions";
+import { manualOnchainExplorerUrl } from "@/lib/manual-onchain-core";
 import type { AdminManualPaymentRow } from "@/lib/manual-payments";
 
 const STATUS_LABELS = {
@@ -58,6 +61,10 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
   const [pendingRef, setPendingRef] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [codes, setCodes] = useState<Record<string, string>>({});
+  // Confirmation CONTRACTUELLE de l'acceptation (post-arnaque) : montant
+  // réellement constaté sur le relevé + 4 derniers caractères de la référence.
+  const [received, setReceived] = useState<Record<string, string>>({});
+  const [tails, setTails] = useState<Record<string, string>>({});
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
   const notify = (ok: boolean, text: string) => {
@@ -67,15 +74,25 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
 
   const review = (row: AdminManualPaymentRow, decision: "approved" | "rejected", autoDeliver = false) => {
     if (decision === "approved") {
-      const question = autoDeliver
-        ? `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Le site achètera ensuite le code chez le fournisseur et l’enverra au client.`
-        : `Confirmez-vous avoir réellement reçu le virement de ${row.ref} (${row.payAmount} ${row.payCurrency}) ? Vous devrez saisir le code vous-même.`;
-      if (!window.confirm(question)) return;
+      if (!(received[row.ref] ?? "").trim()) {
+        notify(false, "Saisissez le montant RÉELLEMENT reçu (relevé) avant d'accepter.");
+        return;
+      }
+      if ((tails[row.ref] ?? "").trim().length !== 4) {
+        notify(false, "Saisissez les 4 derniers caractères de l'identifiant de transaction.");
+        return;
+      }
+      if (autoDeliver) {
+        const question = `Le site achètera le code chez le fournisseur (débit du solde) pour ${row.ref} (${row.payAmount} ${row.payCurrency}). Confirmez-vous le montant reçu de ${(received[row.ref] ?? "").trim()} ${row.payCurrency} ?`;
+        if (!window.confirm(question)) return;
+      }
     }
     setPendingRef(row.ref);
     startTransition(async () => {
       const result = await reviewManualPaymentAction(row.ref, decision, notes[row.ref] ?? "", {
         autoDeliver: decision === "approved" && autoDeliver,
+        receivedAmount: received[row.ref],
+        confirmRefTail: tails[row.ref],
       });
       notify(result.ok, result.message ?? result.error ?? "Vérification terminée.");
       setPendingRef(null);
@@ -193,7 +210,81 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
                     <div className="mt-0.5 break-all font-mono font-bold text-stone-900" dir="ltr">
                       {row.transactionRef}
                     </div>
+                    {manualOnchainExplorerUrl(row.method, row.transactionRef) && (
+                      <a
+                        href={manualOnchainExplorerUrl(row.method, row.transactionRef)!}
+                        target="_blank"
+                        rel="noreferrer noopener"
+                        className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-sky-700 hover:underline"
+                        dir="ltr"
+                      >
+                        <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        Ouvrir la transaction ({row.method.replace("usdt_", "").toUpperCase()})
+                      </a>
+                    )}
                   </div>
+                  {/* Avertissements anti-rejeu (post-arnaque) : preuve déjà
+                      déclarée ou compte expéditeur qui se répète. */}
+                  {(row.duplicateTxCount > 0 || row.duplicateSenderCount > 0 || row.txFingerprint?.includes("#legacy-dup-")) && (
+                    <div className="sm:col-span-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-[11.5px] font-bold text-red-800">
+                      <p className="flex items-center gap-1.5">
+                        <ShieldAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        Doublon suspecté — vérifiez avant toute acceptation :
+                      </p>
+                      <ul className="mt-1 list-disc pl-5 font-normal text-red-700">
+                        {row.duplicateTxCount > 0 && (
+                          <li>
+                            {row.duplicateTxCount > 1
+                              ? `${row.duplicateTxCount} autres commandes partagent cette référence de transaction (rejeu).`
+                              : "1 autre commande partage cette référence de transaction (rejeu)."}
+                          </li>
+                        )}
+                        {row.duplicateSenderCount > 0 && (
+                          <li>
+                            {row.duplicateSenderCount > 1
+                              ? `${row.duplicateSenderCount} autres déclarations proviennent du même compte expéditeur.`
+                              : "1 autre déclaration provient du même compte expéditeur."}
+                          </li>
+                        )}
+                        {row.txFingerprint?.includes("#legacy-dup-") && (
+                          <li>
+                            Doublon historique de l&apos;arnaque de novembre : la preuve canonique
+                            existe déjà sur une autre commande.
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                  {/* Verdict de la vérification on-chain automatique (USDT). */}
+                  {row.onchainCheck && (
+                    <div
+                      className={`sm:col-span-2 rounded-lg border px-3 py-2 text-[11.5px] ${
+                        row.onchainCheck.status === "verified"
+                          ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                          : row.onchainCheck.status === "mismatch"
+                            ? "border-red-300 bg-red-50 text-red-800"
+                            : "border-amber-200 bg-amber-50 text-amber-800"
+                      }`}
+                    >
+                      <div className="font-bold">
+                        {row.onchainCheck.status === "verified"
+                          ? "Vérification on-chain : transfert confirmé"
+                          : row.onchainCheck.status === "mismatch"
+                            ? "Vérification on-chain : preuve contredite"
+                            : row.onchainCheck.status === "skipped"
+                              ? "Vérification on-chain : non automatique sur cette chaîne"
+                              : "Vérification on-chain : indisponible"}
+                      </div>
+                      {row.onchainCheck.reason && (
+                        <p className="mt-0.5 font-normal">{row.onchainCheck.reason}</p>
+                      )}
+                      {row.onchainCheck.chainAmount && (
+                        <p className="mt-0.5 font-normal" dir="ltr">
+                          On-chain : {row.onchainCheck.chainAmount} USDT · attendu : {row.onchainCheck.expectedAmount} USDT
+                        </p>
+                      )}
+                    </div>
+                  )}
                   <div className="sm:col-span-2 border-t border-stone-200 pt-2">
                     <div className="text-[10.5px] font-bold uppercase tracking-wide text-stone-500">
                       Compte à créditer (celui affiché au client)
@@ -208,6 +299,11 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
                       </div>
                     )}
                   </div>
+                  {row.verifiedAmount && (
+                    <div className="sm:col-span-2 rounded-lg border border-emerald-200 bg-emerald-50/60 px-3 py-1.5 text-[11.5px] text-emerald-800">
+                      Montant constaté par l&apos;admin : <strong dir="ltr">{row.verifiedAmount} {row.payCurrency}</strong>
+                    </div>
+                  )}
                   {row.note && (
                     <p className="sm:col-span-2 border-t border-stone-200 pt-2 text-stone-600">
                       Note du client : {row.note}
@@ -223,6 +319,48 @@ export function ManualPaymentsTable({ rows }: { rows: AdminManualPaymentRow[] })
 
                 {row.status === "pending" && (
                   <div className="mt-3 space-y-2.5">
+                    {/* Confirmation CONTRACTUELLE : sans ces deux champs,
+                        l'acceptation est refusée côté serveur (post-arnaque). */}
+                    <div className="grid gap-2.5 rounded-lg border border-[#C6A664]/50 bg-[#C6A664]/5 px-3 py-2.5 sm:grid-cols-2">
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-bold text-stone-600">
+                          Montant réellement reçu ({row.payCurrency}) *
+                        </span>
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          step="0.01"
+                          min="0"
+                          value={received[row.ref] ?? ""}
+                          onChange={(event) =>
+                            setReceived((current) => ({ ...current, [row.ref]: event.target.value }))
+                          }
+                          placeholder={row.payAmount}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-[12px] outline-none focus:border-[#C6A664]"
+                          dir="ltr"
+                        />
+                      </label>
+                      <label className="block">
+                        <span className="mb-1 block text-[11px] font-bold text-stone-600">
+                          4 derniers caractères de la référence *
+                        </span>
+                        <input
+                          value={tails[row.ref] ?? ""}
+                          onChange={(event) =>
+                            setTails((current) => ({ ...current, [row.ref]: event.target.value.toUpperCase() }))
+                          }
+                          maxLength={4}
+                          placeholder={row.transactionRef.replace(/[\s-]/g, "").slice(-4)}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 font-mono text-[12px] outline-none focus:border-[#C6A664]"
+                          dir="ltr"
+                        />
+                      </label>
+                      <p className="sm:col-span-2 text-[10.5px] leading-4 text-stone-500">
+                        Ces deux saisies prouvent que vous confrontez la BONNE ligne de votre relevé :
+                        un montant inférieur au devis ou une référence erronée refuse l&apos;acceptation,
+                        et une preuve déjà déclarée ailleurs (rejeu) est bloquée même si les champs sont corrects.
+                      </p>
+                    </div>
                     <label className="block">
                       <span className="mb-1 block text-[11px] font-bold text-stone-500">
                         Note interne (obligatoire en cas de refus)

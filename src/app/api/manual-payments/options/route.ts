@@ -7,6 +7,7 @@ import { readPhoneCardAvailability } from "@/lib/phone-card-availability";
 import { getPublicPayGateOption, mergePayGateConfigWithEnv } from "@/lib/paygate";
 import { publicPayGateOption } from "@/lib/paygate-core";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { paymentBlockKeysFromRequest, readPaymentBlockStatus } from "@/lib/payment-block";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -25,6 +26,12 @@ const OPTIONS_LIMIT = {
  * lui donne uniquement ce qu'il faut pour afficher le compte à créditer, la
  * devise, le taux et la majoration. Aucun compte désactivé ou vide n'est
  * exposé, et aucun autre champ de configuration n'est renvoyé.
+ *
+ * Anti-abus (post-arnaque) : une identité bloquée par le compteur d'échecs de
+ * paiement (déclarations refusées répétées) ne voit AUCUNE option déclarative
+ * — ni virement manuel ni carte téléphonique. Le blocage est posé par
+ * `payment_failure_blocks` et la réponse reste 200 avec des listes vides :
+ * l'interface bascule sur la crypto automatique sans erreur visible.
  */
 export async function GET(req: Request) {
   const decision = checkRateLimit(OPTIONS_LIMIT, req);
@@ -33,6 +40,25 @@ export async function GET(req: Request) {
       { ok: false, error: "rate_limited", retryAfterSec: decision.retryAfterSec },
       { status: 429, headers: { "Retry-After": String(decision.retryAfterSec) } },
     );
+  }
+
+  // Identité bloquée (e-mail inconnu ici, donc IP + empreinte UA) → options masquées.
+  const blockKeys = paymentBlockKeysFromRequest(req.headers, null);
+  if (blockKeys.ipKey) {
+    const blockStatus = await readPaymentBlockStatus(blockKeys);
+    if (blockStatus?.blocked) {
+      const cardGateway = await getPublicPayGateOption().catch(() => null);
+      return NextResponse.json(
+        {
+          ok: true,
+          options: [],
+          phoneCardAvailable: false,
+          cardGateway,
+          paymentBlocked: true,
+        },
+        { headers: { "Cache-Control": "no-store" } },
+      );
+    }
   }
 
   const availability = await readManualPaymentsAvailability();

@@ -487,7 +487,8 @@ export function ensureSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS quote_rate_updated_at timestamptz,
           ADD COLUMN IF NOT EXISTS quote_fetched_at timestamptz,
           ADD COLUMN IF NOT EXISTS quote_references jsonb,
-          ADD COLUMN IF NOT EXISTS subscription_id integer
+          ADD COLUMN IF NOT EXISTS subscription_id integer,
+          ADD COLUMN IF NOT EXISTS reviewed_by_ip text
       `);
       await pool.query(
         "CREATE INDEX IF NOT EXISTS phone_card_payments_status_idx ON phone_card_payments (status, created_at DESC)",
@@ -527,6 +528,64 @@ export function ensureSchema(): Promise<void> {
       await pool.query(
         "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS target_bank_rib text",
       );
+      // Anti-rejeu : empreinte canonique de la preuve (`<rail>:<référence>`),
+      // montant vérifié par l'admin, IP de revue et verdict on-chain.
+      await pool.query(
+        "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS tx_fingerprint text",
+      );
+      await pool.query(
+        "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS verified_amount text",
+      );
+      await pool.query(
+        "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS reviewed_by_ip text",
+      );
+      await pool.query(
+        "ALTER TABLE manual_payments ADD COLUMN IF NOT EXISTS onchain_check jsonb",
+      );
+      // Backfill IDEMPOTENT des preuves historiques AVANT l'index unique :
+      //  - la référence est normalisée (majuscules, sans espaces ni tirets) —
+      //    la même normalisation vit dans `manual-payment-core.ts`
+      //    (`canonicalManualPaymentRef`) ;
+      //  - les méthodes USDT partagent le rail « onchain » : un même TxHash ne
+      //    peut pas être re-déclaré sur une autre chaîne (BSC → TRON, etc.) ;
+      //  - rn = 1 par (méthode, référence) reçoit l'empreinte canonique ; les
+      //    doublons ARNAQUE pré-migration gardent une ligne lisible avec le
+      //    suffixe `#legacy-dup-<id>` (jamais acceptables, voir la revue) ;
+      //  - les lignes déjà pourvues d'une empreinte ne sont JAMAIS réécrites
+      //    (`WHERE tx_fingerprint IS NULL` + classement par empreinte
+      //    existante) : le backfill peut donc être rejoué sans risque.
+      await pool.query(`
+        WITH ranked AS (
+          SELECT id,
+            row_number() OVER (
+              PARTITION BY
+                method,
+                regexp_replace(upper(transaction_ref), '[[:space:]-]+', '', 'g')
+              ORDER BY (tx_fingerprint IS NULL) DESC, id
+            ) AS rn
+          FROM manual_payments
+        )
+        UPDATE manual_payments m
+        SET tx_fingerprint = concat(
+          CASE WHEN m.method LIKE 'usdt_%' THEN 'onchain' ELSE m.method END,
+          ':',
+          regexp_replace(upper(m.transaction_ref), '[[:space:]-]+', '', 'g'),
+          CASE WHEN ranked.rn = 1 THEN '' ELSE '#legacy-dup-' || ranked.id::text END
+        )
+        FROM ranked
+        WHERE m.id = ranked.id
+          AND m.tx_fingerprint IS NULL
+          AND regexp_replace(upper(m.transaction_ref), '[[:space:]-]+', '', 'g') <> ''
+      `);
+      // L'index unique n'est créé qu'APRÈS le backfill : une base contenant
+      // les doublons de l'arnaque ne fait jamais échouer la migration, et les
+      // nouvelles déclarations ne peuvent plus réutiliser une preuve déjà
+      // enregistrée (anti-rejeu imposé par PostgreSQL lui-même).
+      await pool.query(`
+        CREATE UNIQUE INDEX IF NOT EXISTS manual_payments_tx_fingerprint_idx
+        ON manual_payments (tx_fingerprint)
+        WHERE tx_fingerprint IS NOT NULL
+      `);
       await pool.query(
         "CREATE INDEX IF NOT EXISTS manual_payments_status_idx ON manual_payments (status, created_at DESC)",
       );
@@ -907,6 +966,24 @@ export function ensureSchema(): Promise<void> {
       await pool.query(`
         CREATE INDEX IF NOT EXISTS payment_failure_blocks_blocked_idx
         ON payment_failure_blocks (blocked, updated_at DESC)
+      `);
+
+      // Journal d'audit de sécurité /admin : tentatives de connexion,
+      // débranchements du rate-limit persistant et révocations de sessions.
+      // Voir `src/lib/admin-security.ts` et `src/db/schema.ts`.
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS admin_security_events (
+          id serial PRIMARY KEY,
+          created_at timestamptz NOT NULL DEFAULT now(),
+          kind text NOT NULL,
+          ip text,
+          user_agent_hash text,
+          detail text
+        )
+      `);
+      await pool.query(`
+        CREATE INDEX IF NOT EXISTS admin_security_events_kind_created_idx
+        ON admin_security_events (kind, created_at DESC)
       `);
     })().catch((error) => {
       schemaReady = null; // permet de réessayer au prochain accès

@@ -130,6 +130,19 @@ export const MANUAL_PAYMENT_LIMITS = {
   bankRib: 40,
 } as const;
 
+/**
+ * Plafond de RISQUE des paiements manuels sur la boutique de codes digitales
+ * (FazerCards) : au-delà de 25 $ par commande, le virement déclaré n'est pas
+ * proposé (crypto / carte bancaire restent ouverts).
+ *
+ * Motif (arnaque du 22 novembre) : des « preuves » déclarées sans vérification
+ * possible ont déclenché des livraisons automatiques sur des montants élevés.
+ * Le contrôle humain d'un virement Skrill / Airtm / USDT déclaré ne suit pas
+ * au-delà de ce seuil. Ce plafond ne touche PAS `calculateManualPaymentQuote`
+ * : les autres tunnels (sites web, abonnements) gardent leurs propres règles.
+ */
+export const MANUAL_PAYMENT_DIGITAL_MAX_ORDER_USD = 25;
+
 export const MANUAL_PAYMENT_METHOD_LABELS: Record<ManualPaymentMethod, string> = {
   skrill: "Skrill",
   neteller: "Neteller",
@@ -516,6 +529,125 @@ export function formatManualPaymentAmount(amount: number, currency: ManualPaymen
 
 /* -------------------------------- Validation ------------------------------- */
 
+/* ------------------------- Anti-rejeu (empreinte) ------------------------- */
+
+/**
+ * Référence canonique : majuscules, sans espaces ni tirets — la MÊME
+ * normalisation que le backfill SQL de `ensureSchema()` (les doublons de
+ * l'arnaque `IZI-881122` / `IZI 881122` / `izi881122` partagent la clé).
+ */
+export function canonicalManualPaymentRef(value: unknown): string {
+  return String(value ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+}
+
+/** Rail de comparaison : toutes les méthodes USDT partagent « onchain ». */
+export function manualPaymentRail(method: ManualPaymentMethod): string {
+  return method.startsWith("usdt_") ? "onchain" : method;
+}
+
+/**
+ * Empreinte anti-rejeu d'une preuve déclarée : `<rail>:<référence canonique>`.
+ * Un même identifiant de transaction ne peut ouvrir qu'UNE commande — l'index
+ * unique partiel `manual_payments_tx_fingerprint_idx` l'impose en base, et le
+ * rail « onchain » partagé bloque le re-déclarage d'un TxHash sur une autre
+ * chaîne USDT (BEP20 → TRC20 → …).
+ */
+export function manualPaymentTxFingerprint(
+  method: ManualPaymentMethod,
+  transactionRef: string,
+): string | null {
+  const canonical = canonicalManualPaymentRef(transactionRef);
+  if (!canonical) return null;
+  return `${manualPaymentRail(method)}:${canonical}`;
+}
+
+/** Suffixe des doublons historiques (jamais acceptables à la revue). */
+export const LEGACY_DUP_SUFFIX_PATTERN = /#legacy-dup-\d+$/;
+
+/** Empreinte sans le suffixe des doublons historiques. */
+export function canonicalTxFingerprint(fingerprint: string | null | undefined): string | null {
+  const value = String(fingerprint ?? "").trim();
+  if (!value) return null;
+  return value.replace(LEGACY_DUP_SUFFIX_PATTERN, "");
+}
+
+/* ---------------------- Validation stricte par rail ---------------------- */
+
+const EVM_HASH_RE = /^0x[0-9a-fA-F]{64}$/;
+const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/;
+const TRON_HASH_RE = /^[0-9a-fA-F]{64}$/;
+const TRON_ADDRESS_RE = /^T[1-9A-HJ-NP-Za-km-z]{33}$/;
+const TON_HASH_RE = /^[A-Za-z0-9_-]{43,68}$/;
+const TON_ADDRESS_RE = /^[A-Za-z0-9_-]{36,64}$/;
+const SOLANA_HASH_RE = /^[1-9A-HJ-NP-Za-km-z]{80,92}$/;
+const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+/** Formats attendus par méthode directe USDT (hash + portefeuille expéditeur). */
+const ONCHAIN_EVIDENCE_RULES: Partial<
+  Record<ManualPaymentMethod, { hashLabel: string; hashRe: RegExp; senderLabel: string; senderRe: RegExp }>
+> = {
+  usdt_bep20: {
+    hashLabel: "le TxHash BscScan (0x…, 66 caractères)",
+    hashRe: EVM_HASH_RE,
+    senderLabel: "votre portefeuille expéditeur BEP20 (0x…)",
+    senderRe: EVM_ADDRESS_RE,
+  },
+  usdt_polygon: {
+    hashLabel: "le TxHash PolygonScan (0x…, 66 caractères)",
+    hashRe: EVM_HASH_RE,
+    senderLabel: "votre portefeuille expéditeur Polygon (0x…)",
+    senderRe: EVM_ADDRESS_RE,
+  },
+  usdt_trc20: {
+    hashLabel: "l'identifiant TRON (64 caractères hexadécimaux)",
+    hashRe: TRON_HASH_RE,
+    senderLabel: "votre portefeuille expéditeur TRON (T…)",
+    senderRe: TRON_ADDRESS_RE,
+  },
+  usdt_ton: {
+    hashLabel: "l'identifiant TON visible sur Tonviewer",
+    hashRe: TON_HASH_RE,
+    senderLabel: "votre portefeuille expéditeur TON",
+    senderRe: TON_ADDRESS_RE,
+  },
+  usdt_sol: {
+    hashLabel: "la signature Solana (80 à 92 caractères base58)",
+    hashRe: SOLANA_HASH_RE,
+    senderLabel: "votre portefeuille expéditeur Solana",
+    senderRe: SOLANA_ADDRESS_RE,
+  },
+};
+
+/** Les méthodes USDT exigent une preuve au format exact de leur chaîne. */
+export function manualPaymentEvidenceRules(
+  method: ManualPaymentMethod,
+): { hashLabel: string; hashRe: RegExp; senderLabel: string; senderRe: RegExp } | null {
+  return ONCHAIN_EVIDENCE_RULES[method] ?? null;
+}
+
+/**
+ * Référence manifestement fabriquée : un seul caractère répété (« AAAAA »,
+ * « 11111 »), un bloc collé en boucle, ou une pseudo-séquence clavier. Une
+ * vraie référence bancaire ou on-chain n'a jamais cette forme.
+ */
+function isGarbageRef(reference: string): boolean {
+  const canonical = canonicalManualPaymentRef(reference);
+  if (canonical.length < 4) return true;
+  if (/^(.)\1+$/.test(canonical)) return true;
+  if (/(.)\1{5,}/.test(canonical)) return true;
+  if (
+    /^(?:0123456789|1234567890|9876543210|abcdefghijklmnopqrstuvwxyz|qwertyuiop|azertyuiop)$/i.test(
+      canonical,
+    )
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export interface ManualPaymentInput {
   method?: unknown;
   senderName?: unknown;
@@ -575,11 +707,97 @@ export function validateManualPaymentInput(
       error: "Indiquez l’identifiant de la transaction (numéro de référence du transfert).",
     };
   }
+  if (isGarbageRef(transactionRef)) {
+    return {
+      ok: false,
+      error:
+        "Cette référence ne ressemble pas à un identifiant de transaction valide. Copiez-la depuis votre application de paiement ou l'explorateur de blockchain.",
+    };
+  }
+  const rules = manualPaymentEvidenceRules(method);
+  if (rules) {
+    if (!rules.hashRe.test(transactionRef)) {
+      return {
+        ok: false,
+        error: `Pour ce paiement USDT, saisissez ${rules.hashLabel} — la référence déclarée ne correspond pas au format attendu.`,
+      };
+    }
+    if (!rules.senderRe.test(senderAccount)) {
+      return {
+        ok: false,
+        error: `Indiquez ${rules.senderLabel} : l'adresse saisie ne correspond pas au format de ce réseau.`,
+      };
+    }
+  }
   const note = cleanText(input?.note, MANUAL_PAYMENT_LIMITS.note);
   return {
     ok: true,
     value: { method, senderName, senderAccount, transactionRef, note: note || null },
   };
+}
+
+/** Comparaison d'identifiants de compte insensible à la casse/aux espaces. */
+function sameAccountIdentity(a: string, b: string): boolean {
+  const na = a.trim().toLowerCase().replace(/\s+/g, "");
+  const nb = b.trim().toLowerCase().replace(/\s+/g, "");
+  return na.length > 0 && na === nb;
+}
+
+/**
+ * Le client a déclaré le COMPTE À CRÉDITER lui-même comme compte expéditeur :
+ * incohérence manifeste (personne ne s'envoie de l'argent à soi-même pour
+ * acheter ici) — signature typique des fausses déclarations. Les méthodes
+ * USDT sont en plus vérifiées on-chain, mais ce filtre s'applique à tous.
+ */
+export function manualPaymentSelfTransfer(
+  senderAccount: string,
+  targetAccount: string | null | undefined,
+): boolean {
+  return sameAccountIdentity(senderAccount, String(targetAccount ?? ""));
+}
+
+/**
+ * Le client a-t-il déclaré un montant suffisant ? Utilisé à l'acceptation :
+ * l'administrateur saisit le montant RÉELLEMENT reçu, et seul un montant
+ * supérieur ou égal au devis accepté autorise l'approbation (une commande
+ * sous-payée ne devient jamais « payée »).
+ */
+export function manualPaymentCoversQuote(
+  receivedAmount: unknown,
+  expectedPayAmount: unknown,
+): boolean {
+  const received = Number(receivedAmount);
+  const expected = Number(expectedPayAmount);
+  if (!Number.isFinite(received) || !Number.isFinite(expected)) return false;
+  if (received <= 0 || expected <= 0) return false;
+  return received + 1e-9 >= expected;
+}
+
+/**
+ * Vérification des 4 DERNIERS caractères de la référence à l'acceptation :
+ * l'administrateur confirme qu'il regarde bien la ligne de SON relevé qui
+ * correspond à la preuve déclarée (anti-approbation de la mauvaise ligne).
+ * Retourne null quand la saisie est correcte, sinon un message d'erreur.
+ */
+export function checkManualPaymentRefTail(
+  confirmTail: unknown,
+  transactionRef: string,
+): string | null {
+  const expected = canonicalManualPaymentRef(transactionRef).slice(-4);
+  const provided = String(confirmTail ?? "")
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, "");
+  if (!provided) {
+    return "Saisissez les 4 derniers caractères de l'identifiant de transaction pour confirmer que vous vérifiez la bonne ligne.";
+  }
+  if (provided.length !== 4) {
+    return "Saisissez exactement les 4 derniers caractères de l'identifiant de transaction.";
+  }
+  if (expected.length < 4 || provided !== expected) {
+    return "Les 4 derniers caractères ne correspondent pas à l'identifiant déclaré : vérifiez votre relevé.";
+  }
+  return null;
 }
 
 /* ------------------------------ Messages client --------------------------- */
@@ -652,7 +870,13 @@ export function resolveManualPaymentGate(input: {
 }): { isManual: boolean; method: string | null; status: ManualPaymentReviewStatus } {
   const channel = String(input.paymentMethod ?? "").trim().toLowerCase();
   const recordMethod = normalizeManualPaymentMethod(input.recordMethod);
-  const knownNonManual = channel === "nowpayments" || channel === "phone_card";
+  // `paygate` (carte bancaire → USDC vérifiée par callback RSA) et
+  // `nowpayments` (crypto vérifiée par IPN) sont des canaux VÉRIFIÉS par une
+  // passerelle : ils ne sont jamais des paiements manuels. Sans `paygate`
+  // ici, une commande payée par carte restait coincée dans la logique manuelle
+  // (statut humain requis) au lieu de suivre sa callback automatique.
+  const knownNonManual =
+    channel === "nowpayments" || channel === "phone_card" || channel === "paygate";
   if (input.orderExists && knownNonManual && !input.recordExists) {
     return { isManual: false, method: null, status: "pending" };
   }

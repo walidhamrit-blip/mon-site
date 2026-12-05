@@ -1,5 +1,6 @@
 import {
   boolean,
+  index,
   integer,
   jsonb,
   pgTable,
@@ -9,6 +10,7 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import type { PhoneCardQuoteReference } from "@/lib/phone-card-pricing-core";
+import type { ManualPaymentOnchainCheck } from "@/lib/manual-onchain-core";
 
 // Tables du panneau d'administration.
 // Note : `src/db/index.ts` crée aussi ces tables automatiquement
@@ -198,6 +200,8 @@ export const phoneCardPayments = pgTable("phone_card_payments", {
   subscriptionId: integer("subscription_id"),
   reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   reviewNote: text("review_note"),
+  /** IP de l'administrateur qui a accepté/refusé la carte (audit). */
+  reviewedByIp: text("reviewed_by_ip"),
 });
 
 export type PhoneCardPayment = typeof phoneCardPayments.$inferSelect;
@@ -245,6 +249,29 @@ export const manualPayments = pgTable("manual_payments", {
   note: text("note"),
   /** pending | approved | rejected — seul approved autorise la livraison. */
   status: text("status").notNull().default("pending"),
+  /**
+   * Empreinte canonique de la preuve (`<rail>:<référence normalisée>`) :
+   * clé anti-rejeu. Un même identifiant de transaction ne peut déclarer
+   * qu'UNE commande — un index unique partiel l'impose en base. Les doublons
+   * historiques (arnaque pré-migration) portent le suffixe
+   * `#legacy-dup-<id>` : ils restent lisibles mais ne peuvent plus être
+   * acceptés.
+   */
+  txFingerprint: text("tx_fingerprint"),
+  /**
+   * Montant réellement constaté par l'administrateur lors de l'acceptation
+   * (dans `payCurrency`). Écrit uniquement par `reviewManualPayment` — il
+   * prouve qu'un humain a comparé le relevé au devis.
+   */
+  verifiedAmount: text("verified_amount"),
+  /** IP de l'administrateur qui a accepté/refusé (audit des revues). */
+  reviewedByIp: text("reviewed_by_ip"),
+  /**
+   * Résultat de la vérification on-chain automatique (méthodes USDT) :
+   * verdict, montant lu sur la chaîne, explorateur, date du contrôle.
+   * `null` = méthode hors chaîne ou contrôle indisponible.
+   */
+  onchainCheck: jsonb("onchain_check").$type<ManualPaymentOnchainCheck>(),
   /**
    * Abonnement concerné, le cas échéant. Renseigné uniquement quand la preuve
    * porte sur une souscription (aucune commande `orders` dans ce cas) :
@@ -1045,3 +1072,38 @@ export const paymentFailureBlocks = pgTable(
 
 export type PaymentFailureBlock = typeof paymentFailureBlocks.$inferSelect;
 export type NewPaymentFailureBlock = typeof paymentFailureBlocks.$inferInsert;
+
+/**
+ * Journal d'audit de sécurité de l'espace `/admin` :
+ *  - tentatives de connexion échouées (avec IP + empreinte d'agent) ;
+ *  - connexions réussies ;
+ *  - débranchements de limitation (rate-limit persistant en base) ;
+ *  - révocations de sessions (`admin:sessions_revoked_before_ms`).
+ *
+ * Contrairement au rate-limit en mémoire (`src/lib/rate-limit.ts`), ce
+ * journal et le compteur associé traversent les redéploiements serverless :
+ * une attaque par force brute répartie sur plusieurs instances reste visible
+ * et bornée. Écritures « best-effort » : une panne de journalisation ne doit
+ * jamais empêcher une connexion légitime.
+ */
+export const adminSecurityEvents = pgTable(
+  "admin_security_events",
+  {
+    id: serial("id").primaryKey(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    /** admin_login_failed | admin_login_success | admin_login_rate_limited | admin_sessions_revoked */
+    kind: text("kind").notNull(),
+    /** IP du client telle que vue derrière le proxy (x-forwarded-for). */
+    ip: text("ip"),
+    /** Empreinte courte du User-Agent (pas la valeur brute). */
+    userAgentHash: text("user_agent_hash"),
+    /** Détail libre lisible (jamais de secret, jamais le mot de passe). */
+    detail: text("detail"),
+  },
+  (table) => [
+    index("admin_security_events_kind_created_idx").on(table.kind, table.createdAt),
+  ],
+);
+
+export type AdminSecurityEvent = typeof adminSecurityEvents.$inferSelect;
+export type NewAdminSecurityEvent = typeof adminSecurityEvents.$inferInsert;

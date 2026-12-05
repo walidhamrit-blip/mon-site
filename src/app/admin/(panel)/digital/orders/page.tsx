@@ -1,5 +1,9 @@
 import Link from "next/link";
+import { inArray } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
+import { db } from "@/db";
+import { ensureSchema } from "@/db";
+import { manualPayments, orders as ordersTable } from "@/db/schema";
 import {
   digitalOrderSupplier,
   listDigitalOrders,
@@ -32,6 +36,9 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
+/** Canal de paiement réel d'une commande (post-arnaque : plus d'étiquette fausse). */
+type OrderChannel = "nowpayments" | "paygate" | "phone_card" | "manual";
+
 /**
  * Commandes de codes / cartes cadeaux.
  *
@@ -57,6 +64,45 @@ export default async function AdminDigitalOrdersPage() {
       phoneCardPayments = await listPhoneCardPayments(200);
     } catch (error) {
       phoneCardError = describeDbError(error);
+    }
+  }
+
+  // Canaux RÉELS de paiement + statut de revue des virements déclarés
+  // (post-arnaque : toutes les commandes étaient étiquetées « nowpayments »,
+  // ce qui masquait les rejeux et autorisait des livraisons d'ordres
+  // impayées). Best-effort : en cas d'échec, l'affichage reste celui d'avant.
+  const orderRefs = orders.map((order) => order.ref);
+  const orderChannels = new Map<string, string>();
+  const orderPaymentStatus = new Map<string, string>();
+  const manualReviewStatus = new Map<string, { method: string; status: string }>();
+  if (orderRefs.length > 0 && !dbError) {
+    try {
+      await ensureSchema();
+      const channelRows = await db
+        .select({ ref: ordersTable.ref, paymentMethod: ordersTable.paymentMethod, status: ordersTable.status })
+        .from(ordersTable)
+        .where(inArray(ordersTable.ref, orderRefs));
+      for (const row of channelRows) {
+        if (row.paymentMethod) orderChannels.set(row.ref, row.paymentMethod);
+        if (row.status) orderPaymentStatus.set(row.ref, row.status);
+      }
+    } catch {
+      // Fail-open : les étiquettes restent déduites des preuves ci-dessous.
+    }
+    try {
+      const proofRows = await db
+        .select({
+          ref: manualPayments.orderRef,
+          method: manualPayments.method,
+          status: manualPayments.status,
+        })
+        .from(manualPayments)
+        .where(inArray(manualPayments.orderRef, orderRefs));
+      for (const row of proofRows) {
+        manualReviewStatus.set(row.ref, { method: row.method, status: row.status });
+      }
+    } catch {
+      // Fail-open.
     }
   }
 
@@ -131,7 +177,13 @@ export default async function AdminDigitalOrdersPage() {
 
       <DigitalOrdersTable
         rows={orders.map((order) =>
-          toRow(order, phoneCardPayments.find((payment) => payment.ref === order.ref)),
+          toRow(
+            order,
+            phoneCardPayments.find((payment) => payment.ref === order.ref),
+            orderChannels.get(order.ref),
+            orderPaymentStatus.get(order.ref),
+            manualReviewStatus.get(order.ref),
+          ),
         )}
       />
     </div>
@@ -142,6 +194,9 @@ export default async function AdminDigitalOrdersPage() {
 function toRow(
   order: AdminDigitalOrder,
   phoneCard?: AdminPhoneCardPaymentRow,
+  orderChannel?: string,
+  orderPaymentStatus?: string,
+  manualPayment?: { method: string; status: string },
 ): AdminDigitalOrderRow {
   return {
     ref: order.ref,
@@ -159,8 +214,18 @@ function toRow(
     telegramChatId: order.telegramChatId,
     telegramUsername: order.telegramUsername,
     status: order.normalizedStatus,
-    paymentMethod: phoneCard ? "phone_card" : "nowpayments",
+    // Canal RÉEL de la commande (colonne `orders.payment_method`) : une
+    // preuve déclarée n'est plus masquée derrière « nowpayments ».
+    paymentMethod: resolveChannel(orderChannel, phoneCard, manualPayment),
     phoneCardStatus: phoneCard?.status ?? null,
+    // Statut de PAIEMENT de la ligne `orders` (truth IPN/callback) : une
+    // commande passerelle « failed » mais payée reste réparable, une commande
+    // impayée reste verrouillée.
+    orderPaymentStatus: orderPaymentStatus ?? null,
+    manualPaymentMethod: manualPayment?.method ?? null,
+    manualPaymentStatus: manualPayment
+      ? (manualPayment.status as "pending" | "approved" | "rejected")
+      : null,
     kind: order.kind,
     supplier: digitalOrderSupplier(order),
     // Identifiant réellement transmis au fournisseur (recharges : user_id…).
@@ -186,4 +251,21 @@ function toRow(
     nextRetryAt: order.nextRetryAt ? order.nextRetryAt.toISOString() : null,
     codes: order.codes,
   };
+}
+
+/** Déduit le canal réel affiché à l'admin (jamais « nowpayments » par défaut). */
+function resolveChannel(
+  orderChannel: string | undefined,
+  phoneCard?: AdminPhoneCardPaymentRow,
+  manualPayment?: { method: string; status: string },
+): OrderChannel {
+  if (phoneCard) return "phone_card";
+  if (manualPayment) return "manual";
+  const channel = String(orderChannel ?? "").trim().toLowerCase();
+  if (channel === "paygate") return "paygate";
+  if (channel === "phone_card") return "phone_card";
+  // `manual` ou un moyen manuel explicite (skrill, usdt_trc20…) sur la ligne
+  // orders : preuve déclarée sans ligne de revue lisible (base ancienne).
+  if (channel === "manual" || (channel !== "nowpayments" && channel !== "")) return "manual";
+  return "nowpayments";
 }

@@ -11,6 +11,7 @@
  * Un refus ne livre jamais rien et ne déclenche aucun achat.
  */
 
+import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import {
@@ -32,6 +33,8 @@ import {
   normalizeManualPaymentMethod,
   normalizeManualPaymentsConfig,
 } from "@/lib/manual-payment-core";
+import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { notifyTelegramAdmin } from "@/lib/telegram";
 import { getSiteData, upsertSetting, SETTINGS_KEYS } from "@/lib/store";
 
 export interface ActionResult {
@@ -48,7 +51,13 @@ export async function reviewManualPaymentAction(
   ref: string,
   decision: "approved" | "rejected",
   note?: string,
-  options: { autoDeliver?: boolean } = {},
+  options: {
+    autoDeliver?: boolean;
+    /** Montant RÉELLEMENT constaté sur le relevé (obligatoire à l'acceptation). */
+    receivedAmount?: unknown;
+    /** 4 derniers caractères de la référence déclarée (obligatoires). */
+    confirmRefTail?: unknown;
+  } = {},
 ): Promise<ActionResult> {
   await requireAdmin();
   if (decision !== "approved" && decision !== "rejected") {
@@ -63,10 +72,17 @@ export async function reviewManualPaymentAction(
     const row = rows.find((item) => item.ref === orderRef);
     if (!row) return { ok: false, error: "Paiement manuel introuvable." };
 
+    const adminHeaders = await headers();
+    const reviewerIp = clientIpKeyFromHeaders(adminHeaders);
     const result: ReviewManualPaymentResult = await reviewManualPayment(
       orderRef,
       decision,
       note,
+      {
+        receivedAmount: options?.receivedAmount,
+        confirmRefTail: options?.confirmRefTail,
+        reviewerIp,
+      },
     );
     if (!result.ok) return { ok: false, error: result.error ?? "Vérification impossible." };
 
@@ -128,6 +144,12 @@ export async function reviewManualPaymentAction(
             delivery.outcome === "delivered"
               ? ` Code livré au client (${delivery.ref}).`
               : ` Livraison non effectuée : ${delivery.message} Saisissez le code manuellement.`;
+          // Alerte Telegram best-effort : ce chemin DÉPENSE le solde
+          // FazerCards — l'acceptation d'un paiement manuel doit rester
+          // visible en temps réel (post-arnaque aux faux virements).
+          await notifyTelegramAdmin(
+            `💸 <b>Virement manuel accepté + livraison auto</b> (${orderRef}) : méthode ${row.methodLabel}, montant ${row.payAmount} ${row.payCurrency}, résultat : ${delivery.outcome}.`,
+          ).catch(() => undefined);
         } catch (error) {
           deliveryMessage = ` Livraison automatique impossible : ${dbIssue(error)} Saisissez le code manuellement.`;
         }

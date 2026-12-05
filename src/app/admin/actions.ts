@@ -15,7 +15,15 @@ import { ensureDemoSeoFields } from "@/lib/ai/seo-generator";
 import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
-import { checkRateLimitHeaders } from "@/lib/rate-limit";
+import { checkRateLimitHeaders, clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import {
+  ADMIN_LOGIN_MAX_FAILURES,
+  adminLoginDbGate,
+  countRecentAdminLoginFailures,
+  recordAdminSecurityEvent,
+  revokeAllAdminSessions,
+} from "@/lib/admin-security";
+import { notifyTelegramAdmin } from "@/lib/telegram";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -117,24 +125,85 @@ export async function login(
   // n'est pas confondu avec d'autres utilisateurs : la clé composite
   // (voir src/lib/rate-limit.ts) garde la limite par empreinte UA aussi.
   const h = await headers();
+  const ip = clientIpKeyFromHeaders(h);
+  const userAgent = h.get("user-agent");
+
   const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
   if (!decision.allow) {
+    // Journalisé : un débranchement du limiteur mémoire est un signal d'attaque.
+    await recordAdminSecurityEvent({
+      kind: "admin_login_rate_limited",
+      ip,
+      userAgent,
+      detail: "Limite mémoire de l'instance atteinte.",
+    });
     return {
       ok: false,
       error: `Trop de tentatives. Réessayez dans ${Math.max(1, decision.retryAfterSec)} secondes.`,
     };
   }
 
+  // Gate PERSISTANT en base : contrairement au limiteur mémoire ci-dessus,
+  // ce compteur traverse les instances serverless et les redéploiements.
+  // Une attaque par force brute répartie reste bornée.
+  const dbGate = await adminLoginDbGate(ip);
+  if (!dbGate.allow) {
+    await recordAdminSecurityEvent({
+      kind: "admin_login_rate_limited",
+      ip,
+      userAgent,
+      detail: `Limite persistante atteinte (${dbGate.failures} échecs en 15 min).`,
+    });
+    await notifyTelegramAdmin(
+      `🔒 <b>Alerte sécurité</b> : ${dbGate.failures} tentatives de connexion admin échouées en 15 min depuis ${ip ?? "IP inconnue"}. Nouvelle tentative bloquée.`,
+    ).catch(() => undefined);
+    return {
+      ok: false,
+      error: `Trop de tentatives échouées. Réessayez dans ${Math.ceil((15 * 60) / 60)} minutes ou contactez le support.`,
+    };
+  }
+
   const result = checkPassword(String(formData.get("password") ?? ""));
   if (result === "unconfigured") {
+    await recordAdminSecurityEvent({
+      kind: "admin_login_failed",
+      ip,
+      userAgent,
+      detail: "ADMIN_PASSWORD non configuré sur le serveur.",
+    });
     return {
       ok: false,
       error: "ADMIN_PASSWORD n'est pas configuré sur Vercel (Settings → Environment Variables).",
     };
   }
   if (result !== "ok") {
+    await recordAdminSecurityEvent({
+      kind: "admin_login_failed",
+      ip,
+      userAgent,
+      detail: "Mot de passe incorrect.",
+    });
+    // Alerte Telegram dès que les échecs s'accumulent (5 sur 10 tolérés) :
+    // l'admin voit l'attaque AVANT que la limite ne débranche.
+    try {
+      const failures = await countRecentAdminLoginFailures(ip);
+      if (failures >= Math.ceil(ADMIN_LOGIN_MAX_FAILURES / 2)) {
+        await notifyTelegramAdmin(
+          `🚨 <b>Alerte sécurité</b> : ${failures} échecs de connexion admin en 15 min depuis ${ip ?? "IP inconnue"}. Le compte sera verrouillé à ${ADMIN_LOGIN_MAX_FAILURES}.`,
+        ).catch(() => undefined);
+      }
+    } catch {
+      // Best-effort : l'alerte ne doit jamais perturber la réponse.
+    }
     return { ok: false, error: "Mot de passe incorrect." };
   }
+
+  await recordAdminSecurityEvent({
+    kind: "admin_login_success",
+    ip,
+    userAgent,
+    detail: "Connexion réussie.",
+  });
 
   const token = await createSessionToken();
   const store = await cookies();
@@ -165,6 +234,56 @@ export async function logout(): Promise<void> {
 
 function cookieCandidatesForDelete(): string[] {
   return [`__Host-${ADMIN_COOKIE}`, ADMIN_COOKIE];
+}
+
+/**
+ * Révocation d'urgence de TOUTES les sessions admin (1 clic, accessible depuis
+ * la page de connexion) : tout jeton émis avant l'instant courant devient
+ * invalide, y compris sur les autres appareils. Le secret SESSION_SECRET n'est
+ * PAS tourné (il sert aussi au chiffrement des codes cadeaux stockés).
+ *
+ * Cette action n'exige PAS de session valide — c'est précisément le cas d'usage
+ * (vol de cookie : l'admin légitime n'a plus de session utile). En contrepartie
+ * elle est bornée par les mêmes gardes que la connexion (limiteur mémoire +
+ * gate persistant en base) et chaque révocation est journalisée avec l'IP et
+ * notifiée sur Telegram : un usage abusif est immédiatement visible.
+ */
+export async function revokeAllAdminSessionsAction(): Promise<ActionResult> {
+  const h = await headers();
+  const ip = clientIpKeyFromHeaders(h);
+  const userAgent = h.get("user-agent");
+
+  const dbGate = await adminLoginDbGate(ip);
+  if (!dbGate.allow) {
+    await recordAdminSecurityEvent({
+      kind: "admin_login_rate_limited",
+      ip,
+      userAgent,
+      detail: "Révocation de sessions refusée : limite persistante atteinte.",
+    });
+    return { ok: false, error: "Trop de tentatives. Réessayez plus tard." };
+  }
+
+  try {
+    await revokeAllAdminSessions();
+    await recordAdminSecurityEvent({
+      kind: "admin_sessions_revoked",
+      ip,
+      userAgent,
+      detail: "Révocation de toutes les sessions déclenchée (page de connexion ou panneau admin).",
+    });
+    await notifyTelegramAdmin(
+      `🔓 <b>Sessions admin révoquées</b> par une action depuis ${ip ?? "IP inconnue"}. Toutes les sessions sont invalidées ; reconnectez-vous.`,
+    ).catch(() => undefined);
+    revalidatePath("/admin", "layout");
+    return {
+      ok: true,
+      message:
+        "Toutes les sessions admin ont été révoquées (tous appareils déconnectés). Reconnectez-vous.",
+    };
+  } catch (error) {
+    return { ok: false, error: dbIssue(error) };
+  }
 }
 
 /* ---------------- Demandes (leads) ---------------- */
@@ -1031,8 +1150,11 @@ export async function reviewPhoneCardPaymentAction(
     return { ok: false, error: "Décision de vérification invalide." };
   }
   const autoDeliver = options?.autoDeliver === true;
+  // IP de l'administrateur pour l'audit des revues (`reviewed_by_ip`).
+  const adminHeaders = await headers();
+  const reviewerIp = clientIpKeyFromHeaders(adminHeaders);
   try {
-    const result = await reviewPhoneCardPayment(ref, decision, note);
+    const result = await reviewPhoneCardPayment(ref, decision, note, { reviewerIp });
     if (!result.ok) return { ok: false, error: result.error ?? "Vérification impossible." };
     revalidatePath("/admin/digital/orders");
     revalidatePath("/admin/orders");
@@ -1061,6 +1183,11 @@ export async function reviewPhoneCardPaymentAction(
       try {
         const delivery = await deliverApprovedPhoneCardOrder(ref);
         deliveryMessage = ` ${phoneCardAutoDeliveryMessage(delivery.outcome, ref, delivery.message)}`;
+        // Alerte Telegram best-effort : une livraison qui DÉPENSE le solde
+        // fournisseur doit rester visible en temps réel (post-arnaque).
+        await notifyTelegramAdmin(
+          `✅ <b>Carte téléphonique acceptée + livraison auto</b> (${ref}) : achat fournisseur déclenché. Résultat : ${delivery.outcome}.`,
+        ).catch(() => undefined);
       } catch (error) {
         deliveryMessage = ` Livraison automatique impossible : ${dbIssue(error)} Saisissez le code manuellement.`;
       }
