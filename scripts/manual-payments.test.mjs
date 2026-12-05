@@ -719,6 +719,17 @@ test("un paiement manuel incomplet ou non approuvé bloque même si la commande 
   assert.equal(manualPaymentDeliveryRoute({ ...crypto, autoDeliver: false }), "supplier");
 });
 
+test("un canal déjà déclaré interdit de créer une facture PayGate ou crypto concurrente", () => {
+  const route = code(read("src/app/api/payments/create/route.ts"));
+  const core = code(read("src/lib/manual-payment-core.ts"));
+  assert.match(route, /manualPaymentDeliveryGate\(order\.ref\)/);
+  assert.match(route, /phoneCardDeliveryGate\(order\.ref\)/);
+  assert.match(route, /payment_channel_locked/);
+  assert.match(core, /channel === "paygate"/);
+  const phone = code(read("src/lib/phone-card-payments.ts"));
+  assert.match(phone, /leftJoin\(phoneCardPayments/);
+});
+
 test("FazerCards contrôle le paiement manuel avant de placer une commande", () => {
   const src = readFileSync(join(root, "src/lib/fazercards-orders.ts"), "utf8");
   const guard = src.indexOf("manualPaymentDeliveryGate(loaded.ref)");
