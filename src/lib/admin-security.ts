@@ -99,3 +99,28 @@ export async function alertAdminSupplierSpend(input: {
     console.warn("[admin-security] alerte dépense fournisseur impossible :", error instanceof Error ? error.message : error);
   }
 }
+
+
+/** Alerte quand l'identité d'un payeur atteint le blocage anti-abus. */
+export async function alertAdminPaymentAbuse(input: {
+  ip: string | null;
+  email: string | null;
+}): Promise<void> {
+  try {
+    await ensureSchema();
+    await db.insert(adminSecurityEvents).values({
+      eventType: "payment_abuse_blocked",
+      ip: input.ip,
+      details: `Blocage anti-abus activé · e-mail ${(input.email ?? "inconnu").slice(0, 100)}`,
+    });
+    const { adminChatId } = telegramConfig();
+    if (adminChatId) {
+      await sendTelegramMessage(
+        adminChatId,
+        `🚫 Anti-abus paiement : identité bloquée après plusieurs preuves refusées.\nIP : ${input.ip ?? "indisponible"}\nE-mail : ${input.email ?? "inconnu"}`,
+      );
+    }
+  } catch (error) {
+    console.warn("[admin-security] alerte blocage paiement impossible :", error instanceof Error ? error.message : error);
+  }
+}

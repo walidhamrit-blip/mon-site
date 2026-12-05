@@ -44,6 +44,7 @@ import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block"
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
 import { clientIpKeyFromString } from "@/lib/rate-limit";
 import { verifyOnchainManualPayment } from "@/lib/onchain-payment-verification";
+import { alertAdminPaymentAbuse } from "@/lib/admin-security";
 
 export class ManualPaymentError extends Error {
   constructor(
@@ -596,8 +597,12 @@ export async function reviewManualPayment(
         if (effectiveDecision === "rejected") {
           // Une preuve mensongère est pondérée x3 : deux refus atteignent
           // le seuil anti-abus standard de cinq échecs.
+          let blockView = null;
           for (let attempt = 0; attempt < 3; attempt += 1) {
-            await recordPaymentFailure(keys);
+            blockView = await recordPaymentFailure(keys);
+          }
+          if (blockView?.blocked) {
+            await alertAdminPaymentAbuse({ ip: orderRow.checkoutIp, email: orderRow.email });
           }
         } else {
           await recordPaymentSuccess(keys);

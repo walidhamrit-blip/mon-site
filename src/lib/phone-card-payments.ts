@@ -27,6 +27,7 @@ import { displayLyd } from "@/lib/client-credits-core";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
 import { clientIpKeyFromString } from "@/lib/rate-limit";
+import { alertAdminPaymentAbuse } from "@/lib/admin-security";
 import type {
   PhoneCardLydQuote,
   PhoneCardQuoteReference,
@@ -369,8 +370,12 @@ export async function reviewPhoneCardPayment(
           ipKey: clientIpKeyFromString(order.checkoutIp),
         };
         if (decision === "rejected") {
+          let blockView = null;
           for (let attempt = 0; attempt < 3; attempt += 1) {
-            await recordPaymentFailure(keys);
+            blockView = await recordPaymentFailure(keys);
+          }
+          if (blockView?.blocked) {
+            await alertAdminPaymentAbuse({ ip: order.checkoutIp, email: order.email });
           }
         } else {
           await recordPaymentSuccess(keys);
