@@ -248,9 +248,9 @@ export function paymentBlockMessage(
   input: { attempts: number; threshold: number; expiresAt: string | null },
 ): string {
   if (locale === "ar") {
-    return `تم حظر إنشاء مدفوعات جديدة نهائياً بعد ${input.attempts} محاولات دفع فاشلة متتالية. يجب التواصل مع الدعم لإعادة التفعيل يدوياً.`;
+    return `تم حظر إنشاء مدفوعات جديدة نهائياً بعد ${input.attempts} محاولات دفع فاشلة متتالية. تواصل مع الدعم عبر واتساب لطلب إعادة التفعيل يدوياً.`;
   }
-  return `New payments are permanently blocked after ${input.attempts} consecutive failed payment attempts. Contact support to request manual reactivation.`;
+  return `New payments are permanently blocked after ${input.attempts} consecutive failed payment attempts. Contact support on WhatsApp to request manual reactivation.`;
 }
 
 /** Chemin de la page support, localisé comme le reste du site. */
