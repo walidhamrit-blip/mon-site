@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { db, ensureSchema, pool } from "@/db";
 import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";

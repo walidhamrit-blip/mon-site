@@ -15,7 +15,7 @@ import { ensureDemoSeoFields } from "@/lib/ai/seo-generator";
 import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
-import { checkRateLimitHeaders, clientIpKeyFromHeaders } from "@/lib/rate-limit";
+import { checkRateLimitHeaders } from "@/lib/rate-limit";
 import { recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
