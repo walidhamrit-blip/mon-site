@@ -33,6 +33,7 @@ import {
   resolveManualPaymentGate,
   manualPaymentQuoteMatches,
   manualPaymentTransactionFingerprint,
+  isAutomaticallyVerifiableOnchainMethod,
   validateManualPaymentInput,
   type ManualPaymentInput,
   type ManualPaymentQuote,
@@ -450,7 +451,7 @@ export async function reviewManualPayment(
   let verifiedRefSuffix: string | null = null;
   if (decision === "approved") {
     const method = paymentRows[0].method;
-    if (method === "usdt_bep20" || method === "usdt_trc20" || method === "usdt_polygon") {
+    if (isAutomaticallyVerifiableOnchainMethod(method as Parameters<typeof isAutomaticallyVerifiableOnchainMethod>[0])) {
       const chain = await verifyOnchainManualPayment({
         method: method as "usdt_bep20" | "usdt_trc20" | "usdt_polygon",
         transactionRef: paymentRows[0].transactionRef,

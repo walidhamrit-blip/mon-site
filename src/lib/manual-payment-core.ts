@@ -117,6 +117,11 @@ export function isDirectCryptoWalletMethod(method: ManualPaymentMethod): boolean
   return method.startsWith("usdt_");
 }
 
+/** Réseaux pour lesquels le serveur peut vérifier le reçu on-chain en RPC. */
+export function isAutomaticallyVerifiableOnchainMethod(method: ManualPaymentMethod): boolean {
+  return method === "usdt_bep20" || method === "usdt_trc20" || method === "usdt_polygon";
+}
+
 /**
  * Empreinte canonique d'une preuve. Les réseaux USDT directs partagent un
  * espace de références : une même transaction ne peut pas être redéclarée
