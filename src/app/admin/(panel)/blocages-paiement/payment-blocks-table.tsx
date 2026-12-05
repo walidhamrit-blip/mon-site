@@ -182,6 +182,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                         </p>
                         <p className="text-[11px] text-stone-500">
                           {TYPE_LABELS[row.identityType as keyof typeof TYPE_LABELS] ?? row.identityType}
+                          {row.blockedByAdmin ? " · blocage manuel / suspicion de fraude" : row.blockReason === "failed_attempts" ? " · blocage automatique" : ""}
                           {row.totalFailures > 0 ? ` · ${row.totalFailures} échec(s) au total` : ""}
                         </p>
                       </div>
@@ -198,7 +199,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                       }`}
                     >
                       {row.consecutiveFailures} / {threshold}
-                      {row.blocked ? " — bloqué" : ""}
+                      {row.blocked ? " — permanent" : ""}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-stone-700">
@@ -206,7 +207,7 @@ export function PaymentBlocksTable({ rows }: { rows: PaymentBlockAdminRow[] }) {
                   </td>
                   <td className="px-4 py-3 text-stone-600">{adminDate(row.lastFailureAt)}</td>
                   <td className="px-4 py-3 text-stone-600">
-                    {row.blocked ? adminDate(row.blockedAt) : "—"}
+                    {row.blocked ? <>{adminDate(row.blockedAt)}{row.blockNote ? <p className="mt-1 max-w-[220px] text-[10px] text-red-700">{row.blockNote}</p> : null}</> : "—"}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
