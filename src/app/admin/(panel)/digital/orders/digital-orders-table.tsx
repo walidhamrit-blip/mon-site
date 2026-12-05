@@ -59,7 +59,7 @@ export interface AdminDigitalOrderRow {
   telegramChatId: string | null;
   telegramUsername: string | null;
   status: DigitalOrderStatus;
-  paymentMethod: "nowpayments" | "phone_card";
+  paymentMethod: "nowpayments" | "paygate" | "phone_card" | "manual" | "unknown";
   phoneCardStatus: "pending" | "approved" | "rejected" | null;
   /** Famille du produit : une recharge (`game_topup`) ne produit aucun code. */
   kind: string;
