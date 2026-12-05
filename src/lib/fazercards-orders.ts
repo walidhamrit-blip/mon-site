@@ -53,6 +53,7 @@ import { siteBaseUrl } from "@/lib/site-url";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
 import { getSiteData, resolveFazercardsMaxOrderUsd } from "@/lib/store";
+import { alertAdminSupplierSpend } from "@/lib/admin-security";
 import {
   sendDigitalCodePendingEmail,
   sendDigitalCodesEmail,
@@ -1201,6 +1202,11 @@ export async function deliverPaidFazercardsOrder(
     if (!transactionId) {
       const purchase = await placeFazercardsOrder(loaded);
       transactionId = purchase.order.id;
+      await alertAdminSupplierSpend({
+        orderRef: loaded.ref,
+        amountUsd: Number(loaded.totalUsd),
+        supplierTransactionId: transactionId,
+      });
       await db
         .update(digitalOrders)
         .set({

@@ -74,3 +74,28 @@ export async function revokeAllAdminSessions(headers: Headers): Promise<void> {
     });
   await recordAdminSecurityEvent("sessions_revoked", headers, "Révocation globale déclenchée depuis la page de connexion");
 }
+
+
+/** Alerte immédiate après chaque achat fournisseur qui débite le solde marchand. */
+export async function alertAdminSupplierSpend(input: {
+  orderRef: string;
+  amountUsd: number;
+  supplierTransactionId: string;
+}): Promise<void> {
+  try {
+    await ensureSchema();
+    await db.insert(adminSecurityEvents).values({
+      eventType: "supplier_balance_spent",
+      details: `Commande ${input.orderRef.slice(0, 80)} · ${input.amountUsd.toFixed(2)} USD · transaction ${input.supplierTransactionId.slice(0, 80)}`,
+    });
+    const { adminChatId } = telegramConfig();
+    if (adminChatId) {
+      await sendTelegramMessage(
+        adminChatId,
+        `💸 Achat fournisseur FazerCards effectué\nCommande : ${input.orderRef}\nMontant : ${input.amountUsd.toFixed(2)} USD\nTransaction fournisseur : ${input.supplierTransactionId}`,
+      );
+    }
+  } catch (error) {
+    console.warn("[admin-security] alerte dépense fournisseur impossible :", error instanceof Error ? error.message : error);
+  }
+}
