@@ -14,8 +14,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+ jobs:
   dependency-review:
-   name: Dependency Review
+    name: Dependency Review
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
