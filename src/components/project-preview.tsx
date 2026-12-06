@@ -90,7 +90,7 @@ export function ProjectPreview({
           width={1280}
           height={800}
           sizes={sizes}
-          quality={90}
+          quality={75}
           // Captures locales : optimisées par Next (srcset net sur retina).
           // Images distantes : servies telles quelles — voir
           // src/lib/image-source.ts (liste fermée des hôtes optimisables).
