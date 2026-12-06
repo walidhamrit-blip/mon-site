@@ -44,7 +44,7 @@ function walk(dir) {
 test("le jeton BotFather est validé avant tout appel réseau", () => {
   assert.equal(isTelegramBotToken("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"), true);
   assert.equal(isTelegramBotToken(" 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef "), true);
-  assert.equal(isTelegramBotToken('"123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw"'), false);
+  assert.equal(isTelegramBotToken('"123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"'), false);
   assert.equal(isTelegramBotToken("123456789"), false);
   assert.equal(isTelegramBotToken("abc:def"), false);
   assert.equal(isTelegramBotToken(undefined), false);
