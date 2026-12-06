@@ -135,8 +135,8 @@ export function DigitalProductDetails({
                     alt={imageAlt}
                     width={1200}
                     height={675}
-                    sizes="(max-width: 1024px) 100vw, 58vw"
-                    quality={88}
+                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    quality={75}
                     preload
                     loading="eager"
                     fetchPriority="high"
