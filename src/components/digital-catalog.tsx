@@ -718,7 +718,7 @@ export function DigitalCatalog({
                                   : `${displayName(product)} product visual`
                               }
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
-                              priority={index < 4}
+                              priority={index < 2}
                             />
                           ) : (
                             <Image
@@ -731,8 +731,8 @@ export function DigitalCatalog({
                               width={600}
                               height={900}
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
-                              quality={88}
-                              loading={index < 4 ? "eager" : "lazy"}
+                              quality={75}
+                              loading={index < 2 ? "eager" : "lazy"}
                               fetchPriority={index === 0 ? "high" : "auto"}
                               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
                             />
