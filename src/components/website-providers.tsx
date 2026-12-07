@@ -1,8 +1,5 @@
 "use client";
 
-import "@/app/globals.css";
-import "@/app/gaming.css";
-import "@/app/universes.css";
 
 import type { ReactNode } from "react";
 import type { SiteData } from "@/lib/store";
