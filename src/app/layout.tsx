@@ -181,14 +181,20 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     >
       <head>
         {/* Police principale auto-hébergée : préchargée pour éviter tout
-            scintillement, et plus aucune requête vers un tiers. */}
-        <link
-          rel="preload"
-          href="/fonts/cairo-arabic-var.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
+            scintillement, et plus aucune requête vers un tiers. La variante
+            arabe EST la police du site arabe (langue principale). La variante
+            latine, elle, est chargée à la demande par le navigateur via
+            `unicode-range` dans globals.css : inutile de précharger 33 Ko de
+            plus pour du contenu latin absent des pages arabes. */}
+        {!isPublic && defaultLocale === "ar" ? (
+          <link
+            rel="preload"
+            href="/fonts/cairo-arabic-var.woff2"
+            as="font"
+            type="font/woff2"
+            crossOrigin="anonymous"
+          />
+        ) : null}
         {/* Découverte automatique pour les moteurs et agents IA (llmstxt.org) */}
         <link
           rel="alternate"

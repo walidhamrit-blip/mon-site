@@ -7,7 +7,7 @@ import { settings } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
 import { normalizePhoneCardPaymentsEnabled } from "@/lib/phone-card-core";
 import { normalizeManualPaymentsConfig } from "@/lib/manual-payment-core";
-import { normalizePayGateConfig } from "@/lib/paygate-core";
+import { normalizePayGateConfig } from "@/lib/paygate-config";
 import { fazercardsMaxOrderUsd } from "@/lib/fazercards";
 import { ensureDemoSeoFields, templateSeoCopy } from "@/lib/ai/seo-generator";
 import {

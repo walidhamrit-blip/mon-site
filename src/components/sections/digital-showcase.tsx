@@ -83,7 +83,7 @@ export function DigitalShowcase({
               >
                 {/* Image décorative : le nom du produit est écrit juste en dessous,
                     un alt identique serait lu deux fois par les lecteurs d'écran. */}
-                {product.image && <span className="store-preview-art"><Image src={product.image} alt="" width={640} height={400} sizes="(max-width: 640px) 90vw, (max-width: 1024px) 45vw, 390px" className="h-full w-full object-cover" {...imageOptimizationProps(product.image)} /></span>}
+                {product.image && <span className="store-preview-art"><Image src={product.image} alt="" width={640} height={400} loading="lazy" sizes="(max-width: 640px) 90vw, (max-width: 1023px) 45vw, (max-width: 1279px) 30vw, 390px" className="h-full w-full object-cover" {...imageOptimizationProps(product.image)} /></span>}
                 <span className="min-w-0 flex-1 p-3.5 sm:p-5">
                   <span className="block text-[10.5px] font-black uppercase tracking-[0.1em] text-[var(--muted-foreground)] sm:text-[11px]">
                     {product.platform} ·{" "}

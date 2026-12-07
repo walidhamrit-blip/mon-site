@@ -97,7 +97,11 @@ export function HomeGateway({ locale, visuals }: { locale: Locale; visuals: Site
                   alt={ar ? item.visual.altAr || item.alt : item.visual.altEn || item.alt}
                   width={760}
                   height={440}
-                  sizes={door.visuals.length > 1 ? "(max-width: 768px) 45vw, 220px" : "(max-width: 768px) 90vw, 440px"}
+                  sizes={
+                    door.visuals.length > 1
+                      ? "(max-width: 767px) 45vw, (max-width: 1279px) 22vw, 190px"
+                      : "(max-width: 767px) 92vw, (max-width: 1279px) 46vw, 395px"
+                  }
                   loading={i === 0 && index === 0 ? "eager" : "lazy"}
                   fetchPriority={i === 0 && index === 0 ? "high" : "auto"}
                   className={`h-full w-full object-cover object-top${door.soon ? " universe-door-soon-art" : ""}`}

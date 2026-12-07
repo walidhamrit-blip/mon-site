@@ -16,6 +16,20 @@ import {
   type KeyObject,
 } from "node:crypto";
 import { Buffer } from "node:buffer";
+import {
+  DEFAULT_PAYGATE_API_DOMAIN,
+  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
+  DEFAULT_PAYGATE_CONFIG,
+  type PayGateCloakMode,
+  type PayGateConfigData,
+  isForbiddenTokenContractAddress,
+  isPayGateSharedDomain,
+  isValidPayGateWallet,
+  normalizePayGateHost,
+  normalizePayGateProvider,
+  type PayGateProviderOptionView,
+  type PublicPayGateOption,
+} from "./paygate-config.ts";
 import { DEFAULT_SITE_ORIGIN } from "./site-identity";
 
 /**
@@ -60,264 +74,34 @@ const FORBIDDEN_TOKEN_CONTRACTS = new Set([
   "0x0000000000000000000000000000000000000000", // Adresse nulle
 ]);
 
-export const DEFAULT_PAYGATE_API_DOMAIN = "api.paygate.to";
-export const DEFAULT_PAYGATE_CHECKOUT_DOMAIN = "checkout.paygate.sbs";
-
-/**
- * Stratégie d'évitement des blocages antivirus / filtres DNS côté client :
- * - `"self"` (défaut recommandé, zéro configuration DNS) : le client ouvre
- *   uniquement une page hébergée sur VOTRE domaine (`/pay/card/[ref]`), puis
- *   notre serveur résout l'URL du processeur agréé (MoonPay, Wert, Guardarian,
- *   Ramp, Stripe…) et y redirige directement le navigateur sans JAMAIS passer
- *   par `*.paygate.to` ni `*.paygate.sbs`.
- * - `"custom_domain"` : sous-domaine personnalisé relié à un Cloudflare Worker
- *   (ex. `pay.votredomaine.com`), masquant 100 % des pages multi-fournisseurs et
- *   widgets embarqués sous votre propre nom de domaine.
- * - `"direct"` : ouverture directe du domaine amont PayGate (déconseillé : peut
- *   déclencher des alertes Avast / Kaspersky / Bitdefender chez certains clients).
- */
-export const PAYGATE_CLOAK_MODES = ["self", "custom_domain", "direct"] as const;
-export type PayGateCloakMode = (typeof PAYGATE_CLOAK_MODES)[number];
-
-export interface PayGateConfigData {
-  /** Interrupteur global : fermé par défaut tant que le wallet n'est pas saisi. */
-  enabled: boolean;
-  /** Portefeuille EVM personnel (0x…) qui reçoit les USDC sur Polygon. */
-  usdcPolygonWallet: string;
-  /** Montant minimum en USD pour proposer le paiement par carte (défaut : 15 $). */
-  minOrderUsd: number;
-  /** Majoration (%) appliquée au paiement par carte pour absorber les frais processeur. */
-  feePercent: number;
-  /**
-   * Part minimale du total USD de base (entre 0,50 et 1,00) qui doit arriver en
-   * stablecoin pour valider automatiquement la commande (défaut : 0,80 = 80 %).
-   */
-  minReceivedRatio: number;
-  /** Vide = sélection multi-fournisseurs, sinon ID fournisseur (`wert`, `moonpay`…). */
-  provider: string;
-  /** Mode anti-blocage antivirus côté client (`"self"` par défaut). */
-  cloakMode: PayGateCloakMode;
-  /** Domaine API PayGate ou endpoint dédié anti-DDoS (défaut : `api.paygate.to`). */
-  apiDomain: string;
-  /** Sous-domaine personnalisé (ex. `pay.votredomaine.com`) ou domaine amont de secours. */
-  checkoutDomain: string;
-}
-
-export const DEFAULT_PAYGATE_CONFIG: PayGateConfigData = {
-  enabled: false,
-  usdcPolygonWallet: "",
-  minOrderUsd: 15,
-  feePercent: 5,
-  minReceivedRatio: 0.8,
-  provider: "",
-  cloakMode: "self",
-  apiDomain: DEFAULT_PAYGATE_API_DOMAIN,
-  checkoutDomain: DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
-};
-
-/**
- * Vrai si le nom d'hôte appartient aux domaines partagés de PayGate susceptibles
- * d'être filtrés par les antivirus grand public (Avast, AVG, Kaspersky, Bitdefender…).
- */
-export function isPayGateSharedDomain(hostOrUrl: string): boolean {
-  if (!hostOrUrl) return true;
-  let host = hostOrUrl.trim().toLowerCase();
-  host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
-  host = host.split("/")[0]?.split(":")[0]?.replace(/\.+$/, "") ?? "";
-  if (!host) return true;
-  return (
-    host === "paygate.to" ||
-    host.endsWith(".paygate.to") ||
-    host === "paygate.sbs" ||
-    host.endsWith(".paygate.sbs") ||
-    host === "paygate.one" ||
-    host.endsWith(".paygate.one")
-  );
-}
-
-export function normalizePayGateCloakMode(value: unknown): PayGateCloakMode {
-  if (value === "self" || value === "custom_domain" || value === "direct") {
-    return value;
-  }
-  return "self";
-}
-
-/**
- * Détermine le mode effectif de protection anti-blocage :
- * - si `cloakMode === "custom_domain"` mais que `checkoutDomain` est encore un
- *   domaine partagé `*.paygate.*`, on bascule automatiquement sur `"self"`
- *   pour ne JAMAIS exposer `*.paygate.*` aux antivirus des clients !
- * - si l'admin a saisi un vrai sous-domaine personnalisé (ex. `pay.votredomaine.com`)
- *   et laissé `cloakMode` en `"custom_domain"`, son sous-domaine est utilisé.
- */
-export function resolveEffectiveCloakMode(
-  config: Pick<PayGateConfigData, "cloakMode" | "checkoutDomain">,
-): PayGateCloakMode {
-  const hasCustomDomain =
-    Boolean(config.checkoutDomain) && !isPayGateSharedDomain(config.checkoutDomain);
-  if (config.cloakMode === "custom_domain") {
-    return hasCustomDomain ? "custom_domain" : "self";
-  }
-  if (config.cloakMode === "direct") {
-    return "direct";
-  }
-  return "self";
-}
-
-/** Vue publique minimale envoyée au navigateur (sans jamais exposer le wallet 0x). */
-export interface PublicPayGateOption {
-  enabled: true;
-  minOrderUsd: number;
-  feePercent: number;
-}
-
-export function isForbiddenTokenContractAddress(address: string): boolean {
-  return FORBIDDEN_TOKEN_CONTRACTS.has(address.trim().toLowerCase());
-}
-
-/** Vrai uniquement pour une adresse EVM 0x + 40 caractères hexadécimaux valide et non-contrat. */
-export function isValidPayGateWallet(value: unknown): boolean {
-  if (typeof value !== "string") return false;
-  const trimmed = value.trim();
-  if (!/^0x[a-fA-F0-9]{40}$/.test(trimmed)) return false;
-  return !isForbiddenTokenContractAddress(trimmed);
-}
-
-export function normalizePayGateHost(value: unknown, fallback: string): string {
-  if (typeof value !== "string" || !value.trim()) return fallback;
-  let host = value.trim().toLowerCase();
-  host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
-  host = host.split("/")[0]?.replace(/\.+$/, "") ?? "";
-  if (!/^(?=.{1,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(host)) {
-    return fallback;
-  }
-  return host;
-}
-
-export function normalizePayGateProvider(value: unknown): string {
-  if (typeof value !== "string") return "";
-  const cleaned = value.trim().toLowerCase();
-  if (!cleaned || cleaned === "hosted" || cleaned === "multi" || cleaned === "auto") return "";
-  return /^[a-z0-9_-]{2,40}$/.test(cleaned) ? cleaned : "";
-}
-
-/**
- * Normalise une configuration PayGate issue de la base ou d'un formulaire.
- * Si le portefeuille 0x est absent ou invalide, `enabled` est forcé à `false`
- * afin qu'aucun client ne puisse ouvrir une page de paiement mal configurée.
- */
-export function normalizePayGateConfig(raw: unknown): PayGateConfigData {
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
-    return { ...DEFAULT_PAYGATE_CONFIG };
-  }
-  const src = raw as Record<string, unknown>;
-  const rawWallet = typeof src.usdcPolygonWallet === "string" ? src.usdcPolygonWallet.trim() : "";
-  const validWallet = isValidPayGateWallet(rawWallet) ? rawWallet : "";
-
-  const minRaw = Number(src.minOrderUsd);
-  const minOrderUsd =
-    Number.isFinite(minRaw) && minRaw >= 1 && minRaw <= 10_000
-      ? Math.round(minRaw * 100) / 100
-      : DEFAULT_PAYGATE_CONFIG.minOrderUsd;
-
-  const feeRaw = Number(src.feePercent);
-  const feePercent =
-    Number.isFinite(feeRaw) && feeRaw >= 0 && feeRaw <= 50
-      ? Math.round(feeRaw * 100) / 100
-      : DEFAULT_PAYGATE_CONFIG.feePercent;
-
-  const ratioRaw = Number(src.minReceivedRatio);
-  const minReceivedRatio =
-    Number.isFinite(ratioRaw) && ratioRaw >= 0.5 && ratioRaw <= 1
-      ? Math.round(ratioRaw * 100) / 100
-      : DEFAULT_PAYGATE_CONFIG.minReceivedRatio;
-
-  const checkoutDomain = normalizePayGateHost(
-    src.checkoutDomain,
-    DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
-  );
-  // Si un sous-domaine personnalisé (hors *.paygate.*) a été configuré et qu'aucun
-  // cloakMode explicite n'a été choisi, on active d'office "custom_domain".
-  const defaultCloak: PayGateCloakMode = !isPayGateSharedDomain(checkoutDomain)
-    ? "custom_domain"
-    : "self";
-
-  return {
-    enabled: src.enabled === true && validWallet.length > 0,
-    usdcPolygonWallet: validWallet,
-    minOrderUsd,
-    feePercent,
-    minReceivedRatio,
-    provider: normalizePayGateProvider(src.provider),
-    cloakMode:
-      src.cloakMode !== undefined
-        ? normalizePayGateCloakMode(src.cloakMode)
-        : defaultCloak,
-    apiDomain: normalizePayGateHost(src.apiDomain, DEFAULT_PAYGATE_API_DOMAIN),
-    checkoutDomain,
-  };
-}
-
-export function payGateReady(config: PayGateConfigData | null | undefined): boolean {
-  if (!config) return false;
-  return config.enabled === true && isValidPayGateWallet(config.usdcPolygonWallet);
-}
-
-export function publicPayGateOption(
-  config: PayGateConfigData | null | undefined,
-): PublicPayGateOption | null {
-  if (!payGateReady(config) || !config) return null;
-  return {
-    enabled: true,
-    minOrderUsd: config.minOrderUsd,
-    feePercent: config.feePercent,
-  };
-}
-
-/* ---------------------------- Calcul du devis ---------------------------- */
-
-export interface PayGateCardQuote {
-  /** Prix catalogue de la commande (en USD). */
-  baseUsd: number;
-  /** Majoration appliquée au paiement par carte (%). */
-  feePercent: number;
-  /** Frais en USD ajoutés au montant carte. */
-  feeUsd: number;
-  /** Montant total présenté sur la page carte (en USD). */
-  billedUsd: number;
-  /** Plancher en stablecoin USD requis au callback pour libérer la commande. */
-  minAcceptableUsd: number;
-}
-
-export function calculatePayGateCardQuote(
-  baseAmountUsd: number,
-  config: Pick<PayGateConfigData, "feePercent" | "minReceivedRatio">,
-): PayGateCardQuote | null {
-  if (!Number.isFinite(baseAmountUsd) || baseAmountUsd <= 0) return null;
-  const baseUsd = Math.round(baseAmountUsd * 100) / 100;
-  const feePercent =
-    Number.isFinite(config.feePercent) && config.feePercent >= 0
-      ? Math.round(config.feePercent * 100) / 100
-      : 0;
-  const ratio =
-    Number.isFinite(config.minReceivedRatio) &&
-    config.minReceivedRatio >= 0.5 &&
-    config.minReceivedRatio <= 1
-      ? config.minReceivedRatio
-      : DEFAULT_PAYGATE_CONFIG.minReceivedRatio;
-
-  const billedUsd = Math.round(baseUsd * (1 + feePercent / 100) * 100) / 100;
-  const feeUsd = Math.round((billedUsd - baseUsd) * 100) / 100;
-  const minAcceptableUsd = Math.round(baseUsd * ratio * 100) / 100;
-
-  return {
-    baseUsd,
-    feePercent,
-    feeUsd,
-    billedUsd,
-    minAcceptableUsd,
-  };
-}
+// Configuration et devis : définis dans le module pur `paygate-config.ts`
+// (importable par le navigateur) puis ré-exportés ici pour que le noyau
+// serveur conserve une API unique.
+export {
+  DEFAULT_PAYGATE_API_DOMAIN,
+  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
+  PAYGATE_CLOAK_MODES,
+  DEFAULT_PAYGATE_CONFIG,
+  calculatePayGateCardQuote,
+  formatPayGateProcessorSummary,
+  isForbiddenTokenContractAddress,
+  isPayGateSharedDomain,
+  isValidPayGateWallet,
+  normalizePayGateCloakMode,
+  normalizePayGateConfig,
+  normalizePayGateHost,
+  normalizePayGateProvider,
+  payGateReady,
+  publicPayGateOption,
+  resolveEffectiveCloakMode,
+} from "./paygate-config.ts";
+export type {
+  PayGateCloakMode,
+  PayGateConfigData,
+  PublicPayGateOption,
+  PayGateCardQuote,
+  PayGateProviderOptionView,
+} from "./paygate-config.ts";
 
 /* --------------------- Encodage URL compatible PayGate -------------------- */
 
@@ -465,7 +249,7 @@ export function buildFirstPartyPayGateUrl(input: {
   return `${origin}/pay/card/${payGateEncode(ref)}?${params.join("&")}`;
 }
 
-export interface PayGateProviderOption {
+export interface PayGateProviderOption extends PayGateProviderOptionView {
   id: string;
   name: string;
   minimumUsd: number;
@@ -473,6 +257,12 @@ export interface PayGateProviderOption {
   methodsLabelEn: string;
   methodsLabelAr: string;
 }
+
+// La vue publique minimale (`PayGateProviderOptionView` : id, nom,
+// éligibilité, minimum) et `formatPayGateProcessorSummary` vivent dans
+// `paygate-config.ts`, importable par le navigateur : la page de paiement
+// carte n'a pas besoin du graphe `node:crypto`. Le type ci-dessous l'étend
+// avec les libellés de méthodes, uniquement rendus côté serveur.
 
 const PROVIDER_PRIORITY_ORDER = [
   "wert",
@@ -717,35 +507,6 @@ export function normalizePayGateProviders(
   });
 
   return out;
-}
-
-/**
- * Formate en mention discrète (petits caractères) les principaux prestataires
- * financiers agréés susceptibles de traiter la transaction carte.
- */
-export function formatPayGateProcessorSummary(
-  providers: ReadonlyArray<Pick<PayGateProviderOption, "name" | "eligible">>,
-  maxNames = 5,
-): string {
-  const eligible = providers.filter((p) => p.eligible);
-  const pool = eligible.length > 0 ? eligible : providers;
-  const names: string[] = [];
-  const seen = new Set<string>();
-
-  for (const item of pool) {
-    const clean = item.name.replace(/\s*\([^)]*\)\s*/g, " ").replace(/\s+/g, " ").trim();
-    if (!clean) continue;
-    const key = clean.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    names.push(clean);
-    if (names.length >= maxNames) break;
-  }
-
-  if (names.length === 0) {
-    return "Wert · Guardarian · MoonPay · Banxa · Topper";
-  }
-  return names.join(" · ");
 }
 
 export type ExtractedProcessorRedirect =
