@@ -23,4 +23,6 @@ test("the preloaded Arabic headline font does not cause a late font swap", () =>
   assert.match(latin[0], /font-display: swap/);
   const rootLayout = readFileSync("src/app/layout.tsx", "utf8");
   assert.match(rootLayout, /preload[\s\S]*cairo-arabic-var\.woff2/);
+  assert.match(rootLayout, /fontFamily: "var\(--font-cairo\), system-ui"/);
+  assert.doesNotMatch(rootLayout, /fontFamily: "var\(--font-cairo\), var\(--font-plex-ar\)/);
 });
