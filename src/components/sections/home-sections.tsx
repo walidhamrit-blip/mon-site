@@ -5,7 +5,6 @@ import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { HomeLegacyAnchors } from "../home-legacy-anchors";
 import { Hero } from "./hero";
 import { HomeGateway } from "./home-gateway";
-import { HowItWorks } from "./how-it-works";
 import { homeFaqs, storeCategories } from "@/lib/site-hierarchy";
 import { marketLabels, resolveMarket, type MarketConfig } from "@/lib/market";
 
@@ -16,11 +15,13 @@ export function HomeSections({
   homeIntro,
   locale,
   market,
+  visuals,
 }: {
   storeShowcase?: ReactNode;
   homeIntro?: ReactNode;
   locale: Locale;
   market?: MarketConfig | null;
+  visuals: import("@/lib/site-types").SiteVisuals;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */
   trustBadge?: ReactNode;
 }) {
@@ -30,8 +31,8 @@ export function HomeSections({
     <>
       <HomeLegacyAnchors />
       {homeIntro}
-      <HomeGateway />
-      <Hero />
+      <HomeGateway locale={locale} visuals={visuals} />
+      <Hero locale={locale} visuals={visuals} />
       {/* Ordre de lecture : d'abord les sites et applications (identité sobre)… */}
       <section data-universe-preview="studio" className="site-container px-4 py-14 sm:px-6 lg:px-8">
         <div className="gaming-project-panel grid gap-8 rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-6 sm:p-10 md:grid-cols-2">
