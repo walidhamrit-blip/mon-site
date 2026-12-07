@@ -237,7 +237,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
         degraded={degraded}
         /* Fraîcheur réelle de la source : une copie datée n'est jamais
            présentée comme le catalogue live (Preview). */
-        catalogNotice={catalogNoticeFromSource(digitalCatalogSourceState())}
+        catalogNotice={catalogNoticeFromSource(snapshot.source)}
         initialFilters={initialFilters}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         telegramBot={process.env.TELEGRAM_BOT_USERNAME}

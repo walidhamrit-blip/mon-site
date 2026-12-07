@@ -354,8 +354,11 @@ test("sans copie du fournisseur, le bandeau signale une archive", () => {
 });
 
 test("la vitrine et la fiche produit reçoivent le bandeau", () => {
-  assert.match(read("src/app/(site)/codes/page.tsx"), /catalogNoticeFromSource\(digitalCatalogSourceState\(\)\)/);
-  assert.match(read("src/app/(site)/codes/[slug]/page.tsx"), /catalogNoticeFromSource\(digitalCatalogSourceState\(\)\)/);
+  // La fraîcheur est lue DANS l'instantané servi (voir `SharedCatalogSnapshot.source`) :
+  // la relire après coup faisait annoncer la date du fichier versionné sur une
+  // page rendue depuis la synchronisation du jour.
+  assert.match(read("src/app/(site)/codes/page.tsx"), /catalogNoticeFromSource\(snapshot\.source\)/);
+  assert.match(read("src/app/(site)/codes/[slug]/page.tsx"), /catalogNoticeFromSource\(source\)/);
   assert.match(read("src/components/digital-store-view.tsx"), /<PreviewCatalogNotice/);
 });
 

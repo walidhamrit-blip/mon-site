@@ -69,7 +69,10 @@ test("le plan d'invalidation couvre tags ET chemins", () => {
 
 test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
   const flat = code(catalogCache);
-  assert.match(flat, /export const getPublicCatalogCached = unstable_cache\(/);
+  // La lecture mise en cache est interne ; la fonction publique ne fait que
+  // la router en refusant de publier un instantané de build (voir ci-dessous).
+  assert.match(flat, /const readPublicCatalogSnapshot = unstable_cache\(/);
+  assert.match(flat, /export async function getPublicCatalogCached\(\): Promise<SharedCatalogSnapshot>/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
   // L'état de panne est renvoyé AVEC la donnée : il ne peut pas se
@@ -179,4 +182,56 @@ test("les pages catalogue restent dynamiques (jamais de repli figé au build)", 
   }
   // La page d'accueil garde son ISR horaire, mais lit le cache de données.
   assert.match(homePage, /export const revalidate = 3600;/);
+});
+
+/* ------------- Non-empoisonnement du cache par le build ------------------ */
+
+test("le repli lu pendant `next build` n'est jamais publié dans le cache", () => {
+  // Panne constatée le 07/12/2026 : au build, `getLiveCatalog()` renvoie
+  // `null` par conception, donc l'instantané mis en cache contenait le repli
+  // (4 fiches). La Preview synchronisait ensuite 1 082 fiches depuis la
+  // production… et servait 4 fiches jusqu'à expiration du cache partagé, tout
+  // en annonçant la date du fichier versionné.
+  const flat = code(catalogCache);
+  assert.match(
+    flat,
+    /export async function getPublicCatalogCached\(\)[^{]*\{ if \(process\.env\.NEXT_PHASE === "phase-production-build"\)/,
+    "la lecture de build doit court-circuiter le cache partagé",
+  );
+  // La lecture directe ne doit être appelée QUE dans la branche de build.
+  const calls = flat.match(/return readPublicCatalogSnapshot\(await catalogSourceFingerprint\(\)\);/g) ?? [];
+  assert.equal(calls.length, 1, "le cache n'est lu qu'au runtime, avec l'empreinte de source");
+});
+
+test("la clé du cache porte l'empreinte de la source", () => {
+  // Deux instantanés de qualités différentes (repli de build et synchro de
+  // production) ne doivent jamais se disputer la même entrée de cache.
+  const flat = code(catalogCache);
+  assert.match(flat, /async function catalogSourceFingerprint\(\)/);
+  assert.match(flat, /return `\$\{state\.origin\}:\$\{artifact\.generatedAt\}:\$\{artifact\.products\.length\}`/);
+  assert.match(flat, /readPublicCatalogSnapshot\(await catalogSourceFingerprint\(\)\)/);
+});
+
+test("l'API catalogue n'est pas pré-rendue au build", () => {
+  // Sans `force-dynamic`, Next exécute le GET au build et sert sa réponse
+  // (repli de 4 fiches) alors que la vitrine en affiche 1 082.
+  assert.match(
+    code(productsApi),
+    /export const dynamic = "force-dynamic";/,
+    "/api/digital/products doit être dynamique",
+  );
+});
+
+test("la fraîcheur est lue DANS l'instantané, pas après coup", () => {
+  // Séparer les deux faisait annoncer « copie du 04 décembre » sur une page
+  // servie depuis la synchronisation du jour.
+  assert.match(code(catalogCache), /source: digitalCatalogSourceState\(\)/);
+  assert.match(code(codesPage), /catalogNoticeFromSource\(snapshot\.source\)/);
+  assert.match(code(productsApi), /snapshot\.source \?\?/);
+  assert.match(code(productPage), /productView\(slug\)/);
+  assert.doesNotMatch(
+    code(productPage),
+    /catalogNoticeFromSource\(digitalCatalogSourceState\(\)\)/,
+    "la fiche ne doit plus relire la source hors de son instantané",
+  );
 });

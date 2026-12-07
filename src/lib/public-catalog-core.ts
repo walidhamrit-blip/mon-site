@@ -124,6 +124,37 @@ export const PUBLIC_CATALOG_FORBIDDEN_KEYS = [
   "password",
 ] as const;
 
+/**
+ * Seuil de vraisemblance d'un instantané distant.
+ *
+ * Une passe de synchronisation peut légitimement livrer un instantané
+ * PARTIEL (budget de temps, rotation des catégories) : on ne refuse pas un
+ * catalogue qui bouge. Mais un instantané qui divise le catalogue par deux
+ * n'est pas une actualisation, c'est une régression (synchronisation
+ * interrompue, base de production en cours de restauration, réponse tronquée
+ * par un proxy) — il ne doit pas remplacer un instantané plus complet.
+ *
+ *   - référence = le plus complet des artefacts connus (fichier versionné ou
+ *     dernier instantané distant) : la protection vaut donc aussi au DÉMARRAGE
+ *     à froid, pas seulement après une première synchronisation réussie ;
+ *   - plancher absolu : sous `PUBLIC_CATALOG_MIN_FLOOR` fiches, aucune
+ *     comparaison n'est faite (un premier déploiement légitime peut être petit).
+ */
+export const PUBLIC_CATALOG_MIN_RATIO = 0.8;
+export const PUBLIC_CATALOG_MIN_FLOOR = 25;
+
+export function publicCatalogRejectionReason(
+  candidateCount: number,
+  referenceCount: number | null,
+): "implausibly_small" | null {
+  if (!referenceCount || referenceCount <= 0) return null;
+  const floor = Math.max(
+    PUBLIC_CATALOG_MIN_FLOOR,
+    Math.floor(referenceCount * PUBLIC_CATALOG_MIN_RATIO),
+  );
+  return candidateCount < floor ? "implausibly_small" : null;
+}
+
 /** Nombre de fiches publiques d'un artefact (0 si l'artefact est illisible). */
 export function publicCatalogCount(artifact: PublicCatalogArtifact | null): number {
   return artifact?.products?.length ?? 0;

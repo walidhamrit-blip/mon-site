@@ -5,7 +5,7 @@ import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl, localizedPath } from "@/lib/locale";
 import { notFound, permanentRedirect } from "next/navigation";
-import { digitalCatalogStatus, digitalCatalogSourceState } from "@/lib/digital-store";
+import { digitalCatalogStatus, type DigitalCatalogSourceState } from "@/lib/digital-store";
 import { catalogNoticeFromSource } from "@/lib/catalog-notice";
 import {
   productPageFallback,
@@ -47,8 +47,7 @@ import {
  * mais ce drapeau rend l'intention explicite côté fiche : boutons retirés et
  * renvoi WhatsApp. Le serveur reste seul juge (voir `preview-guard.ts`).
  */
-function purchasesEnabledHere(): boolean {
-  const state = digitalCatalogSourceState();
+function purchasesEnabledHere(state: DigitalCatalogSourceState): boolean {
   return state.source === "fazercards-live" && state.origin === null;
 }
 
@@ -68,6 +67,17 @@ export const maxDuration = 60;
 async function productFromSharedCatalog(slug: string) {
   const { products } = await getPublicCatalogCached();
   return products.find((product) => product.slug === slug) ?? null;
+}
+
+/**
+ * Fiche + fraîcheur de la source, lues dans le MÊME instantané de cache.
+ * Séparer les deux faisait annoncer la date du fichier versionné sur une page
+ * servie depuis la synchronisation du jour.
+ */
+async function productView(slug: string) {
+  const snapshot = await getPublicCatalogCached();
+  const product = snapshot.products.find((candidate) => candidate.slug === slug) ?? null;
+  return { product, source: snapshot.source };
 }
 
 export async function generateMetadata({
@@ -121,9 +131,9 @@ export default async function DigitalProductPage({
 } & LocalePageProps) {
   const { slug } = await params;
   // Lectures indépendantes en parallèle (point 2) : configuration + fiche.
-  const [{ config }, product] = await Promise.all([
+  const [{ config }, { product, source }] = await Promise.all([
     getSiteDataCached(),
-    productFromSharedCatalog(slug),
+    productView(slug),
   ]);
   if (!product) {
     // A05 : panne déclarée (base + fournisseur down) → JAMAIS de 404, qui
@@ -158,7 +168,7 @@ export default async function DigitalProductPage({
   // place dans un titre indexé. La région est conservée quand la fiche est
   // régionale (A01) : « Free Fire (MENA) » ≠ « Free Fire (EU) ».
   const category = getDigitalCategory(product.kind);
-  const catalogNotice = catalogNoticeFromSource(digitalCatalogSourceState());
+  const catalogNotice = catalogNoticeFromSource(source);
   const localeTitle = productSeoName(product, locale);
   const faqs = productFaqs(product, locale);
 
@@ -233,7 +243,7 @@ export default async function DigitalProductPage({
         product={product}
         displayName={localeTitle}
         related={related}
-        purchasesEnabled={purchasesEnabledHere()}
+        purchasesEnabled={purchasesEnabledHere(source)}
       />
     </>
   );

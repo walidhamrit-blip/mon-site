@@ -37,6 +37,8 @@ import {
   parsePublicCatalogArtifact,
   publicArtifactToDigital,
   publicCatalogAge,
+  publicCatalogCount,
+  publicCatalogRejectionReason,
   shouldSyncFromProduction,
   type PublicCatalogArtifact,
 } from "@/lib/public-catalog-core";
@@ -230,13 +232,20 @@ export function syncPublicCatalogFromProduction(): Promise<PublicCatalogArtifact
         );
         return null;
       }
-      // Garde-fou de volumétrie : une réponse tronquée (budget de temps de la
-      // synchro) ne doit pas remplacer un instantané plus complet.
-      if (remoteArtifact && artifact.products.length < remoteArtifact.products.length * 0.8) {
+      // Garde-fou de vraisemblance : une réponse tronquée (budget de temps de
+      // la synchro, proxy, restauration en cours côté production) ne doit pas
+      // remplacer un instantané plus complet. La référence est le plus complet
+      // des artefacts connus — fichier versionné inclus — pour que la
+      // protection vaille aussi au démarrage à froid.
+      const reference = Math.max(
+        publicCatalogCount(remoteArtifact),
+        publicCatalogCount(readPublicCatalogFileArtifact()),
+      );
+      if (publicCatalogRejectionReason(artifact.products.length, reference)) {
         console.warn(
-          `[catalogue-public] instantané distant plus petit (${artifact.products.length} < ${remoteArtifact.products.length}) — instantané précédent conservé`,
+          `[catalogue-public] instantané distant invraisemblable (${artifact.products.length} fiches pour ${reference} connues) — instantané précédent conservé`,
         );
-        return remoteArtifact;
+        return remoteArtifact ?? readPublicCatalogFileArtifact();
       }
       remoteArtifact = artifact;
       lastRemoteSuccess = Date.now();

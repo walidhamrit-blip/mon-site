@@ -23,6 +23,21 @@ import {
  * catalogue ; les en-têtes CDN (`s-maxage`) laissent en plus Vercel servir
  * la réponse sans exécuter la fonction.
  */
+/**
+ * Jamais pré-rendu au build.
+ *
+ * Le handler est un GET sans paramètre : sans cette déclaration, Next
+ * l'exécute à la construction du site et mémorise la réponse. Au build, la
+ * lecture du catalogue renvoie volontairement un repli (aucune clé
+ * fournisseur, aucune synchronisation) : l'API servait donc **4 fiches** en
+ * production d'exécution alors que `/codes` en servait 1 082 — deux réponses
+ * incohérentes sur le même déploiement. Défaut reproduit le 07/12/2026.
+ *
+ * Le cache de bord reste utile et explicite : voir l'en-tête `Cache-Control`
+ * de la réponse (`s-maxage`, `stale-while-revalidate`).
+ */
+export const dynamic = "force-dynamic";
+
 export async function GET() {
   const [{ config }, snapshot, platforms, regions] = await Promise.all([
     getSiteDataCached(),
@@ -32,8 +47,10 @@ export async function GET() {
   ]);
   const catalog = snapshot.products;
   // Fraîcheur réelle : sur Preview, le catalogue est une copie datée du
-  // catalogue de production, et les achats y sont fermés.
-  const source = digitalCatalogSourceState();
+  // catalogue de production, et les achats y sont fermés. Lue dans le MÊME
+  // instantané que les produits servis — sinon l'API peut annoncer la date du
+  // fichier versionné tout en renvoyant la synchronisation du jour.
+  const source = snapshot.source ?? digitalCatalogSourceState();
   const purchasesEnabled = source.source === "fazercards-live";
 
   const products = catalog.map((product) => ({

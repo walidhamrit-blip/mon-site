@@ -201,7 +201,8 @@ test("les fiches servies depuis une copie publique ne sont jamais vendables", ()
 
 test("la fiche produit retire le tunnel d'achat hors production", () => {
   const page = read("src/app/(site)/codes/[slug]/page.tsx");
-  assert.match(page, /purchasesEnabled=\{purchasesEnabledHere\(\)\}/);
+  // La décision vient de l'instantané servi (source lue avec les produits).
+  assert.match(page, /purchasesEnabled=\{purchasesEnabledHere\(source\)\}/);
   const details = read("src/app/(site)/codes/[slug]/digital-product-details.tsx");
   assert.match(details, /purchasesEnabled = true/);
   assert.match(details, /sellable && purchasesEnabled/);

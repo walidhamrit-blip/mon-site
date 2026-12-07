@@ -454,7 +454,7 @@ async function getLiveCatalog(): Promise<DigitalProduct[] | null> {
  * Aucun secret : la présence de la clé fournisseur se traduit par un simple
  * libellé de source.
  */
-export function digitalCatalogSourceState(): {
+export interface DigitalCatalogSourceState {
   source: "fazercards-live" | "database" | "public-artifact" | "seed";
   /** Origine précise de la copie publique (`production-sync` ou `file`). */
   origin: "production-sync" | "file" | "none" | null;
@@ -464,7 +464,9 @@ export function digitalCatalogSourceState(): {
   stale: boolean;
   /** Copie d'aperçu : les fiches se consultent, elles ne s'achètent pas. */
   previewCopy: boolean;
-} {
+}
+
+export function digitalCatalogSourceState(): DigitalCatalogSourceState {
   if (fazercardsConfigured()) {
     return {
       source: "fazercards-live",
@@ -556,8 +558,21 @@ async function readDigitalCatalog(
   // Mémo court : `/codes` est rendu à chaque requête, et sans lui chaque
   // visite (donc chaque passage de robot) relisait la base. Les écritures
   // invalident explicitement le mémo (voir `clearPublicCatalogCache`).
+  //
+  // Il ne sert QUE le catalogue live. Sur la copie publique (Preview), il
+  // créait une dépendance d'ORDRE : le premier lecteur mémorisait le repli
+  // (artefact versionné, 4 fiches) avant que la synchronisation de production
+  // n'aboutisse, et les lectures suivantes — y compris celles de l'API —
+  // servaient ces 4 fiches pendant que la source annonçait la date de la
+  // synchronisation du jour. Défaut constaté le 07/12/2026. La copie publique
+  // a déjà son cache partagé (`unstable_cache`, clé portant l'empreinte de la
+  // source) : ce mémo serait de toute façon redondant.
   const now = Date.now();
-  if (publicCatalogCache && now - publicCatalogCache.at < PUBLIC_CATALOG_TTL_MS) {
+  if (
+    fazercardsConfigured() &&
+    publicCatalogCache &&
+    now - publicCatalogCache.at < PUBLIC_CATALOG_TTL_MS
+  ) {
     return publicCatalogCache.products;
   }
 
@@ -601,9 +616,10 @@ async function readDigitalCatalog(
     });
     products = applyCompetitorPricing(products, siteConfig.pricingAlignment);
   }
-  // On ne mémorise pas un repli dû à une panne : dès que la base revient,
-  // la page doit le voir tout de suite plutôt qu'au bout de deux minutes.
-  if (live || !digitalCatalogStatus().degraded) {
+  // Mémorisation réservée au catalogue LIVE (voir la lecture ci-dessus).
+  // Rien d'autre : la copie publique a son propre cache partagé, et le mémo
+  // d'instance y servirait un instantané périmé pendant deux minutes.
+  if (live) {
     publicCatalogCache = { products, at: now };
   }
   return products;

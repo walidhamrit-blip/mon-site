@@ -241,6 +241,11 @@ async function cacheRuntime() {
         builder.onResolve({ filter: /^@\/lib\/digital-store$/ }, () => ({ path: "catalog", namespace: "runtime" }));
         builder.onLoad({ filter: /^catalog$/, namespace: "runtime" }, () => ({ contents: `
           export const digitalCatalogStatus = () => ({ degraded: false });
+          // Fraîcheur servie AVEC les produits (voir SharedCatalogSnapshot).
+          export const digitalCatalogSourceState = () => ({
+            source: "database", origin: null, generatedAt: null,
+            ageDays: null, aging: false, stale: false, previewCopy: false,
+          });
           export async function getDigitalCatalog() { throw new Error("Catalogue must not be read"); }
         ` }));
         builder.onResolve({ filter: /^@\// }, args => ({ path: resolve("src", args.path.slice(2) + ".ts") }));
