@@ -7,6 +7,9 @@ const source = readFileSync("src/components/motion-provider.tsx", "utf8");
 test("Framer Motion feature bundle is loaded only when an animated component needs it", () => {
   assert.match(source, /import \{ LazyMotion, MotionConfig \} from "framer-motion"/);
   assert.doesNotMatch(source, /import \{[^}]*domAnimation[^}]*\} from "framer-motion"/);
-  assert.match(source, /import\("framer-motion"\)\.then\(\(motion\) => motion\.domAnimation\)/);
+  assert.match(source, /import\("\.\/motion-features"\)\.then\(\(features\) => features\.default\)/);
+  const features = readFileSync("src/components/motion-features.ts", "utf8");
+  assert.match(features, /import \{ domAnimation \} from "framer-motion"/);
+  assert.match(features, /export default domAnimation/);
   assert.match(source, /<LazyMotion features=\{loadDomAnimation\}>/);
 });
