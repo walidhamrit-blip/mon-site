@@ -87,18 +87,21 @@ function EinsteinAvatar({
  * configurée, sur un LLM ancré sur ces données. Hors ligne ou en cas
  * d'erreur réseau, l'arbre local (src/lib/chatbot.ts) prend le relais.
  */
-export function SiteChatbot() {
+export function SiteChatbot({ initialOpen = false, onReady }: { initialOpen?: boolean; onReady?: () => void }) {
   const { locale } = useI18n();
-  // `key` : la conversation repart de zéro quand le visiteur change de
-  // langue (état initial calculé au montage, sans effet ni double rendu).
-  return <ChatShell key={locale} />;
+  useEffect(() => {
+    onReady?.();
+  }, [onReady]);
+  // La conversation repart de zéro au changement de langue, comme avant.
+  // Le parent passe initialOpen à false dès que le module est prêt.
+  return <ChatShell key={locale} initialOpen={initialOpen} />;
 }
 
-function ChatShell() {
+function ChatShell({ initialOpen }: { initialOpen: boolean }) {
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
   const ar = locale === "ar";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const [messages, setMessages] = useState<Message[]>(() => [
@@ -116,7 +119,7 @@ function ChatShell() {
   const [bubble, setBubble] = useState(false);
   // Le visiteur a-t-il déjà ouvert l'assistant ? La bulle d'accueil
   // n'a plus lieu d'être après une première ouverture.
-  const openedOnce = useRef(false);
+  const openedOnce = useRef(initialOpen);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const nextKey = useRef(1);
