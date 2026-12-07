@@ -23,7 +23,7 @@ export function EditorialVisual({ kind }: { kind: "web" | "store" }) {
         loading="eager"
         fetchPriority="high"
         sizes="(max-width: 1280px) 95vw, 1240px"
-        quality={90}
+        quality={80}
         className={web ? "editorial-visual-image is-web h-full w-full" : "editorial-visual-image h-full w-full"}
       />
     </div>

@@ -1,18 +1,13 @@
-"use client";
-
+import type { Locale } from "@/lib/locale";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowUpRight, Code2, Gamepad2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
 
 /**
- * L'offre est expliquée AVANT la bannière visuelle : un GROS titre visible
- * (compris en 5 secondes), le bouton WhatsApp vert en premier, puis les
- * deux chemins clairs, dans l'ordre voulu : la création de sites d'abord
- * (action principale), puis les produits numériques. Le bouton boutique
- * adopte la palette gaming (`data-universe-preview`).
+ * Introductory heading rendered as a Server Component so the primary H1 is
+ * present in the initial HTML and can become the homepage LCP without waiting
+ * for the shared client provider tree to hydrate.
  */
-export function HomeIntro() {
-  const { locale } = useI18n();
+export function HomeIntro({ locale }: { locale: Locale }) {
   const ar = locale === "ar";
   return (
     <section className="home-intro site-container px-4 pb-6 pt-8 sm:px-6 lg:px-8 lg:pb-10 lg:pt-14">

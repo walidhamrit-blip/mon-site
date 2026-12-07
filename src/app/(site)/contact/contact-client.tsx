@@ -1,13 +1,67 @@
 "use client";
 
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { ProfessionalContact } from "@/components/professional-contact";
 import { LegalLinks } from "@/components/legal-links";
 import { useI18n } from "@/lib/i18n";
-import { CTAForm } from "@/components/sections/cta-form";
 import { useSiteConfig } from "@/components/site-provider";
 import { marketLabels, resolveMarket } from "@/lib/market";
 import { ArrowUpRight, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import { WhatsAppEnquiry } from "@/components/whatsapp-enquiry";
+
+// Le formulaire charge react-hook-form, Zod et Framer Motion.
+// Il est sous la première section : on ne télécharge ces dépendances
+// qu'à l'approche du formulaire, sans retarder le contenu de contact.
+const LazyCTAForm = lazy(() =>
+  import("@/components/sections/cta-form").then((module) => ({
+    default: module.CTAForm,
+  })),
+);
+
+function DeferredCTAForm() {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    if (shouldLoad) return;
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      const timeout = window.setTimeout(() => setShouldLoad(true), 0);
+      return () => window.clearTimeout(timeout);
+    }
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "700px 0px" },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [shouldLoad]);
+
+  return (
+    <div ref={sentinelRef}>
+      {shouldLoad ? (
+        <Suspense fallback={<div id="lead-form" className="section min-h-[720px]" aria-busy="true" />}>
+          <LazyCTAForm />
+        </Suspense>
+      ) : (
+        <div
+          id="lead-form"
+          className="section min-h-[720px]"
+          aria-label="Contact form"
+        />
+      )}
+    </div>
+  );
+}
 
 /**
  * Carte de localisation dessinée localement.
@@ -116,8 +170,6 @@ export function ContactClient() {
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[var(--accent)]/12 text-[var(--accent)]">
                         <Icon className="h-4 w-4" />
                       </span>
-                      {/* Pas de troncature : une adresse ou un e-mail long
-                          passe à la ligne au lieu d'être coupé. */}
                       <span
                         className="min-w-0 break-words text-[12.5px] font-semibold"
                         dir={ltr ? "ltr" : undefined}
@@ -169,7 +221,7 @@ export function ContactClient() {
         </div>
       </section>
 
-      <CTAForm />
+      <DeferredCTAForm />
     </div>
   );
 }

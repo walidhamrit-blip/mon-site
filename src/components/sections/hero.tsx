@@ -42,7 +42,6 @@ export function Hero() {
                     alt={ar ? visual.altAr : visual.altEn}
                     width={1920}
                     height={720}
-                    preload={copy === 0 && index === 0}
                     sizes="(max-width: 640px) 100vw, 45vw"
                     quality={85}
                     className="hero-marquee-image"

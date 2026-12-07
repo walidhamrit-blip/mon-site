@@ -5,7 +5,6 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { HomeLegacyAnchors } from "../home-legacy-anchors";
 import { Hero } from "./hero";
-import { HomeIntro } from "./home-intro";
 import { HomeGateway } from "./home-gateway";
 import { HowItWorks } from "./how-it-works";
 import { useI18n } from "@/lib/i18n";
@@ -17,8 +16,10 @@ import { marketLabels, resolveMarket } from "@/lib/market";
 export function HomeSections({
   storeShowcase,
   trustBadge,
+  homeIntro,
 }: {
   storeShowcase?: ReactNode;
+  homeIntro?: ReactNode;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */
   trustBadge?: ReactNode;
 }) {
@@ -29,7 +30,7 @@ export function HomeSections({
   return (
     <>
       <HomeLegacyAnchors />
-      <HomeIntro />
+      {homeIntro}
       <HomeGateway />
       <Hero />
       {/* Ordre de lecture : d'abord les sites et applications (identité sobre)… */}

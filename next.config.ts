@@ -148,7 +148,7 @@ const nextConfig: NextConfig = {
     // boutique/démos, vignettes Mini App /tg). 85 était demandé par plusieurs
     // `<Image quality={85}>` sans être déclaré : Next servait la qualité par
     // défaut en le signalant à chaque rendu.
-    qualities: [70, 75, 85, 88, 90],
+    qualities: [70, 75, 80, 85, 88, 90],
   },
   async headers() {
     return [

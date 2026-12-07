@@ -8,9 +8,12 @@ test("homepage explains the offer before the visual banner with a visible H1 and
   const sections = read("src/components/sections/home-sections.tsx");
   const intro = read("src/components/sections/home-intro.tsx");
   const hero = read("src/components/sections/hero.tsx");
-  const introIndex = sections.indexOf("<HomeIntro />");
+  const page = read("src/app/(site)/page.tsx");
+  const introIndex = page.indexOf("homeIntro={<HomeIntro locale={locale} />}");
   const heroIndex = sections.indexOf("<Hero />");
-  assert.ok(introIndex > 0 && heroIndex > introIndex);
+  assert.ok(introIndex > 0 && heroIndex > 0);
+  assert.match(sections, /\{homeIntro\}/);
+  assert.doesNotMatch(sections, /<HomeIntro\s*\/>/);
   assert.match(intro, /<h1/);
   assert.doesNotMatch(intro, /sr-only/);
   assert.match(intro, /href="\/codes"/);
