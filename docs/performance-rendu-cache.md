@@ -37,6 +37,7 @@ cache de données est déjà chaud) puis sert depuis le cache Next.
 ```
 Requête
   ├─ Réglages : getSiteDataCachedShared() — tag "site-data", TTL 300 s
+  ├─ Accueil : getPublicShowcaseCached() — index léger + 6 produits, sans charger les blocs
   ├─ Pages liste /codes et rayons :
   │    getPublicCatalogCached()
   │      ├─ index slug → bloc (léger)
