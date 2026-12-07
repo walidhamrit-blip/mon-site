@@ -11,3 +11,16 @@ test("public CSS is imported by the server route layout, not the dynamically loa
     assert.doesNotMatch(providers, new RegExp('import "@/app/' + stylesheet.replace(".", "\\.") + '"'));
   }
 });
+
+
+test("the preloaded Arabic headline font does not cause a late font swap", () => {
+  const css = readFileSync("src/app/globals.css", "utf8");
+  const arabic = css.match(/@font-face\\s*\\{[^}]*font-family: "Cairo";[^}]*unicode-range: U\\+0600[\\s\\S]*?\\}/);
+  const latin = css.match(/@font-face\\s*\\{[^}]*font-family: "Cairo";[^}]*unicode-range: U\\+0000[\\s\\S]*?\\}/);
+  assert.ok(arabic, "Arabic Cairo font face must exist");
+  assert.ok(latin, "Latin Cairo font face must exist");
+  assert.match(arabic[0], /font-display: optional/);
+  assert.match(latin[0], /font-display: swap/);
+  const layout = readFileSync("src/app/layout.tsx", "utf8");
+  assert.match(layout, /preload[\\s\\S]*cairo-arabic-var\\.woff2/);
+});
