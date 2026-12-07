@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
 import type { siteConfig } from "@/lib/config";
+import { useI18n } from "@/lib/i18n";
 import type { SectionHeadingId, SiteContent } from "@/lib/site-types";
 
 interface SiteContextValue {
