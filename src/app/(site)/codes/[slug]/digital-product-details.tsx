@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { imageOptimizationProps } from "@/lib/image-source";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { useState } from "react";
 import {
@@ -132,6 +133,7 @@ export function DigitalProductDetails({
                 <div className="relative mb-6 aspect-[16/9] max-h-[380px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
                   <Image
                     src={visual}
+                    {...imageOptimizationProps(visual)}
                     alt={imageAlt}
                     width={1200}
                     height={675}
