@@ -9,7 +9,7 @@ test("chatbot code is not mounted or downloaded until the visitor clicks its lau
   assert.match(widgets, /const SiteChatbot = dynamic\(/);
   assert.match(widgets, /import\("@\/components\/site-chatbot"\)/);
   assert.match(widgets, /onClick=\{requestChat\}/);
-  assert.match(widgets, /\{chatRequested && <SiteChatbot initialOpen onReady=\{markChatReady\} \/>\}/);
+  assert.match(widgets, /\{chatRequested && <SiteChatbot initialOpen=\{!chatReady\} onReady=\{markChatReady\} \/>\}/);
   assert.doesNotMatch(widgets, /import \{ SiteChatbot \} from/);
 });
 
