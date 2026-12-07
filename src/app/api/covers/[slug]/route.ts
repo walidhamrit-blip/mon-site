@@ -124,7 +124,7 @@ function serveSvgCover() {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
-      "Content-Length": String(Buffer.byteLength(svg)),
+      "Content-Length": String(Buffer.byteLength(FALLBACK_COVER_SVG)),
       "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
       "Content-Disposition": "inline",
       "X-Content-Type-Options": "nosniff",
