@@ -1131,7 +1131,7 @@ function AdminCoverImage({
         width={600}
         height={900}
         sizes={sizes}
-        quality={88}
+        quality={80}
         loading={priority ? "eager" : "lazy"}
         fetchPriority={priority ? "high" : "auto"}
         onLoad={(event) => {
