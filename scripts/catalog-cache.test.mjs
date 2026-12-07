@@ -83,6 +83,8 @@ test("le catalogue public utilise un index léger et des blocs de 75 fiches", ()
   assert.match(flat, /export async function getPublicProductCached\(slug: string\)/);
   assert.match(flat, /relatedProducts: products\.map\(toCachedRelatedProduct\)/);
   assert.match(flat, /export async function getPublicRelatedProductsCached\(/);
+  assert.match(flat, /export async function getPublicShowcaseCached\(/);
+  assert.match(flat, /showcaseProducts: sortByDemand\(products\)\.slice\(0, 6\)\.map\(toCachedShowcaseProduct\)/);
   assert.match(flat, /if \(digitalCatalogStatus\(\)\.degraded\) \{ throw new Error\("PUBLIC_CATALOG_DEGRADED"\); \}/);
   assert.match(flat, /return \{ products, degraded: digitalCatalogStatus\(\)\.degraded \};/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
@@ -196,4 +198,11 @@ test("les pages catalogue restent dynamiques (jamais de repli figé au build)", 
   }
   // La page d'accueil garde son ISR horaire, mais lit le cache de données.
   assert.match(homePage, /export const revalidate = 3600;/);
+});
+
+test("la page d'accueil ne charge que l'index et les six produits de vitrine", () => {
+  const flat = code(homePage);
+  assert.match(flat, /getPublicShowcaseCached\(\)/);
+  assert.doesNotMatch(flat, /getPublicCatalogCached\(\)/);
+  assert.doesNotMatch(flat, /sortByDemand\(catalogProducts\)/);
 });
