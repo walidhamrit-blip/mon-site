@@ -58,8 +58,8 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function HomePage({ searchParams }: LocalePageProps) {
-  // Lectures indépendantes en parallèle (point 2) : configuration + catalogue
-  // partagé. La langue dépend de la configuration, elle est lue après.
+  // Lectures indépendantes en parallèle : configuration + index léger de la
+  // vitrine. La langue dépend de la configuration, elle est lue après.
   const [{ config, content }, catalogSnapshot] = await Promise.all([
     getSiteDataCached(),
     getPublicShowcaseCached(),
@@ -68,8 +68,8 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
   // Vitrine de la boutique : les six produits les plus demandés, ordonnés
   // côté serveur. Le maillage vers /codes et les fiches est ainsi présent
   // dans le HTML initial de la page d'accueil.
-  // Même cache de données partagé que /codes : la page d'accueil ne paie
-  // plus une lecture Neon complète à chaque visite (ISR horaire sinon).
+  // L'index partagé fournit les six produits sans charger les autres blocs
+  // du catalogue sur le chemin critique de l'accueil.
   const showcase = catalogSnapshot.products.map((product) => ({
     slug: product.slug,
     image: product.image || undefined,
