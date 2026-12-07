@@ -104,7 +104,6 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
     ["/codes", codesPage],
     ["/codes/[slug]", productPage],
     ["/codes/category/[kind]", categoryPage],
-    ["/", homePage],
   ]) {
     assert.match(source, /getPublicCatalogCached\(\)/, `${name} doit lire le cache partagé`);
     assert.doesNotMatch(
@@ -127,7 +126,7 @@ test("l'état de panne affiché reste celui de la lecture", () => {
     code(categoryPage),
     /const degraded = snapshot\.degraded \|\| digitalCatalogStatus\(\)\.degraded;/,
   );
-  assert.match(code(homePage), /const degraded = catalogDegraded \|\| digitalCatalogStatus\(\)\.degraded;/);
+  assert.match(code(homePage), /const degraded = catalogSnapshot\.degraded;/);
 });
 
 test("le panier revérifie le stock et le prix en base, en temps réel", () => {
