@@ -1049,3 +1049,12 @@ html.dark { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .marquee-pause-button { display: none; }
 }
+
+
+@keyframes mobile-menu-enter {
+  from { opacity: 0; transform: translateY(-6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu-enter { animation: none !important; }
+}
