@@ -9,8 +9,9 @@ import { ThemeProvider, type ThemeMode } from "./theme-provider";
 import { I18nProvider } from "@/lib/i18n";
 import { SiteProvider } from "./site-provider";
 import { CurrencyProvider } from "./currency-provider";
-const MotionProvider = dynamic(() => import("./motion-provider").then((mod) => mod.MotionProvider));
 import type { Locale } from "@/lib/locale";
+
+const MotionProvider = dynamic(() => import("./motion-provider").then((mod) => mod.MotionProvider));
 
 /** Same provider tree, behind a split point: /tg never renders/downloads it. */
 export default function WebsiteProviders({
