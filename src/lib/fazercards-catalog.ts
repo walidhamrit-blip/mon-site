@@ -1159,6 +1159,8 @@ async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
       return false;
     }
   }
+  // Marquer avant l'appel réseau : même un échec doit être throttlé.
+  lastRefreshAttempt = Date.now();
   try {
     await refreshFazercardsCatalog(coldStartResyncBudget(timeBudgetMs));
     return catalogCache !== null;
