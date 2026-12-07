@@ -57,6 +57,27 @@ L'interface affiche la date réelle (`PreviewCatalogNotice`) et
 `/api/digital/products` expose `source.{kind, generatedAt, ageDays, aging,
 stale, purchasesEnabled}`.
 
+La fraîcheur est lue **dans l'instantané servi** (`SharedCatalogSnapshot.source`)
+et non relue après coup : la relire séparément faisait annoncer « copie du
+04 décembre » sur une page rendue depuis la synchronisation du jour.
+
+### Piège du cache de données — à ne pas réintroduire
+
+Trois défauts reproduits le 07/12/2026 expliquaient qu'une Preview pourtant
+synchronisée serve **4 fiches** pendant que `/api/fazercards/catalog` en
+annonçait 1 082 :
+
+| Défaut | Correctif | Test |
+|--------|-----------|------|
+| `unstable_cache` mémorisait le repli du **build** sous le tag `digital-catalog` | la lecture de build ne publie pas dans le cache partagé | `catalog-cache.test.mjs` |
+| la clé de cache ne distinguait pas deux instantanés de qualités différentes | clé = `[…, origin:generatedAt:compte]` | idem |
+| `GET /api/digital/products` était **pré-rendu** par Next (réponse figée) | `export const dynamic = "force-dynamic"` | idem |
+| le mémo d'instance servait un instantané périmé 2 min sur la copie publique | mémo réservé au catalogue **live** | `store-degraded.test.mjs` |
+
+Corollaire pour le diagnostic : après un changement du noyau du catalogue,
+**supprimer `.next/cache`** avant de reconstruire. Un cache hérité réintroduit
+les anciens instantanés et fait conclure à tort à une régression.
+
 ## Achats : fermés côté serveur sur Preview
 
 `src/lib/preview-guard.ts` (adaptateur) + `preview-guard-core.ts` (règles).
