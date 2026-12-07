@@ -215,7 +215,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       </head>
       <body
         className="antialiased"
-        style={{ fontFamily: "var(--font-cairo), var(--font-plex-ar), system-ui" }}
+        style={{ fontFamily: "var(--font-cairo), system-ui" }}
       >
         <WebsiteProviders
           config={config}
