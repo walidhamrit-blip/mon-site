@@ -64,7 +64,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 export default async function HomePage({ searchParams }: LocalePageProps) {
   // Lectures indépendantes en parallèle (point 2) : configuration + catalogue
   // partagé. La langue dépend de la configuration, elle est lue après.
-  const [{ config }, catalogSnapshot] = await Promise.all([
+  const [{ config, content }, catalogSnapshot] = await Promise.all([
     getSiteDataCached(),
     getPublicCatalogCached(),
   ]);
@@ -98,6 +98,9 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
     <>
       {schemas.length > 0 && <JsonLd data={schemas} />}
       <HomeSections
+        locale={locale}
+        market={config.market}
+        visuals={content.visuals}
         homeIntro={<HomeIntro locale={locale} />}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         storeShowcase={degraded ? <StoreUnavailableNotice ar={ar} phone={config.whatsapp} /> : <DigitalShowcase locale={locale} products={showcase} total={catalog.length} />}
