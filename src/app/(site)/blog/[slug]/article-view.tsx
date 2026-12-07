@@ -324,7 +324,7 @@ export function ArticleView({
             </div>
           </div>
 
-          <p className="mt-6 text-[11px] opacity-35">
+          <p className="mt-6 text-[11px] text-[var(--muted-foreground)]">
             {ar ? "الصفحة الرسمية: " : "Canonical page: "}
             <span dir="ltr">{canonical}</span>
           </p>

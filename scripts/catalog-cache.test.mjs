@@ -67,16 +67,36 @@ test("le plan d'invalidation couvre tags ET chemins", () => {
 
 /* ------------------------------ Câblage --------------------------------- */
 
-test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
+test("le catalogue public utilise un index léger et des blocs de 75 fiches", () => {
   const flat = code(catalogCache);
-  assert.match(flat, /export const getPublicCatalogCached = unstable_cache\(/);
+  assert.match(flat, /PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75/);
+  assert.match(flat, /const getPublicCatalogIndexCached = unstable_cache\(/);
+  assert.match(flat, /\["public-catalog-index-v2"\]/);
+  assert.match(flat, /const getPublicCatalogChunkCached = unstable_cache\(/);
+  assert.match(flat, /const chunkBySlug = products\.map\(\(product, index\) =>/);
+  assert.match(flat, /chunkBySlug\.find\(\(candidate\) => candidate\.slug === slug\)/);
+  assert.doesNotMatch(flat, /chunkBySlug\[product\.slug\]/);
+  assert.match(flat, /products\.slice\(start, start \+ PUBLIC_CATALOG_CACHE_CHUNK_SIZE\)/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
-  // L'état de panne est renvoyé AVEC la donnée : il ne peut pas se
-  // désynchroniser d'un snapshot mis en cache.
-  assert.match(flat, /degraded: digitalCatalogStatus\(\)\.degraded/);
+  assert.match(flat, /export async function getPublicCatalogCached\(\)/);
+  assert.match(flat, /for \(let chunkIndex = 0; chunkIndex < index\.chunkCount; chunkIndex \+= 1\)/);
+  assert.match(flat, /export async function getPublicProductCached\(slug: string\)/);
+  assert.match(flat, /relatedProducts: products\.map\(toCachedRelatedProduct\)/);
+  assert.match(flat, /export async function getPublicRelatedProductsCached\(/);
+  assert.match(flat, /export async function getPublicShowcaseCached\(/);
+  assert.match(flat, /showcaseProducts: sortByDemand\(products\)\.slice\(0, 6\)\.map\(toCachedShowcaseProduct\)/);
+  assert.match(flat, /if \(digitalCatalogStatus\(\)\.degraded\) \{ throw new Error\("PUBLIC_CATALOG_DEGRADED"\); \}/);
+  assert.match(flat, /return \{ products, degraded: digitalCatalogStatus\(\)\.degraded \};/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.site\]/);
+});
+test("les fiches produit ne chargent que le bloc contenant leur slug", () => {
+  const flat = code(productPage);
+  assert.match(flat, /getPublicProductCached/);
+  assert.match(flat, /return getPublicProductCached\(slug\)/);
+  assert.match(flat, /getPublicRelatedProductsCached\(/);
+  assert.doesNotMatch(flat, /const \{ products: catalog \} = await getPublicCatalogCached\(\)/);
 });
 
 test("les pages catalogue lisent le cache partagé, pas la base à chaque visite", () => {
@@ -84,7 +104,6 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
     ["/codes", codesPage],
     ["/codes/[slug]", productPage],
     ["/codes/category/[kind]", categoryPage],
-    ["/", homePage],
   ]) {
     assert.match(source, /getPublicCatalogCached\(\)/, `${name} doit lire le cache partagé`);
     assert.doesNotMatch(
@@ -107,7 +126,7 @@ test("l'état de panne affiché reste celui de la lecture", () => {
     code(categoryPage),
     /const degraded = snapshot\.degraded \|\| digitalCatalogStatus\(\)\.degraded;/,
   );
-  assert.match(code(homePage), /const degraded = catalogDegraded \|\| digitalCatalogStatus\(\)\.degraded;/);
+  assert.match(code(homePage), /const degraded = catalogSnapshot\.degraded;/);
 });
 
 test("le panier revérifie le stock et le prix en base, en temps réel", () => {
@@ -179,4 +198,11 @@ test("les pages catalogue restent dynamiques (jamais de repli figé au build)", 
   }
   // La page d'accueil garde son ISR horaire, mais lit le cache de données.
   assert.match(homePage, /export const revalidate = 3600;/);
+});
+
+test("la page d'accueil ne charge que l'index et les six produits de vitrine", () => {
+  const flat = code(homePage);
+  assert.match(flat, /getPublicShowcaseCached\(\)/);
+  assert.doesNotMatch(flat, /getPublicCatalogCached\(\)/);
+  assert.doesNotMatch(flat, /sortByDemand\(catalogProducts\)/);
 });

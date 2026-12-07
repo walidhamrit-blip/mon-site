@@ -83,7 +83,8 @@ test("les hôtes d'images du contenu éditorial sont tous optimisables", () => {
 
 test("une source inconnue n'est jamais optimisée", () => {
   assert.equal(isOptimizableImageSource("/previews/al-bay-family-restaurant-desktop.webp"), true);
-  assert.equal(isOptimizableImageSource("/api/media/abc"), true);
+  assert.equal(isOptimizableImageSource("/api/media/abc"), false);
+  assert.equal(isOptimizableImageSource("/api/covers/product-slug"), false);
   assert.equal(isOptimizableImageSource("https://images.unsplash.com/photo-1?w=1200"), true);
   assert.equal(isOptimizableImageSource("https://images.unsplash.com.evil.example/x.jpg"), false);
   assert.equal(isOptimizableImageSource("https://attaquant.example/x.jpg"), false);
@@ -92,6 +93,8 @@ test("une source inconnue n'est jamais optimisée", () => {
   assert.equal(isOptimizableImageSource(""), false);
   assert.deepEqual(imageOptimizationProps("https://images.unsplash.com/x.jpg"), {});
   assert.deepEqual(imageOptimizationProps("https://attaquant.example/x.jpg"), { unoptimized: true });
+  assert.deepEqual(imageOptimizationProps("/api/media/abc"), { unoptimized: true });
+  assert.deepEqual(imageOptimizationProps("/api/covers/product-slug"), { unoptimized: true });
 });
 
 test("CSRF accepte l'hôte réel de la requête (Host / X-Forwarded-Host / VERCEL_URL)", () => {

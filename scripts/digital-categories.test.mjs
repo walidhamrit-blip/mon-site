@@ -16,8 +16,11 @@ await build({
       import { renderToStaticMarkup as render } from "react-dom/server";
       import { createElement } from "react";
       import { I18nProvider } from "./src/lib/i18n";
+      import { SiteProvider } from "./src/components/site-provider";
       export function renderToStaticMarkup(node) {
-        return render(createElement(I18nProvider, {defaultLocale: globalThis.__renderLocale || globalThis.__categoryLocale || "en"}, node));
+        const config = globalThis.__categoryConfig || {url:"https://store.example", market:null, appearance:{primaryLocale:globalThis.__categoryLocale || "en"}, phone:"", whatsapp:"218913442640"};
+        return render(createElement(I18nProvider, {defaultLocale: globalThis.__renderLocale || globalThis.__categoryLocale || "en"},
+          createElement(SiteProvider, {config, content:{}}, node)));
       }`,
     resolveDir: process.cwd(),
   },
@@ -29,11 +32,11 @@ await build({
         "next/link": `import {createElement} from 'react'; export default function Link({children,...props}) { return createElement('a',props,children); }`,
         "@/components/localized-link": `import {createElement} from 'react'; export function LocalizedLink({children,...props}) { return createElement('a',props,children); }`,
         "next/navigation": `export function notFound() { throw new Error('NOT_FOUND'); } export function permanentRedirect(url) { throw new Error('REDIRECT:' + url); } export function useRouter() { return { push() {} }; }`,
-        "@/lib/store": `export async function getSiteDataCached() { return {config: {url:'https://store.example',market:null,appearance:{primaryLocale:globalThis.__categoryLocale || 'en'},phone:''}}; }`,
+        "@/lib/store": `export async function getSiteDataCached() { const config={url:"https://store.example",market:null,appearance:{primaryLocale:globalThis.__categoryLocale || "en"},phone:"",whatsapp:"218913442640"}; globalThis.__categoryConfig=config; return {config}; }`,
         "@/lib/digital-store": `export async function getDigitalCatalog() { return globalThis.__categoryProducts; } export function digitalCatalogStatus() { return {degraded:!!globalThis.__categoryDegraded}; }`,
         // Cache de données partagé (Next `unstable_cache`) : le test rend la
         // page sans serveur Next, on sert donc le même snapshot que la base.
-        "@/lib/catalog-cache": `export async function getPublicCatalogCached() { return { products: globalThis.__categoryProducts, degraded: !!globalThis.__categoryDegraded }; } export async function getSiteDataCachedShared() { return { config: { url: "https://store.example", market: null, appearance: { primaryLocale: globalThis.__categoryLocale || "en" }, phone: "" } }; }`,
+        "@/lib/catalog-cache": `export async function getPublicCatalogCached() { return { products: globalThis.__categoryProducts, degraded: !!globalThis.__categoryDegraded }; } export async function getSiteDataCachedShared() { const config={url:"https://store.example",market:null,appearance:{primaryLocale:globalThis.__categoryLocale || "en"},phone:"",whatsapp:"218913442640"}; globalThis.__categoryConfig=config; return {config}; }`,
         "@/components/store-status-notice": `import {createElement} from 'react'; export function StoreUnavailableNotice() {return createElement('p',null,'Maintenance');}`,
       };
       return { contents: fixtures[path], loader: "js", resolveDir: process.cwd() };

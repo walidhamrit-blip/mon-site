@@ -4,7 +4,7 @@ import type { LocalePageProps } from "@/lib/locale";
 import { HomeSections } from "@/components/sections/home-sections";
 import { HomeIntro } from "@/components/sections/home-intro";
 import {
-  getPublicCatalogCached,
+  getPublicShowcaseCached,
   getSiteDataCachedShared as getSiteDataCached,
 } from "@/lib/catalog-cache";
 import {
@@ -12,13 +12,9 @@ import {
   siteLocale,
 } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
-import { digitalCatalogStatus } from "@/lib/digital-store";
-import { sortByDemand } from "@/lib/digital-priority";
-import { lowestPriceUsd } from "@/lib/digital-types";
 import { DigitalShowcase } from "@/components/sections/digital-showcase";
 import { homeFaqs } from "@/lib/site-hierarchy";
 import { StoreUnavailableNotice } from "@/components/store-status-notice";
-import { productDisplayName } from "@/lib/digital-seo";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
 
 /**
@@ -62,30 +58,27 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function HomePage({ searchParams }: LocalePageProps) {
-  // Lectures indépendantes en parallèle (point 2) : configuration + catalogue
-  // partagé. La langue dépend de la configuration, elle est lue après.
-  const [{ config }, catalogSnapshot] = await Promise.all([
+  // Lectures indépendantes en parallèle : configuration + index léger de la
+  // vitrine. La langue dépend de la configuration, elle est lue après.
+  const [{ config, content }, catalogSnapshot] = await Promise.all([
     getSiteDataCached(),
-    getPublicCatalogCached(),
+    getPublicShowcaseCached(),
   ]);
   const locale = await pageLocale(config, searchParams);
   // Vitrine de la boutique : les six produits les plus demandés, ordonnés
   // côté serveur. Le maillage vers /codes et les fiches est ainsi présent
   // dans le HTML initial de la page d'accueil.
-  // Même cache de données partagé que /codes : la page d'accueil ne paie
-  // plus une lecture Neon complète à chaque visite (ISR horaire sinon).
-  const { products: catalogProducts, degraded: catalogDegraded } = catalogSnapshot;
-  const catalog = sortByDemand(catalogProducts);
-  const showcase = catalog.slice(0, 6).map((product) => ({
+  // L'index partagé fournit les six produits sans charger les autres blocs
+  // du catalogue sur le chemin critique de l'accueil.
+  const showcase = catalogSnapshot.products.map((product) => ({
     slug: product.slug,
     image: product.image || undefined,
-    // Nom nettoyé (« Game Top-Up — PUBG Mobile (Auto) » → « PUBG Mobile »).
-    title: productDisplayName(product, locale),
+    title: locale === "ar" ? product.titleAr : product.titleEn,
     platform: product.platform,
     kind: product.kind,
-    fromUsd: lowestPriceUsd(product),
+    fromUsd: product.fromUsd,
   }));
-  const degraded = catalogDegraded || digitalCatalogStatus().degraded;
+  const degraded = catalogSnapshot.degraded;
   const ar = locale === "ar";
   const schemas = [{
     "@context": "https://schema.org",
@@ -98,9 +91,12 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
     <>
       {schemas.length > 0 && <JsonLd data={schemas} />}
       <HomeSections
+        locale={locale}
+        market={config.market}
+        visuals={content.visuals}
         homeIntro={<HomeIntro locale={locale} />}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
-        storeShowcase={degraded ? <StoreUnavailableNotice ar={ar} phone={config.whatsapp} /> : <DigitalShowcase locale={locale} products={showcase} total={catalog.length} />}
+        storeShowcase={degraded ? <StoreUnavailableNotice ar={ar} phone={config.whatsapp} /> : <DigitalShowcase locale={locale} products={showcase} total={catalogSnapshot.total} />}
       />
     </>
   );

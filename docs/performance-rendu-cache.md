@@ -12,7 +12,7 @@
 
 | Donnée | Avant | Maintenant | Fraîcheur |
 | --- | --- | --- | --- |
-| Catalogue public (fiches, dénominations, surcharges admin) | relu en base + reconstruit à **chaque** requête, mémo par instance seulement | `unstable_cache` **partagé**, tag `digital-catalog`, TTL 60 s | invalidation immédiate à chaque écriture, 60 s max sinon |
+| Catalogue public (fiches, dénominations, surcharges admin) | relu en base + reconstruit à **chaque** requête, mémo par instance seulement | `unstable_cache` **partagé**, en blocs de 75 fiches, tag `digital-catalog`, TTL 60 s | invalidation immédiate à chaque écriture, 60 s max sinon |
 | Réglages / contenu éditorial (`settings`) | 1 requête Neon par requête HTTP, mémo par instance (`react cache`) | `unstable_cache` **partagé**, tag `site-data`, TTL 300 s | invalidation immédiate (admin), 5 min max sinon |
 | HTML des pages catalogue | `force-dynamic` (comportement conservé) | `force-dynamic` **conservé** + données en cache | voir ci-dessous |
 | Prix, disponibilité, solde fournisseur au **panier** | temps réel | **temps réel, inchangé** | aucune mise en cache |
@@ -35,13 +35,22 @@ cache de données est déjà chaud) puis sert depuis le cache Next.
 ## Chaîne de cache
 
 ```
-Requête → Page /codes, /codes/category/[kind], /codes/[slug], /
-            │
-            ├─ getSiteDataCachedShared()   tag "site-data"     TTL 300 s
-            └─ getPublicCatalogCached()    tag "digital-catalog" TTL 60 s
-                   └─ getDigitalCatalog() → copie fournisseur (noSync) + surcharges admin
-                          └─ mémo mémoire d'instance (2 min) → Neon
+Requête
+  ├─ Réglages : getSiteDataCachedShared() — tag "site-data", TTL 300 s
+  ├─ Accueil : getPublicShowcaseCached() — index léger + 6 produits, sans charger les blocs
+  ├─ Pages liste /codes et rayons :
+  │    getPublicCatalogCached()
+  │      ├─ index slug → bloc (léger)
+  │      └─ blocs de 75 fiches (< 2 Mo par entrée)
+  │           └─ getDigitalCatalog() → fournisseur + surcharges admin
+  │                └─ mémo mémoire d'instance (2 min) → Neon
+  └─ Fiche /codes/[slug] :
+       getPublicProductCached(slug)
+         ├─ index slug → numéro du bloc
+         └─ un seul bloc de 75 fiches
 ```
+
+Le catalogue complet dépassait 2 Mo (3,36 Mo observés en production) et Vercel refusait de le mettre en cache. Les blocs de 75 fiches restent sous la limite par entrée ; le wrapper recompose le tableau complet sans modifier les pages. Une panne Neon provoque une exception avant écriture du cache, afin de ne pas mémoriser un repli dégradé.
 
 Deux niveaux cohabitent volontairement :
 

@@ -16,6 +16,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -136,4 +137,18 @@ test("generatedCoverUrl : encode le slug et les paramètres", () => {
   assert.match(url, /title=/);
   assert.match(url, /platform=/);
   assert.match(url, /color=/);
+});
+
+/* ------------------------------ Route API ------------------------------ */
+
+test("la route de jaquette lit le cache avant sharp et renvoie le SVG si sharp échoue", () => {
+  const route = readFileSync(new URL("../src/app/api/covers/[slug]/route.ts", import.meta.url), "utf8");
+  const cacheLookup = route.indexOf(".select({");
+  const rasterize = route.indexOf("sharp(Buffer.from(svg)");
+  assert.ok(cacheLookup >= 0 && rasterize > cacheLookup, "le cache doit être consulté avant la rasterisation");
+  assert.match(route, /const FALLBACK_COVER_SVG =/);
+  assert.match(route, /function serveSvgCover\(\)/);
+  assert.match(route, /return serveSvgCover\(\)/);
+  assert.doesNotMatch(route, /serveSvgCover\(svg\)/);
+  assert.match(route, /Content-Type": "image\/svg\+xml; charset=utf-8"/);
 });

@@ -36,7 +36,9 @@ import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
 import { getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
-import type { DigitalProduct } from "@/lib/digital-types";
+import { lowestPriceUsd, type DigitalProduct } from "@/lib/digital-types";
+import { productDisplayName, productSeoName } from "@/lib/digital-seo";
+import { sortByDemand } from "@/lib/digital-priority";
 import {
   CACHE_TAGS,
   DIGITAL_CATALOG_REVALIDATE_SECONDS,
@@ -56,26 +58,207 @@ export const getSiteDataCachedShared = unstable_cache(
 
 export interface SharedCatalogSnapshot {
   products: DigitalProduct[];
-  /**
-   * État de panne relevé AU MOMENT de la lecture. Il est renvoyé avec les
-   * données (et non lu après coup) pour que la valeur mise en cache ne
-   * puisse jamais faire passer un repli de démonstration pour le catalogue.
-   */
+  /** État de panne relevé pendant la lecture du catalogue. */
   degraded: boolean;
 }
 
 /**
- * Catalogue public, partagé entre instances.
- *
- * Le tag `catalog` est purgé par les synchronisations fournisseur, les
- * écritures admin du catalogue et le cron ; la durée de vie de 60 s garantit
- * qu'une vitrine ne reste jamais plus d'une minute sur une version périmée.
+ * Vercel refuse de mémoriser un objet de cache supérieur à 2 Mo. Le catalogue
+ * complet dépasse désormais cette limite (plus de 3 Mo en production).
+ * On conserve donc un index léger (slug → bloc) et des blocs de 75 fiches.
  */
-export const getPublicCatalogCached = unstable_cache(
-  async (): Promise<SharedCatalogSnapshot> => {
+export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
+
+interface SharedCatalogIndex {
+  chunkCount: number;
+  totalProducts: number;
+  chunkBySlug: Array<{ slug: string; chunkIndex: number }>;
+  relatedProducts: CachedRelatedProduct[];
+  showcaseProducts: CachedShowcaseProduct[];
+}
+
+export interface CachedRelatedProduct {
+  id: string;
+  slug: string;
+  kind: DigitalProduct["kind"];
+  platform: string;
+  titleAr: string;
+  titleEn: string;
+  image: string;
+  fromUsd: number | null;
+}
+
+
+export interface CachedShowcaseProduct {
+  id: string;
+  slug: string;
+  kind: DigitalProduct["kind"];
+  platform: string;
+  titleAr: string;
+  titleEn: string;
+  image: string;
+  fromUsd: number | null;
+}
+
+function toCachedShowcaseProduct(product: DigitalProduct): CachedShowcaseProduct {
+  return {
+    id: product.id,
+    slug: product.slug,
+    kind: product.kind,
+    platform: product.platform,
+    titleAr: productDisplayName(product, "ar"),
+    titleEn: productDisplayName(product, "en"),
+    image: product.image,
+    fromUsd: lowestPriceUsd(product),
+  };
+}
+
+function toCachedRelatedProduct(product: DigitalProduct): CachedRelatedProduct {
+  return {
+    id: product.id,
+    slug: product.slug,
+    kind: product.kind,
+    platform: product.platform,
+    titleAr: productSeoName(product, "ar"),
+    titleEn: productSeoName(product, "en"),
+    image: product.image,
+    fromUsd: lowestPriceUsd(product),
+  };
+}
+
+interface SharedCatalogChunk {
+  products: DigitalProduct[];
+}
+
+const getPublicCatalogIndexCached = unstable_cache(
+  async (): Promise<SharedCatalogIndex> => {
     const products = await getDigitalCatalog({ publicOnly: true });
-    return { products, degraded: digitalCatalogStatus().degraded };
+    if (digitalCatalogStatus().degraded) {
+      // Une exception empêche unstable_cache de mémoriser un repli de panne.
+      throw new Error("PUBLIC_CATALOG_DEGRADED");
+    }
+
+    const chunkBySlug = products.map((product, index) => ({
+      slug: product.slug,
+      chunkIndex: Math.floor(index / PUBLIC_CATALOG_CACHE_CHUNK_SIZE),
+    }));
+
+    return {
+      chunkCount: Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE)),
+      totalProducts: products.length,
+      chunkBySlug,
+      relatedProducts: products.map(toCachedRelatedProduct),
+      showcaseProducts: sortByDemand(products).slice(0, 6).map(toCachedShowcaseProduct),
+    };
   },
-  ["public-catalog"],
+  ["public-catalog-index-v2"],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );
+
+const getPublicCatalogChunkCached = unstable_cache(
+  async (chunkIndex: number): Promise<SharedCatalogChunk> => {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    if (digitalCatalogStatus().degraded) {
+      throw new Error("PUBLIC_CATALOG_DEGRADED");
+    }
+
+    const start = chunkIndex * PUBLIC_CATALOG_CACHE_CHUNK_SIZE;
+    return {
+      products: products.slice(start, start + PUBLIC_CATALOG_CACHE_CHUNK_SIZE),
+    };
+  },
+  ["public-catalog-chunk-v1"],
+  { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
+);
+
+/** Catalogue public complet, reconstitué depuis les blocs partagés. */
+export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    const products: DigitalProduct[] = [];
+
+    for (let chunkIndex = 0; chunkIndex < index.chunkCount; chunkIndex += 1) {
+      const chunk = await getPublicCatalogChunkCached(chunkIndex);
+      products.push(...chunk.products);
+    }
+
+    return { products, degraded: false };
+  } catch {
+    // Le cache partagé est indisponible ou la base est en panne :
+    // la lecture directe existante fournit le repli et son état de santé.
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return { products, degraded: digitalCatalogStatus().degraded };
+  }
+}
+
+/**
+ * Fiche unique par slug : l'index léger désigne le bloc utile, sans charger
+ * les autres blocs ni sérialiser les 3+ Mo du catalogue sur chaque fiche.
+ */
+export async function getPublicProductCached(slug: string): Promise<DigitalProduct | null> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    const entry = index.chunkBySlug.find((candidate) => candidate.slug === slug);
+    if (!entry) return null;
+    const chunkIndex = entry.chunkIndex;
+
+    const chunk = await getPublicCatalogChunkCached(chunkIndex);
+    return chunk.products.find((product) => product.slug === slug) ?? null;
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return products.find((product) => product.slug === slug) ?? null;
+  }
+}
+
+/**
+ * Suggestions de maillage interne : l'index contient déjà les métadonnées
+ * légères nécessaires, donc une fiche produit ne recharge pas tout le
+ * catalogue uniquement pour afficher quatre produits proches.
+ */
+export async function getPublicRelatedProductsCached(
+  productId: string,
+  platform: string,
+  kind: DigitalProduct["kind"],
+  limit = 4,
+): Promise<CachedRelatedProduct[]> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    return index.relatedProducts
+      .filter((candidate) => candidate.id !== productId &&
+        (candidate.platform === platform || candidate.kind === kind))
+      .slice(0, limit);
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return products
+      .filter((candidate) => candidate.id !== productId &&
+        (candidate.platform === platform || candidate.kind === kind))
+      .slice(0, limit)
+      .map(toCachedRelatedProduct);
+  }
+}
+
+/**
+ * Accueil : ne récupère que les six produits de la vitrine depuis l'index
+ * léger. Il n'est plus nécessaire de charger tous les blocs du catalogue.
+ */
+export async function getPublicShowcaseCached(): Promise<{
+  products: CachedShowcaseProduct[];
+  total: number;
+  degraded: boolean;
+}> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    return {
+      products: index.showcaseProducts,
+      total: index.totalProducts,
+      degraded: false,
+    };
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return {
+      products: sortByDemand(products).slice(0, 6).map(toCachedShowcaseProduct),
+      total: products.length,
+      degraded: digitalCatalogStatus().degraded,
+    };
+  }
+}

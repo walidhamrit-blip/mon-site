@@ -1,0 +1,40 @@
+name: Analyse du bundle client
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "next.config.ts"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/bundle-analysis.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  bundle-analysis:
+    name: Analyse Turbopack (client / serveur)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v5
+      - name: Installation Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installation des dépendances
+        run: npm ci
+      - name: Génération du rapport de bundle
+        run: npx next experimental-analyze --output
+        env:
+          DATABASE_URL: ""
+      - name: Publier le rapport
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-bundle-analysis
+          path: .next/diagnostics/analyze/
+          if-no-files-found: error
+          retention-days: 7
