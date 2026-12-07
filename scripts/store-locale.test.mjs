@@ -15,10 +15,13 @@ await build({
     import { createElement } from "react";
     import { renderToStaticMarkup } from "react-dom/server";
     import { I18nProvider } from "@/lib/i18n";
+    import { SiteProvider } from "@/components/site-provider";
     import { DigitalStoreView } from "@/components/digital-store-view";
     import { DEFAULT_CATALOG_FILTERS } from "@/lib/catalog-filters";
+    const config = { phone: "", whatsapp: "218913442640" };
     export function render(locale, degraded) {
-      return renderToStaticMarkup(createElement(I18nProvider, {defaultLocale:locale}, createElement(DigitalStoreView, {products:[], degraded, initialFilters:DEFAULT_CATALOG_FILTERS})));
+      return renderToStaticMarkup(createElement(I18nProvider, {defaultLocale:locale},
+        createElement(SiteProvider, {config, content:{}}, createElement(DigitalStoreView, {products:[], degraded, initialFilters:DEFAULT_CATALOG_FILTERS}))));
     }`, resolveDir: root, loader: "tsx" },
   outfile, bundle: true, platform: "node", format: "cjs", packages: "external", jsx: "automatic",
 });
