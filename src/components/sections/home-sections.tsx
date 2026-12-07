@@ -1,32 +1,31 @@
-"use client";
-
 import type { ReactNode } from "react";
+import type { Locale } from "@/lib/locale";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ArrowUpRight, CheckCircle2 } from "lucide-react";
 import { HomeLegacyAnchors } from "../home-legacy-anchors";
 import { Hero } from "./hero";
 import { HomeGateway } from "./home-gateway";
 import { HowItWorks } from "./how-it-works";
-import { useI18n } from "@/lib/i18n";
-import { useSiteConfig } from "@/components/site-provider";
 import { homeFaqs, storeCategories } from "@/lib/site-hierarchy";
-import { marketLabels, resolveMarket } from "@/lib/market";
+import { marketLabels, resolveMarket, type MarketConfig } from "@/lib/market";
 
 /** Short orientation page. Detailed web sections are on /creation-sites. */
 export function HomeSections({
   storeShowcase,
   trustBadge,
   homeIntro,
+  locale,
+  market,
 }: {
   storeShowcase?: ReactNode;
   homeIntro?: ReactNode;
+  locale: Locale;
+  market?: MarketConfig | null;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */
   trustBadge?: ReactNode;
 }) {
-  const { locale } = useI18n();
-  const config = useSiteConfig();
   const ar = locale === "ar";
-  const place = marketLabels(resolveMarket(config.market), locale);
+  const place = marketLabels(resolveMarket(market), locale);
   return (
     <>
       <HomeLegacyAnchors />
