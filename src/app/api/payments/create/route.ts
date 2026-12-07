@@ -27,6 +27,7 @@ import {
 } from "@/lib/order-tracking";
 import { checkRateLimit, clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 import { localizedPath, type Locale } from "@/lib/locale";
 import {
   insertPreparedManualPayment,
@@ -853,6 +854,11 @@ async function createFlexibleOrder(
 }
 
 export async function POST(req: Request) {
+  // ACHATS RÉELS : refusés hors production (Preview, dev, CI) AVANT toute
+  // validation ou appel réseau — aucune commande, aucune facture, aucun débit.
+  const paymentsBlocked = previewPaymentsBlocked(req, "payment");
+  if (paymentsBlocked) return paymentsBlocked;
+
   // Anti-CSRF : la création d'une facture déclenche un paiement crypto
   // réel chez NOWPayments (coût d'API + éventuellement facturation
   // échouée côté marchand). On refuse les POST cross-origin non

@@ -8,7 +8,11 @@ import {
   validRegionsFromProducts,
 } from "@/lib/catalog-filters";
 import type { Metadata } from "next";
-import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
+import {
+  digitalCatalogSourceState,
+  digitalCatalogStatus,
+  getDigitalCatalog,
+} from "@/lib/digital-store";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -26,6 +30,7 @@ import { resolveMarket } from "@/lib/market";
 import { storeFaqs } from "@/lib/digital-seo";
 import { lowestPriceUsd } from "@/lib/digital-types";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
+import { catalogNoticeFromSource } from "@/lib/catalog-notice";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
   const { config } = await getSiteDataCached();
@@ -230,6 +235,9 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
       <DigitalStoreView
         products={products}
         degraded={degraded}
+        /* Fraîcheur réelle de la source : une copie datée n'est jamais
+           présentée comme le catalogue live (Preview). */
+        catalogNotice={catalogNoticeFromSource(digitalCatalogSourceState())}
         initialFilters={initialFilters}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         telegramBot={process.env.TELEGRAM_BOT_USERNAME}

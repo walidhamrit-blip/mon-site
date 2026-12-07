@@ -54,6 +54,10 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
     "/abonnements/suivi",
     // Dossier de livraison : lien privé client (référence + jeton).
     "/livraison",
+    // Copie publique du catalogue (artefact machine lu par Preview) : donnée
+    // de service, sans valeur dans l'index — les fiches sont déjà soumises
+    // individuellement via /sitemap.xml.
+    "/catalog/",
   ];
 
   return {

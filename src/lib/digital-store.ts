@@ -9,6 +9,15 @@ import { digitalDenominations, digitalProducts } from "@/db/schema";
 import { defaultDigitalProducts } from "@/lib/digital-seed";
 import { fazercardsConfigured } from "@/lib/fazercards";
 import {
+  publicArtifactToDigital,
+  publicPreviewCatalog,
+  shouldUsePublicArtifact,
+} from "@/lib/public-catalog-core";
+import {
+  getEffectivePublicCatalog,
+  publicCatalogSourceState,
+} from "@/lib/public-catalog";
+import {
   fazercardsProductToDigital,
   getFazercardsCatalog,
   getFazercardsDigitalCatalog,
@@ -435,11 +444,98 @@ async function getLiveCatalog(): Promise<DigitalProduct[] | null> {
 }
 
 /**
+ * D'où vient le catalogue PUBLIC servi, et à quel point il est frais.
+ *
+ * Pourquoi l'exposer : présenter une copie datée d'un mois comme le catalogue
+ * du jour est exactement le défaut qu'on corrige (Preview affichait 9 fiches
+ * de démonstration comme si c'était le catalogue). L'interface et
+ * `/api/health` reçoivent donc la source ET l'âge réels.
+ *
+ * Aucun secret : la présence de la clé fournisseur se traduit par un simple
+ * libellé de source.
+ */
+export function digitalCatalogSourceState(): {
+  source: "fazercards-live" | "database" | "public-artifact" | "seed";
+  /** Origine précise de la copie publique (`production-sync` ou `file`). */
+  origin: "production-sync" | "file" | "none" | null;
+  generatedAt: string | null;
+  ageDays: number | null;
+  aging: boolean;
+  stale: boolean;
+  /** Copie d'aperçu : les fiches se consultent, elles ne s'achètent pas. */
+  previewCopy: boolean;
+} {
+  if (fazercardsConfigured()) {
+    return {
+      source: "fazercards-live",
+      origin: null,
+      generatedAt: null,
+      ageDays: null,
+      aging: false,
+      stale: false,
+      previewCopy: false,
+    };
+  }
+  const artifact = publicCatalogSourceState();
+  return {
+    source: artifact.origin === "none" ? "seed" : "public-artifact",
+    origin: artifact.origin,
+    generatedAt: artifact.generatedAt,
+    ageDays: artifact.ageDays,
+    aging: artifact.aging,
+    stale: artifact.stale,
+    previewCopy: artifact.origin !== "none",
+  };
+}
+
+/**
+ * Copie publique datée du catalogue fournisseur.
+ *
+ * Pourquoi : `FAZERCARDS_API_KEY` n'existe qu'en PRODUCTION (aucun secret
+ * fournisseur sur Preview). Sur un déploiement Preview, la vitrine
+ * retombait donc sur les 9 fiches de démonstration de `digital-seed.ts`.
+ * Ce chemin sert à la place une copie PUBLIQUE, alimentée par :
+ *   1. la vitrine de PRODUCTION (`/api/fazercards/catalog`, sans clé, sans
+ *      coût fournisseur, sans accès à sa base) ;
+ *   2. à défaut, l'artefact versionné `npm run catalog:publish`.
+ * Aucun secret, aucun identifiant fournisseur (voir `public-catalog-core.ts`).
+ *
+ * Les fiches y sont TOUJOURS en `coming_soon` : elles se consultent, elles ne
+ * s'achètent pas. La caisse est de toute façon fermée par le garde serveur
+ * (`preview-guard.ts`).
+ */
+async function getPublicSnapshotCatalogProducts(options: {
+  publicOnly: boolean;
+}): Promise<DigitalProduct[] | null> {
+  // Jamais pour l'administration : la copie est en lecture seule.
+  if (!shouldUsePublicArtifact({
+    supplierConfigured: fazercardsConfigured(),
+    hasArtifact: true,
+    publicOnly: options.publicOnly,
+  })) {
+    return null;
+  }
+  // Tente la vitrine de production (Preview), puis retombe sur la copie
+  // versionnée. Aucun secret, aucun appel fournisseur, aucun accès base.
+  const artifact = await getEffectivePublicCatalog();
+  if (!artifact) return null;
+  return publicPreviewCatalog(
+    withOwnProducts(publicArtifactToDigital(artifact)),
+    options.publicOnly,
+  );
+}
+
+/**
  * Lit le catalogue public.
  *
- * Source de vérité : le fournisseur (FazerCards) quand il est configuré ;
- * sinon la base (fiches historiques). L'administration, elle, travaille
- * toujours sur la base (`publicOnly: false`).
+ * Source de vérité, par ordre de priorité :
+ *  1. le fournisseur (FazerCards) quand il est configuré (production) ;
+ *  2. la COPIE PUBLIQUE versionnée quand le fournisseur n'est pas configuré
+ *     (Preview) — 1 000+ fiches datées plutôt que 9 fiches de démo ;
+ *  3. la base (fiches historiques) ;
+ *  4. les fiches de démonstration codées en dur (dernier recours).
+ * L'administration, elle, travaille toujours sur la base
+ * (`publicOnly: false`) et n'édite jamais la copie en lecture seule.
  *
  * @param options.publicOnly limite aux fiches visibles publiquement
  *   (`coming_soon` et `available`) — les brouillons et les archives
@@ -489,8 +585,14 @@ async function readDigitalCatalog(
       { publicOnly: true, keepInternalFields: false },
     );
   } else {
+    // Preview sans clé fournisseur : la copie publique versionnée remplace
+    // les 9 fiches de démonstration. La base et ses surcharges admin restent
+    // appliquées par-dessus (masquage, prix manuel, fiches maison).
+    const snapshotProducts = await getPublicSnapshotCatalogProducts({ publicOnly });
     const storedBase = withOwnProducts(
-      (await getStoredCatalog({ publicOnly: false })).map(applyGiftCardSalesPolicy),
+      (snapshotProducts ?? (await getStoredCatalog({ publicOnly: false }))).map(
+        applyGiftCardSalesPolicy,
+      ),
     );
     const overridesState = await readDigitalOverrides();
     products = applyDigitalOverrides(storedBase, overridesState, {

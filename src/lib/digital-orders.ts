@@ -1,3 +1,7 @@
+import {
+  deliveryBlockedHere,
+  SUPPLIER_DELIVERY_BLOCKED_MESSAGE,
+} from "@/lib/preview-guard-core";
 import { recordCryptoPaymentSnapshot } from "@/lib/payment-overpayment";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
@@ -739,6 +743,21 @@ export async function deliverPaidDigitalOrder(
     .limit(1);
   if (payment[0]?.status !== "paid") {
     return { outcome: "not_paid", ref: loaded.ref, message: "Paiement non confirmé." };
+  }
+
+  // GARDE D'ENVIRONNEMENT — dernière barrière avant l'achat fournisseur.
+  //
+  // Placé APRÈS les décisions qui ne déclenchent aucun achat (fournisseur
+  // retiré, routage FazerCards qui porte son propre garde, paiement non
+  // confirmé) et AVANT le seul point où un code est réellement acheté. Un
+  // webhook rejoué ou une commande marquée « paid » sur Preview ne peut donc
+  // rien acheter, sans dégrader le message d'un fournisseur retiré.
+  if (deliveryBlockedHere()) {
+    return {
+      outcome: "manual",
+      ref: loaded.ref,
+      message: SUPPLIER_DELIVERY_BLOCKED_MESSAGE,
+    };
   }
 
   // La fiche a pu être configurée APRÈS la vente (produit Reloadly, mode

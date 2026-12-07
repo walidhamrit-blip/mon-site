@@ -20,6 +20,10 @@ import { denominationMinQuantity, MIN_DIGITAL_ORDER_USD } from "@/lib/digital-ty
 // (`reloadlyTransactionId`, `codesCipher`, `deliveredAt`, …) : FazerCards
 // les réutilise telles quelles pour éviter toute modification de schéma.
 
+import {
+  deliveryBlockedHere as supplierDeliveryBlockedHere,
+  SUPPLIER_DELIVERY_BLOCKED_MESSAGE,
+} from "@/lib/preview-guard-core";
 import { desc, eq } from "drizzle-orm";
 import { localizedPath } from "@/lib/locale";
 import { db, ensureSchema } from "@/db";
@@ -1134,6 +1138,25 @@ export async function deliverPaidFazercardsOrder(
       loaded,
       "Livraison automatique FazerCards désactivée (FAZERCARDS_AUTO_DELIVERY=0) : aucun achat fournisseur automatique. Vérifiez la réception du paiement côté fournisseur, puis livrez manuellement.",
     );
+  }
+
+  // GARDE D'ENVIRONNEMENT — dernière barrière avant tout achat fournisseur.
+  //
+  // Même si un paiement était simulé sur Preview (webhook rejoué, commande
+  // marquée « paid »), AUCUN achat ne doit partir du fournisseur et AUCUN
+  // code ne doit être libéré depuis un environnement non-production.
+  //
+  // Ce garde est plus strict que le garde d'achat (`preview-guard.ts`) :
+  // l'échappatoire `ALLOW_NON_PRODUCTION_PAYMENTS` ne l'ouvre pas — elle
+  // autorise à TESTER une caisse, jamais à acheter un code réel. Il est placé
+  // volontairement AVANT toute décision d'achat et ne dépend d'aucun réglage
+  // client.
+  if (supplierDeliveryBlockedHere()) {
+    return {
+      outcome: "manual",
+      ref: loaded.ref,
+      message: SUPPLIER_DELIVERY_BLOCKED_MESSAGE,
+    };
   }
 
   // Les anciennes commandes multiples exigent un rapprochement humain, même

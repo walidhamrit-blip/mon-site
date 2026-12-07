@@ -1,5 +1,5 @@
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { AlertTriangle, MessageCircle } from "lucide-react";
+import { AlertTriangle, Info, MessageCircle } from "lucide-react";
 import { whatsappLink } from "@/lib/utils";
 
 /**
@@ -133,6 +133,95 @@ export function StoreUnavailableProduct({
           >
             {ar ? "تصفّح المتجر" : "Browse the store"}
           </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Bandeau d'APERÇU : le catalogue affiché est une copie datée du catalogue de
+ * production, pas le catalogue live.
+ *
+ * Pourquoi c'est indispensable : remonter 1 000+ fiches sur Preview est utile,
+ * mais présenter des prix d'il y a trois semaines comme les prix du jour
+ * serait exactement le défaut qu'on corrige (Preview affichait 9 fiches de
+ * démonstration comme si c'était le catalogue). Ce bandeau dit :
+ *   - d'où vient la copie et de quand elle date ;
+ *   - que les achats sont fermés sur cet environnement (aucun débit, aucun
+ *     code livré).
+ * Rendu côté serveur, aucun JavaScript requis.
+ */
+export function PreviewCatalogNotice({
+  ar,
+  generatedAt,
+  ageDays,
+  stale,
+  phone,
+}: {
+  ar: boolean;
+  /** Date ISO de la synchronisation qui a produit la copie. */
+  generatedAt: string | null;
+  /** Âge de la copie en jours (null si inconnu). */
+  ageDays: number | null;
+  /** Copie franchement périmée : on ne la présente plus comme à jour. */
+  stale: boolean;
+  phone: string;
+}) {
+  const date = generatedAt ? new Date(generatedAt) : null;
+  const formatted = date
+    ? date.toLocaleDateString(ar ? "ar-LY" : "en-GB", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        timeZone: "UTC",
+      })
+    : null;
+  const message = ar
+    ? "مرحبا نخبة 👋\nأريد طلب منتج من المتجر."
+    : "Hello Nukhba 👋\nI would like to order a product from the store.";
+
+  return (
+    <div
+      role="note"
+      className="border-b border-[var(--border)] bg-[var(--secondary)]/50"
+      data-catalog-preview="1"
+    >
+      <div className="site-container flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
+        <div className="flex items-start gap-3">
+          <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--accent)]" aria-hidden="true" />
+          <div>
+            <p className="text-[13px] font-black leading-6">
+              {stale
+                ? ar
+                  ? "نسخة أرشيفية من الكتالوج — الأسعار قد تكون قد تغيّرت"
+                  : "Archived catalogue copy — prices may have changed"
+                : ar
+                  ? "معاينة الكتالوج — نفس منتجات المتجر"
+                  : "Catalogue preview — same products as the store"}
+            </p>
+            <p className="mt-0.5 text-[12px] leading-6 text-[var(--muted-foreground)]">
+              {ar
+                ? `نسخة من كتالوج المتجر${formatted ? ` بتاريخ ${formatted}` : ""}. الشراء من هذه المعاينة متوقف: أي طلب يتم عبر الموقع الرسمي أو واتساب.`
+                : `A copy of the store catalogue${formatted ? ` generated on ${formatted}` : ""}. Purchases are disabled on this preview: orders go through the live site or WhatsApp.`}
+              {formatted && !stale && ageDays != null && ageDays > 0
+                ? ar
+                  ? ` (منذ ${ageDays} يوم)`
+                  : ` (${ageDays} day${ageDays === 1 ? "" : "s"} old)`
+                : ""}
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <a
+            href={whatsappLink(phone, message)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 text-[12.5px] font-black text-[var(--accent-foreground)] transition-opacity hover:opacity-90"
+          >
+            <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+            {ar ? "اطلب على واتساب" : "Order on WhatsApp"}
+          </a>
         </div>
       </div>
     </div>

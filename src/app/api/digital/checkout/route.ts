@@ -11,6 +11,7 @@ import {
   paymentBlockGuardResponse,
 } from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 
 /**
  * Création d'une commande de code / carte cadeau (boutique `/codes`).
@@ -46,6 +47,12 @@ const CHECKOUT_LIMIT = {
 } as const;
 
 export async function POST(req: Request) {
+  // ACHATS RÉELS : refusés hors production (Preview, dev, CI) AVANT toute
+  // lecture de corps, validation ou appel réseau. Une requête forgée à la
+  // main ne peut donc créer aucune commande ni déclencher aucun paiement.
+  const paymentsBlocked = previewPaymentsBlocked(req, "checkout");
+  if (paymentsBlocked) return paymentsBlocked;
+
   if (!enforceSameOrigin(req)) {
     return NextResponse.json(
       { ok: false, error: "csrf", message: "Origine non autorisée." },

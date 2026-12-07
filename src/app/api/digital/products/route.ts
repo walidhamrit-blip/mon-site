@@ -1,4 +1,8 @@
-import { getDigitalPlatforms, getDigitalRegions } from "@/lib/digital-store";
+import {
+  digitalCatalogSourceState,
+  getDigitalPlatforms,
+  getDigitalRegions,
+} from "@/lib/digital-store";
 import { effectiveDenominationMinQuantity, lowestPriceUsd } from "@/lib/digital-types";
 import { absoluteUrl } from "@/lib/seo";
 import {
@@ -27,6 +31,10 @@ export async function GET() {
     getDigitalRegions(true),
   ]);
   const catalog = snapshot.products;
+  // Fraîcheur réelle : sur Preview, le catalogue est une copie datée du
+  // catalogue de production, et les achats y sont fermés.
+  const source = digitalCatalogSourceState();
+  const purchasesEnabled = source.source === "fazercards-live";
 
   const products = catalog.map((product) => ({
     id: product.id,
@@ -66,6 +74,21 @@ export async function GET() {
       ok: true,
       count: products.length,
       baseCurrency: config.currency?.base ?? "USD",
+      /**
+       * Provenance et fraîcheur du catalogue servi. Un client (Mini App,
+       * intégration) doit pouvoir distinguer le catalogue live d'une copie
+       * d'aperçu sans deviner d'après le nombre de fiches.
+       */
+      source: {
+        kind: source.source,
+        previewCopy: source.previewCopy,
+        generatedAt: source.generatedAt,
+        ageDays: source.ageDays,
+        aging: source.aging,
+        stale: source.stale,
+        /** `false` sur Preview : aucune commande ne peut aboutir. */
+        purchasesEnabled,
+      },
       // Affichage public : USDT (à parité avec le dollar, aucune conversion).
       displayCurrency: "USDT",
       platforms,

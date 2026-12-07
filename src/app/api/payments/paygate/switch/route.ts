@@ -7,6 +7,7 @@ import { localizedPath } from "@/lib/locale";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { trackingAccess } from "@/lib/order-tracking";
 import { createPayGateCardSession, PayGateError } from "@/lib/paygate";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 
 /**
  * Bascule d'une commande EN ATTENTE vers le paiement par carte.
@@ -60,6 +61,11 @@ function redirectBack(
 }
 
 export async function GET(req: Request) {
+  // ACHATS RÉELS : la passerelle carte est fermée hors production. Un lien
+  // de paiement direct (`/go?ref=…&k=…`) ne doit jamais aboutir sur Preview.
+  const paymentsBlocked = previewPaymentsBlocked(req, "payment");
+  if (paymentsBlocked) return paymentsBlocked;
+
   const decision = checkRateLimit(SWITCH_LIMIT, req);
   if (!decision.allow) {
     return new NextResponse("Too many requests. Please wait a few seconds.", {

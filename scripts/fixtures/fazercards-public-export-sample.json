@@ -1,0 +1,7 @@
+{"ok":true,"total":3,"cached":true,"stale":false,"fetchedAt":"2026-12-04T04:12:31.000Z",
+"syncErrors":["gamekeys : 12 catégorie(s) reportée(s) : budget de temps atteint"],
+"products":[
+{"slug":"fzr-giftcard-steam-wallet-us","kind":"gift_card","platform":"Steam","titleAr":"بطاقة هدايا — Steam (US)","titleEn":"Gift Card — Steam (US)","descriptionAr":"وصف","descriptionEn":"desc","regions":["US"],"image":"","denominations":[{"id":"card_1","label":"$10","faceValue":"10 USD","region":"US","priceUsd":10.9,"available":true,"maxQuantity":3,"fields":[]}]},
+{"slug":"fzr-topup-pubg-mobile","kind":"game_topup","platform":"PUBG Mobile","titleAr":"شحن لعبة — PUBG Mobile","titleEn":"Game Top-Up — PUBG Mobile","descriptionAr":"وصف","descriptionEn":"desc","regions":["MENA"],"image":"","denominations":[{"id":"offer_9","label":"60 UC","faceValue":"60 UC","region":"MENA","priceUsd":1.25,"available":true,"fields":[{"key":"player_id","label":"Player ID","type":"text"}]}]},
+{"slug":"fzr-gamekey-red-dead-2","kind":"software_key","platform":"Red Dead Redemption 2","titleAr":"مفتاح لعبة — Red Dead Redemption 2","titleEn":"Game Key — Red Dead Redemption 2","descriptionAr":"وصف","descriptionEn":"desc","regions":["GLOBAL"],"image":"","denominations":[{"id":"key_7","label":"PC","faceValue":"PC","region":"GLOBAL","priceUsd":24.5,"available":true}]}
+]}
