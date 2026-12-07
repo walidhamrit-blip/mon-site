@@ -142,10 +142,20 @@ La copie publique vit hors base (fichier versionné + mémoire d'instance).
 | Erreurs restantes | `syncErrors` (budget de temps, pages tronquées) | **propagées** dans l'artefact et journalisées |
 | Différence de catalogue | — | aucune sur les champs d'affichage ; **écart d'âge** assumé et affiché |
 
-**Vérification de charge sur volume réel** (fixture de 1 082 fiches, serveur
-réel, rendu complet) : `/codes` 200 en **0,56 s** (9,1 Mo HTML, 1 083 fiches),
-`/tg` 200 en 0,09 s, `/api/digital/products` 200 (1,1 Mo). Aucune dégradation
-constatée.
+**Vérification sur volume réel** (1 082 fiches synchronisées en HTTPS, serveur
+réel en mode Preview, rendu complet) :
+
+| URL | HTTP | Poids | Temps | Fiches servies |
+|-----|------|-------|-------|----------------|
+| `/codes` | 200 | 8,8 Mo | 0,86 s | **1 082** + fiche maison |
+| `/codes/category/software_key` | 200 | — | — | 1 082 |
+| `/codes/fzr-prod-1` | 200 | — | — | 1 (tunnel d'achat retiré) |
+| `/tg` | 200 | 364 Ko | 0,10 s | **1 082** |
+| `/api/digital/products` | 200 | 1,1 Mo | — | **1 083**, même date, même source |
+| `/sitemap.xml` | 200 | 972 Ko | — | 8 656 URLs `codes/…` |
+
+`audit:catalog` : **1 083/1 083** fiches conformes. `seo:check` : 2 303
+ressources, 0 erreur.
 
 ---
 
@@ -191,15 +201,18 @@ constatée.
 |---|---|---|
 | **Lint** | ✅ 0 erreur (1 avertissement préexistant `cta-form.tsx`) | `npm run lint` |
 | **TypeScript** | ✅ | `npm run typecheck` (aucune sortie) |
-| **Tests automatisés** | ✅ **1 529 / 1 529** | `npm test` (3 nouvelles suites : 25 + 19 + 2) |
+| **Tests automatisés** | ✅ **1 533 / 1 533** | `npm test` (nouvelles suites : catalogue public 25, garde d'achat 19, artefact 2, cache 16) |
 | **Build** | ✅ | `npm run build` — « Compiled successfully » |
 | **API catalogue Preview** | ✅ 200, `source.kind=public-artifact`, `purchasesEnabled=false`, **0 champ interne** | `curl /api/fazercards/catalog` et `/api/digital/products` |
 | **Affichage des produits** | ✅ fiches réelles sur `/codes`, `/codes/[slug]`, `/codes/category/*`, `/tg`, `/search` ; **0 fiche de démo** ; bandeau daté | HTML servi |
 | **Sécurité des achats Preview** | ✅ 7 routes en `402`, `orderCreated:false` | tableau §4 |
 | **Protection des paiements** | ✅ livraison fournisseur fermée ; tests unitaires du garde ; `purchases.supplierDeliveryEnabled=false` | `/api/health` (mode complet) |
 | **CI GitHub** | ✅ **9/9 verts** : lint·typecheck·tests, seo-audit, CodeQL, Analyze JS/TS, Dependency Review, Vercel, Vercel Comments, aller-retour, base-complete | `gh pr checks 361` |
-| **Audit catalogue (`audit:catalog`)** | ✅ après correctif (échouait **déjà sur `main`**) | `BASE_URL=… npm run audit:catalog` |
-| **Audit SEO (`seo:check`)** | ✅ 145 pages, 0 erreur, 0 avertissement | `npm run seo:check` |
+| **Synchronisation Preview → Production (chemin réel)** | ✅ **15/15** : 1 082 fiches projetées en liste blanche, TTL respecté, instantané tronqué refusé, payload avec `supplierCostUsd` rejeté en bloc, HTTP 500 et timeout absorbés, backoff effectif | `node .scratch/sync-check.mjs` (module de production `public-catalog.ts` compilé sans mock, contre une vitrine HTTPS de 1 082 fiches) |
+| **Bout en bout, serveur réel en mode Preview** | ✅ `/codes` **1 082 fiches** datées du jour, `/tg` 1 082, rayon 1 082, `/api/digital/products` **1 083** (fiche maison incluse) — même source, même date, même comptage | `curl` sur `next start` avec `VERCEL_ENV=preview` et `PUBLIC_CATALOG_REMOTE_SYNC=on` |
+| **Audit catalogue (`audit:catalog`)** | ✅ **1 083/1 083 fiches** conformes (l'audit échouait **déjà sur `main`**, corrigé ici) | `BASE_URL=… npm run audit:catalog` |
+| **Audit SEO (`seo:check`)** | ✅ 145 pages sur le catalogue d'exemple ; **2 303 ressources** sur le catalogue de 1 082 fiches — 0 erreur, 0 avertissement | `npm run seo:check` |
+| **Sitemap** | ✅ 200, 8 656 URLs `codes/fzr-prod-*` (1 082 fiches × langues) | `curl /sitemap.xml` |
 
 **Échec CI corrigé pendant la mission** : `seo-audit` échouait sur 2 H1
 purement latins en page arabe (« PUBG Mobile (MENA) », « Red Dead Redemption
@@ -215,7 +228,10 @@ marque non traduite, `seo.h1Ar` toujours prioritaire) et verrouillé par test.
 - **Commits :**
   - `4c4757b` — catalogue public daté sur Preview + achats réels bloqués hors production
   - `868d53e` — H1 arabe qualifié (échec CI préexistant)
-- **Fichiers :** 36 (+2 946 / −27).
+  - `1b5a291` — rapport de contrôle
+  - `1df7e0e` — un seul instantané cohérent pour la vitrine et l'API (build, clé de cache, mémo)
+  - `3bdd6da` — documentation du piège du cache de données
+- **Fichiers :** 43 (+3 533 / −45).
 - **PR #361 :** `OPEN`, `MERGEABLE`, **9/9 contrôles verts**, non fusionnée.
 - **PR #341 :** `OPEN`, `MERGEABLE`, inchangée (aucun commit, aucun commentaire
   de fusion). **Nouvelle PR créée (≠ #341)** pour respecter la contrainte de
@@ -226,12 +242,15 @@ marque non traduite, `seo.h1Ar` toujours prioritaire) et verrouillé par test.
 
 ## 7. Points restant à résoudre
 
-1. **Preuve Preview réelle non obtenue ici.** Le domaine de production
-   (`nokhba.net.ly`) n'est pas joignable depuis l'environnement d'audit
-   (blocage SSL/sortie réseau). La synchronisation live Preview→Production a été
-   vérifiée **par le code et les tests**, pas sur un déploiement réel : à
-   confirmer sur la Preview de la PR (`/api/health` → `publicCatalog.origin =
-   "production-sync"`).
+1. **Le domaine réel de production n'a pas pu être interrogé.** `nokhba.net.ly`
+   reste injoignable depuis l'environnement d'audit (`SSL_ERROR_SYSCALL`).
+   Le chemin de synchronisation a donc été exercé **réellement mais contre une
+   vitrine de production simulée** : module de production `public-catalog.ts`
+   compilé sans mock, appel HTTPS effectif, 1 082 fiches, TLS auto-signé
+   (`node .scratch/sync-check.mjs` → 15/15), puis serveur Next complet en mode
+   Preview (4 pages et l'API à 1 082/1 083 fiches, cohérentes).
+   Reste à confirmer sur un déploiement réel :
+   `curl https://<preview>/api/health` → `publicCatalog.origin = "production-sync"`.
 2. **Copie versionnée présente dans `public/catalog/` avec 3 fiches d'exemple**
    (marquées `generatedAt = 2026-12-04`, issues de
    `scripts/fixtures/fazercards-public-export-sample.json`). Elle sert de filet
@@ -254,7 +273,7 @@ marque non traduite, `seo.h1Ar` toujours prioritaire) et verrouillé par test.
 
 ## 8. Conclusion
 
-### **PARTIELLEMENT RÉSOLU** — code prêt, vérifications locales exhaustives, deux preuves dépendant d'un environnement réel
+### **PARTIELLEMENT RÉSOLU** — code prêt et vérifié de bout en bout en local ; deux points dépendent de la Production réelle
 
 **Ce qui est résolu et vérifié ici :**
 - Preview n'affiche plus 9 fiches de démonstration : elle sert le catalogue
@@ -269,14 +288,22 @@ marque non traduite, `seo.h1Ar` toujours prioritaire) et verrouillé par test.
   audits SEO qui échouaient sur `main`.
 
 **Pourquoi pas « RÉSOLU ET VÉRIFIÉ » :**
-- la synchronisation live Preview→Production n'a pas pu être exécutée (réseau de
-  sortie de l'audit bloqué vers le domaine de production) ;
+- la synchronisation a été exercée contre une vitrine de production **simulée**
+  (le domaine réel est bloqué en sortie) : le comportement du code est prouvé,
+  pas la disponibilité de `nokhba.net.ly` ;
 - la copie versionnée committée contient 3 fiches **d'exemple** : elle doit être
   régénérée avec le catalogue réel (`npm run catalog:publish`) avant toute mise
-  en avant ;
-- la fidélité visuelle complète (jaquettes) reste à confirmer sur volume réel.
+  en avant ; le test d'artefact échoue au-delà de 45 jours ;
+- la fidélité visuelle complète (jaquettes re-résolues côté Preview) reste à
+  confirmer sur le catalogue réel.
 
-Ces trois points sont listés en §7 et ne remettent pas en cause les garanties de
+**Trois défauts réels ont été trouvés et corrigés pendant cette passe** (le
+catalogue synchronisé était écrasé par un instantané de build) : voir §5 et
+`docs/catalogue-preview.md`. Ils ne se voyaient ni dans les tests unitaires ni
+dans l'audit SEO — d'où l'intérêt de la vérification HTTP de bout en bout
+exigée par la mission.
+
+Ces points sont listés en §7 et ne remettent pas en cause les garanties de
 sécurité, vérifiées localement à chaque étape.
 
 ---
