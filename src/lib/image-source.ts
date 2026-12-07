@@ -40,8 +40,14 @@ const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);
 
 /**
  * Vrai si la source peut passer par l'optimiseur Next :
- *  - chemin local (`/visuals/…`, `/previews/…`, `/api/media/…`) ;
+ *  - chemin d'asset local statique (`/visuals/…`, `/previews/…`) ;
  *  - hôte explicitement listé ci-dessus.
+ *
+ * Les routes `/api/*` ne passent jamais par l'optimiseur : elles peuvent
+ * répondre temporairement en 404/503 (base ou fournisseur indisponible).
+ * Sur Vercel, un échec de source locale suivi de l'appel interne à
+ * `/_next/image` peut faire planter le launcher. Le navigateur charge ces
+ * réponses directement, sans seconde invocation serveur.
  *
  * Tout le reste (domaine client ajouté depuis /admin, CDN inconnu) est chargé
  * directement, sans optimisation.
@@ -49,7 +55,7 @@ const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);
 export function isOptimizableImageSource(src: string): boolean {
   const value = src?.trim() ?? "";
   if (!value) return false;
-  if (value.startsWith("/") && !value.startsWith("//")) return true;
+  if (value.startsWith("/") && !value.startsWith("//")) return !value.startsWith("/api/");
   try {
     const url = new URL(value);
     return url.protocol === "https:" && OPTIMIZED.has(url.host.toLowerCase());
