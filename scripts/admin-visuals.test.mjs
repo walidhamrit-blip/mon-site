@@ -54,7 +54,7 @@ test("the visual editor supports upload, URL, preview, alt text and reset", () =
   }
 });
 
-test("uploaded media is authenticated, same-origin, optimized and persistent", () => {
+test("uploaded media is authenticated, same-origin, directly served and persistent", () => {
   const upload = read("src/app/api/admin/media/route.ts");
   assert.match(upload, /enforceSameOrigin\(request\)/);
   assert.match(upload, /isAdminAuthenticated\(\)/);
@@ -68,5 +68,9 @@ test("uploaded media is authenticated, same-origin, optimized and persistent", (
   assert.match(serve, /Cache-Control/);
   assert.match(serve, /immutable/);
   assert.match(read("src/db/index.ts"), /CREATE TABLE IF NOT EXISTS media_assets/);
-  assert.match(read("next.config.ts"), /pathname: "\/api\/media\/\*\*"/);
+  const nextConfig = read("next.config.ts");
+  assert.doesNotMatch(nextConfig, /pathname: "\/api\/media\/\*\*"/);
+  const imageSource = read("src/lib/image-source.ts");
+  assert.match(imageSource, /!value\.startsWith\("\/api\/"\)/);
+  assert.match(imageSource, /return \{ unoptimized: true \}/);
 });
