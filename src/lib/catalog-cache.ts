@@ -36,7 +36,8 @@ import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
 import { getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
-import type { DigitalProduct } from "@/lib/digital-types";
+import { lowestPriceUsd, type DigitalProduct } from "@/lib/digital-types";
+import { productSeoName } from "@/lib/digital-seo";
 import {
   CACHE_TAGS,
   DIGITAL_CATALOG_REVALIDATE_SECONDS,
@@ -70,6 +71,31 @@ export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
 interface SharedCatalogIndex {
   chunkCount: number;
   chunkBySlug: Record<string, number>;
+  relatedProducts: CachedRelatedProduct[];
+}
+
+export interface CachedRelatedProduct {
+  id: string;
+  slug: string;
+  kind: DigitalProduct["kind"];
+  platform: string;
+  titleAr: string;
+  titleEn: string;
+  image: string;
+  fromUsd: number | null;
+}
+
+function toCachedRelatedProduct(product: DigitalProduct): CachedRelatedProduct {
+  return {
+    id: product.id,
+    slug: product.slug,
+    kind: product.kind,
+    platform: product.platform,
+    titleAr: productSeoName(product, "ar"),
+    titleEn: productSeoName(product, "en"),
+    image: product.image,
+    fromUsd: lowestPriceUsd(product),
+  };
 }
 
 interface SharedCatalogChunk {
@@ -92,6 +118,7 @@ const getPublicCatalogIndexCached = unstable_cache(
     return {
       chunkCount: Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE)),
       chunkBySlug,
+      relatedProducts: products.map(toCachedRelatedProduct),
     };
   },
   ["public-catalog-index-v1"],
@@ -149,5 +176,32 @@ export async function getPublicProductCached(slug: string): Promise<DigitalProdu
   } catch {
     const products = await getDigitalCatalog({ publicOnly: true });
     return products.find((product) => product.slug === slug) ?? null;
+  }
+}
+
+/**
+ * Suggestions de maillage interne : l'index contient déjà les métadonnées
+ * légères nécessaires, donc une fiche produit ne recharge pas tout le
+ * catalogue uniquement pour afficher quatre produits proches.
+ */
+export async function getPublicRelatedProductsCached(
+  productId: string,
+  platform: string,
+  kind: DigitalProduct["kind"],
+  limit = 4,
+): Promise<CachedRelatedProduct[]> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    return index.relatedProducts
+      .filter((candidate) => candidate.id !== productId &&
+        (candidate.platform === platform || candidate.kind === kind))
+      .slice(0, limit);
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return products
+      .filter((candidate) => candidate.id !== productId &&
+        (candidate.platform === platform || candidate.kind === kind))
+      .slice(0, limit)
+      .map(toCachedRelatedProduct);
   }
 }
