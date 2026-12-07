@@ -39,8 +39,11 @@ Requête → Page /codes, /codes/category/[kind], /codes/[slug], /
             │
             ├─ getSiteDataCachedShared()   tag "site-data"     TTL 300 s
             └─ getPublicCatalogCached()    tag "digital-catalog" TTL 60 s
+                   ├─ getPublicCatalogIndexCached() → index slug → bloc (léger)
                    └─ getPublicCatalogChunkCached(0..n) → blocs de 75 fiches (< 2 Mo par entrée)
                           └─ getDigitalCatalog() → copie fournisseur (noSync) + surcharges admin
+
+Les fiches `/codes/[slug]` lisent l'index puis uniquement leur bloc, au lieu de charger tous les produits.
                           └─ mémo mémoire d'instance (2 min) → Neon
 ```
 
