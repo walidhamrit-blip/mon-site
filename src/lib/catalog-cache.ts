@@ -37,7 +37,8 @@ import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
 import { getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
 import { lowestPriceUsd, type DigitalProduct } from "@/lib/digital-types";
-import { productSeoName } from "@/lib/digital-seo";
+import { productDisplayName, productSeoName } from "@/lib/digital-seo";
+import { sortByDemand } from "@/lib/digital-priority";
 import {
   CACHE_TAGS,
   DIGITAL_CATALOG_REVALIDATE_SECONDS,
@@ -70,8 +71,10 @@ export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
 
 interface SharedCatalogIndex {
   chunkCount: number;
+  totalProducts: number;
   chunkBySlug: Array<{ slug: string; chunkIndex: number }>;
   relatedProducts: CachedRelatedProduct[];
+  showcaseProducts: CachedShowcaseProduct[];
 }
 
 export interface CachedRelatedProduct {
@@ -83,6 +86,31 @@ export interface CachedRelatedProduct {
   titleEn: string;
   image: string;
   fromUsd: number | null;
+}
+
+
+export interface CachedShowcaseProduct {
+  id: string;
+  slug: string;
+  kind: DigitalProduct["kind"];
+  platform: string;
+  titleAr: string;
+  titleEn: string;
+  image: string;
+  fromUsd: number | null;
+}
+
+function toCachedShowcaseProduct(product: DigitalProduct): CachedShowcaseProduct {
+  return {
+    id: product.id,
+    slug: product.slug,
+    kind: product.kind,
+    platform: product.platform,
+    titleAr: productDisplayName(product, "ar"),
+    titleEn: productDisplayName(product, "en"),
+    image: product.image,
+    fromUsd: lowestPriceUsd(product),
+  };
 }
 
 function toCachedRelatedProduct(product: DigitalProduct): CachedRelatedProduct {
@@ -117,8 +145,10 @@ const getPublicCatalogIndexCached = unstable_cache(
 
     return {
       chunkCount: Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE)),
+      totalProducts: products.length,
       chunkBySlug,
       relatedProducts: products.map(toCachedRelatedProduct),
+      showcaseProducts: sortByDemand(products).slice(0, 6).map(toCachedShowcaseProduct),
     };
   },
   ["public-catalog-index-v1"],
@@ -204,5 +234,31 @@ export async function getPublicRelatedProductsCached(
         (candidate.platform === platform || candidate.kind === kind))
       .slice(0, limit)
       .map(toCachedRelatedProduct);
+  }
+}
+
+/**
+ * Accueil : ne récupère que les six produits de la vitrine depuis l'index
+ * léger. Il n'est plus nécessaire de charger tous les blocs du catalogue.
+ */
+export async function getPublicShowcaseCached(): Promise<{
+  products: CachedShowcaseProduct[];
+  total: number;
+  degraded: boolean;
+}> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    return {
+      products: index.showcaseProducts,
+      total: index.totalProducts,
+      degraded: false,
+    };
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return {
+      products: sortByDemand(products).slice(0, 6).map(toCachedShowcaseProduct),
+      total: products.length,
+      degraded: digitalCatalogStatus().degraded,
+    };
   }
 }
