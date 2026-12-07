@@ -98,6 +98,8 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
     <>
       {schemas.length > 0 && <JsonLd data={schemas} />}
       <HomeSections
+        locale={locale}
+        market={config.market}
         homeIntro={<HomeIntro locale={locale} />}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         storeShowcase={degraded ? <StoreUnavailableNotice ar={ar} phone={config.whatsapp} /> : <DigitalShowcase locale={locale} products={showcase} total={catalog.length} />}
