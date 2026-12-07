@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { matchesDigitalSearch } from "@/lib/search";
 import Image from "next/image";
+import { imageOptimizationProps } from "@/lib/image-source";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { m } from "framer-motion";
 import {
@@ -712,6 +713,7 @@ export function DigitalCatalog({
                                2:3 = plein cadre, sinon contenu sur fond flou. */
                             <AdminCoverImage
                               src={visual}
+                              {...imageOptimizationProps(visual)}
                               alt={
                                 ar
                                   ? `صورة ${displayName(product)}`
@@ -723,6 +725,7 @@ export function DigitalCatalog({
                           ) : (
                             <Image
                               src={visual}
+                              {...imageOptimizationProps(visual)}
                               alt={
                                 ar
                                   ? `غلاف ${displayName(product)}`
@@ -1116,6 +1119,7 @@ function AdminCoverImage({
     <>
       <Image
         src={src}
+        {...imageOptimizationProps(src)}
         alt=""
         aria-hidden="true"
         width={600}
@@ -1127,6 +1131,7 @@ function AdminCoverImage({
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
       <Image
         src={src}
+        {...imageOptimizationProps(src)}
         alt={alt}
         width={600}
         height={900}
