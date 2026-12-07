@@ -72,7 +72,9 @@ test("le catalogue public utilise un index léger et des blocs de 75 fiches", ()
   assert.match(flat, /PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75/);
   assert.match(flat, /const getPublicCatalogIndexCached = unstable_cache\(/);
   assert.match(flat, /const getPublicCatalogChunkCached = unstable_cache\(/);
-  assert.match(flat, /chunkBySlug\[product\.slug\] = Math\.floor\(index \/ PUBLIC_CATALOG_CACHE_CHUNK_SIZE\)/);
+  assert.match(flat, /const chunkBySlug = products\.map\(\(product, index\) =>/);
+  assert.match(flat, /chunkBySlug\.find\(\(candidate\) => candidate\.slug === slug\)/);
+  assert.doesNotMatch(flat, /chunkBySlug\[product\.slug\]/);
   assert.match(flat, /products\.slice\(start, start \+ PUBLIC_CATALOG_CACHE_CHUNK_SIZE\)/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
