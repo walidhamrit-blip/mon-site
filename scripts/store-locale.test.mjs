@@ -19,9 +19,10 @@ await build({
     import { DigitalStoreView } from "@/components/digital-store-view";
     import { DEFAULT_CATALOG_FILTERS } from "@/lib/catalog-filters";
     const config = { phone: "", whatsapp: "218913442640" };
+    const content = { visuals: { webBanner: {src:"/visuals/web-banner.webp",altAr:"",altEn:""}, storeBanner: {src:"/visuals/store-banner.webp",altAr:"",altEn:""} } };
     export function render(locale, degraded) {
       return renderToStaticMarkup(createElement(I18nProvider, {defaultLocale:locale},
-        createElement(SiteProvider, {config, content:{}}, createElement(DigitalStoreView, {products:[], degraded, initialFilters:DEFAULT_CATALOG_FILTERS}))));
+        createElement(SiteProvider, {config, content}, createElement(DigitalStoreView, {products:[], degraded, initialFilters:DEFAULT_CATALOG_FILTERS}))));
     }`, resolveDir: root, loader: "tsx" },
   outfile, bundle: true, platform: "node", format: "cjs", packages: "external", jsx: "automatic",
 });
