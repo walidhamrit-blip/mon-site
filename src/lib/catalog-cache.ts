@@ -56,26 +56,67 @@ export const getSiteDataCachedShared = unstable_cache(
 
 export interface SharedCatalogSnapshot {
   products: DigitalProduct[];
-  /**
-   * État de panne relevé AU MOMENT de la lecture. Il est renvoyé avec les
-   * données (et non lu après coup) pour que la valeur mise en cache ne
-   * puisse jamais faire passer un repli de démonstration pour le catalogue.
-   */
+  /** État de panne relevé pendant la lecture du catalogue. */
   degraded: boolean;
 }
 
 /**
- * Catalogue public, partagé entre instances.
+ * Vercel refuse de mémoriser un objet de cache supérieur à 2 Mo. Le catalogue
+ * complet dépasse désormais cette limite (plus de 3 Mo en production) :
+ * chaque fiche était donc relue/reconstruite au lieu d'être partagée.
  *
- * Le tag `catalog` est purgé par les synchronisations fournisseur, les
- * écritures admin du catalogue et le cron ; la durée de vie de 60 s garantit
- * qu'une vitrine ne reste jamais plus d'une minute sur une version périmée.
+ * On stocke des blocs compacts de 75 fiches sous le même tag. Le wrapper
+ * recompose le tableau public attendu par les pages sans changer leur contrat.
+ * Les blocs sont chargés séquentiellement : le premier remplit le mémo
+ * d'instance de digital-store.ts, les suivants le réutilisent.
  */
-export const getPublicCatalogCached = unstable_cache(
-  async (): Promise<SharedCatalogSnapshot> => {
+export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
+
+interface SharedCatalogChunk {
+  products: DigitalProduct[];
+  chunkCount: number;
+}
+
+const getPublicCatalogChunkCached = unstable_cache(
+  async (chunkIndex: number): Promise<SharedCatalogChunk> => {
     const products = await getDigitalCatalog({ publicOnly: true });
-    return { products, degraded: digitalCatalogStatus().degraded };
+    const status = digitalCatalogStatus();
+
+    // Ne jamais mémoriser le catalogue de repli pendant une panne Neon.
+    // Une exception empêche unstable_cache d'enregistrer cette valeur.
+    if (status.degraded) {
+      throw new Error("PUBLIC_CATALOG_DEGRADED");
+    }
+
+    const chunkCount = Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE));
+    const start = chunkIndex * PUBLIC_CATALOG_CACHE_CHUNK_SIZE;
+    return {
+      products: products.slice(start, start + PUBLIC_CATALOG_CACHE_CHUNK_SIZE),
+      chunkCount,
+    };
   },
-  ["public-catalog"],
+  ["public-catalog-chunk-v1"],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );
+
+/**
+ * Catalogue public reconstitué depuis plusieurs entrées de cache.
+ * En cas de panne du cache partagé ou de Neon, repli sur la lecture directe
+ * existante et transmission de l'état dégradé à la page.
+ */
+export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
+  try {
+    const first = await getPublicCatalogChunkCached(0);
+    const products = [...first.products];
+
+    for (let chunkIndex = 1; chunkIndex < first.chunkCount; chunkIndex += 1) {
+      const chunk = await getPublicCatalogChunkCached(chunkIndex);
+      products.push(...chunk.products);
+    }
+
+    return { products, degraded: false };
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return { products, degraded: digitalCatalogStatus().degraded };
+  }
+}
