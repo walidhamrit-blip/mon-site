@@ -77,7 +77,7 @@ export async function GET(
       "[covers] rasterisation indisponible, SVG servi directement :",
       error instanceof Error ? error.message : error,
     );
-    return serveSvgCover(svg);
+    return serveSvgCover();
   }
 
   if (cacheReady) {
@@ -111,8 +111,16 @@ export async function GET(
   return serveCover(output, "image/jpeg", output.byteLength);
 }
 
-function serveSvgCover(svg: string) {
-  return new Response(svg, {
+const FALLBACK_COVER_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900" viewBox="0 0 600 900">
+  <rect width="600" height="900" rx="32" fill="#101827"/>
+  <rect x="48" y="48" width="504" height="804" rx="24" fill="#1c2a3d" stroke="#C6A664" stroke-opacity=".45" stroke-width="2"/>
+  <circle cx="300" cy="350" r="74" fill="none" stroke="#C6A664" stroke-width="8"/>
+  <path d="M270 350h60M300 320v60" stroke="#C6A664" stroke-width="8" stroke-linecap="round"/>
+  <text x="300" y="500" text-anchor="middle" fill="#F5F0E6" font-family="Arial,sans-serif" font-size="24">Cover temporarily unavailable</text>
+</svg>`;
+
+function serveSvgCover() {
+  return new Response(FALLBACK_COVER_SVG, {
     status: 200,
     headers: {
       "Content-Type": "image/svg+xml; charset=utf-8",
