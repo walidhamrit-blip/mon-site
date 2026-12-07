@@ -63,7 +63,7 @@ test("les six événements du plan sont déclarés", () => {
 
 test("chaque point d'entrée émet son événement", () => {
   const expectations = [
-    ["src/components/sections/home-gateway.tsx", /gateway_click/],
+    ["src/components/sections/gateway-tracked-link.tsx", /gateway_click/],
     ["src/components/service-detail-view.tsx", /service_view/],
     ["src/components/whatsapp-enquiry.tsx", /whatsapp_click/],
     ["src/components/sections/cta-form.tsx", /lead_submit/],
