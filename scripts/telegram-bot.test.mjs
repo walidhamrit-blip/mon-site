@@ -40,6 +40,7 @@ function walk(dir) {
 }
 
 /* ------------------------------- Jeton & liens ---------------------------- */
+// Valeurs fictives uniquement : ne jamais réutiliser un jeton BotFather réel.
 
 test("le jeton BotFather est validé avant tout appel réseau", () => {
   assert.equal(isTelegramBotToken("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"), true);
