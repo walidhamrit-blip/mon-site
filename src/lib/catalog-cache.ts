@@ -70,7 +70,7 @@ export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
 
 interface SharedCatalogIndex {
   chunkCount: number;
-  chunkBySlug: Record<string, number>;
+  chunkBySlug: Array<{ slug: string; chunkIndex: number }>;
   relatedProducts: CachedRelatedProduct[];
 }
 
@@ -110,10 +110,10 @@ const getPublicCatalogIndexCached = unstable_cache(
       throw new Error("PUBLIC_CATALOG_DEGRADED");
     }
 
-    const chunkBySlug: Record<string, number> = {};
-    products.forEach((product, index) => {
-      chunkBySlug[product.slug] = Math.floor(index / PUBLIC_CATALOG_CACHE_CHUNK_SIZE);
-    });
+    const chunkBySlug = products.map((product, index) => ({
+      slug: product.slug,
+      chunkIndex: Math.floor(index / PUBLIC_CATALOG_CACHE_CHUNK_SIZE),
+    }));
 
     return {
       chunkCount: Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE)),
@@ -168,8 +168,9 @@ export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
 export async function getPublicProductCached(slug: string): Promise<DigitalProduct | null> {
   try {
     const index = await getPublicCatalogIndexCached();
-    const chunkIndex = index.chunkBySlug[slug];
-    if (chunkIndex === undefined) return null;
+    const entry = index.chunkBySlug.find((candidate) => candidate.slug === slug);
+    if (!entry) return null;
+    const chunkIndex = entry.chunkIndex;
 
     const chunk = await getPublicCatalogChunkCached(chunkIndex);
     return chunk.products.find((product) => product.slug === slug) ?? null;
