@@ -89,13 +89,12 @@ function EinsteinAvatar({
  */
 export function SiteChatbot({ initialOpen = false, onReady }: { initialOpen?: boolean; onReady?: () => void }) {
   const { locale } = useI18n();
-  const [initialOpenForFirstLocale, setInitialOpenForFirstLocale] = useState(initialOpen);
   useEffect(() => {
     onReady?.();
-    setInitialOpenForFirstLocale(false);
   }, [onReady]);
   // La conversation repart de zéro au changement de langue, comme avant.
-  return <ChatShell key={locale} initialOpen={initialOpenForFirstLocale} />;
+  // Le parent passe initialOpen à false dès que le module est prêt.
+  return <ChatShell key={locale} initialOpen={initialOpen} />;
 }
 
 function ChatShell({ initialOpen }: { initialOpen: boolean }) {
