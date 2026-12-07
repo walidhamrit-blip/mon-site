@@ -8,3 +8,12 @@ test("editorial hero images do not wait for a long entrance animation before LCP
   assert.match(rule, /object-fit:\s*cover/);
   assert.doesNotMatch(rule, /animation\s*:/);
 });
+
+test("public stylesheets are loaded by the server route layout, not the deferred client provider", () => {
+  const layout = readFileSync("src/app/(site)/layout.tsx", "utf8");
+  const providers = readFileSync("src/components/website-providers.tsx", "utf8");
+  for (const stylesheet of ["globals.css", "gaming.css", "universes.css"]) {
+    assert.match(layout, new RegExp('import ["'] + "@/" + "app/" + stylesheet + '["']'));
+    assert.doesNotMatch(providers, new RegExp('import ["'] + "@/" + "app/" + stylesheet + '["']'));
+  }
+});
