@@ -1049,3 +1049,13 @@ html.dark { color-scheme: dark; }
 @media (prefers-reduced-motion: reduce) {
   .marquee-pause-button { display: none; }
 }
+
+
+/* The mobile navigation uses a tiny CSS fade instead of loading Framer Motion globally. */
+@keyframes mobile-menu-enter {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mobile-menu-panel { animation: mobile-menu-enter 180ms ease-out both; }
+}
