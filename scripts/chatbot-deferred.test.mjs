@@ -17,5 +17,5 @@ test("the first click opens the loaded chat and preserves language-change reset 
   assert.match(chatbot, /initialOpen\?: boolean/);
   assert.match(chatbot, /useState\(initialOpen\)/);
   assert.match(chatbot, /const openedOnce = useRef\(initialOpen\)/);
-  assert.match(chatbot, /<ChatShell key=\{locale\} initialOpen=\{initialOpenForFirstLocale\} \/>/);
+  assert.match(chatbot, /<ChatShell key=\{locale\} initialOpen=\{initialOpen\} \/>/);
 });
