@@ -72,5 +72,5 @@ test("uploaded media is authenticated, same-origin, directly served and persiste
   assert.doesNotMatch(nextConfig, /pathname: "\/api\/media\/\*\*"/);
   const imageSource = read("src/lib/image-source.ts");
   assert.match(imageSource, /!value\.startsWith\("\/api\/"\)/);
-  assert.match(imageSource, /return \{ unoptimized: true \}/);
+  assert.match(imageSource, /: \{ unoptimized: true \}/);
 });
