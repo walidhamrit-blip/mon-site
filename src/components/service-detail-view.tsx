@@ -384,7 +384,7 @@ export function ServiceDetailView({
             </Link>
           </div>
 
-          <p className="mt-6 text-[11px] opacity-35">
+          <p className="mt-6 text-[11px] text-[var(--muted-foreground)]">
             {pick(s.officialAr, s.officialEn)}{" "}
             <span dir="ltr">{canonical}</span>
           </p>
