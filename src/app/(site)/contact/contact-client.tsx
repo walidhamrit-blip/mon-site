@@ -146,7 +146,7 @@ export function ContactClient() {
   // Téléphone et e-mail cliquables (appel / messagerie en un geste).
   const details: { icon: typeof MapPin; label: string; ltr?: boolean; href?: string }[] = [
     { icon: MapPin, label: ar ? siteConfig.address : siteConfig.addressEn },
-    { icon: Phone, label: siteConfig.phone, ltr: true, href: `tel:${siteConfig.phone.replace(/\\s/g, "")}` },
+    { icon: Phone, label: siteConfig.phone, ltr: true, href: `tel:${siteConfig.phone.replace(/\s/g, "")}` },
     { icon: Mail, label: siteConfig.email, ltr: true, href: `mailto:${siteConfig.email}` },
     { icon: Clock, label: ar ? siteConfig.hours : siteConfig.hoursEn },
   ];
@@ -200,7 +200,7 @@ export function ContactClient() {
                   {ar ? "واتساب مباشر" : "WhatsApp"}
                 </WhatsAppEnquiry>
                 <a
-                  href={`tel:${siteConfig.phone.replace(/\\s/g, "")}`}
+                  href={`tel:${siteConfig.phone.replace(/\s/g, "")}`}
                   className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-5 text-[13.5px] font-semibold transition-colors hover:border-[var(--accent)]"
                   dir="ltr"
                 >
