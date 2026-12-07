@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
-import { AnimatePresence, m } from "framer-motion";
 import { ArrowUpRight, ChevronDown, Menu, Moon, Sun, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "./theme-provider";
@@ -428,19 +427,14 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
         </div>
       </header>
 
-      <AnimatePresence>
-        {open && (
-          <m.div
+      {open && (
+          <div
             id="mobile-menu"
             ref={menuRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-menu-title"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[60] flex flex-col bg-[var(--background)] lg:hidden"
+            className="mobile-menu-enter fixed inset-0 z-[60] flex flex-col bg-[var(--background)] lg:hidden"
           >
             <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[var(--border)] px-4 sm:px-6">
               <span id="mobile-menu-title" className="text-[17px] font-black">
@@ -548,9 +542,8 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                 </details>
               </div>
             </div>
-          </m.div>
+          </div>
         )}
-      </AnimatePresence>
     </>
   );
 }
