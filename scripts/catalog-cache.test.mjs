@@ -79,6 +79,8 @@ test("le catalogue public utilise un index léger et des blocs de 75 fiches", ()
   assert.match(flat, /export async function getPublicCatalogCached\(\)/);
   assert.match(flat, /for \(let chunkIndex = 0; chunkIndex < index\.chunkCount; chunkIndex \+= 1\)/);
   assert.match(flat, /export async function getPublicProductCached\(slug: string\)/);
+  assert.match(flat, /relatedProducts: products\.map\(toCachedRelatedProduct\)/);
+  assert.match(flat, /export async function getPublicRelatedProductsCached\(/);
   assert.match(flat, /if \(digitalCatalogStatus\(\)\.degraded\) \{ throw new Error\("PUBLIC_CATALOG_DEGRADED"\); \}/);
   assert.match(flat, /return \{ products, degraded: digitalCatalogStatus\(\)\.degraded \};/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
@@ -88,7 +90,8 @@ test("les fiches produit ne chargent que le bloc contenant leur slug", () => {
   const flat = code(productPage);
   assert.match(flat, /getPublicProductCached/);
   assert.match(flat, /return getPublicProductCached\(slug\)/);
-  assert.doesNotMatch(flat, /const \{ products \} = await getPublicCatalogCached\(\)/);
+  assert.match(flat, /getPublicRelatedProductsCached\(/);
+  assert.doesNotMatch(flat, /const \{ products: catalog \} = await getPublicCatalogCached\(\)/);
 });
 
 test("les pages catalogue lisent le cache partagé, pas la base à chaque visite", () => {
