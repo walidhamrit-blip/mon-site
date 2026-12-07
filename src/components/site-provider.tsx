@@ -1,21 +1,6 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
-import { siteConfig } from "@/lib/config";
-import {
-  demos as defaultDemos,
-  faqs as defaultFaqs,
-  testimonials as defaultTestimonials,
-  heroContent as defaultHero,
-  servicesRibbonContent as defaultRibbon,
-  defaultWhyUs,
-  defaultProcess,
-  defaultSectionHeadings,
-  defaultHomeLayout,
-  defaultAppsPage,
-  defaultProductsPage,
-  defaultVisuals,
-} from "@/lib/content";
-import { useI18n } from "@/lib/i18n";
+import type { siteConfig } from "@/lib/config";
 import type { SectionHeadingId, SiteContent } from "@/lib/site-types";
 
 interface SiteContextValue {
@@ -23,25 +8,13 @@ interface SiteContextValue {
   content: SiteContent;
 }
 
-const defaultContent: SiteContent = {
-  demos: defaultDemos as unknown as SiteContent["demos"],
-  faqs: defaultFaqs as unknown as SiteContent["faqs"],
-  testimonials: defaultTestimonials as unknown as SiteContent["testimonials"],
-  hero: defaultHero,
-  ribbon: defaultRibbon,
-  whyUs: defaultWhyUs,
-  process: defaultProcess,
-  headings: defaultSectionHeadings,
-  layout: defaultHomeLayout,
-  appsPage: defaultAppsPage,
-  productsPage: defaultProductsPage,
-  visuals: defaultVisuals,
-};
+const SiteContext = createContext<SiteContextValue | null>(null);
 
-const SiteContext = createContext<SiteContextValue>({
-  config: siteConfig,
-  content: defaultContent,
-});
+function useSiteContext(): SiteContextValue {
+  const context = useContext(SiteContext);
+  if (!context) throw new Error("SiteProvider is missing from the public provider tree.");
+  return context;
+}
 
 export function SiteProvider({
   config,
@@ -60,11 +33,11 @@ export function SiteProvider({
 }
 
 export function useSiteConfig(): typeof siteConfig {
-  return useContext(SiteContext).config;
+  return useSiteContext().config;
 }
 
 export function useSiteContent(): SiteContent {
-  return useContext(SiteContext).content;
+  return useSiteContext().content;
 }
 
 export function useSectionHeading(id: SectionHeadingId) {
