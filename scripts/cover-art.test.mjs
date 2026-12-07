@@ -146,7 +146,9 @@ test("la route de jaquette lit le cache avant sharp et renvoie le SVG si sharp �
   const cacheLookup = route.indexOf(".select({");
   const rasterize = route.indexOf("sharp(Buffer.from(svg)");
   assert.ok(cacheLookup >= 0 && rasterize > cacheLookup, "le cache doit être consulté avant la rasterisation");
-  assert.match(route, /function serveSvgCover\(svg: string\)/);
-  assert.match(route, /return serveSvgCover\(svg\)/);
+  assert.match(route, /const FALLBACK_COVER_SVG =/);
+  assert.match(route, /function serveSvgCover\(\)/);
+  assert.match(route, /return serveSvgCover\(\)/);
+  assert.doesNotMatch(route, /serveSvgCover\(svg\)/);
   assert.match(route, /Content-Type": "image\/svg\+xml; charset=utf-8"/);
 });
