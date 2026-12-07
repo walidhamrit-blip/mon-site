@@ -54,6 +54,8 @@ const DEFAULT_DIGITAL_PRODUCT_IMAGES = new Map(
 interface CatalogFailure {
   at: number;
   message: string;
+  /** Cause racine de la panne courante. */
+  reason: "database_unreachable" | "supplier_unavailable";
 }
 
 let catalogFailure: CatalogFailure | null = null;
@@ -61,7 +63,7 @@ let catalogFailure: CatalogFailure | null = null;
 export interface DigitalCatalogStatus {
   /** Vrai quand une base est configurée mais qu'elle ne répond plus. */
   degraded: boolean;
-  reason: "database_unreachable" | null;
+  reason: "database_unreachable" | "supplier_unavailable" | null;
   message: string | null;
   /** Horodatage ISO du premier échec encore en cours. */
   since: string | null;
@@ -80,6 +82,28 @@ function recordCatalogFailure(error: unknown): void {
   catalogFailure = {
     at: catalogFailure?.at ?? Date.now(),
     message: error instanceof Error ? error.message : String(error),
+    reason: "database_unreachable",
+  };
+}
+
+/**
+ * Fournisseur configuré mais copie introuvable (ni mémoire, ni base, et
+ * rattrapage refusé/throttlé) : le repli sur les fiches de démonstration
+ * n'est PAS un catalogue sain. Constat du 05/12/2026 : ce repli était servi
+ * et mis en cache comme un catalogue normal — 11 fiches annoncées à Google
+ * (ItemList) sans aucun bandeau, pendant des heures.
+ *
+ * La panne base (déjà enregistrée) reste prioritaire : c'est elle la cause
+ * racine quand `getStoredCatalog` a aussi échoué.
+ */
+function recordSupplierCatalogFailure(): void {
+  if (!databaseConfigured()) return;
+  if (catalogFailure) return;
+  catalogFailure = {
+    at: Date.now(),
+    message:
+      "Catalogue fournisseur indisponible (copie en mémoire et copie en base introuvables) — repli sur les fiches de démonstration.",
+    reason: "supplier_unavailable",
   };
 }
 
@@ -94,7 +118,7 @@ export function digitalCatalogStatus(): DigitalCatalogStatus {
   }
   return {
     degraded: true,
-    reason: "database_unreachable",
+    reason: catalogFailure.reason,
     message: catalogFailure.message,
     since: new Date(catalogFailure.at).toISOString(),
   };
@@ -468,6 +492,9 @@ async function readDigitalCatalog(
   const live = await getLiveCatalog();
   let products: DigitalProduct[];
   if (live) {
+    // La copie fournisseur répond : la panne éventuelle (base OU fournisseur)
+    // est terminée, le repli ne doit plus être déclaré dégradé.
+    clearCatalogFailure();
     // Les fiches maison (recharge Steam par identifiant…) n'existent pas chez
     // le fournisseur : elles sont alignées ici, fusionnées au catalogue live,
     // puis passées aux surcharges admin (masquage, prix manuel). Les fiches
@@ -498,6 +525,14 @@ async function readDigitalCatalog(
       keepInternalFields: false,
     });
     products = applyCompetitorPricing(products, siteConfig.pricingAlignment);
+    // Fournisseur configuré mais copie introuvable : ce repli n'est pas un
+    // catalogue sain. On le déclare dégradé — pas de mémo 2 min (condition
+    // ci-dessous), pas d'ItemList/Store annoncés à Google, bandeau visible —
+    // jusqu'à ce qu'une synchro (rattrapage d'instance froide, cron,
+    // `?refresh=1`) ramène la copie fournisseur.
+    if (fazercardsConfigured()) {
+      recordSupplierCatalogFailure();
+    }
   }
   // On ne mémorise pas un repli dû à une panne : dès que la base revient,
   // la page doit le voir tout de suite plutôt qu'au bout de deux minutes.
