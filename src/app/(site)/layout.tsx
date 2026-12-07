@@ -53,11 +53,11 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       </UniverseShell>
       <FloatingWidgets />
       </OrderSupportProvider>
-      <Analytics />
+      {process.env.VERCEL === "1" ? <Analytics /> : null}
       {/* Speed Insights : mesure des Core Web Vitals réels (LCP, INP, CLS…).
           Le script est servi depuis `/_vercel/speed-insights/script.js`
           (même origine, donc couvert par la CSP `script-src 'self'`). */}
-      <SpeedInsights />
+      {process.env.VERCEL === "1" ? <SpeedInsights /> : null}
     </>
   );
 }
