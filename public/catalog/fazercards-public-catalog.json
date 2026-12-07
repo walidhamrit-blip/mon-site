@@ -1,0 +1,115 @@
+{
+  "schema": 1,
+  "source": "fazercards-public",
+  "generatedAt": "2026-12-04T04:12:31.000Z",
+  "total": 3,
+  "syncErrors": [
+    "gamekeys : 12 catégorie(s) reportée(s) : budget de temps atteint"
+  ],
+  "products": [
+    {
+      "slug": "fzr-gamekey-red-dead-2",
+      "kind": "software_key",
+      "status": "available",
+      "platform": "Red Dead Redemption 2",
+      "color": "#1B2838",
+      "titleAr": "مفتاح لعبة — Red Dead Redemption 2",
+      "titleEn": "Game Key — Red Dead Redemption 2",
+      "descriptionAr": "وصف",
+      "descriptionEn": "desc",
+      "image": "",
+      "regions": [
+        "GLOBAL"
+      ],
+      "featuresAr": [],
+      "featuresEn": [],
+      "deliveryNoteAr": "",
+      "deliveryNoteEn": "",
+      "denominations": [
+        {
+          "id": "key_7",
+          "label": "PC",
+          "faceValue": "PC",
+          "region": "GLOBAL",
+          "priceUsd": 24.5,
+          "available": true,
+          "maxQuantity": null,
+          "minQuantity": null
+        }
+      ],
+      "sortOrder": 0
+    },
+    {
+      "slug": "fzr-giftcard-steam-wallet-us",
+      "kind": "gift_card",
+      "status": "available",
+      "platform": "Steam",
+      "color": "#1B2838",
+      "titleAr": "بطاقة هدايا — Steam (US)",
+      "titleEn": "Gift Card — Steam (US)",
+      "descriptionAr": "وصف",
+      "descriptionEn": "desc",
+      "image": "",
+      "regions": [
+        "US"
+      ],
+      "featuresAr": [],
+      "featuresEn": [],
+      "deliveryNoteAr": "",
+      "deliveryNoteEn": "",
+      "denominations": [
+        {
+          "id": "card_1",
+          "label": "$10",
+          "faceValue": "10 USD",
+          "region": "US",
+          "priceUsd": 10.9,
+          "available": true,
+          "maxQuantity": 3,
+          "minQuantity": null,
+          "fields": []
+        }
+      ],
+      "sortOrder": 0
+    },
+    {
+      "slug": "fzr-topup-pubg-mobile",
+      "kind": "game_topup",
+      "status": "available",
+      "platform": "PUBG Mobile",
+      "color": "#1B2838",
+      "titleAr": "شحن لعبة — PUBG Mobile",
+      "titleEn": "Game Top-Up — PUBG Mobile",
+      "descriptionAr": "وصف",
+      "descriptionEn": "desc",
+      "image": "",
+      "regions": [
+        "MENA"
+      ],
+      "featuresAr": [],
+      "featuresEn": [],
+      "deliveryNoteAr": "",
+      "deliveryNoteEn": "",
+      "denominations": [
+        {
+          "id": "offer_9",
+          "label": "60 UC",
+          "faceValue": "60 UC",
+          "region": "MENA",
+          "priceUsd": 1.25,
+          "available": true,
+          "maxQuantity": null,
+          "minQuantity": null,
+          "fields": [
+            {
+              "key": "player_id",
+              "label": "Player ID",
+              "type": "text"
+            }
+          ]
+        }
+      ],
+      "sortOrder": 0
+    }
+  ]
+}

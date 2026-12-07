@@ -68,7 +68,13 @@ test("le catalogue public est mémorisé brièvement, jamais un repli de panne",
   assert.match(flat, /const PUBLIC_CATALOG_TTL_MS = 120_000;/);
   // Un repli dû à une panne ne doit pas rester 2 minutes en cache : dès que
   // la base revient, la page doit le voir.
-  assert.match(flat, /if \(live \|\| !digitalCatalogStatus\(\)\.degraded\) \{ publicCatalogCache = \{ products, at: now \}; \}/);
+  //
+  // Le mémo est en plus réservé au catalogue LIVE : sur une copie publique
+  // (Preview), il servait un instantané périmé pendant deux minutes alors
+  // que la source annonçait déjà la synchronisation du jour — et l'API
+  // renvoyait 4 fiches quand la vitrine en affichait 1 082 (07/12/2026).
+  assert.match(flat, /if \(live\) \{ publicCatalogCache = \{ products, at: now \}; \}/);
+  assert.match(flat, /if \( fazercardsConfigured\(\) && publicCatalogCache && now - publicCatalogCache\.at < PUBLIC_CATALOG_TTL_MS \)/);
   // Toute écriture admin invalide le mémo.
   assert.match(flat, /export async function upsertDigitalProduct[\s\S]*clearPublicCatalogCache\(\)/);
   assert.match(flat, /export async function deleteDigitalProduct[\s\S]*clearPublicCatalogCache\(\)/);

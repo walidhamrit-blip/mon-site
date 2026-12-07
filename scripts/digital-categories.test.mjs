@@ -33,8 +33,9 @@ await build({
         "@/lib/digital-store": `export async function getDigitalCatalog() { return globalThis.__categoryProducts; } export function digitalCatalogStatus() { return {degraded:!!globalThis.__categoryDegraded}; }`,
         // Cache de données partagé (Next `unstable_cache`) : le test rend la
         // page sans serveur Next, on sert donc le même snapshot que la base.
-        "@/lib/catalog-cache": `export async function getPublicCatalogCached() { return { products: globalThis.__categoryProducts, degraded: !!globalThis.__categoryDegraded }; } export async function getSiteDataCachedShared() { return { config: { url: "https://store.example", market: null, appearance: { primaryLocale: globalThis.__categoryLocale || "en" }, phone: "" } }; }`,
-        "@/components/store-status-notice": `import {createElement} from 'react'; export function StoreUnavailableNotice() {return createElement('p',null,'Maintenance');}`,
+        // `source` accompagne les produits (fraîcheur lue dans l'instantané).
+        "@/lib/catalog-cache": `export async function getPublicCatalogCached() { return { products: globalThis.__categoryProducts, degraded: !!globalThis.__categoryDegraded, source: { source: "database", origin: null, generatedAt: null, ageDays: null, aging: false, stale: false, previewCopy: false } }; } export async function getSiteDataCachedShared() { return { config: { url: "https://store.example", market: null, appearance: { primaryLocale: globalThis.__categoryLocale || "en" }, phone: "" } }; }`,
+        "@/components/store-status-notice": `import {createElement} from 'react'; export function StoreUnavailableNotice() {return createElement('p',null,'Maintenance');} export function PreviewCatalogNotice() {return createElement('p',null,'Preview copy');}`,
       };
       return { contents: fixtures[path], loader: "js", resolveDir: process.cwd() };
     });

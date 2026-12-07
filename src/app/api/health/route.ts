@@ -13,7 +13,12 @@ import {
   fazercardsConfigured,
 } from "@/lib/fazercards";
 import { fazercardsCatalogStatusLive } from "@/lib/fazercards-catalog";
-import { databaseConfigured } from "@/lib/digital-store";
+import { databaseConfigured, digitalCatalogSourceState } from "@/lib/digital-store";
+import {
+  purchaseEnvironmentLabel,
+  purchaseGuardDecision,
+  supplierDeliveryAllowed,
+} from "@/lib/preview-guard-core";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { resolveLivePayGateConfig } from "@/lib/paygate";
 import { isValidPayGateWallet, resolveEffectiveCloakMode } from "@/lib/paygate-core";
@@ -442,6 +447,26 @@ export async function GET(req: Request) {
       },
       /** Panne du catalogue public (bandeau de maintenance affiché). */
       catalog,
+      /**
+       * Sécurité des achats sur CET environnement.
+       *
+       * Preview n'a ni clé fournisseur ni clé de paiement : cette section
+       * prouve, sans exposer aucun secret, que les routes d'achat refusent
+       * toute transaction et que la livraison fournisseur est fermée.
+       */
+      purchases: {
+        environment: purchaseEnvironmentLabel(),
+        enabled: !purchaseGuardDecision().blocked,
+        blockedCode: purchaseGuardDecision().blocked
+          ? (purchaseGuardDecision() as { code: string }).code
+          : null,
+        supplierDeliveryEnabled: supplierDeliveryAllowed(),
+      },
+      /**
+       * Source réelle du catalogue public servi : live fournisseur en
+       * production, copie datée sur Preview. Une copie âgée est signalée.
+       */
+      publicCatalog: digitalCatalogSourceState(),
       // Diagnostic d'envoi : savoir par quel canal et depuis quelle adresse
       // partent les codes (aucune clé exposée).
       mail: {

@@ -5,6 +5,8 @@ import {
   getFazercardsDigitalCatalog,
 } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { getEffectivePublicCatalog, publicCatalogSourceState } from "@/lib/public-catalog";
+import { publicArtifactToDigital } from "@/lib/public-catalog-core";
 
 /**
  * Catalogue public servi par FazerCards (source de vérité de la boutique).
@@ -30,13 +32,53 @@ export const maxDuration = 300;
 
 export async function GET(req: Request) {
   if (!fazercardsConfigured()) {
+    // Pas de clé fournisseur (Preview) : on sert la COPIE PUBLIQUE, jamais une
+    // erreur ni une synchronisation. La route reste ainsi utilisable par les
+    // intégrations, avec la même forme de réponse et la fraîcheur annoncée.
+    const artifact = await getEffectivePublicCatalog();
+    if (!artifact) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "supplier_not_configured",
+          message: "Catalogue fournisseur non configuré et aucune copie publique disponible.",
+        },
+        { status: 503 },
+      );
+    }
+    const products = publicArtifactToDigital(artifact);
     return NextResponse.json(
       {
-        ok: false,
-        error: "supplier_not_configured",
-        message: "Catalogue fournisseur non configuré.",
+        ok: true,
+        source: "public-artifact",
+        total: products.length,
+        cached: true,
+        stale: publicCatalogSourceState().stale,
+        fetchedAt: artifact.generatedAt,
+        syncErrors: artifact.syncErrors ?? [],
+        products: products.map((product) => ({
+          slug: product.slug,
+          kind: product.kind,
+          platform: product.platform,
+          titleAr: product.titleAr,
+          titleEn: product.titleEn,
+          descriptionAr: product.descriptionAr,
+          descriptionEn: product.descriptionEn,
+          regions: product.regions,
+          image: product.image,
+          denominations: product.denominations.map((denomination) => ({
+            id: denomination.id,
+            label: denomination.label,
+            faceValue: denomination.faceValue,
+            region: denomination.region,
+            priceUsd: denomination.priceUsd,
+            available: denomination.available,
+            maxQuantity: denomination.maxQuantity ?? null,
+            fields: denomination.fields ?? [],
+          })),
+        })),
       },
-      { status: 503 },
+      { headers: { "Cache-Control": "public, max-age=60, stale-while-revalidate=300" } },
     );
   }
 

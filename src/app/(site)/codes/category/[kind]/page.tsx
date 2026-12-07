@@ -4,11 +4,12 @@ import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { DigitalCategoryCatalog } from "@/components/digital-category-catalog";
 import { JsonLd } from "@/components/json-ld";
-import { StoreUnavailableNotice } from "@/components/store-status-notice";
+import { PreviewCatalogNotice, StoreUnavailableNotice } from "@/components/store-status-notice";
 import { TelegramShopPanel } from "@/components/telegram-shop-cta";
 import { categoryHref, getDigitalCategory, parseCategoryPage } from "@/lib/digital-categories";
 import { productSeoName } from "@/lib/digital-seo";
 import { digitalCatalogStatus } from "@/lib/digital-store";
+import { catalogNoticeFromSource } from "@/lib/catalog-notice";
 import { sortByDemand } from "@/lib/digital-priority";
 import { parseCatalogFilters, validPlatformsFromProducts, validRegionsFromProducts } from "@/lib/catalog-filters";
 import { breadcrumbJsonLd, faqJsonLd, pageMetadata, siteLocale } from "@/lib/seo";
@@ -61,7 +62,22 @@ const loadCategory = cache(async (kind: string, params: RouteSearchParams) => {
   const name = ar ? category.ar : category.en;
   const seoTitle = ar ? category.seoTitleAr : category.seoTitleEn;
   const description = ar ? category.descriptionAr : category.descriptionEn;
-  return { category, config, degraded, products, categoryProducts, initialFilters, ar, locale, name, seoTitle, description };
+  return {
+    category,
+    config,
+    degraded,
+    products,
+    categoryProducts,
+    initialFilters,
+    ar,
+    locale,
+    name,
+    seoTitle,
+    description,
+    /* Fraîcheur lue dans le MÊME instantané que les produits (voir
+       `SharedCatalogSnapshot.source`). */
+    catalogNotice: catalogNoticeFromSource(snapshot.source),
+  };
 });
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
@@ -80,7 +96,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 export default async function DigitalCategoryPage({ params, searchParams }: Props) {
   const { kind } = await params;
   const query = await searchParams;
-  const { category, config, degraded, products, categoryProducts, initialFilters, ar, locale, name, description } = await loadCategory(kind, query);
+  const { category, config, degraded, products, categoryProducts, initialFilters, ar, locale, name, description, catalogNotice } = await loadCategory(kind, query);
   const path = categoryHref(category.kind);
   const telegramBot = process.env.TELEGRAM_BOT_USERNAME;
   const faqs = category.faqs;
@@ -121,6 +137,17 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
         <h1 id="category-title" className="mt-1 text-3xl font-black">{name}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>
       </section>
+      {catalogNotice && (
+        <div className="site-container px-4 pt-4 sm:px-6 lg:px-8">
+          <PreviewCatalogNotice
+            ar={ar}
+            generatedAt={catalogNotice.generatedAt}
+            ageDays={catalogNotice.ageDays}
+            stale={catalogNotice.stale}
+            phone={config.phone}
+          />
+        </div>
+      )}
       {degraded ? <StoreUnavailableNotice ar={ar} phone={config.phone} /> : (
         <DigitalCategoryCatalog products={products} initialFilters={initialFilters} />
       )}

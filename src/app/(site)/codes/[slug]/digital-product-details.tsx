@@ -63,11 +63,22 @@ export function DigitalProductDetails({
   product,
   displayName: initialDisplayName,
   related = [],
+  purchasesEnabled = true,
 }: {
   product: DigitalProduct;
   /** Nom SEO (voir `productSeoName`) — H1 et textes. */
   displayName: string;
   related?: RelatedDigitalProduct[];
+  /**
+   * `false` sur un environnement d'aperçu (Preview) : la fiche reste
+   * entièrement consultable, mais le tunnel d'achat est retiré et remplacé
+   * par un renvoi vers la boutique en ligne / WhatsApp.
+   *
+   * Défense en profondeur : même si ce drapeau était forcé à `true` côté
+   * client, aucune commande ne pourrait aboutir — le serveur refuse tout
+   * achat hors production (`preview-guard.ts`).
+   */
+  purchasesEnabled?: boolean;
 }) {
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
@@ -327,7 +338,7 @@ export function DigitalProductDetails({
                         <span className="text-[15px] font-black text-[var(--accent)]">
                           <Price usd={denomination.priceUsd} />
                         </span>
-                        {sellable && (
+                        {sellable && purchasesEnabled && (
                           <button
                             type="button"
                             onClick={() => setBuyDenomination(denomination.id)}
@@ -349,7 +360,22 @@ export function DigitalProductDetails({
                 </p>
               )}
 
-              {sellable ? (
+              {sellable && !purchasesEnabled ? (
+                <a
+                  href={whatsappLink(
+                    siteConfig.phone,
+                    ar
+                      ? `مرحبا نخبة 👋\nأريد طلب: ${displayName}`
+                      : `Hello Nukhba 👋\nI would like to order: ${displayName}`,
+                  )}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-5 inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--accent)] text-sm font-black text-[var(--accent-foreground)] shadow-sm transition-opacity hover:opacity-90"
+                >
+                  <ShoppingBag className="h-4 w-4" />
+                  {ar ? "اطلب على واتساب — الشراء من المعاينة متوقف" : "Order on WhatsApp — purchases disabled on this preview"}
+                </a>
+              ) : sellable ? (
                 <button
                   type="button"
                   onClick={() => setBuyDenomination(available[0]?.id ?? null)}
@@ -479,7 +505,7 @@ export function DigitalProductDetails({
         </div>
       </section>
 
-      {buyDenomination && (
+      {buyDenomination && purchasesEnabled && (
         <DigitalBuyDialog
           product={product}
           denominationId={buyDenomination}

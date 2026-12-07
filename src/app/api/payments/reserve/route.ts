@@ -37,6 +37,7 @@ import {
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 import { localizedPath } from "@/lib/locale";
 
 /**
@@ -125,6 +126,11 @@ const reserveSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  // ACHATS RÉELS : refusés hors production (Preview, dev, CI) AVANT toute
+  // validation ou appel réseau — aucune commande, aucune facture, aucun débit.
+  const paymentsBlocked = previewPaymentsBlocked(req, "payment");
+  if (paymentsBlocked) return paymentsBlocked;
+
   // Anti-CSRF : la réservation est déclenchée depuis le site public. On
   // vérifie l'en-tête `Origin` (renvoyé par les navigateurs pour les
   // fetch AJAX cross-origin et par les soumissions POST). Les bots

@@ -5,6 +5,7 @@ import {
   getFazercardsCatalog,
 } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { productionPaymentsEnabled } from "@/lib/preview-guard-core";
 
 /**
  * Rafraîchissement du catalogue FazerCards (cron Vercel).
@@ -55,6 +56,17 @@ function authorized(req: Request): boolean {
 export async function GET(req: Request) {
   if (!authorized(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
+  }
+
+  // Jamais de synchronisation fournisseur hors production : le cron tourne
+  // aussi sur Preview, où il ne doit ni appeler le fournisseur ni écrire dans
+  // la base d'aperçu. Le catalogue public y vient de la copie (voir
+  // `docs/catalogue-preview.md`).
+  if (!productionPaymentsEnabled()) {
+    return NextResponse.json(
+      { ok: false, error: "not_production", message: "Synchronisation fournisseur réservée à la production." },
+      { status: 403 },
+    );
   }
 
   if (!fazercardsConfigured()) {

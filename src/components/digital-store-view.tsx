@@ -9,7 +9,8 @@ import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "./site-provider";
 import { EditorialVisual } from "./editorial-visual";
 import { DigitalCatalog } from "./digital-catalog";
-import { StoreUnavailableNotice } from "./store-status-notice";
+import { PreviewCatalogNotice, StoreUnavailableNotice } from "./store-status-notice";
+import type { CatalogNotice } from "@/lib/catalog-notice";
 import { TelegramShopPanel, TelegramShopStrip } from "./telegram-shop-cta";
 import { storeCategories } from "@/lib/site-hierarchy";
 import { storeFaqs } from "@/lib/digital-seo";
@@ -17,9 +18,11 @@ import { lowestPriceUsd, type DigitalKind, type DigitalProduct } from "@/lib/dig
 import type { CatalogFilters } from "@/lib/catalog-filters";
 
 /** All visible shop copy follows the live locale, including maintenance. */
-export function DigitalStoreView({ products, degraded, initialFilters, trustBadge, telegramBot }: {
+export function DigitalStoreView({ products, degraded, catalogNotice, initialFilters, trustBadge, telegramBot }: {
   products: DigitalProduct[];
   degraded: boolean;
+  /** Bandeau de fraîcheur : copie datée (Preview) ou archive. `null` = catalogue live. */
+  catalogNotice?: CatalogNotice | null;
   initialFilters: CatalogFilters;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */
   trustBadge?: ReactNode;
@@ -114,6 +117,16 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
       <div className="site-container px-4 py-6 sm:px-6 lg:px-8"><EditorialVisual kind="store" /></div>
       {degraded && (
         <StoreUnavailableNotice ar={ar} phone={config.phone} />
+      )}
+      {/* Une copie datée n'est jamais présentée comme le catalogue du jour. */}
+      {!degraded && catalogNotice && (
+        <PreviewCatalogNotice
+          ar={ar}
+          generatedAt={catalogNotice.generatedAt}
+          ageDays={catalogNotice.ageDays}
+          stale={catalogNotice.stale}
+          phone={config.phone}
+        />
       )}
 
       {/*

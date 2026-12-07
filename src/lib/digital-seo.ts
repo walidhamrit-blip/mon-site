@@ -158,11 +158,35 @@ export function productSeoName(product: DigitalProduct, locale: Locale): string 
   if (customH1) return customH1;
   const base = productDisplayName(product, locale);
   const closed = regionalOnlyRegions(product.regions);
-  if (closed.length === 0) return base;
-  const labels = closed
-    .map((region) => regionLabel(region, locale))
-    .join(locale === "ar" ? "، " : ", ");
-  return `${base} (${labels})`;
+  const withRegion =
+    closed.length === 0
+      ? base
+      : `${base} (${closed
+          .map((region) => regionLabel(region, locale))
+          .join(locale === "ar" ? "، " : ", ")})`;
+  if (locale !== "ar") return withRegion;
+  return qualifiedArabicName(withRegion, product.kind);
+}
+
+/**
+ * Nom arabe QUALIFIÉ : un nom de marque reste en alphabet latin (« PUBG
+ * Mobile », « Red Dead Redemption 2 »), ce qui est correct — mais un H1
+ * purement latin sur une page arabe est un rendu non traduit. On préfixe donc
+ * par la famille en arabe, sans jamais répéter un préfixe déjà présent ni
+ * inventer de traduction de marque.
+ */
+const ARABIC_FAMILY_BY_KIND: Record<string, string> = {
+  game_topup: "شحن لعبة",
+  gift_card: "بطاقة هدايا",
+  software_key: "مفتاح لعبة",
+  subscription_code: "كود اشتراك",
+};
+
+export function qualifiedArabicName(name: string, kind: string): string {
+  const arabic = /[\u0600-\u06FF]/.test(name);
+  if (arabic) return name;
+  const family = ARABIC_FAMILY_BY_KIND[kind] ?? "منتج رقمي";
+  return name ? `${family} — ${name}` : family;
 }
 
 /**

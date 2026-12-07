@@ -14,6 +14,7 @@ import { getSiteData } from "@/lib/store";
 import { getSubscriptionPlan } from "@/lib/subscription-plans";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 import { SUBSCRIPTION_GRACE_DAYS } from "@/lib/subscription-plans";
 import { localizedPath } from "@/lib/locale";
 
@@ -69,6 +70,11 @@ const subscribeSchema = z.object({
  * le lien de suivi (jeton affiché une seule fois).
  */
 export async function POST(req: Request) {
+  // ACHATS RÉELS : refusés hors production (Preview, dev, CI) AVANT toute
+  // validation ou appel réseau — aucune commande, aucune facture, aucun débit.
+  const paymentsBlocked = previewPaymentsBlocked(req, "payment");
+  if (paymentsBlocked) return paymentsBlocked;
+
   if (!enforceSameOrigin(req)) {
     return NextResponse.json({ ok: false, error: "forbidden" }, { status: 403 });
   }

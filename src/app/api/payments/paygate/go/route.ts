@@ -3,6 +3,7 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { resolvePayGateProcessorRedirect } from "@/lib/paygate";
 import { buildFirstPartyPayGateUrl } from "@/lib/paygate-core";
 import { siteConfig } from "@/lib/config";
+import { previewPaymentsBlocked } from "@/lib/preview-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,11 @@ function requestOrigin(req: Request): string {
  * `*.paygate.to` ni `*.paygate.sbs` au poste client.
  */
 export async function GET(req: Request) {
+  // ACHATS RÉELS : la passerelle carte est fermée hors production. Un lien
+  // de paiement direct (`/go?ref=…&k=…`) ne doit jamais aboutir sur Preview.
+  const paymentsBlocked = previewPaymentsBlocked(req, "payment");
+  if (paymentsBlocked) return paymentsBlocked;
+
   const decision = checkRateLimit(GO_LIMIT, req);
   if (!decision.allow) {
     return new NextResponse("Too many requests. Please wait a few seconds.", {
