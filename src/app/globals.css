@@ -738,7 +738,7 @@ html[dir="rtl"] .public-shell .site-main :is(h1,h2,h3) { line-height: 1.5; lette
 .gateway-card .gateway-action { min-height: 46px; border-radius: .8rem; background: var(--secondary); color: var(--foreground); transition: background .2s, color .2s; }
 .gateway-card:hover .gateway-action { background: var(--gateway-color); color: #fff; }
 .editorial-visual { position: relative; overflow: hidden; height: clamp(220px, 28vw, 360px); border-radius: var(--radius-lg); background: #080b13; }
-.editorial-visual-image { object-fit: cover; object-position: center; animation: panoramic-zoom 5s ease-out both; }
+.editorial-visual-image { object-fit: cover; object-position: center; }
 .editorial-visual-image.is-web { object-position: center 15%; }
 .public-shell .public-footer { background: #111118; color: #f7f7fa; margin-top: 0; }
 @media (max-width: 767px) {
