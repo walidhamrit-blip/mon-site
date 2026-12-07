@@ -103,7 +103,11 @@ test("A01 : variantes régionales d'un même jeu → title SEO distincts (ar et 
 test("A01 : productSeoName conserve la région ; productDisplayName reste le nom UI", () => {
   assert.equal(seo.productSeoName(mena, "en"), "Free Fire (MENA)");
   assert.equal(seo.productSeoName(eu, "en"), "Free Fire (Europe)");
-  assert.equal(seo.productSeoName(mena, "ar"), "Free Fire (MENA)");
+  // Arabe : un H1 PUREMENT latin n'est pas un rendu traduit (règle
+  // `catalog-audit.mjs`, qui a bloqué la CI). Le nom de marque reste en
+  // alphabet latin — c'est correct — mais la famille est qualifiée en arabe.
+  assert.equal(seo.productSeoName(mena, "ar"), "شحن لعبة — Free Fire (MENA)");
+  assert.match(seo.productSeoName(mena, "ar"), /[\u0600-\u06FF]/, "le H1 arabe doit contenir de l'arabe");
   // Le nom d'affichage du catalogue ne change pas (région dans un champ dédié).
   assert.equal(seo.productDisplayName(mena, "en"), "Free Fire");
 });
@@ -117,8 +121,30 @@ test("fiche globale : aucun suffixe de région ajouté au nom SEO", () => {
     regions: ["GLOBAL"],
   });
   assert.equal(seo.productSeoName(global, "en"), "Free Fire");
-  assert.equal(seo.productSeoName(global, "ar"), "Free Fire");
+  // En arabe : famille qualifiée, région inchangée (aucun suffixe ajouté).
+  assert.equal(seo.productSeoName(global, "ar"), "شحن لعبة — Free Fire");
+  assert.ok(!seo.productSeoName(global, "ar").includes("("));
   assert.ok(!seo.productSeoTitle(global, "en").includes("("));
+});
+
+test("un nom de marque déjà arabe n'est pas préfixé deux fois", () => {
+  const arabicName = product({
+    slug: "fzr-giftcard-steam-ar",
+    kind: "gift_card",
+    platform: "Steam",
+    titleEn: "Gift Card — Steam",
+    titleAr: "بطاقة هدايا — Steam",
+    regions: ["US"],
+  });
+  // Le H1 arabe reste celui du catalogue (pas de préfixe dupliqué), la
+  // région restant affichée par son libellé arabe.
+  // (productDisplayName retire le préfixe de famille : le nom reste une
+  // marque, et le qualificatif arabe n'est pas réinjecté — il l'est déjà.)
+  assert.equal(seo.productSeoName(arabicName, "ar"), "Steam (الولايات المتحدة)");
+  // Un H1 personnalisé reste prioritaire, dans les deux langues.
+  const custom = product({ seo: { h1Ar: "عنوان مخصص", h1En: "Custom title" } });
+  assert.equal(seo.productSeoName(custom, "ar"), "عنوان مخصص");
+  assert.equal(seo.productSeoName(custom, "en"), "Custom title");
 });
 
 test("le prix d'entrée reste présent dans le title quand il existe", () => {
