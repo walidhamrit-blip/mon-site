@@ -149,6 +149,14 @@ const nextConfig: NextConfig = {
     // `<Image quality={85}>` sans être déclaré : Next servait la qualité par
     // défaut en le signalant à chaque rendu.
     qualities: [70, 75, 80, 85, 88, 90],
+    // Les visuels changent rarement (captures de projets, jaquettes) mais
+    // étaient ré-optimisés au moins une fois par jour en production
+    // (`max-age=14400` par défaut) : temps de génération variable et TTFB
+    // d'image instable sur les pages de catalogue. 31 jours est la valeur
+    // maximale supportée par Next : chaque image reste immuable tant que le
+    // fichier source ne change pas de nom (les uploads passent par
+    // `/api/media` avec un hash anti-cache).
+    minimumCacheTTL: 2678400,
   },
   async headers() {
     return [
