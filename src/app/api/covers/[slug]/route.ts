@@ -36,18 +36,14 @@ export async function GET(
 
   const cacheId = coverCacheId(slug);
 
-  // Rasterise le SVG une fois. La base n'est qu'un cache : si elle est
-  // indisponible, on sert quand même l'image générée (sans la persister)
-  // pour que la carte ne tombe jamais sur une image absente.
+  // Le cache est consulté AVANT sharp : les jaquettes déjà générées
+  // ne doivent pas être rasterisées à chaque visite.
   const svg = buildCoverSvg({ title, platform, color, slug });
-  const output = await sharp(Buffer.from(svg), { limitInputPixels: 4_000_000 })
-    .jpeg({ quality: 84, mozjpeg: false })
-    .toBuffer();
+  let cacheReady = false;
 
   try {
     await ensureSchema();
-
-    // 1. Cache déjà généré ? On sert sans re-rasteriser.
+    cacheReady = true;
     const [cached] = await db
       .select({
         mimeType: mediaAssets.mimeType,
@@ -62,34 +58,71 @@ export async function GET(
       const bytes = Buffer.from(cached.data, "base64");
       return serveCover(bytes, cached.mimeType, cached.sizeBytes);
     }
-
-    // 2. Première demande : on génère et on met en cache.
-    await db
-      .insert(mediaAssets)
-      .values({
-        id: cacheId,
-        mimeType: "image/jpeg",
-        data: output.toString("base64"),
-        sizeBytes: output.byteLength,
-        originalName: `${slug}.jpg`,
-      })
-      .onConflictDoUpdate({
-        target: mediaAssets.id,
-        set: {
-          data: output.toString("base64"),
-          mimeType: "image/jpeg",
-          sizeBytes: output.byteLength,
-        },
-      });
   } catch (error) {
-    // Base indisponible : on garde l'image générée, on ne la cache pas.
+    // Le cache est facultatif : on continue avec le visuel déterministe.
     console.warn(
-      "[covers] cache indisponible, jaquette servie sans cache :",
+      "[covers] lecture du cache indisponible :",
       error instanceof Error ? error.message : error,
     );
   }
 
+  let output: Buffer;
+  try {
+    output = await sharp(Buffer.from(svg), { limitInputPixels: 4_000_000 })
+      .jpeg({ quality: 84, mozjpeg: false })
+      .toBuffer();
+  } catch (error) {
+    // Fontconfig/Sharp peut être absent ou incomplet sur un runtime serverless.
+    // Le SVG autonome reste une image valide : ne jamais renvoyer une 5xx.
+    console.warn(
+      "[covers] rasterisation indisponible, SVG servi directement :",
+      error instanceof Error ? error.message : error,
+    );
+    return serveSvgCover(svg);
+  }
+
+  if (cacheReady) {
+    try {
+      await db
+        .insert(mediaAssets)
+        .values({
+          id: cacheId,
+          mimeType: "image/jpeg",
+          data: output.toString("base64"),
+          sizeBytes: output.byteLength,
+          originalName: `${slug}.jpg`,
+        })
+        .onConflictDoUpdate({
+          target: mediaAssets.id,
+          set: {
+            data: output.toString("base64"),
+            mimeType: "image/jpeg",
+            sizeBytes: output.byteLength,
+          },
+        });
+    } catch (error) {
+      // Base indisponible : l'image générée est quand même servie.
+      console.warn(
+        "[covers] écriture du cache impossible :",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
+
   return serveCover(output, "image/jpeg", output.byteLength);
+}
+
+function serveSvgCover(svg: string) {
+  return new Response(svg, {
+    status: 200,
+    headers: {
+      "Content-Type": "image/svg+xml; charset=utf-8",
+      "Content-Length": String(Buffer.byteLength(svg)),
+      "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+      "Content-Disposition": "inline",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
 }
 
 function serveCover(bytes: Buffer, mimeType: string, sizeBytes: number) {
