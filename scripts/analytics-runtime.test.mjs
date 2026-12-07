@@ -11,6 +11,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 const analytics = import("../src/lib/analytics.ts");
 
@@ -39,4 +40,11 @@ test("après le script Vercel : track() est appelé avec les bonnes données", a
   assert.equal(calls[0][1].name, "gateway_click");
   assert.deepEqual(calls[0][1].data, { path: "/creation-sites" });
   delete globalThis.window;
+});
+
+
+test("Vercel analytics scripts only render in Vercel deployments", () => {
+  const layout = readFileSync("src/app/(site)/layout.tsx", "utf8");
+  assert.match(layout, /process\.env\.VERCEL === "1" \? <Analytics \/> : null/);
+  assert.match(layout, /process\.env\.VERCEL === "1" \? <SpeedInsights \/> : null/);
 });
