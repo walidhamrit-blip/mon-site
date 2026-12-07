@@ -35,16 +35,18 @@ cache de données est déjà chaud) puis sert depuis le cache Next.
 ## Chaîne de cache
 
 ```
-Requête → Page /codes, /codes/category/[kind], /codes/[slug], /
-            │
-            ├─ getSiteDataCachedShared()   tag "site-data"     TTL 300 s
-            └─ getPublicCatalogCached()    tag "digital-catalog" TTL 60 s
-                   ├─ getPublicCatalogIndexCached() → index slug → bloc (léger)
-                   └─ getPublicCatalogChunkCached(0..n) → blocs de 75 fiches (< 2 Mo par entrée)
-                          └─ getDigitalCatalog() → copie fournisseur (noSync) + surcharges admin
-
-Les fiches `/codes/[slug]` lisent l'index puis uniquement leur bloc, au lieu de charger tous les produits.
-                          └─ mémo mémoire d'instance (2 min) → Neon
+Requête
+  ├─ Réglages : getSiteDataCachedShared() — tag "site-data", TTL 300 s
+  ├─ Pages liste /codes et rayons :
+  │    getPublicCatalogCached()
+  │      ├─ index slug → bloc (léger)
+  │      └─ blocs de 75 fiches (< 2 Mo par entrée)
+  │           └─ getDigitalCatalog() → fournisseur + surcharges admin
+  │                └─ mémo mémoire d'instance (2 min) → Neon
+  └─ Fiche /codes/[slug] :
+       getPublicProductCached(slug)
+         ├─ index slug → numéro du bloc
+         └─ un seul bloc de 75 fiches
 ```
 
 Le catalogue complet dépassait 2 Mo (3,36 Mo observés en production) et Vercel refusait de le mettre en cache. Les blocs de 75 fiches restent sous la limite par entrée ; le wrapper recompose le tableau complet sans modifier les pages. Une panne Neon provoque une exception avant écriture du cache, afin de ne pas mémoriser un repli dégradé.
