@@ -45,12 +45,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Fiche produit lue dans le catalogue PARTAGÉ (cache de données Next).
- *
- * `getDigitalProductBySlug` interroge le catalogue complet : le faire sur une
- * instance froide relisait Neon et reconstruisait toutes les fiches pour
- * afficher UN produit. Ici la lecture passe par le même cache que la liste —
- * un seul remplissage sert la vitrine, les rayons et les fiches.
+ * Fiche produit lue depuis l'index partagé (slug → bloc), puis un seul bloc
+ * de 75 fiches. Le rendu d'une fiche ne recharge donc pas les autres blocs
+ * du catalogue ni ne sérialise les 3+ Mo de données pour afficher un produit.
  */
 async function productFromSharedCatalog(slug: string) {
   return getPublicProductCached(slug);
