@@ -106,7 +106,7 @@ export function FloatingWidgets() {
           </button>
         </div>
       )}
-      {chatRequested && <SiteChatbot initialOpen onReady={markChatReady} />}
+      {chatRequested && <SiteChatbot initialOpen={!chatReady} onReady={markChatReady} />}
       <BackToTop />
     </div>
   );
