@@ -28,8 +28,8 @@ function DeferredCTAForm() {
     if (!sentinel) return;
 
     if (typeof IntersectionObserver === "undefined") {
-      setShouldLoad(true);
-      return;
+      const timeout = window.setTimeout(() => setShouldLoad(true), 0);
+      return () => window.clearTimeout(timeout);
     }
 
     const observer = new IntersectionObserver(
