@@ -125,8 +125,6 @@ const nextConfig: NextConfig = {
     // Captures locales servies avec un hash anti-cache (`?v=…`) : autorise
     // l'optimisation Next (srcset retina) malgré la query string.
     localPatterns: [
-      // Photos importées depuis /admin/media et servies depuis PostgreSQL.
-      { pathname: "/api/media/**" },
       // Full-width hero and shared editorial imagery.
       { pathname: "/visuals/**" },
       { pathname: "/previews/**" },
@@ -139,10 +137,6 @@ const nextConfig: NextConfig = {
       // Sans cette entrée, `next/image` refuse l'optimisation et la carte
       // renvoie une erreur 500 au lieu d'afficher la jaquette.
       { pathname: "/game-covers/**" },
-      // Jaquettes générées servies par l'API `/api/covers/[slug]` (repli
-      // des fiches sans visuel officiel). Même mécanisme que /api/media :
-      // l'image est rasterisée côté serveur puis mise en cache en base.
-      { pathname: "/api/covers/**" },
     ],
     // Qualités utilisées par les visuels (bannière, guide crypto, cartes
     // boutique/démos, vignettes Mini App /tg). 85 était demandé par plusieurs
