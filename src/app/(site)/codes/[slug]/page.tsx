@@ -21,7 +21,7 @@ import { JsonLd } from "@/components/json-ld";
 import { StoreUnavailableProduct } from "@/components/store-status-notice";
 import { DigitalProductDetails } from "./digital-product-details";
 import {
-  getPublicCatalogCached,
+  getPublicProductCached,
   getSiteDataCachedShared as getSiteDataCached,
 } from "@/lib/catalog-cache";
 import { resolveMarket } from "@/lib/market";
@@ -53,8 +53,7 @@ export const maxDuration = 60;
  * un seul remplissage sert la vitrine, les rayons et les fiches.
  */
 async function productFromSharedCatalog(slug: string) {
-  const { products } = await getPublicCatalogCached();
-  return products.find((product) => product.slug === slug) ?? null;
+  return getPublicProductCached(slug);
 }
 
 export async function generateMetadata({
