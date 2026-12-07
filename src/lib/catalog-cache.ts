@@ -151,7 +151,7 @@ const getPublicCatalogIndexCached = unstable_cache(
       showcaseProducts: sortByDemand(products).slice(0, 6).map(toCachedShowcaseProduct),
     };
   },
-  ["public-catalog-index-v1"],
+  ["public-catalog-index-v2"],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );
 
