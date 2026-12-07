@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { db, ensureSchema } from "@/db";
 import { mediaAssets } from "@/db/schema";
