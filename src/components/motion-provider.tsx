@@ -16,7 +16,7 @@ import type { ReactNode } from "react";
  * `framer-motion` ne pèse plus le poids des fonctionnalités inutilisées
  * sur chaque page (point 2 : réduction du JS initial).
  */
-const loadDomAnimation = () => import("framer-motion").then((motion) => motion.domAnimation);
+const loadDomAnimation = () => import("./motion-features").then((features) => features.default);
 
 export function MotionProvider({ children }: { children: ReactNode }) {
   return (
