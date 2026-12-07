@@ -1,3 +1,6 @@
+import "@/app/globals.css";
+import "@/app/gaming.css";
+import "@/app/universes.css";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
