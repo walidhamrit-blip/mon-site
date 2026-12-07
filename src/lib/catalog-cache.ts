@@ -62,61 +62,92 @@ export interface SharedCatalogSnapshot {
 
 /**
  * Vercel refuse de mémoriser un objet de cache supérieur à 2 Mo. Le catalogue
- * complet dépasse désormais cette limite (plus de 3 Mo en production) :
- * chaque fiche était donc relue/reconstruite au lieu d'être partagée.
- *
- * On stocke des blocs compacts de 75 fiches sous le même tag. Le wrapper
- * recompose le tableau public attendu par les pages sans changer leur contrat.
- * Les blocs sont chargés séquentiellement : le premier remplit le mémo
- * d'instance de digital-store.ts, les suivants le réutilisent.
+ * complet dépasse désormais cette limite (plus de 3 Mo en production).
+ * On conserve donc un index léger (slug → bloc) et des blocs de 75 fiches.
  */
 export const PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75;
 
+interface SharedCatalogIndex {
+  chunkCount: number;
+  chunkBySlug: Record<string, number>;
+}
+
 interface SharedCatalogChunk {
   products: DigitalProduct[];
-  chunkCount: number;
 }
+
+const getPublicCatalogIndexCached = unstable_cache(
+  async (): Promise<SharedCatalogIndex> => {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    if (digitalCatalogStatus().degraded) {
+      // Une exception empêche unstable_cache de mémoriser un repli de panne.
+      throw new Error("PUBLIC_CATALOG_DEGRADED");
+    }
+
+    const chunkBySlug: Record<string, number> = {};
+    products.forEach((product, index) => {
+      chunkBySlug[product.slug] = Math.floor(index / PUBLIC_CATALOG_CACHE_CHUNK_SIZE);
+    });
+
+    return {
+      chunkCount: Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE)),
+      chunkBySlug,
+    };
+  },
+  ["public-catalog-index-v1"],
+  { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
+);
 
 const getPublicCatalogChunkCached = unstable_cache(
   async (chunkIndex: number): Promise<SharedCatalogChunk> => {
     const products = await getDigitalCatalog({ publicOnly: true });
-    const status = digitalCatalogStatus();
-
-    // Ne jamais mémoriser le catalogue de repli pendant une panne Neon.
-    // Une exception empêche unstable_cache d'enregistrer cette valeur.
-    if (status.degraded) {
+    if (digitalCatalogStatus().degraded) {
       throw new Error("PUBLIC_CATALOG_DEGRADED");
     }
 
-    const chunkCount = Math.max(1, Math.ceil(products.length / PUBLIC_CATALOG_CACHE_CHUNK_SIZE));
     const start = chunkIndex * PUBLIC_CATALOG_CACHE_CHUNK_SIZE;
     return {
       products: products.slice(start, start + PUBLIC_CATALOG_CACHE_CHUNK_SIZE),
-      chunkCount,
     };
   },
   ["public-catalog-chunk-v1"],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );
 
-/**
- * Catalogue public reconstitué depuis plusieurs entrées de cache.
- * En cas de panne du cache partagé ou de Neon, repli sur la lecture directe
- * existante et transmission de l'état dégradé à la page.
- */
+/** Catalogue public complet, reconstitué depuis les blocs partagés. */
 export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
   try {
-    const first = await getPublicCatalogChunkCached(0);
-    const products = [...first.products];
+    const index = await getPublicCatalogIndexCached();
+    const products: DigitalProduct[] = [];
 
-    for (let chunkIndex = 1; chunkIndex < first.chunkCount; chunkIndex += 1) {
+    for (let chunkIndex = 0; chunkIndex < index.chunkCount; chunkIndex += 1) {
       const chunk = await getPublicCatalogChunkCached(chunkIndex);
       products.push(...chunk.products);
     }
 
     return { products, degraded: false };
   } catch {
+    // Le cache partagé est indisponible ou la base est en panne :
+    // la lecture directe existante fournit le repli et son état de santé.
     const products = await getDigitalCatalog({ publicOnly: true });
     return { products, degraded: digitalCatalogStatus().degraded };
+  }
+}
+
+/**
+ * Fiche unique par slug : l'index léger désigne le bloc utile, sans charger
+ * les autres blocs ni sérialiser les 3+ Mo du catalogue sur chaque fiche.
+ */
+export async function getPublicProductCached(slug: string): Promise<DigitalProduct | null> {
+  try {
+    const index = await getPublicCatalogIndexCached();
+    const chunkIndex = index.chunkBySlug[slug];
+    if (chunkIndex === undefined) return null;
+
+    const chunk = await getPublicCatalogChunkCached(chunkIndex);
+    return chunk.products.find((product) => product.slug === slug) ?? null;
+  } catch {
+    const products = await getDigitalCatalog({ publicOnly: true });
+    return products.find((product) => product.slug === slug) ?? null;
   }
 }
