@@ -21,7 +21,9 @@ import { JsonLd } from "@/components/json-ld";
 import { StoreUnavailableProduct } from "@/components/store-status-notice";
 import { DigitalProductDetails } from "./digital-product-details";
 import {
+  getPublicCatalogCached,
   getPublicProductCached,
+  getPublicRelatedProductsCached,
   getSiteDataCachedShared as getSiteDataCached,
 } from "@/lib/catalog-cache";
 import { resolveMarket } from "@/lib/market";
@@ -146,23 +148,21 @@ export default async function DigitalProductPage({
 
   // Fiches proches : même nature ou même plateforme. Elles créent un
   // maillage interne crawlable (le client, lui, reste sur son univers).
-  const { products: catalog } = await getPublicCatalogCached();
-  const related = catalog
-    .filter(
-      (candidate) =>
-        candidate.id !== product.id &&
-        (candidate.platform === product.platform || candidate.kind === product.kind),
-    )
-    .slice(0, 4)
-    .map((candidate) => ({
-      slug: candidate.slug,
-      title: productSeoName(candidate, locale),
-      titleAr: productSeoName(candidate, "ar"),
-      titleEn: productSeoName(candidate, "en"),
-      platform: candidate.platform,
-      image: candidate.image,
-      fromUsd: lowestPriceUsd(candidate),
-    }));
+  const relatedCandidates = await getPublicRelatedProductsCached(
+    product.id,
+    product.platform,
+    product.kind,
+    4,
+  );
+  const related = relatedCandidates.map((candidate) => ({
+    slug: candidate.slug,
+    title: locale === "ar" ? candidate.titleAr : candidate.titleEn,
+    titleAr: candidate.titleAr,
+    titleEn: candidate.titleEn,
+    platform: candidate.platform,
+    image: candidate.image,
+    fromUsd: candidate.fromUsd,
+  }));
 
   // A10 : une offre par montant vendu par notre boutique, jamais un
   // AggregateOffer de variantes. Le générateur centralisé exclut les prix
