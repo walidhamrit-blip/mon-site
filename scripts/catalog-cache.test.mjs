@@ -67,14 +67,17 @@ test("le plan d'invalidation couvre tags ET chemins", () => {
 
 /* ------------------------------ Câblage --------------------------------- */
 
-test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
+test("le catalogue public est mis en cache en blocs inférieurs à la limite Vercel", () => {
   const flat = code(catalogCache);
-  assert.match(flat, /export const getPublicCatalogCached = unstable_cache\(/);
+  assert.match(flat, /PUBLIC_CATALOG_CACHE_CHUNK_SIZE = 75/);
+  assert.match(flat, /const getPublicCatalogChunkCached = unstable_cache\(/);
+  assert.match(flat, /products\.slice\(start, start \+ PUBLIC_CATALOG_CACHE_CHUNK_SIZE\)/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
-  // L'état de panne est renvoyé AVEC la donnée : il ne peut pas se
-  // désynchroniser d'un snapshot mis en cache.
-  assert.match(flat, /degraded: digitalCatalogStatus\(\)\.degraded/);
+  assert.match(flat, /export async function getPublicCatalogCached\(\)/);
+  assert.match(flat, /for \(let chunkIndex = 1; chunkIndex < first\.chunkCount; chunkIndex \+= 1\)/);
+  assert.match(flat, /if \(status\.degraded\) \{ throw new Error\("PUBLIC_CATALOG_DEGRADED"\); \}/);
+  assert.match(flat, /return \{ products, degraded: digitalCatalogStatus\(\)\.degraded \};/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.site\]/);
 });
