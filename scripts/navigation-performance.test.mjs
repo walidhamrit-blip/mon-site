@@ -16,7 +16,7 @@ test("the shared navbar does not load Framer Motion for its mobile menu", () => 
   assert.doesNotMatch(navbar, /framer-motion/);
   assert.match(navbar, /mobile-menu-panel/);
   const css = readFileSync("src/app/globals.css", "utf8");
-  assert.match(css, /@media \\(prefers-reduced-motion: no-preference\\)[\\s\\S]*?\\.mobile-menu-panel/);
+  assert.match(css, /@media \(prefers-reduced-motion: no-preference\)[\s\S]*?\.mobile-menu-panel/);
 });
 
 test("desktop Telegram category links are mounted only while their submenu is open", () => {
