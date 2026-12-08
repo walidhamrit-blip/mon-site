@@ -310,3 +310,86 @@ LD_LIBRARY_PATH=/tmp/libs node .cache/cpu-profile.mjs
 ```
 
 Outils dans `.cache/` (ignoré par Git). Rien de tout ceci n'est nécessaire en CI.
+
+---
+
+## §8 — Incrément 1 livré : suppression de la frontière `loading.tsx` (2026-12-08)
+
+### Hypothèse testée
+
+Le squelette global `src/app/loading.tsx` (60vh) devenait le premier candidat
+LCP de `/codes` (172–204 ms) avant d'être remplacé par le contenu réel. Deux
+coûts étaient suspectés : (a) une peinture jetée, (b) le travail de
+remplacement des nœuds.
+
+### Quatre variantes mesurées, conditions identiques (mobile LH, serveur local)
+
+| Variante | Perf | TBT | LCP |
+| --- | --- | --- | --- |
+| `codes_base` (squelette 60vh + blur fix) | 78–79 | 190 ms | 4,8–5,1 s |
+| Squelette **local** à `/codes` (8 cartes) | 72–73 | 340–390 ms | 4,9–5,0 s |
+| Squelette global **minimal** (barre 3px) | 71–77 | 210–410 ms | 4,9–5,2 s |
+| Frontière Suspense locale sur la grille | 69–78 | 280–480 ms | 4,6–5,0 s |
+| **Aucune frontière `loading.tsx`** | **84–85** | **80–140 ms** | **4,0–4,5 s** |
+
+**Conclusion contre-intuitive mais nette : ce n'est pas la taille du squelette
+qui coûte, c'est l'existence de la frontière elle-même.** Même une barre de
+3 px, même un repli local de 1,5 px, coûtent 10 à 12 points : la frontière
+force le serveur à envoyer la page en **deux phases** (coquille, puis flux),
+ce qui ajoute un aller-retour et une peinture que React jette.
+
+### Ce qui a été livré
+
+- `src/app/loading.tsx` **supprimé** (et non remplacé par un autre).
+- `src/components/nav-pending-indicator.tsx` : indicateur de navigation par
+  lien via `useLinkStatus` (Next 16). Coût serveur nul, aucun streaming.
+  Il pose `aria-busy="true"` sur le lien pendant l'attente et affiche un point
+  discret. Comportement vérifié en réel : `aria-busy` + point visibles de
+  1,2 s à 3,8 s, puis nettoyés ; aucun état bloqué.
+- `scripts/error-boundaries.test.mjs` : le test d'accessibilité ne vérifie
+  plus la présence d'un fichier mais le **comportement** (état annoncé et
+  dérivé du routeur). Un second test empêche le retour silencieux de
+  `loading.tsx` sans mesure.
+
+### Résultats mesurés (8 pages, même protocole)
+
+| Page | Avant (base) | Après | Δ |
+| --- | --- | --- | --- |
+| `/` | 82 | **88** | +6 |
+| `/demos` | 75–76 | **87** | +11 |
+| `/pricing` | 86 | **89** | +3 |
+| `/contact` | 85 | **90** | +5 |
+| `/services` | 83 | **86** | +3 |
+| `/services/fix-optimize` | 87 | **89** | +2 |
+| `/codes` | **79** | **84** | +5 |
+| `/codes/steam-wallet` | 88 | 88 | 0 |
+
+`/codes` : TBT **190 ms → 90 ms**, LCP **4,8–5,1 s → 4,2 s**. Aucune page ne
+recule (les écarts ≤3 points sont dans le bruit LH). CLS ≤ 0,018 partout.
+
+### Pourquoi l'UX ne régresse pas
+
+- Rendu serveur : TTFB observé **54 ms**, HTML complet. Aucun écran d'attente
+  n'existe donc à montrer — vérifié aussi avec un mandataire à +600 ms : le
+  texte utile arrive sans écran vide.
+- Navigation client : l'ancienne page reste affichée jusqu'au nouveau contenu
+  (vérifié : `blankFlash: false`), et l'indicateur par lien prévient pendant
+  l'attente.
+- Accessibilité : l'attente reste annoncée (`aria-busy` sur le lien, texte
+  alternatif), testée.
+
+### Vérifications
+
+`npx tsc --noEmit` propre · `npm run lint` 1 avertissement préexistant ·
+`node --test scripts/*.test.mjs` **1 492 / 0** · smoke Playwright 9/9 ·
+mesure fonctionnelle `/codes` (filtres famille/plateforme/prix, tri,
+recherche 20→12, retour navigateur, réinitialisation, facettes, rail mobile).
+
+### Point d'honnêteté sur les parcours commerciaux
+
+En sandbox, `DATABASE_URL` est absente : le catalogue est servi en mode
+dégradé et les produits affichent « بانتظار البيع » (waitlist), donc le bouton
+« شراء » n'apparaît pas. **Vérifié à la base `b5bc160` : comportement
+identique** (`buy: 0`, `waitlist: 1`). Ce n'est pas une régression de cet
+incrément, et aucun fichier commercial n'est touché (`git diff` : uniquement
+`loading.tsx`, `navbar.tsx`, le nouvel indicateur et le test).
