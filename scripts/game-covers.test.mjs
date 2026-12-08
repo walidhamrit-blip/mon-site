@@ -223,3 +223,13 @@ test("le fond flouté d'une carte reste au plus petit candidat", () => {
   );
   assert.match(blurBlock, /aria-hidden="true"/, "le fond doit rester décoratif");
 });
+
+test("aucune carte du catalogue n'est préchargée en dehors de l'image LCP", () => {
+  const source = read("src/components/digital-catalog.tsx");
+  // Mesuré le 2026-12-08 : précharger les deux premières cartes (au-dessus de
+  // la grille) mettait deux images produits en concurrence avec l'image LCP
+  // et coûtait ~2 points de performance. Seule l'image éditoriale est LCP.
+  assert.doesNotMatch(source, /priority=\{index < \d\}/, "une carte ne doit pas être prioritaire");
+  assert.doesNotMatch(source, /index < 2 \? "eager"/, "aucune carte ne doit être chargée en eager par index");
+  assert.doesNotMatch(source, /fetchPriority=\{index === 0/, "aucune carte ne doit être en fetchPriority high");
+})

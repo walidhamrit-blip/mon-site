@@ -393,3 +393,58 @@ dégradé et les produits affichent « بانتظار البيع » (waitlist), 
 identique** (`buy: 0`, `waitlist: 1`). Ce n'est pas une régression de cet
 incrément, et aucun fichier commercial n'est touché (`git diff` : uniquement
 `loading.tsx`, `navbar.tsx`, le nouvel indicateur et le test).
+
+---
+
+## §9 — Incrément 2 livré : plus aucune carte préchargée (2026-12-08)
+
+### Ce que la mesure a écarté (avant de coder)
+
+L'incrément 2 prévoyait de sortir du JavaScript client les blocs statiques
+(héros, FAQ, navigation catégories). Mesure préalable :
+
+- Le JS client de `/codes` est de **903 KB bruts** dont `react-dom` 228 KB et
+  le routeur 113 KB. Les modules de contenu statique pèsent **quelques Ko**
+  (la FAQ n'est même pas dans un chunk client identifié par son nom).
+- Après l'incrément 1, le TBT de `/codes` est à **90 ms, score 0,98/1** :
+  il n'y a plus de temps de blocage à récupérer.
+
+**Conclusion : déplacer le contenu statique côté serveur n'aurait produit
+aucun gain mesurable pour un risque de régression visuelle réel.** Cette
+partie de l'incrément 2 est donc **écartée par la mesure**, pas par paresse.
+Le rendu serveur du héros et de la FAQ existe déjà (le HTML les contient) ;
+seul leur composant est client à cause des hooks de locale/devise.
+
+### Ce que la mesure a trouvé à la place
+
+Deux photos de produits étaient **préchargées** (`rel=preload`, `w=256`) parce
+que les deux premières cartes du DOM portaient `priority={index < 2}`. La
+grille commence sous la ligne de flottaison ; ces images entraient en
+concurrence avec l'image éditoriale, seule véritable image LCP.
+
+### Changement
+
+`AdminCoverImage` et la couverture de repli ne sont plus jamais prioritaires :
+`loading="lazy"` + `fetchPriority="auto"` pour toutes les cartes. Le HTML de
+`/codes` ne contient plus qu'**un seul** `preload` d'image : celle du LCP.
+
+### Résultats mesurés
+
+| Mesure | Avant inc. 2 | Après inc. 2 |
+| --- | --- | --- |
+| `/codes` (médiane de 3) | 84 | **86** (84/86/87) |
+| LCP `/codes` | 4,2 s | **3,9 s** |
+| Images dans le HTML | 3 preloads | **1** preload |
+| CLS au défilement | — | **0** |
+| Cartes chargées après scroll | 18/18 | **18/18** |
+
+8 pages après l'incrément 2 : `/` 88 · `/demos` 87 · `/pricing` 85–88
+(une mesure à 81 = outlier confirmé) · `/contact` 90 · `/services` 87 ·
+`/services/fix-optimize` 93 · `/codes` 86 · `/codes/steam-wallet` 87.
+Aucun recul par rapport à l'incrément 1.
+
+### Garde-fou
+
+Nouveau test dans `scripts/game-covers.test.mjs` : aucune carte ne doit
+reporter `priority={index < n}`, `eager` par index ou `fetchPriority="high"`.
+Suite : **1 493 / 0**.

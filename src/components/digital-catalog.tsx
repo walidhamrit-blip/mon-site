@@ -718,7 +718,17 @@ export function DigitalCatalog({
                                   : `${displayName(product)} product visual`
                               }
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
-                              priority={index < 2}
+                              /*
+                                Aucune carte n'est préchargée. Mesuré le
+                                2026-12-08 : les deux premières cartes
+                                (index < 2) déclenchaient un <link rel=preload>
+                                qui entrait en concurrence avec l'image
+                                éditoriale — la seule vraie image LCP, située
+                                au-dessus d'elles. Les cartes, sous la ligne de
+                                flottaison, n'y gagnent rien : elles se chargent
+                                au défilement (18/18 vérifiées, CLS 0).
+                              */
+                              priority={false}
                             />
                           ) : (
                             <Image
@@ -732,8 +742,8 @@ export function DigitalCatalog({
                               height={900}
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
                               quality={75}
-                              loading={index < 2 ? "eager" : "lazy"}
-                              fetchPriority={index === 0 ? "high" : "auto"}
+                              loading="lazy"
+                              fetchPriority="auto"
                               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
                             />
                           )
