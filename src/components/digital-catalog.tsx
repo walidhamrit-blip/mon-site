@@ -34,6 +34,11 @@ import { Price } from "@/components/price";
 import { RegionalAlert } from "@/components/regional-alert";
 import { whatsappLink } from "@/lib/utils";
 import {
+  facetRegions,
+  matchableZones,
+  productMatchesRegion,
+} from "@/lib/catalog-region";
+import {
   DIGITAL_KIND_LABELS,
   denominationLabel,
   lowestPriceUsd,
@@ -185,18 +190,22 @@ export function DigitalCatalog({
     const priceCountsMap = new Map<PriceRangeId, number>();
     for (const range of PRICE_RANGES) priceCountsMap.set(range.id, 0);
 
+    // Ensemble des régions réellement proposées par le rail, calculé UNE fois.
+    // Un produit mondial est retenu pour CHACUNE d'elles (règle « GLOBAL
+    // valable partout »). Sans cet ensemble, un produit mondial ne pouvait
+    // incrémenter aucune facette pays alors qu'il apparaît bel et bien dans la
+    // liste filtrée — c'est l'écart « compteur 4 / 8 résultats » corrigé ici.
+    const offeredRegions = facetRegions(products, products.map((p) => p.regions).flat());
+
     for (const product of products) {
       familyCounts.set(product.kind, (familyCounts.get(product.kind) ?? 0) + 1);
 
       const platform = (product.platform ?? "").trim();
       if (platform) platformCounts.set(platform, (platformCounts.get(platform) ?? 0) + 1);
 
-      const seenRegions = new Set(
-        [...product.regions, ...product.denominations.map((item) => item.region)]
-          .map((item) => (item ?? "").trim().toUpperCase())
-          .filter(Boolean),
-      );
-      for (const region of seenRegions) {
+      // MÊME prédicat que le filtre (l.~270) : le compteur d'une région
+      // annonce exactement le nombre de fiches que le clic affichera.
+      for (const region of matchableZones(product, offeredRegions)) {
         regionCounts.set(region, (regionCounts.get(region) ?? 0) + 1);
       }
 
@@ -227,8 +236,15 @@ export function DigitalCatalog({
       )
       .map(([value, count]) => ({ value, count }));
 
+    // Le rail liste TOUTES les régions proposées, y compris celles dont le
+    // compteur est 0 : une région vide reste informative (« تركيا 0 ») et ne
+    // disparaît pas du rail au gré du stock — le compteur, lui, suit
+    // exactement le filtre.
     const regions = sortRegionsForRail(
-      Array.from(regionCounts.entries()).map(([value, count]) => ({ value, count })),
+      Array.from(offeredRegions).map((value) => ({
+        value,
+        count: regionCounts.get(value) ?? 0,
+      })),
     );
 
     return { families, platforms, regions, priceCounts: priceCountsMap };
@@ -254,11 +270,7 @@ export function DigitalCatalog({
     const rows = products.filter((product) => {
       if (kind !== "all" && product.kind !== kind) return false;
       if (platform !== "all" && product.platform !== platform) return false;
-      if (region !== "all") {
-        const zones = [...product.regions, ...product.denominations.map((item) => item.region)]
-          .map((item) => (item ?? "").toUpperCase());
-        if (!zones.includes(region)) return false;
-      }
+      if (region !== "all" && !productMatchesRegion(product, region)) return false;
       if (range.id !== "all") {
         const price = lowestPriceUsd(product);
         if (price == null || price < range.min || price >= range.max) return false;

@@ -14,6 +14,7 @@
  * tels quels quand on réécrit l'adresse.
  */
 
+import { facetRegions } from "@/lib/catalog-region";
 import { DIGITAL_KINDS, type DigitalKind, type DigitalProduct } from "@/lib/digital-types";
 
 /** Tranches de prix (en USD, devise de facturation). */
@@ -84,14 +85,11 @@ export function validPlatformsFromProducts(products: DigitalProduct[]): Set<stri
 
 /** Régions présentes dans le catalogue, en majuscules (comme dans les fiches). */
 export function validRegionsFromProducts(products: DigitalProduct[]): Set<string> {
-  const values = new Set<string>();
-  for (const product of products) {
-    for (const region of [...product.regions, ...product.denominations.map((item) => item.region)]) {
-      const value = (region ?? "").trim().toUpperCase();
-      if (value) values.add(value);
-    }
-  }
-  return values;
+  // Même ensemble que le rail de facettes (`facetRegions`) : une région
+  // sélectionnable dans l'interface ne doit jamais être « invalide » côté
+  // validation, et inversement. Avant, ce calcul ignorait `GLOBAL` quand
+  // aucune fiche ne le déclarait alors que le rail le propose toujours.
+  return facetRegions(products);
 }
 
 /** Premier élément d'un paramètre Next.js (un paramètre peut être répété). */
