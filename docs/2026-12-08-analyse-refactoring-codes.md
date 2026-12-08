@@ -1,0 +1,276 @@
+# Refactoring `/codes` — analyse technique et architecture progressive
+
+Date : 2026-12-08 · Branche : `refactor/codes-server-islands` (depuis `main` = `b04d74b`)
+PR de référence (mergée, non touchée) : #360.
+
+> Toutes les valeurs de ce document viennent de mesures réelles sur cette machine,
+> avec le même navigateur (Chromium 158, comme avant), le même profil Lighthouse
+> 12.6 (mobile 412×823, DPR 1.75, réseau simulé 150 ms / 1638 kbps) et le même serveur
+> (`next start`, port 3100). Les commandes de reproduction sont en annexe A.
+
+## 0. Décision demandée vs. travail déjà fait
+
+Le propriétaire a validé la stratégie mais interdit le refactoring lourd dans la PR #360.
+Ce document est l'**analyse** ; le code du refactoring n'est pas encore écrit.
+Ce qui a été exécuté ici est sans risque : mesure de référence, cartographie du code,
+profilage CPU, conception. Rien n'a été modifié dans le site.
+
+## 1. Mesure de référence (`/codes`, état actuel de `main`)
+
+| Indicateur | Valeur mesurée |
+|---|---|
+| Score Perf Lighthouse | **76** (a11y 100, BP 96, SEO 100) |
+| LCP | **4,80 s** (`timeToFirstByte` 114 ms, `resourceLoadDelay` 60 ms, `resourceLoadDuration` 319 ms, `elementRenderDelay` **360 ms**) |
+| TBT | **275 ms** |
+| Script Evaluation (fil principal) | **1 018 ms** |
+| Requêtes JS | 27 (dont 20 fichiers de chunk) |
+| JS transféré | **336 Ko** compressé / **903 Ko** brut |
+| HTML | 297 Ko brut / **55 Ko gzip** |
+| CSS bloquant | 2 feuilles, 40 Ko compressé (100 % des règles utilisées) |
+| DOM | 1 304 nœuds |
+| Poids total | 635 Ko |
+
+Détail des plus gros chunks de la route `/codes` :
+
+| Chunk | Brut | Gzip | Contenu identifié |
+|---|---|---|---|
+| `2n8ftyl7qs4p_` | 229 Ko | 72 Ko | react-dom + runtime Next (incompressible) |
+| `1pm-oh6q5_afh` | 113 Ko | 30 Ko | routeur Next (`assignLocation`) |
+| `0cz1d0mv5g_q7` | 110 Ko | 39 Ko | polyfills `noModule` (ignoré par les navigateurs modernes, **aucune requête** dans la trace Lighthouse) |
+| `2rb3ja6t6-wlx` | 60 Ko | 21 Ko | **`digital-catalog.tsx`** + framer-motion + lucide |
+| `2vph7js1424df` | 57 Ko | 17 Ko | **i18n** (`nukhba-locale-choice`) |
+| `3b6gdc_-e3z8j` | 42 Ko | 12 Ko | Vercel analytics + divers |
+
+## 2. Ce que le HTML de `/codes` contient vraiment
+
+Point contre-intuitif, vérifié : la page **n'est pas** un squelette vide.
+
+- `self.__next_f.push` contient **déjà les 9 fiches complètes** (titres, prix, liens,
+  visuels) — c'est du RSC « streamé ».
+- En parallèle, un `<template id="B:0">` est associé à un `<div>` squelette
+  (`جارٍ التحميل…`) qui occupe `min-h-[60vh]`.
+- Le remplacement se fait par `$RC(...)` : React **remplace** les nœuds du squelette
+  par les nœuds du payload. Ce n'est pas un simple démasquage.
+
+Conséquence mesurée sur le rendu réel :
+
+```
+204 ms  first-contentful-paint        ← squelette
+204 ms  LCP candidat #1  <p class="mt-5 …">  (texte du squelette, 2 236 unités)
+516 ms  LCP candidat #2  <img class="editorial-visual-image"> (60 858 unités)
+```
+
+Deux conclusions :
+
+1. **Le squelette de `src/app/loading.tsx` devient lui-même un candidat LCP**, car il
+   est peint avant tout contenu utile. Un écran de chargement visible ne devrait pas
+   être le plus grand élément de la page : c'est le signe que la frontière Suspense
+   est placée trop haut dans l'arbre.
+2. Le contenu réel arrive **80 à 90 ms après le squelette** (dès que le HTML est lu),
+   donc le gros du délai perçu n'est pas le filtrage client mais le fait que le
+   navigateur doive d'abord afficher un écran de chargement.
+
+C'est cette observation qui oriente le refactoring : **il faut rendre plus de contenu
+utile dès le premier octet et faire disparaître le squelette plein écran sur `/codes`**,
+avant même de toucher à l'hydratation.
+
+## 3. Cartographie précise : composants, fichiers, dépendances
+
+### 3.1 Chaîne de rendu actuelle
+
+```
+src/app/(site)/codes/page.tsx            (Server Component, force-dynamic)
+  ├─ getDigitalCatalog() / digitalCatalogStatus()        → Neon (caché 60 s)
+  ├─ parseCatalogFilters(params)                        → src/lib/catalog-filters.ts
+  ├─ generateMetadata / JSON-LD / breadcrumbs           → serveur
+  └─ <DigitalStoreView products degraded initialFilters trustBadge telegramBot>
+        src/components/digital-store-view.tsx  ← "use client" (230 l.)
+          ├─ useCatalogFilters(...)            ← src/components/use-catalog-filters.ts (131 l.)
+          ├─ <EditorialVisual kind="store">    ← "use client" (31 l.)
+          ├─ <TelegramShopStrip> / <TelegramShopPanel>  ← "use client" (178 l.)
+          ├─ <DigitalCatalog ... 14 props>     ← "use client" (1 152 l.)
+          └─ section SEO (procédure + FAQ)     ← rendu client, contenu statique
+```
+
+### 3.2 Ce que le refactoring doit préserver (exhaustif)
+
+| Fonctionnalité | Fichier concerné | Mécanisme à conserver |
+|---|---|---|
+| Filtre par famille | `use-catalog-filters.ts` + `digital-catalog.tsx` | `selectKind` → `history.pushState` |
+| Filtre plateforme / région / prix | idem | 3 `select*` indépendants, `pushState` |
+| Tri (populaire, prix ↑↓, nom) | idem | `selectSort`, `pushState` |
+| Recherche texte (300 ms) | `use-catalog-filters.ts` | `replaceState` différé, pas d'entrée d'historique |
+| Bouton retour navigateur | `popstate` dans `use-catalog-filters.ts` | **relecture complète de l'URL** |
+| Réinitialisation | `resetFilters` | conserve le tri courant |
+| Facettes + compteurs | calcul `useMemo` dans `digital-catalog.tsx` | 1 passe unique sur le catalogue |
+| Tri « populaire » + badges | `src/lib/digital-priority.ts` | calcul sur l'ensemble, pas sur le filtré |
+| Cartes : visuel, badges, prix | `digital-catalog.tsx` | `next/image`, `contain-intrinsic-size` |
+| Animation d'apparition | `CardShell` (16 premières) | `m.article` + `whileInView`, désactivée si `prefers-reduced-motion` |
+| Rail mobile repliable | `filtersOpen` | état d'interface local |
+| Alertes région | `RegionalAlert` | — |
+| Panne base | `StoreUnavailableNotice`, `degraded` | la grille n'est pas affichée |
+| Liens de catégorie SEO | `nav` de `digital-store-view` | `/codes?kind=…`, Ctrl+clic respecté |
+| CTA Telegram | `telegram-shop-cta.tsx` | suit le filtre actif |
+| Contenu SEO (procédure, FAQ) | `digital-store-view.tsx` | texte FR/EN complet |
+
+### 3.3 Ce qui est réellement bloquant aujourd'hui
+
+| Blocage | Preuve | Effet |
+|---|---|---|
+| `"use client"` sur `digital-store-view.tsx` | source + chunk `2rb3ja6t6-wlx` | toute la page (en-tête SEO, FAQ, procédure) devient du JS client |
+| `"use client"` sur `digital-catalog.tsx` | source | grille entière + framer-motion + 22 icônes lucide dans le chunk initial |
+| `"use client"` sur `editorial-visual.tsx` | source | l'image LCP dépend de l'hydratation |
+| `"use client"` sur `price.tsx` (utilisé dans l'en-tête) | source | prix convertis côté client uniquement |
+
+Note : `Price` côté client est un **choix produit** (devise choisie par le visiteur).
+Le refactoring ne doit pas le retirer, seulement éviter qu'il bloque l'affichage du
+contenu.
+
+## 4. Architecture progressive proposée
+
+Quatre incréments, chacun mesurable et réversible indépendamment. Aucun ne supprime
+de fonctionnalité ; chacun peut être annulé seul si la mesure ne justifie pas son coût.
+
+### Incrément 1 — Frontière Suspense au bon niveau (aucun changement fonctionnel)
+
+**Objectif** : supprimer le squelette plein écran qui devient candidat LCP.
+
+- `src/app/(site)/codes/page.tsx` : envelopper **uniquement** la grille
+  (`<DigitalCatalogSuspense>`) dans un `<Suspense>` avec un fallback qui réserve la
+  hauteur réelle (mêmes `contain-intrinsic-size` que les cartes).
+- Le reste de la page (en-tête, catégories, contenu SEO, FAQ) est rendu sans attente.
+- Aucun `loading.tsx` dédié à `/codes` : le squelette global reste pour les autres
+  routes, inchangé.
+
+**Gain attendu** : le premier élément peint devient du contenu utile ; disparition du
+LCP candidat « squelette » à 204 ms. Risque : faible. Réversible en un fichier.
+
+### Incrément 2 — Extraire le contenu statique en composants serveur
+
+**Objectif** : sortir du bundle client tout le contenu qui n'a pas d'interactivité.
+
+- `src/components/store/store-hero.tsx` (serveur) : en-tête de rayon, H1, compteur,
+  puces, `EditorialVisual`.
+- `src/components/store/store-seo-sections.tsx` (serveur) : « Comment acheter », FAQ,
+  mention région/devise. Le texte FR/EN est **déplacé tel quel**, sans réécriture.
+- `src/components/store/store-category-nav.tsx` (serveur) : liens de catégorie SEO
+  (`/codes?kind=…`). Le filtrage sur place reste géré par le client, mais la navigation
+  par lien fonctionne sans JS (dégradation propre).
+- `digital-store-view.tsx` devient un **shell serveur** qui ne rend plus que des enfants
+  client (`StoreToolbar`, `DigitalCatalog`, `TelegramShop*`).
+
+**Gain attendu** : `2rb3ja6t6-wlx` (60 Ko / 21 Ko gz) ne contient plus le HTML de la
+FAQ ni les textes ; `Price` sort de l'en-tête. Risque : moyen — les tests
+`store-locale.test.mjs`, `store-category-state.test.mjs` et `digital-categories.test.mjs`
+lisent les fichiers et devront être mis à jour **en même temps** (voir §6).
+
+### Incrément 3 — Grille : interaction client, rendu serveur
+
+**Objectif** : la grille est déjà dans le HTML ; ne pas la re-rendre en JS.
+
+Deux options, à trancher par la mesure :
+
+**3a — `useSearchParams` + rendu serveur des cartes (recommandé)**
+- Les filtres deviennent l'**URL** (déjà le cas) et les cartes sont filtrées **côté
+  serveur** via `searchParams`, avec `router.replace(..., { scroll: false })`.
+- La grille reste un Server Component ; seuls la barre de filtres et le rail sont
+  clients.
+- `history.pushState` actuel devient un `router.push` : le bouton retour continue de
+  fonctionner puisque l'état vit dans l'URL.
+- **Risque** : `/codes` est `force-dynamic` et lit déjà Neon ; chaque changement de
+  filtre ajouterait un aller-retour réseau (~60–110 ms TTFB local, bien plus en
+  production mobile). Il faut donc **garder le filtrage instantané côté client** pour
+  l'expérience, et ne pas basculer en full-server. → écarter 3a seul.
+
+**3b — Îlot client mince + pool de cartes (recommandé)**
+- Extraire `ProductCard` en composant **serveur** (`src/components/store/product-card.tsx`)
+  rendu dans la grille pour l'état initial.
+- Client : uniquement `useCatalogFilters` + un composant de grille qui, au changement de
+  filtre, affiche/masque les cartes déjà présentes dans le DOM (via `data-*` et un
+  `useMemo` sur les identifiants), **sans recréer les nœuds**.
+- Avantage : aucun aller-retour réseau, aucune régression de réactivité, et le HTML
+  initial ne contient plus de rendu client pour les 9 fiches.
+- **Risque** : si le catalogue dépasse quelques centaines de fiches visibles, il faut un
+  plafond de rendu (« voir plus ») — déjà anticipé par `content-visibility: auto`.
+
+**Décision recommandée** : 3b, précédée de l'incrément 2. La 3a est notée comme piste
+alternative si le nombre de fiches venait à dépasser ~300 visibles.
+
+### Incrément 4 — `EditorialVisual` et `Price` (finitions)
+
+- Rendre l'image LCP **server-rendered** : `EditorialVisual` n'a besoin d'aucun état ;
+  il devient serveur, l'image part dans le HTML initial et le `srcset` reste identique.
+- `Price` : conserver le composant client pour la conversion, mais l'**envelopper** dans
+  un composant serveur qui rend un texte de repli correct (prix en USD) — le visiteur
+  sans JS voit un prix, jamais un vide.
+
+**Gain attendu** : `editorial-visual` sort du graphe client ; le LCP image n'attend plus
+l'hydratation.
+
+## 5. Gains attendus (ordres de grandeur, à confirmer par mesure)
+
+| Incrément | Effet mesurable attendu | Confiance |
+|---|---|---|
+| 1 | LCP candidat squelette supprimé ; `elementRenderDelay` −100 à −200 ms | haute (preuve du paint-timing) |
+| 2 | −15 à −25 Ko gz de JS sur `/codes` | moyenne (à mesurer chunk par chunk) |
+| 3b | −30 à −40 Ko gz supplémentaires ; grille non re-rendue | moyenne |
+| 4 | LCP image découplé de l'hydratation | haute |
+
+**Objectif réaliste** : Perf `/codes` de 76 → **85–88**, LCP de 4,8 s → **3,4–3,8 s**,
+TBT de 275 ms → **≤ 150 ms**. La cible 90 n'est pas garantie : react-dom (72 Ko gz) et
+le CSS (40 Ko gz) restent des coûts fixes.
+
+## 6. Risques et parades
+
+| Risque | Parade |
+|---|---|
+| Régression des filtres / historique / recherche | Tests Playwright dédiés AVANT refactor (scénario complet, §7) |
+| Tests lisant les anciens fichiers par chemin | Les mettre à jour dans le même commit ; ne jamais supprimer une assertion sans équivalent |
+| Contenu SEO déplacé mais tronqué | Diff du texte rendu FR et EN avant/après (comparaison octet par octet sur le `<main>`) |
+| Hydratation cassée (nouveaux îlots) | Vérifier 0 erreur React sur `/codes` et `/codes?kind=…` |
+| `force-dynamic` + cache | Ne pas changer la stratégie de cache ; le refactoring est présentationnel |
+| Perte du rendu sans JS | Le HTML doit contenir les 9 fiches et la FAQ, vérifié par `curl` |
+| Régression sur les autres pages | Lighthouse sur les 8 URL après chaque incrément, pas seulement `/codes` |
+
+## 7. Plan de validation (pour chaque incrément)
+
+1. `curl` : présence des 9 fiches + FAQ dans le HTML (rendu serveur effectif).
+2. Playwright : filtrer par famille, par région, trier, rechercher, revenir en arrière,
+   vérifier l'URL et le nombre de cartes affichées ; `?kind=` direct ; panne `degraded`.
+3. `node --test scripts/*.test.mjs` (1 490 tests aujourd'hui) + tsc + lint + build.
+4. Lighthouse `/codes` ×3 (médiane) **et** les 7 autres URL (non-régression).
+5. `node scripts/audit-prod.mjs` (sécurité) + vérification CSP inchangée.
+6. Comparaison chiffrée avant/après publiée dans le rapport de la PR.
+
+## 8. Autre audit en cours — pistes hors `/codes`
+
+| Piste | Observation | Risque |
+|---|---|---|
+| Budget JS par route | 20 chunks sur `/codes`, 27 requêtes JS | à surveiller via `bundle-analysis.yml` |
+| `analytics` (2 × 1,7 Ko) | 2 scripts `script.js` chargés | faible |
+| `0cz1d0mv5g_q7` (39 Ko gz) | polyfill `noModule`, non demandé par les navigateurs modernes | nul (dead weight) |
+| Préconnexions | aucune `preconnect` ; `preload` image et police présents | à évaluer |
+| CSS bloquant 40 Ko | 100 % utilisé, rien à couper sans toucher au design | à ne pas forcer |
+
+## Annexe A — Reproduction
+
+```bash
+npm ci && npm run build
+npx next start -p 3100 -H 0.0.0.0
+
+# Lighthouse (3 passes)
+cd .cache/lh
+LD_LIBRARY_PATH=/tmp/libs URLS="/codes" BASE_URL=http://127.0.0.1:3100 \
+  LABEL=codes_base node lighthouse-run.mjs
+
+# Poids JS/HTML d'une route
+LD_LIBRARY_PATH=/tmp/libs URLX=/codes node .cache/measure-bundle.mjs
+
+# Paint timing / candidats LCP
+LD_LIBRARY_PATH=/tmp/libs node .cache/paint-timing.mjs
+
+# Profil CPU (sondage 200 µs, 2,5 s après load)
+LD_LIBRARY_PATH=/tmp/libs node .cache/cpu-profile.mjs
+```
+
+Outils dans `.cache/` (ignoré par Git). Rien de tout ceci n'est nécessaire en CI.
