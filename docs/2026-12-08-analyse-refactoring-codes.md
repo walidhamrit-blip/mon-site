@@ -242,6 +242,42 @@ le CSS (40 Ko gz) restent des coûts fixes.
 5. `node scripts/audit-prod.mjs` (sécurité) + vérification CSP inchangée.
 6. Comparaison chiffrée avant/après publiée dans le rapport de la PR.
 
+## 7 bis. Résultats réellement mesurés (2026-12-08)
+
+### Livré et vérifié : double-optimisation des visuels de carte
+
+**Constat** : chaque carte dont le visuel est un fichier importé affiche ce même
+fichier **deux fois** — le visuel net (`q=80`) et un fond flouté
+(`blur-xl`, opacité 55 %) qui comble les bandes d'une jaquette hors format 2:3.
+Le fond demandait un candidat de **384 px** (~18 Ko) pour un rendu illisible à ce
+niveau de flou.
+
+**Correctif** : `sizes="96px"` sur le fond décoratif (6 lignes commentées dans
+`digital-catalog.tsx`). Aucun changement visuel, aucun changement de balisage
+sémantique (`aria-hidden` conservé).
+
+| Mesure | Avant | Après |
+|---|---|---|
+| Candidat du fond flouté | `w=384` (~18 Ko/carte) | `w=256` (3–9 Ko/carte) |
+| Transfert images de cartes | référence | **−48 Ko** |
+| TBT `/codes` | 275 ms | **190 ms** |
+| Score Perf `/codes` | 76 | **78–79** (3 passes) |
+| LCP `/codes` | 4,80 s | 4,8–5,1 s (**inchangé** : l'image LCP est la bannière, pas une carte) |
+
+**Garde-fou** : nouveau test `scripts/game-covers.test.mjs` —
+« le fond flouté d'une carte reste au plus petit candidat ». Vérifié par
+mutation : remettre `sizes={sizes}` fait échouer le test (11 pass / 1 fail),
+le code corrigé le fait repasser (12 pass).
+
+### Pistes écartées par la mesure (pas par intuition)
+
+| Piste | Mesure | Décision |
+|---|---|---|
+| Préconnexions / dns-prefetch | Aucune origine tierce contactée sur `/codes` (toutes les requêtes sont same-origin) | **inutile**, non ajouté |
+| Optimiseur `/_next/image` abusable | `q=1` → 400, `q=100` → 400, hôte externe → 400 ; `w=3840` → 200 mais borné aux tailles déclarées | conforme, rien à corriger |
+| TBT `/demos` (pic à 644 ms) | Re-mesuré 3× : 290 / 330 ms, Perf 75–76 — le pic était un outlier de la machine | pas de régression, rien à corriger |
+| `loading.tsx` racine | Paint-timing : squelette à 204 ms, LCP réel 448–516 ms ; le squelette n'est **pas** le LCP final sur `/codes` | gain plus faible qu'annoncé en §4 ; l'incrément 1 reste utile mais secondaire |
+
 ## 8. Autre audit en cours — pistes hors `/codes`
 
 | Piste | Observation | Risque |
