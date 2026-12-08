@@ -1114,14 +1114,23 @@ function AdminCoverImage({
   const [offRatio, setOffRatio] = useState(false);
   return (
     <>
+      {/*
+        Fond décoratif : le même visuel, flouté (`blur-xl`), à 55 % d'opacité.
+        Il ne sert qu'à meubler les bandes laissées par une jaquette qui n'est
+        pas au format 2:3. À cette taille de flou, aucun détail n'est lisible :
+        demander un candidat de 384 px (comme avant) téléchargeait ~15 Ko
+        inutiles pour chaque carte, en plus du visuel net. `sizes="96px"`
+        sélectionne le plus petit candidat du srcset ; le rendu est identique.
+      */}
       <Image
         src={src}
         alt=""
         aria-hidden="true"
         width={600}
         height={900}
-        sizes={sizes}
+        sizes="96px"
         quality={75}
+        loading="lazy"
         className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
       />
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" />
