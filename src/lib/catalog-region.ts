@@ -68,10 +68,15 @@ export interface RegionScopedProduct {
 
 /**
  * Zone « valable partout ». Le libellé commercial est explicite dans
- * `catalog-labels.ts` (`REGION_NOTES.GLOBAL`) : « works in any country, no
- * regional restriction ». Un produit GLOBAL est donc commercialement
- * disponible dans toute région — règle EXISTANTE, pas une tolérance ajoutée
- * pour faire passer le filtre.
+ * `catalog-labels.ts` (`REGION_NOTES.GLOBAL`) : « Worldwide — works in any
+ * country, no regional restriction ». Un produit GLOBAL est donc
+ * commercialement disponible dans toute région — règle EXISTANTE, pas une
+ * tolérance ajoutée pour faire passer le filtre.
+ *
+ * Cette portée mondiale n'est PAS déduite d'un libellé commercial : chez
+ * FazerCards, `GLOBAL` est une région fournisseur explicite (nom de catégorie
+ * contenant « GLOBAL », voir `regionFromCategoryName`). Une coupure étiquetée
+ * `US` reste une coupure US ; elle n'est jamais assimilée à du mondial.
  */
 export const GLOBAL_REGION = "GLOBAL";
 
@@ -275,4 +280,115 @@ export function regionUniverse(products: Iterable<RegionScopedProduct>): Set<Reg
  */
 export function isAggregateRegion(region: RegionCode): boolean {
   return AGGREGATE_REGIONS.has(normalizeRegion(region));
+}
+
+/* ========================================================================== */
+/*  CONTEXTE RÉGIONAL : quelles coupures proposer, à quel prix, sous quel     */
+/*  badge. Corrige le défaut constaté le 08/12/2026 : sous l'Arabie saoudite, */
+/*  la carte PlayStation affichait « États-Unis » et 10,80 USDT (coupure US)  */
+/*  alors que la seule offre vendable sur place était SAR 70 = 19,10 USDT.    */
+/* ========================================================================== */
+
+/**
+ * Une coupure est-elle proposable dans la région demandée ?
+ *
+ * `region` vide ou `all` ⇒ contexte global : on ne restreint rien (la vitrine
+ * non filtrée doit rester un catalogue complet).
+ *
+ * Sinon : la coupure est retenue si elle est vendable ET si sa région est
+ * soit celle demandée, soit `GLOBAL` (portée mondiale confirmée, voir
+ * `GLOBAL_REGION`). Une coupure `US` n'est JAMAIS proposée dans le contexte
+ * saoudien : elle ne s'active qu'aux États-Unis, et le dépôt documente que
+ * c'est le premier motif de litige.
+ */
+export function denominationMatchesRegion(
+  denomination: RegionScopedDenomination,
+  region: RegionCode,
+): boolean {
+  const wanted = normalizeRegion(region);
+  if (!wanted || wanted === "ALL") return true;
+  if (!denominationIsSellable(denomination)) return false;
+  const zone = normalizeRegion(denomination.region);
+  return zone === wanted || zone === GLOBAL_REGION;
+}
+
+/**
+ * Coupures réellement proposables dans une région, dans l'ordre fournisseur.
+ *
+ * Aucune donnée n'est modifiée : on ne fait que choisir ce qui est AFFICHÉ et
+ * SÉLECTIONNABLE dans ce contexte. Les coupures écartées restent dans le
+ * catalogue global et réapparaissent dans leur propre région.
+ */
+export function denominationsForRegion<T extends RegionScopedDenomination>(
+  denominations: readonly T[] | null | undefined,
+  region: RegionCode,
+): T[] {
+  return (denominations ?? []).filter((denomination) =>
+    denominationMatchesRegion(denomination, region),
+  );
+}
+
+/**
+ * Prix d'appel d'une fiche DANS la région demandée : le moins cher des
+ * montants réellement proposables.
+ *
+ * Sans région (vitrine non filtrée), on retombe sur le comportement d'origine
+ * (minimum toutes régions) : le catalogue complet n'a pas de contexte.
+ *
+ * Renvoie `null` si la région n'a aucune coupure vendable — la carte ne doit
+ * alors jamais afficher un prix emprunté à une autre région.
+ */
+export function lowestPriceInRegion(
+  product: RegionScopedProduct & { denominations?: readonly (RegionScopedDenomination & { priceUsd?: number | null })[] | null },
+  region: RegionCode,
+): number | null {
+  const candidates = denominationsForRegion(product.denominations, region);
+  const prices = candidates
+    .map((denomination) => denomination.priceUsd)
+    .filter((price): price is number => Number.isFinite(price) && (price ?? 0) > 0);
+  return prices.length === 0 ? null : Math.min(...prices);
+}
+
+/**
+ * Région à afficher en badge pour cette fiche DANS ce contexte :
+ * celle de la coupure la moins chère réellement proposable.
+ *
+ * Sous l'Arabie saoudite, PlayStation renvoie donc `SA` (SAR 70), jamais `US`
+ * — c'était exactement le défaut signalé. Si la meilleure offre est mondiale,
+ * on renvoie `GLOBAL` pour que le badge dise « عالمية » et non le nom d'un
+ * pays où le client n'achète rien.
+ */
+export function primaryRegionInContext(
+  product: RegionScopedProduct & { denominations?: readonly (RegionScopedDenomination & { priceUsd?: number | null })[] | null },
+  region: RegionCode,
+): RegionCode {
+  const candidates = denominationsForRegion(product.denominations, region)
+    .filter((denomination) => Number.isFinite(denomination.priceUsd) && (denomination.priceUsd ?? 0) > 0)
+    .map((denomination) => ({
+      priceUsd: denomination.priceUsd as number,
+      zone: normalizeRegion(denomination.region),
+    }))
+    .filter((entry) => entry.zone !== "");
+
+  if (candidates.length > 0) {
+    // Tri par prix, puis par zone pour un résultat déterministe (SSR = client).
+    candidates.sort((a, b) => a.priceUsd - b.priceUsd || (a.zone < b.zone ? -1 : a.zone > b.zone ? 1 : 0));
+    return candidates[0].zone;
+  }
+
+  // Aucune coupure vendable dans cette région : repli documenté sur la
+  // première zone déclarée (fiche annoncée, pas encore chiffrée).
+  const declared = declaredZonesOf(product);
+  return declared[0] ?? GLOBAL_REGION;
+}
+
+/**
+ * La fiche n'a-t-elle AUCUNE coupure proposable dans cette région ?
+ * Sert à éviter d'afficher un prix fabriqué : la carte montre alors
+ * « prix sur demande » plutôt qu'un montant venu d'ailleurs.
+ */
+export function hasNoOfferInRegion(product: RegionScopedProduct, region: RegionCode): boolean {
+  const wanted = normalizeRegion(region);
+  if (!wanted || wanted === "ALL") return false;
+  return denominationsForRegion(product.denominations, region).length === 0;
 }

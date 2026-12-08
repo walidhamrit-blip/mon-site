@@ -15,6 +15,7 @@ import {
   type DigitalProduct,
 } from "@/lib/digital-types";
 import { RegionalAlert } from "@/components/regional-alert";
+import { denominationsForRegion } from "@/lib/catalog-region";
 import { recommendedNetworksLabel } from "@/lib/payment-networks";
 import { MAX_DIGITAL_ORDER_USD } from "@/lib/digital-sales-policy";
 import { playerIdGate } from "@/lib/fazercards-player-id-core";
@@ -48,6 +49,8 @@ export const DIGITAL_LAST_ORDER_KEY = "nukhba:digital-order";
 interface Props {
   product: DigitalProduct;
   denominationId: string;
+  /** Région active de la vitrine (`all` = catalogue complet). */
+  region?: string;
   onClose: () => void;
 }
 
@@ -57,7 +60,7 @@ interface Props {
  * Le prix affiché vient du catalogue, mais c'est le SERVEUR qui recalcule
  * le total facturé (aucun montant n'est envoyé par le navigateur).
  */
-export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
+export function DigitalBuyDialog({ product, denominationId, region = "all", onClose }: Props) {
   const { locale, t } = useI18n();
 
   // Ouverture du dialogue = début de checkout pour ce type de produit.
@@ -67,9 +70,23 @@ export function DigitalBuyDialog({ product, denominationId, onClose }: Props) {
   const siteConfig = useSiteConfig();
   const ar = locale === "ar";
 
+  /**
+   * Montants SÉLECTIONNABLES dans ce contexte.
+   *
+   * Défaut corrigé (08/12/2026) : le dialogue proposait toutes les coupures
+   * disponibles du catalogue, sans tenir compte de la région. Une coupure US
+   * restait donc achetable depuis un contexte saoudien — l'inverse exact de ce
+   * que la carte affichait. La règle est désormais la même à l'écran et au
+   * moment de payer : région demandée + coupures mondiales (`GLOBAL`), rien
+   * d'autre. Sans région (`all`), le comportement d'origine est conservé.
+   */
   const available = useMemo(
-    () => product.denominations.filter((item) => item.available),
-    [product.denominations],
+    () => {
+      const sellable = product.denominations.filter((item) => item.available);
+      if (!region || region === "all") return sellable;
+      return denominationsForRegion(sellable, region);
+    },
+    [product.denominations, region],
   );
 
   const [selectedId, setSelectedId] = useState(
