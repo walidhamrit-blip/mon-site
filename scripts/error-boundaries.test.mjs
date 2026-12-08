@@ -75,6 +75,11 @@ test("l'attente de navigation est annoncée aux lecteurs d'écran", () => {
   assert.match(source, /aria-busy/, "l'attente doit poser aria-busy sur le lien");
   assert.match(source, /useLinkStatus/, "l'état doit venir du routeur, pas d'un minuteur");
   assert.match(source, /aria-hidden="true"/, "le point visuel doit rester décoratif");
+  // `aria-busy` seul est une propriété technique : le nom accessible doit
+  // porter l'information, sinon un lecteur d'écran n'apprend rien.
+  assert.match(source, /aria-label/, "le nom accessible doit annoncer l'attente");
+  // Un nom posé sans restauration laisserait le lien définitivement étiqueté.
+  assert.match(source, /removeAttribute\("aria-label"\)|setAttribute\("aria-label", originalLabel/, "le nom doit être restauré");
 });
 
 test("aucune frontière loading.tsx globale ne revient sans mesure", () => {

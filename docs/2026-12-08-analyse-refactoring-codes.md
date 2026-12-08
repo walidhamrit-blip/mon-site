@@ -500,3 +500,61 @@ alors que les deux familles sont chargées sur la page. Un preload conditionnel
 de la seconde famille (locale mixte arabe/latin) supprimerait un aller-retour
 de police sur toutes les pages. Non implémenté ici : cela touche le layout
 global, donc hors du périmètre « refactoring `/codes` » et de la branche.
+
+---
+
+## §11 — Contrôle indépendant avant fusion (2026-12-08)
+
+### 1. Accessibilité réelle de l'indicateur
+
+| Vérification | Résultat |
+| --- | --- |
+| Nom accessible au repos | `الخدمات` (rôle `link`) |
+| Pendant l'attente | **`الخدمات (جارٍ التحميل)`**, propriété AX `busy=1` |
+| Après navigation | nom restauré à `الخدمات`, `busy` retiré |
+| Point clignotant | `aria-hidden`, **jamais exposé** à l'arbre d'accessibilité |
+| `prefers-reduced-motion` | `.animate-pulse` neutralisé globalement (globals.css:786) |
+
+**Faiblesse trouvée et corrigée** : `aria-busy` seul est une propriété
+technique — un lecteur d'écran ne l'énonce pas comme une information. Le nom
+accessible porte désormais l'attente.
+
+**Ce qui est déjà natif et n'a pas été réinventé** : Next annonce le
+*changement* de page via `next-route-announcer` (`role=alert`,
+`aria-live=assertive`, contenu dans un shadow DOM). Vérifié en réel : titre de
+la page cible annoncé à **1 263 ms**. L'indicateur ne duplique pas cette
+annonce, il couvre l'attente **avant** la réponse.
+
+**Limite assumée** : un échec définitif de navigation n'est exposé par aucun
+hook de `next/link`. L'état est nettoyé dès le retour : on n'annonce pas une
+promesse qu'on ne peut pas tenir.
+
+**Ce qui n'a pas pu être testé** : NVDA / VoiceOver / JAWS ne sont pas
+installables en sandbox (pas de CDN). Le contrôle porte sur l'arbre
+d'accessibilité exposé par Chromium via CDP, qui est exactement ce que ces
+lecteurs consomment — mais une validation par un utilisateur réel reste
+souhaitable avant une confiance totale.
+
+### 2. Suppression de `loading.tsx` : serveur lent et pages dynamiques
+
+| Scénario | Résultat |
+| --- | --- |
+| Origine à +3 s, documents `/codes`, `/codes/<slug>`, `/codes/commande` | FCP à 3 328 ms, **jamais d'écran blanc** |
+| Navigation client avec page non préchargée (+2,5 s) | L'ancienne page **reste affichée** (aucun flash) |
+| Point d'attente visible | **2 006 ms** si non préchargée, 92 ms si préchargée |
+| `/admin` non authentifié | **307, corps vide (0 octet)** — aucun HTML admin peint |
+| `/tg` | conserve son `loading.tsx` local (surface Telegram) |
+| `force-dynamic` sur le panneau admin | aucun HTML statique en cache, redirection avant rendu |
+
+### 3. Régressions fonctionnelles et commerciales
+
+Même script de vérification lancé sur la base `7a2c412` **et** sur l'état
+corrigé : **résultats identiques** (4 points « à vérifier », dus au mode
+dégradé sans `DATABASE_URL` et à des sélecteurs de test). Aucune différence
+introduite. Smoke Playwright 9/9, recherche 20→12 cartes, 1 493 tests, CLS 0.
+
+### 4. Performance après correction
+
+Aucune régression : `/` 88 · `/demos` 89 · `/pricing` 89 · `/contact` 92 ·
+`/services` 90 · `/services/fix-optimize` 89 · **`/codes` 90** ·
+`/codes/steam-wallet` 88. Accessibilité 100/100 sur les 8 pages.
