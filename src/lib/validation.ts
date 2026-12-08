@@ -16,7 +16,7 @@ import {
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
   isValidPayGateWallet,
-} from "@/lib/paygate-core";
+} from "@/lib/paygate-config";
 
 /* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) ---------- */
 

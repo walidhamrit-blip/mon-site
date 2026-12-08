@@ -36,7 +36,8 @@ test("homepage artwork is allowed by the image optimizer and is not an old carou
   assert.match(config, /pathname: "\/visuals\/\*\*"/);
   assert.ok(existsSync("public/visuals/futuristic-gaming-hero.webp"));
   const hero = readFileSync("src/components/sections/hero.tsx", "utf8");
-  assert.match(hero, /panoramic-hero/);
+  const shell = readFileSync("src/components/sections/hero-marquee-shell.tsx", "utf8");
+  assert.match(shell, /panoramic-hero/);
   assert.doesNotMatch(hero, /HeroVisual/);
   assert.match(readFileSync("src/app/(site)/layout.tsx", "utf8"), /public-shell/);
   for (const path of ["src/components/website-creation-view.tsx", "src/components/digital-store-view.tsx"]) {
@@ -65,7 +66,7 @@ test("all day and night palettes have readable action and body color pairs", () 
 
 test("gaming system scopes public pages and includes day-aware footer and form styling", () => {
   const css = readFileSync("src/app/gaming.css", "utf8");
-  assert.match(readFileSync("src/components/website-providers.tsx", "utf8"), /import "@\/app\/gaming\.css"/);
+  assert.ok(readFileSync("src/app/(site)/layout.tsx", "utf8").includes('import "@/app/gaming.css";'));
   assert.match(css, /\.public-shell \.public-footer\.gaming-footer/);
   assert.match(css, /input,textarea,select/);
   assert.match(css, /prefers-reduced-motion/);

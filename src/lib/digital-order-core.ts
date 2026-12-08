@@ -11,7 +11,18 @@ import {
   type DigitalProduct,
 } from "@/lib/digital-types";
 import { MAX_DIGITAL_ORDER_USD } from "@/lib/digital-sales-policy";
-import type { GiftCardCode } from "@/lib/reloadly";
+
+/**
+ * Un code cadeau tel que livré par Reloadly. Le type est déclaré ici (et non
+ * importé de `@/lib/reloadly`, client HTTP réservé au serveur) : ce noyau est
+ * importé par des composants client (libellés de statut) et ne doit tirer
+ * aucun module Node dans le bundle navigateur.
+ */
+export interface GiftCardCode {
+  cardNumber: string;
+  pinCode: string | null;
+  redemptionUrl: string | null;
+}
 
 /* --------------------------------- Statuts --------------------------------- */
 

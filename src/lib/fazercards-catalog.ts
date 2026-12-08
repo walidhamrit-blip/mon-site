@@ -38,6 +38,8 @@ import { readDigitalOverrides } from "@/lib/digital-overrides";
 import { applyDigitalOverrides } from "@/lib/digital-overrides-core";
 import { marginTierFor, retailPriceForCost } from "@/lib/fazercards-pricing";
 import { revalidatePath } from "next/cache";
+import { invalidateCatalogCaches } from "@/lib/cache-invalidate";
+import { persistFazercardsCatalogAndInvalidate } from "@/lib/fazercards-catalog-invalidation";
 import {
   readStoredFazercardsCatalog,
   writeStoredFazercardsCatalog,
@@ -1092,8 +1094,12 @@ function refreshFazercardsCatalog(
       catalogCache = { result, fetchedAt };
       // Copie partagée : les autres instances (et les rendus suivants)
       // lisent cette version en une requête, sans re-synchroniser.
-      await writeStoredFazercardsCatalog(result, fetchedAt, result.rotation);
-      revalidateCatalogPages();
+      await persistFazercardsCatalogAndInvalidate(
+        result,
+        () => writeStoredFazercardsCatalog(result, fetchedAt, result.rotation),
+        invalidateCatalogCaches,
+        revalidateCatalogPages,
+      );
     }
     return result;
   })().finally(() => {

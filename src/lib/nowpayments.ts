@@ -6,6 +6,7 @@ import { compareCryptoAmounts } from "./payment-amounts.ts";
 // NOWPayments partent d'ici (routes API), jamais du navigateur.
 
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { sanitizeSecret } from "./env-secret.ts";
 import { Buffer } from "node:buffer";
 
 const PROD_API = "https://api.nowpayments.io/v1";
@@ -18,17 +19,7 @@ const SANDBOX_API = "https://api-sandbox.nowpayments.io/v1";
  * peuvent provenir que d'un copier-coller malpropre, cause classique d'un
  * refus « Invalid api key » (403) alors que la clé semble correcte.
  */
-export function sanitizeSecret(value: string | undefined | null): string {
-  let cleaned = (value ?? "").trim();
-  while (
-    cleaned.length >= 2 &&
-    ((cleaned.startsWith('"') && cleaned.endsWith('"')) ||
-      (cleaned.startsWith("'") && cleaned.endsWith("'")))
-  ) {
-    cleaned = cleaned.slice(1, -1).trim();
-  }
-  return cleaned.replace(/\s+/g, "");
-}
+export { sanitizeSecret };
 
 /** Clé API du marchand (Settings → API keys dans le tableau NOWPayments). */
 export function nowPaymentsApiKey(): string {

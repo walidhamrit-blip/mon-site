@@ -1,3 +1,6 @@
+import "@/app/globals.css";
+import "@/app/gaming.css";
+import "@/app/universes.css";
 import type { ReactNode } from "react";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
@@ -10,7 +13,8 @@ import { SkipLink } from "@/components/skip-link";
 import { getSiteDataCachedShared } from "@/lib/catalog-cache";
 import { publicManualPaymentOptions } from "@/lib/manual-payment-public";
 import { UniverseShell } from "@/components/universe-shell";
-import { localBusinessJsonLd, offerCatalogJsonLd } from "@/lib/seo";
+import { localBusinessJsonLd, offerCatalogJsonLd, siteLocale } from "@/lib/seo";
+import { requestLocale } from "@/lib/locale-server";
 
 // Layout des pages publiques du site (groupe de routes `(site)`).
 // Le panneau d'administration /admin n'est PAS dans ce groupe :
@@ -27,9 +31,21 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
   // ProfessionalService (SEO local + avis) + catalogue des offres web :
   // émis sur l'accueil et le studio, pas sur les pages de la boutique.
   const agencySchema = [localBusinessJsonLd(config, content.testimonials), offerCatalogJsonLd(config)];
+  // Police réellement utilisée par cette page : le préchargement est émis ici,
+  // côté serveur, sans aucun script client. Les deux variantes sont déclarées
+  // avec un `unicode-range` distinct (globals.css) : une page arabe n'a pas
+  // besoin des 33 Ko de la variante latine, et inversement.
+  const { locale } = await requestLocale(siteLocale(config));
 
   return (
     <>
+      <link
+        rel="preload"
+        href={locale === "ar" ? "/fonts/cairo-arabic-var.woff2" : "/fonts/cairo-latin-var.woff2"}
+        as="font"
+        type="font/woff2"
+        crossOrigin="anonymous"
+      />
       <OrderSupportProvider bot={process.env.TELEGRAM_BOT_USERNAME}>
       <UniverseShell className="public-shell" agencySchema={agencySchema}>
       <SkipLink />

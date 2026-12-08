@@ -18,7 +18,7 @@
 //   • Erreur : { ok: false, error: "message humain", code?: "code_machine" }
 //   • Les identifiants publics : commandes ord-…, transactions tx-…
 
-import { sanitizeSecret } from "@/lib/nowpayments";
+import { sanitizeSecret } from "@/lib/env-secret";
 import { MIN_CRYPTO_INVOICE_USD } from "@/lib/digital-types";
 import { MAX_DIGITAL_ORDER_USD } from "@/lib/digital-sales-policy";
 
