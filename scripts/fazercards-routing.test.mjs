@@ -509,7 +509,10 @@ test("le catalogue est persisté en base (copie partagée)", () => {
 test("une instance neuve lit la base avant de synchroniser", () => {
   const flat = code(catalog);
   assert.match(flat, /const stored = await readStoredFazercardsCatalog\(\);/);
-  assert.match(flat, /await writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\)/);
+  assert.match(
+    flat,
+    /\(\) => writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\)/,
+  );
 });
 
 test("le rendu des pages ne synchronise jamais (sinon timeout -> 500)", () => {
@@ -552,15 +555,17 @@ test("le catalogue se rafraîchit après la réponse (after), jamais dedans", ()
   assert.match(flat, /scheduleBackgroundRefresh\(ttlMs\); return snapshot\(cache, \{ cached: true, stale: true \}\);/);
 });
 
-test("une synchro réussie invalide le cache des pages du catalogue", () => {
+test("une synchro persistée invalide le cache partagé et les pages du catalogue", () => {
   const flat = code(catalog);
   assert.match(flat, /import \{ revalidatePath \} from "next\/cache"/);
+  assert.match(flat, /import \{ invalidateCatalogCaches \} from "@\/lib\/cache-invalidate"/);
+  assert.match(flat, /import \{ persistFazercardsCatalogAndInvalidate \} from "@\/lib\/fazercards-catalog-invalidation"/);
   assert.match(flat, /function revalidateCatalogPages\(\): void/);
   assert.match(flat, /revalidatePath\("\/codes", "layout"\)/);
-  // Appelée juste après l'écriture de la copie partagée.
+  // Le helper choisit l'invalidation complète seulement si l'écriture renvoie true.
   assert.match(
     flat,
-    /await writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\); revalidateCatalogPages\(\);/,
+    /await persistFazercardsCatalogAndInvalidate\(\s*result,\s*\(\) => writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\),\s*invalidateCatalogCaches,\s*revalidateCatalogPages,\s*\);/,
   );
 });
 
