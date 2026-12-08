@@ -1,6 +1,6 @@
 import { websiteBasePlan } from "@/lib/website-offer";
 import { DEFAULT_SITE_DOMAIN, DEFAULT_SITE_ORIGIN } from "@/lib/site-identity";
-import { DEFAULT_PAYGATE_CONFIG, type PayGateConfigData } from "@/lib/paygate-core";
+import { DEFAULT_PAYGATE_CONFIG, type PayGateConfigData } from "@/lib/paygate-config";
 import type { LegalConfigData, TrustConfigData } from "@/lib/site-types";
 
 export const siteConfig = {

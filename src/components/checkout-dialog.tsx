@@ -34,7 +34,7 @@ import type { PublicManualPaymentOption } from "@/lib/manual-payment-public";
 import {
   calculatePayGateCardQuote,
   type PublicPayGateOption,
-} from "@/lib/paygate-core";
+} from "@/lib/paygate-config";
 import { Price } from "@/components/price";
 import { useCurrency } from "@/components/currency-provider";
 import type { Demo } from "@/lib/site-types";

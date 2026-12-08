@@ -1,6 +1,10 @@
 /** Server-only timings. Never record IDs, update bodies, SQL, URLs or credentials. */
-import { AsyncLocalStorage } from "node:async_hooks";
-
+//
+// `node:async_hooks` est chargé PARESSEUSEMENT : `store.ts` importe
+// `measureTelegram` (une simple mesure no-op sans contexte), et `store.ts`
+// est lui-même référencé par la chaîne d'imports du navigateur. Un import
+// statique de `node:async_hooks` faisait donc échouer l'évaluation côté
+// client et tirait des polyfills Node inutiles dans le bundle.
 export interface TelegramTiming {
   name: string;
   ms: number;
@@ -11,11 +15,36 @@ export interface TelegramTrace {
   started: number;
   spans: TelegramTiming[];
 }
-const traces = new AsyncLocalStorage<TelegramTrace>();
+type AsyncLocalStorageLike<T> = {
+  getStore(): T | undefined;
+  run<R>(store: T, callback: () => R): R;
+};
+
+let asyncLocalCtor: Promise<(new () => AsyncLocalStorageLike<TelegramTrace>) | null> | null = null;
+
+function loadAsyncLocalStorage() {
+  if (typeof process === "undefined" || !process.versions?.node) return Promise.resolve(null);
+  asyncLocalCtor ??= import("node:async_hooks")
+    .then((mod) => mod.AsyncLocalStorage as unknown as new () => AsyncLocalStorageLike<TelegramTrace>)
+    .catch(() => null);
+  return asyncLocalCtor;
+}
+
+/**
+ * Chargé de façon synchrone au premier usage serveur : `measureTelegram`
+ * reste utilisable partout. En l'absence de runtime Node (bundle navigateur),
+ * aucune trace n'est enregistrée et la fonction se contente d'appeler `work`.
+ */
+let traces: AsyncLocalStorageLike<TelegramTrace> | null = null;
+const pending = loadAsyncLocalStorage().then((Ctor) => {
+  if (Ctor) traces = new Ctor();
+  return traces;
+});
+
 const round = (ms: number) => Math.round(ms * 10) / 10;
 
 export async function measureTelegram<T>(name: string, work: () => T | PromiseLike<T>): Promise<T> {
-  const trace = traces.getStore();
+  const trace = traces?.getStore();
   if (!trace) return await work();
   const started = performance.now();
   let failed = false;
@@ -39,8 +68,10 @@ export async function traceTelegram<T>(
   scope: TelegramTrace["scope"],
   work: (trace: TelegramTrace) => Promise<T>,
 ): Promise<T> {
+  const store = traces ?? (await pending);
+  if (!store) return work({ scope, started: performance.now(), spans: [] });
   const trace: TelegramTrace = { scope, started: performance.now(), spans: [] };
-  return traces.run(trace, async () => {
+  return store.run(trace, async () => {
     let failed = false;
     try { return await work(trace); }
     catch (error) { failed = true; throw error; }

@@ -16,7 +16,7 @@
 // Un jeton émis pour un environnement est refusé par l'autre
 // (« Service not enabled within domain »).
 
-import { sanitizeSecret } from "@/lib/nowpayments";
+import { sanitizeSecret } from "@/lib/env-secret";
 
 export type ReloadlyMode = "sandbox" | "live";
 
@@ -600,11 +600,9 @@ export async function createGiftCardOrder(
   return normalizeOrder(data);
 }
 
-export interface GiftCardCode {
-  cardNumber: string;
-  pinCode: string | null;
-  redemptionUrl: string | null;
-}
+import type { GiftCardCode } from "@/lib/digital-order-core";
+
+export type { GiftCardCode };
 
 /** Normalise la réponse « cartes » (v1/v2) en une liste de codes. */
 export function normalizeGiftCardCodes(raw: unknown): GiftCardCode[] {

@@ -2,7 +2,7 @@
 // et le panneau d'administration. Aucune dépendance serveur ici.
 
 import type { ManualPaymentCurrency, ManualPaymentMethod } from "@/lib/manual-payment-core";
-import type { PayGateConfigData } from "@/lib/paygate-core";
+import type { PayGateConfigData } from "@/lib/paygate-config";
 
 export interface Demo {
   slug: string;

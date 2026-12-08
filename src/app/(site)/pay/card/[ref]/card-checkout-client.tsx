@@ -14,8 +14,8 @@ import {
 import { useI18n } from "@/lib/i18n";
 import {
   formatPayGateProcessorSummary,
-  type PayGateProviderOption,
-} from "@/lib/paygate-core";
+  type PayGateProviderOptionView as PayGateProviderOption,
+} from "@/lib/paygate-config";
 import { PaymentBrandLogos } from "@/components/payment-methods";
 
 interface CardCheckoutClientProps {

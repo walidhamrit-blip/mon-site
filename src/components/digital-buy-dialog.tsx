@@ -36,7 +36,7 @@ import { MANUAL_CODE_SHOP_MAX_USD } from "@/lib/manual-payment-core";
 import {
   calculatePayGateCardQuote,
   type PublicPayGateOption,
-} from "@/lib/paygate-core";
+} from "@/lib/paygate-config";
 import { trackEvent } from "@/lib/analytics";
 import { OrderSupport } from "@/components/order-support";
 import { PaymentBrandLogos } from "@/components/payment-methods";

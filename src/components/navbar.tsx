@@ -2,11 +2,10 @@
 import { useEffect, useRef, useState } from "react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, m } from "framer-motion";
+import dynamic from "next/dynamic";
 import { ArrowUpRight, ChevronDown, Menu, Moon, Sun, X } from "lucide-react";
 import { useI18n } from "@/lib/i18n";
 import { useTheme } from "./theme-provider";
-import { ThemeSwitcher, ThemeList } from "./theme-switcher";
 import { LocaleSwitcher } from "./locale-switcher";
 import { CurrencySwitcher } from "./currency-switcher";
 import { SiteSearch } from "./site-search";
@@ -22,10 +21,16 @@ import {
 } from "@/lib/universes";
 import { useUniverse } from "@/components/universe-shell";
 import { WhatsAppEnquiry } from "@/components/whatsapp-enquiry";
-import { TelegramIcon, TelegramShopLink } from "@/components/telegram-shop-cta";
 import { DIGITAL_KINDS, type DigitalKind } from "@/lib/digital-types";
 
 const CATEGORY_PREFIX = "/codes/category/";
+
+// Store-only controls are split from the shared header bundle. The Telegram
+// submenu is mounted only when opened, so its client code is deferred as well.
+const ThemeSwitcher = dynamic(() => import("./theme-switcher").then((mod) => mod.ThemeSwitcher));
+const ThemeList = dynamic(() => import("./theme-switcher").then((mod) => mod.ThemeList));
+const TelegramShopLink = dynamic(() => import("@/components/telegram-shop-cta").then((mod) => mod.TelegramShopLink));
+const TelegramIcon = dynamic(() => import("@/components/telegram-shop-cta").then((mod) => mod.TelegramIcon));
 
 /** `/codes/category/gift_card` → `gift_card` ; `null` hors d'un rayon. */
 function kindFromHref(href: string): DigitalKind | null {
@@ -305,6 +310,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                       <ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} aria-hidden="true" />
                     </button>
                     <div id={submenuId} hidden={!expanded} className="nav-dropdown-panel absolute top-full z-50 min-w-60 pt-2 [inset-inline-start:0]">
+                      {expanded ? (
                       <ul className="rounded-xl border border-[var(--border)] bg-[var(--popover)] p-2 text-[var(--popover-foreground)] shadow-[var(--shadow-lg)]">
                         <li>
                           <Link href={link.href} className="flex min-h-11 items-center rounded-lg px-3 text-[13px] font-bold hover:bg-[var(--secondary)]">
@@ -344,6 +350,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                           </li>
                         ) : null}
                       </ul>
+                      ) : null}
                     </div>
                   </div>
                 );
@@ -420,19 +427,14 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
         </div>
       </header>
 
-      <AnimatePresence>
-        {open && (
-          <m.div
+      {open && (
+          <div
             id="mobile-menu"
             ref={menuRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="mobile-menu-title"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[60] flex flex-col bg-[var(--background)] lg:hidden"
+            className="mobile-menu-enter fixed inset-0 z-[60] flex flex-col bg-[var(--background)] lg:hidden"
           >
             <div className="flex h-[72px] shrink-0 items-center justify-between border-b border-[var(--border)] px-4 sm:px-6">
               <span id="mobile-menu-title" className="text-[17px] font-black">
@@ -540,9 +542,8 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                 </details>
               </div>
             </div>
-          </m.div>
+          </div>
         )}
-      </AnimatePresence>
     </>
   );
 }

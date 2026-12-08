@@ -1,12 +1,9 @@
-"use client";
-
 import Image from "next/image";
+import type { Locale } from "@/lib/locale";
+import type { SiteVisuals } from "@/lib/site-types";
 import { imageOptimizationProps } from "@/lib/image-source";
-import { LocalizedLink as Link } from "@/components/localized-link";
+import { GatewayTrackedLink as Link } from "./gateway-tracked-link";
 import { ArrowUpRight, Code2, Gamepad2, Smartphone } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { useSiteContent } from "@/components/site-provider";
-import { trackEvent } from "@/lib/analytics";
 import { primaryNavigation } from "@/lib/site-hierarchy";
 
 type DoorVisual = { visual: { src: string; altAr?: string; altEn?: string }; alt: string };
@@ -22,9 +19,7 @@ type DoorVisual = { visual: { src: string; altAr?: string; altEn?: string }; alt
  * Le titre porte le lien principal (étendu à toute la carte) ; les rayons de
  * la boutique sont de vrais liens distincts, sans liens imbriqués.
  */
-export function HomeGateway() {
-  const { locale } = useI18n();
-  const { visuals } = useSiteContent();
+export function HomeGateway({ locale, visuals }: { locale: Locale; visuals: SiteVisuals }) {
   const ar = locale === "ar";
   const productCategories = primaryNavigation.find((item) => item.href === "/codes")?.children ?? [];
   const doors: {
@@ -102,7 +97,11 @@ export function HomeGateway() {
                   alt={ar ? item.visual.altAr || item.alt : item.visual.altEn || item.alt}
                   width={760}
                   height={440}
-                  sizes={door.visuals.length > 1 ? "(max-width: 768px) 45vw, 220px" : "(max-width: 768px) 90vw, 440px"}
+                  sizes={
+                    door.visuals.length > 1
+                      ? "(max-width: 767px) 45vw, (max-width: 1279px) 22vw, 190px"
+                      : "(max-width: 767px) 92vw, (max-width: 1279px) 46vw, 395px"
+                  }
                   loading={i === 0 && index === 0 ? "eager" : "lazy"}
                   fetchPriority={i === 0 && index === 0 ? "high" : "auto"}
                   className={`h-full w-full object-cover object-top${door.soon ? " universe-door-soon-art" : ""}`}
@@ -116,7 +115,6 @@ export function HomeGateway() {
               <h2 className="font-extrabold">
                 <Link
                   href={door.href}
-                  onClick={() => trackEvent({ name: "gateway_click", path: door.href })}
                   className="universe-door-link"
                 >
                   {door.title}
@@ -127,7 +125,7 @@ export function HomeGateway() {
                 <ul className="universe-door-points is-links mb-6">
                   {door.links.map((link) => (
                     <li key={link.href}>
-                      <Link href={link.href} onClick={() => trackEvent({ name: "gateway_click", path: link.href })}>{link.label}</Link>
+                      <Link href={link.href}>{link.label}</Link>
                     </li>
                   ))}
                 </ul>
