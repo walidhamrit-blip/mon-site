@@ -448,3 +448,55 @@ Aucun recul par rapport à l'incrément 1.
 Nouveau test dans `scripts/game-covers.test.mjs` : aucune carte ne doit
 reporter `priority={index < n}`, `eager` par index ou `fetchPriority="high"`.
 Suite : **1 493 / 0**.
+
+---
+
+## §10 — Pourquoi le score mobile plafonne (et pourquoi l'incrément 3 est écarté)
+
+### Mesures croisées du LCP sur `/codes`, après incrément 2
+
+| Méthode | FCP | LCP | Commentaire |
+| --- | --- | --- | --- |
+| Chrome réel, sans bridage | 320 ms | **320 ms** | image téléchargée en 28 ms |
+| Chrome, bridage réseau réel (150 ms RTT, 1,6 Mb/s, CPU ×4) | 1 124 ms | **1 124 ms** | FCP = LCP, aucun trou |
+| Lighthouse mobile, simulation | 1 376 ms | 3 590 ms | FCP et LCP simulés **différents** |
+| Lighthouse observé (non simulé) | 338 ms | **338 ms** | |
+| **Lighthouse desktop** | 0,5 s | **1,0 s** | **Perf 99/100**, TBT 0 ms |
+
+### Interprétation
+
+Le trou FCP → LCP de 2,2 s n'existe **que** dans le modèle de simulation
+mobile. En bridage réel comme en desktop, le LCP **est** le FCP : l'image
+éditoriale est déjà dans le premier rendu. Les 3,6–4,2 s de Lighthouse mobile
+mesurent donc la façon dont la simulation ordonnance 329 KB de scripts derrière
+un RTT de 150 ms sur un serveur local mono-processus — pas l'expérience du
+visiteur.
+
+Le seul chiffre réellement pénalisé est le TTFB simulé (461 ms) : il inclut le
+rendu serveur du document (56–57 KB de HTML).
+
+### Décision : incrément 3 écarté par la mesure
+
+L'incrément 3 (îlot client mince + cartes rendues côté serveur) visait à
+réduire le TBT et le coût d'hydratation. Après les incréments 1 et 2 :
+
+- TBT `/codes` : **275 ms → 80–90 ms** (score 0,98/1) ;
+- TBT desktop : **0 ms** ;
+- Aucune tâche longue attribuable au contenu du catalogue n'est mesurée
+  après le premier rendu utile.
+
+Il ne reste **aucun temps de blocage à récupérer**. Réécrire la grille en
+rendu serveur avec îlot client coûterait un risque fonctionnel élevé
+(filtres, recherche, tri, retour navigateur) pour un gain nul. **Incrément 3
+annulé seul**, conformément au protocole. L'incrément 4 (enveloppes serveur
+`Price`/`EditorialVisual`) tombe pour la même raison : quelques Ko de modules,
+aucun effet mesurable sur les métriques déjà au plafond.
+
+### Piste restante identifiée, non implémentée (hors périmètre `/codes`)
+
+Les polices sont déclarées en `font-display: swap` global, mais le preload
+n'est émis que pour **une** famille par requête (l'arabe sur une page arabe)
+alors que les deux familles sont chargées sur la page. Un preload conditionnel
+de la seconde famille (locale mixte arabe/latin) supprimerait un aller-retour
+de police sur toutes les pages. Non implémenté ici : cela touche le layout
+global, donc hors du périmètre « refactoring `/codes` » et de la branche.
