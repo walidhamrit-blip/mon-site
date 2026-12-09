@@ -25,6 +25,7 @@ import {
 import { resolveMarket } from "@/lib/market";
 import { storeFaqs } from "@/lib/digital-seo";
 import { lowestPriceUsd } from "@/lib/digital-types";
+import { toCatalogItems } from "@/lib/digital-catalog-item";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
@@ -111,6 +112,18 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
    * `checkSupplierUnitPrice`), et le prix est recalculé côté serveur.
    */
   const products = sortByDemand(snapshot.products);
+  /**
+   * Charge utile de la GRILLE : projection allégée, calculée une fois.
+   *
+   * `products` (fiches complètes) sert au rendu serveur — JSON-LD, prix
+   * minimum, filtres validés. Le composant client `DigitalStoreView`, lui,
+   * n'affiche qu'une carte : identité, visuel, régions et montants. Lui
+   * passer la fiche entière ferait sérialiser dans le payload RSC tous les
+   * contenus SEO/GEO bilingues (`seo.faqs`, `geoSummary`, `redeemSteps`…),
+   * invisibles et jamais lus par la grille. Voir
+   * `@/lib/digital-catalog-item` pour la liste exacte des champs conservés.
+   */
+  const catalogItems = toCatalogItems(products);
   /**
    * Filtres initiaux lus dans l'adresse (`?kind=&platform=&region=&price=&sort=&q=`),
    * validés contre le catalogue : un lien partagé ouvre la vitrine déjà
@@ -228,7 +241,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
       />
 
       <DigitalStoreView
-        products={products}
+        products={catalogItems}
         degraded={degraded}
         initialFilters={initialFilters}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}

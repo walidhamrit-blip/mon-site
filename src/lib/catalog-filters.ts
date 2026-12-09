@@ -74,7 +74,17 @@ export interface CatalogFilterValidValues {
 }
 
 /** Plateformes présentes dans le catalogue (validation des liens partagés). */
-export function validPlatformsFromProducts(products: DigitalProduct[]): Set<string> {
+/**
+ * Seuls `platform`, `regions` et les montants sont lus : la signature reste
+ * structurelle pour accepter aussi la projection de grille (`DigitalCatalogItem`).
+ */
+type PlatformSource = { platform?: string | null };
+type RegionSource = {
+  regions: readonly string[];
+  denominations: readonly { region?: string | null }[];
+};
+
+export function validPlatformsFromProducts(products: readonly PlatformSource[]): Set<string> {
   const values = new Set<string>();
   for (const product of products) {
     const value = (product.platform ?? "").trim();
@@ -84,11 +94,15 @@ export function validPlatformsFromProducts(products: DigitalProduct[]): Set<stri
 }
 
 /** Régions présentes dans le catalogue, en majuscules (comme dans les fiches). */
-export function validRegionsFromProducts(products: DigitalProduct[]): Set<string> {
+export function validRegionsFromProducts(products: readonly RegionSource[]): Set<string> {
   // Même ensemble que le rail de facettes (`facetRegions`) : une région
   // sélectionnable dans l'interface ne doit jamais être « invalide » côté
   // validation, et inversement. Avant, ce calcul ignorait `GLOBAL` quand
   // aucune fiche ne le déclarait alors que le rail le propose toujours.
+  //
+  // `facetRegions` n'a besoin que de `regions` et `denominations` : le type
+  // structurel `RegionSource` lui suffit, ce qui permet de valider aussi la
+  // projection allégée de la grille (`DigitalCatalogItem`).
   return facetRegions(products);
 }
 
