@@ -1,0 +1,60 @@
+=== Vérifications navigateur sur build de production (next start) ===
+
+--- Facettes régionales : compteur vs résultats réellement affichés ---
+Facettes régionales trouvées : 9
+✅ كل المناطق             facette= 9  affichées= 9  résumé=9
+✅ عالمية USDT            facette= 5  affichées= 5  résumé=5
+✅ السعودية USDT          facette= 6  affichées= 6  résumé=6
+✅ الإمارات USDT          facette= 5  affichées= 5  résumé=5
+✅ مصر USDT               facette= 5  affichées= 5  résumé=5
+✅ تركيا USDT             facette= 5  affichées= 5  résumé=5
+✅ الولايات المتحدة USDT  facette= 8  affichées= 8  résumé=8
+✅ أوروبا USDT            facette= 5  affichées= 5  résumé=5
+✅ روسيا والدول المستقلة  facette= 6  affichées= 6  résumé=6
+=== 9/9 facettes cohérentes ===
+
+--- Combinaisons de filtres ---
+✅ EG × gift_card                                 fiches=2 résumé=2 
+✅ EG × game_topup                                fiches=1 résumé=1 
+✅ EG × PlayStation (doit être vide)              fiches=0 résumé=0 
+✅ US × PlayStation (doit être 1)                 fiches=1 résumé=1 
+✅ EG × <10$                                      fiches=5 résumé=5 
+✅ EG × 30-100$ (doit être vide)                  fiches=0 résumé=0 
+✅ EG × q=steam                                   fiches=1 résumé=1 
+✅ EG × q=playstation (doit être vide)            fiches=0 résumé=0 
+✅ EG × sort=price-asc                            fiches=5 résumé=5 
+✅ EG × sort=price-desc                           fiches=5 résumé=5 
+✅ EG × sort=name                                 fiches=5 résumé=5 
+✅ EG × sort=popular                              fiches=5 résumé=5 
+✅ combiné EG+gift_card+Steam+<10$                fiches=1 résumé=1 
+✅ global × subscription                          fiches=1 résumé=1 
+=== OK ===
+
+--- Recherche depuis l'accueil : 8 requêtes × desktop/mobile ---
+✅ [desktop] q=steam        cartes= 2 prix=2 dispo=2 2 نتيجة
+✅ [desktop] q=PlayStation  cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=spotify      cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=xbox         cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=google play  cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=nvidia       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=roblox       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [desktop] q=amazon       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=steam        cartes= 2 prix=2 dispo=2 2 نتيجة
+✅ [mobile] q=PlayStation  cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=spotify      cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=xbox         cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=google play  cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=nvidia       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=roblox       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [mobile] q=amazon       cartes= 1 prix=1 dispo=1 1 نتيجة
+✅ [état] requête sans résultat — {"empty":true,"prompt":false,"cards":0,"browseLink":true}
+✅ [état] page sans requête — {"empty":false,"prompt":true,"cards":0,"browseLink":true}
+✅ [desktop] saisie réelle accueil → /search?lang=ar&q=steam (2 cartes)
+✅ [mobile] saisie réelle accueil → /search?lang=ar&q=steam (2 cartes)
+=== TOUT OK ===
+
+--- Badges de région sous filtre ---
+✅ region=EG : 5 fiches | badges: عالمية
+     badges « الولايات المتحدة » indésirables : 0
+✅ region=SA : 6 fiches | badges: الولايات المتحدة, عالمية
+✅ region=CIS : 6 fiches | badges: روسيا والدول المستقلة, عالمية
