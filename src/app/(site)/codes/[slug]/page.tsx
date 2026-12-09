@@ -6,6 +6,7 @@ import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl, localizedPath } from "@/lib/locale";
 import { notFound, permanentRedirect } from "next/navigation";
 import { digitalCatalogStatus } from "@/lib/digital-store";
+import { findDigitalProductBySlug } from "@/lib/digital-product-identity";
 import {
   productPageFallback,
   resolveLegacyDigitalSlugRedirect,
@@ -54,7 +55,7 @@ export const maxDuration = 60;
  */
 async function productFromSharedCatalog(slug: string) {
   const { products } = await getPublicCatalogCached();
-  return products.find((product) => product.slug === slug) ?? null;
+  return findDigitalProductBySlug(products, slug);
 }
 
 export async function generateMetadata({

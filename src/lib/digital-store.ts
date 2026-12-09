@@ -21,6 +21,7 @@ import {
   applyDigitalOverrides,
   stripInternalProductFields,
 } from "@/lib/digital-overrides-core";
+import { findDigitalProductBySlug } from "@/lib/digital-product-identity";
 import {
   PUBLIC_DIGITAL_STATUSES,
   denominationMinQuantity,
@@ -587,7 +588,7 @@ export async function getDigitalProductBySlug(
   slug: string,
 ): Promise<DigitalProduct | null> {
   const catalog = await getDigitalCatalog({ publicOnly: true });
-  return catalog.find((product) => product.slug === slug) ?? null;
+  return findDigitalProductBySlug(catalog, slug);
 }
 
 /** Fiche unique par identifiant interne (admin). */
