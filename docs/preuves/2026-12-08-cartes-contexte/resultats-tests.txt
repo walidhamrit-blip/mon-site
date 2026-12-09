@@ -1,0 +1,14 @@
+=== Tests unitaires contexte régional ===
+# tests 15
+# pass 15
+# fail 0
+
+=== Règle de base (héritée de #367) ===
+# tests 16
+# pass 16
+# fail 0
+
+=== Suite complète ===
+# tests 1513
+# pass 1513
+# fail 0
