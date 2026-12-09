@@ -136,6 +136,11 @@ export default async function DigitalProductPage({
   }
 
   const market = resolveMarket(config.market);
+  // Région active transmise par la vitrine (`/codes?region=SA`). Lue ici une
+  // fois : elle décide des montants proposés par la fiche et le dialogue.
+  const resolvedParams = await searchParams;
+  const activeRegion =
+    typeof resolvedParams?.region === "string" ? resolvedParams.region : "all";
   const locale = await pageLocale(config, searchParams);
   const ar = locale === "ar";
   const canonical = localizedAbsoluteUrl(config.url, `/codes/${product.slug}`, locale, siteLocale(config));
@@ -206,7 +211,15 @@ export default async function DigitalProductPage({
         ]}
       />
       {category && <nav aria-label={ar ? "فئة المنتج" : "Product category"} className="site-container px-4 pt-4 sm:px-6 lg:px-8"><Link href={categoryHref(category.kind)} className="text-sm underline">{ar ? category.ar : category.en}</Link></nav>}
-      <DigitalProductDetails product={product} displayName={localeTitle} related={related} />
+      <DigitalProductDetails
+        product={product}
+        displayName={localeTitle}
+        related={related}
+        // Contexte régional transmis depuis la vitrine (`/codes?region=SA`
+        // → `/codes/<slug>?region=SA`) : la fiche et le dialogue d'achat ne
+        // doivent pas proposer une coupure d'un autre pays.
+        region={activeRegion}
+      />
     </>
   );
 }

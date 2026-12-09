@@ -30,6 +30,7 @@ import {
 } from "@/lib/digital-types";
 import { REGION_NOTES } from "@/lib/catalog-labels";
 import { DigitalBuyDialog } from "@/components/digital-buy-dialog";
+import { denominationsForRegion } from "@/lib/catalog-region";
 import { RegionalAlert } from "@/components/regional-alert";
 import { gamePlatformSummary } from "@/lib/digital-platform-core";
 import { productVisual } from "@/lib/game-covers";
@@ -63,11 +64,14 @@ export function DigitalProductDetails({
   product,
   displayName: initialDisplayName,
   related = [],
+  region = "all",
 }: {
   product: DigitalProduct;
   /** Nom SEO (voir `productSeoName`) — H1 et textes. */
   displayName: string;
   related?: RelatedDigitalProduct[];
+  /** Région active de la vitrine (`all` = catalogue complet). */
+  region?: string;
 }) {
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
@@ -82,7 +86,14 @@ export function DigitalProductDetails({
   const imageAlt = productImageAlt(product, locale);
   const geoSummary = productGeoSummary(product, locale);
   const features = ar ? product.featuresAr : product.featuresEn;
-  const available = product.denominations.filter((denomination) => denomination.available);
+  // Montants proposés DANS le contexte régional courant. Sous l'Arabie
+  // saoudite, la fiche PlayStation ne liste plus les coupures US 10/25/50 $
+  // (qui ne s'activent qu'aux États-Unis) mais SAR 70 / SAR 100. Sans région,
+  // la fiche reste le catalogue complet de la fiche.
+  const available = denominationsForRegion(
+    product.denominations.filter((denomination) => denomination.available),
+    region,
+  );
   const sellable = isSellable(product);
   // Régions réellement vendables (montants disponibles) — des fiches
   // importées gardent « GLOBAL » en métadonnée alors que tous leurs montants
@@ -483,6 +494,7 @@ export function DigitalProductDetails({
         <DigitalBuyDialog
           product={product}
           denominationId={buyDenomination}
+          region={region}
           onClose={() => setBuyDenomination(null)}
         />
       )}
