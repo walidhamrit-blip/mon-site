@@ -76,6 +76,129 @@ test("classifyTopUpCategory : les licences et abonnements logiciels ne sont jama
   }
 });
 
+test("abonnements vs licences : la FORMULE l'emporte sur l'éditeur (Microsoft/Office)", () => {
+  const { classifyTopUpCategory } = classification;
+
+  // Défaut signalé par le propriétaire le 09/12 : « microsoft » et « office »
+  // étaient testés avant les abonnements, donc Microsoft 365 et Office 365
+  // partaient dans le rail des CLÉS PERPÉTUELLES.
+  for (const name of [
+    "Microsoft 365",
+    "Microsoft 365 Family",
+    "Microsoft 365 Personal",
+    "Office 365",
+    "Microsoft Office 365",
+    "Office 365 Family",
+  ]) {
+    assert.equal(
+      classifyTopUpCategory(name),
+      "subscription_code",
+      `« ${name} » doit être un abonnement`,
+    );
+  }
+
+  // Les vraies licences perpétuelles restent dans `software_key`.
+  for (const name of [
+    "Microsoft Office 2021",
+    "Office 2019 Professional Plus",
+    "Office Home and Business 2021",
+    "Windows 11 Pro",
+    "Windows 10 Home",
+    "Microsoft Windows 11",
+    "ESET NOD32 Antivirus",
+    "WinRAR",
+    "Internet Download Manager",
+    "Adobe Acrobat Reader DC",
+  ]) {
+    assert.equal(
+      classifyTopUpCategory(name),
+      "software_key",
+      `« ${name} » doit rester une licence perpétuelle`,
+    );
+  }
+
+  // Acrobat : perpétuel seul, abonnement quand la formule Adobe l'accompagne.
+  assert.equal(classifyTopUpCategory("Adobe Acrobat Pro"), "subscription_code");
+  assert.equal(classifyTopUpCategory("Acrobat Pro DC"), "subscription_code");
+  assert.equal(classifyTopUpCategory("Adobe Creative Cloud"), "subscription_code");
+});
+
+test("correspondance trop large : aucune marque ne capture une fiche d'un autre produit", () => {
+  const { classifyTopUpCategory } = classification;
+
+  // Ces noms contiennent une marque logicielle mais ne désignent PAS un
+  // logiciel. Avant le resserrage (« mots entiers » + marque isolée),
+  // plusieurs sortaient en `software_key` : ils quittaient alors le rail
+  // « شحن ألعاب » sans raison.
+  for (const name of [
+    "Office Depot Gift Card",
+    "Minecraft Office Pack",
+    "Windows of the World Skin",
+    "IDM PUBG UC",
+    "Antivirus Game Credits",
+    "Microsoft Flight Simulator",
+  ]) {
+    assert.equal(classifyTopUpCategory(name), "game_topup", `« ${name} » mal classé`);
+  }
+
+  // Une marque courte n'accepte que le mot seul, une version ou une édition.
+  assert.equal(classifyTopUpCategory("Windows"), "software_key");
+  assert.equal(classifyTopUpCategory("IDM"), "software_key");
+  assert.equal(classifyTopUpCategory("Windows 11 Pro"), "software_key");
+  assert.notEqual(classifyTopUpCategory("Windows of the World Skin"), "software_key");
+
+  // « Notion » seul est ambigu (maison d'édition) : seule la formule compte.
+  assert.equal(classifyTopUpCategory("Notion Plus"), "subscription_code");
+  assert.equal(classifyTopUpCategory("Notion Pro"), "subscription_code");
+  assert.equal(classifyTopUpCategory("Notion Press"), "game_topup");
+
+  // Les noms composés sans espace restent reconnus (usage revendeur courant).
+  assert.equal(classifyTopUpCategory("CapCutPro"), "subscription_code");
+  assert.equal(classifyTopUpCategory("NetflixUS"), "subscription_code");
+});
+
+test("CapCut reste un abonnement, jamais une recharge de jeu (verrou explicite)", () => {
+  const { classifyTopUpCategory } = classification;
+  for (const name of [
+    "CapCut",
+    "CapCut Pro",
+    "Cap Cut Pro",
+    "CAPCUT",
+    "CapCutPro",
+    "CapCut — 1 month",
+  ]) {
+    assert.equal(
+      classifyTopUpCategory(name),
+      "subscription_code",
+      `« ${name} » doit être un abonnement`,
+    );
+  }
+});
+
+test("marques arabes : les libellés localisés ne repartent pas en recharge de jeu", () => {
+  const { classifyTopUpCategory, normalizeCatalogName, transliterateArabic } = classification;
+
+  // Le fournisseur publie parfois le libellé arabe. Sans translittération,
+  // « كاب كت » n'a aucune lettre latine et ne correspondait à rien.
+  const arabic = [
+    ["\u0643\u0627\u0628 \u0643\u062a", "subscription_code"], // CapCut
+    ["\u0643\u0627\u0628 \u0643\u062a \u0628\u0631\u0648", "subscription_code"], // CapCut Pro
+    ["\u0643\u0627\u0646\u0641\u0627", "subscription_code"], // Canva
+    ["\u0646\u062a\u0641\u0644\u064a\u0643\u0633", "subscription_code"], // Netflix
+    ["\u0648\u064a\u0646\u062f\u0648\u0632", "software_key"], // Windows
+  ];
+  for (const [name, expected] of arabic) {
+    assert.equal(classifyTopUpCategory(name), expected, `libellé arabe mal classé : ${name}`);
+  }
+
+  // La translittération produit bien une forme latine comparable.
+  assert.match(normalizeCatalogName("\u0643\u0627\u0628 \u0643\u062a"), /[a-z]/);
+  assert.ok(transliterateArabic("\u0643\u0627\u0628").length > 0);
+
+  // Un libellé arabe inconnu reste une recharge de jeu (repli prudent).
+  assert.equal(classifyTopUpCategory("\u0644\u0639\u0628\u0629 \u063a\u064a\u0631 \u0645\u0639\u0631\u0648\u0641\u0629"), "game_topup");
+});
+
 test("classifyTopUpCategory : repli prudent et insensible à la casse", () => {
   const { classifyTopUpCategory } = classification;
   // Marque inconnue : on ne renomme pas la fiche, on garde le classement

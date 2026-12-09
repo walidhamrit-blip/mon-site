@@ -71,11 +71,54 @@ Nouveau `src/lib/digital-classification.ts`. Le flux fournisseur `topups` ne
 contient pas que des jeux : **CapCut** y figurait et s'affichait « شحن ألعاب » /
 « Game top-up ».
 
+- **abonnements → `subscription_code`, testés EN PREMIER**
 - licences perpétuelles → `software_key`
-- abonnements (CapCut, Canva, Adobe, Netflix, Spotify…) → `subscription_code`
 - marques de jeux → `game_topup` (documentaire)
 - **marque inconnue → `game_topup`**, par prudence : aucune fiche ne quitte le
   rail « شحن ألعاب » sur une supposition.
+
+### Ce que la revue du propriétaire a corrigé (2e passe)
+
+**1. Précédence inversée — le bug principal.** Les licences étaient testées
+avant les abonnements. « Microsoft 365 » contient à la fois « microsoft »
+(licence) et « 365 » (abonnement) : la première correspondance gagnait, donc
+Microsoft 365 et Office 365 partaient dans `software_key`. **L'ordre est
+désormais : abonnement, puis licence.** Les vraies clés perpétuelles
+(`Microsoft Office 2021`, `Windows 11 Pro`, `ESET NOD32`, `WinRAR`,
+`Internet Download Manager`, `Adobe Acrobat Reader DC`) restent en
+`software_key` ; les formules 365 et les abonnements Adobe (`Acrobat Pro DC`,
+`Creative Cloud`) passent en `subscription_code`.
+
+**2. Correspondance trop large.** `mentions()` acceptait une sous-chaîne
+libre et les clés courtes matchaient n'importe quel mot. Relevé et corrigé :
+
+| Nom | Avant | Après | Pourquoi |
+|---|---|---|---|
+| `Office Depot Gift Card` | `software_key` | `game_topup` | « Office » est une enseigne, pas une suite |
+| `Minecraft Office Pack` | `software_key` | `game_topup` | contenu de jeu |
+| `Windows of the World Skin` | `software_key` | `game_topup` | cosmétique de jeu |
+| `IDM PUBG UC` | `software_key` | `game_topup` | recharge de jeu |
+| `Antivirus Game Credits` | `software_key` | `game_topup` | crédits de jeu |
+| `Notion Press` | `subscription_code` | `game_topup` | maison d'édition |
+| `Internet Download Manager` | `game_topup` | `software_key` | vrai logiciel, mal orthographié |
+
+La règle est maintenant : **mot entier** ; pour les noms compactés
+(`CapCutPro`, `NetflixUS`, `IDMLifetime`), le suffixe doit couvrir toute la fin
+du nom et figurer dans une liste fermée. Trois marques (`windows`, `office`,
+`idm`) n'acceptent que le mot seul, une version ou une édition — jamais une
+composition : c'est ce qui élimine « Windows of the World » et « IDM PUBG UC ».
+
+**3. `Notion` resserré.** « Notion » est aussi le nom d'une maison d'édition.
+Seules les formules explicites (`Notion Plus/Pro/AI`) sont classées.
+
+**4. Audit du catalogue fournisseur — limite honnête.** Le catalogue réel n'a
+pas pu être consulté : `api.fzr.cards` est **injoignable depuis cet
+environnement** (connexion refusée, aucune clé API disponible) et le dépôt ne
+contient pas de capture du flux `topups`. L'audit a donc été mené sur les
+**9 familles réellement présentes** dans `docs/audit-rentabilite-boutique-2026-12-04.json`
+(Steam, PlayStation, Xbox, Roblox, Google Play, Amazon, Spotify, NVIDIA, Steam
+Top-Up) : toutes sont correctement classées. Les autres logiciels restent à
+vérifier sur le flux réel — voir la section « À valider ».
 
 Branché dans `mapTopupCategory` : `kind` calculé une fois, puis utilisé pour le
 titre, les descriptions (ar/en) et la famille. Aucune fiche supprimée ni
@@ -87,14 +130,18 @@ hasardeuse.
 
 ## Tests
 
-- `npm test` : **1544/1544** (1533 avant + 11 nouveaux)
+- `npm test` : **1548/1548** (1533 avant + 14 du lot + 1 test de classement
+  ajouté à `fazercards-routing.test.mjs`)
 - `npx tsc --noEmit` : 0 erreur
 - `npx eslint .` : 0 erreur, 1 avertissement préexistant (`cta-form.tsx`,
   `react-hooks/incompatible-library`)
 - `npm run build` : OK (80/80 pages statiques)
 
-Nouveau fichier `scripts/catalog-cards-visuals.test.mjs` (10 tests) : classement
-CapCut et autres licences, repli sur marque inconnue, insensibilité à la casse,
+Nouveau fichier `scripts/catalog-cards-visuals.test.mjs` (**14 tests**) : ordre
+abonnement/ licence (Microsoft 365, Office 365, Office 2021, Windows, ESET,
+IDM), faux positifs de correspondance trop large (Office Depot, Windows of the
+World, IDM PUBG UC…), verrou explicite CapCut, libellés arabes (CapCut, Canva,
+Netflix, Windows + repli), repli sur marque inconnue, insensibilité à la casse,
 `null` toléré, branchement effectif dans le mapper, absence de compteur brut,
 présence et poids des six visuels, ratio constant.
 
@@ -124,9 +171,11 @@ saoudite, `06` page produit au visuel entier).
 
 ## À valider par le propriétaire
 
-1. **Classement de CapCut** : dépend de listes tenues à la main. Toute marque
-   absente retombe en `game_topup` — à contrôler sur le catalogue fournisseur
-   réel.
+1. **Audit du flux `topups` réel** : impossible depuis cet environnement
+   (`api.fzr.cards` injoignable, aucune clé API, aucune capture du flux dans le
+   dépôt). Seules les 9 familles de l'audit du 04/12 ont pu être vérifiées. Les
+   marques logicielles absentes des listes retombent en `game_topup` — un
+   relevé du catalogue réel est nécessaire pour compléter les tables.
 2. **Catalogue réellement vide** : `catalogReady = products.length > 0` traite
    un catalogue vide comme « en chargement » (`…` permanent). Le cas ne se
    produit pas avec le seed, mais mérite une décision (état vide explicite).
