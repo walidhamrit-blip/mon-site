@@ -136,8 +136,14 @@ test("shared category links apply search, platform, region and price before hydr
     searchParams: Promise.resolve({q: "Gift 54", platform: "xbox", region: "us", price: "10-30"}),
   };
   const html = category.renderToStaticMarkup(await category.Page(input));
-  assert.equal((html.match(/href="\/codes\/gift-/g) || []).length, 2);
-  assert.match(html, /href="\/codes\/gift-54"/);
+  // Le lien de la fiche porte désormais le contexte régional (`?region=us`) :
+  // ouvrir la fiche sans région reproposerait les coupures d'autres pays,
+  // exactement ce que le filtre venait de masquer. L'intention du test —
+  // « le lien partagé applique les filtres avant hydratation » — reste la
+  // même ; seule la forme attendue du href change.
+  assert.equal((html.match(/href="\/codes\/gift-[^"]*"/g) || []).length, 2);
+  // La région est normalisée en MAJUSCULES par `parseCatalogFilters`.
+  assert.match(html, /href="\/codes\/gift-54\?region=US"/);
   assert.match(html, /value="Gift 54"/);
   assert.match(html, /1 of 55 products/);
 });

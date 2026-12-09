@@ -34,8 +34,11 @@ import { Price } from "@/components/price";
 import { RegionalAlert } from "@/components/regional-alert";
 import { whatsappLink } from "@/lib/utils";
 import {
+  denominationsForRegion,
   facetRegions,
+  lowestPriceInRegion,
   matchableZones,
+  primaryRegionInContext,
   productMatchesRegion,
 } from "@/lib/catalog-region";
 import {
@@ -173,8 +176,35 @@ export function DigitalCatalog({
   // doit pas afficher « Game Top-Up — PUBG Mobile (Auto) » quand la page
   // cible s'intitule « PUBG Mobile ».
   const displayName = (product: DigitalProduct) => productDisplayName(product, locale);
+  /**
+   * Lien vers la fiche en PRÉSERVANT la région active.
+   *
+   * Sans cela, le contexte était perdu au clic : la vitrine filtrée sur
+   * l'Arabie saoudite ouvrait une fiche sans région, qui reproposait les
+   * coupures US — exactement ce que le filtre venait de masquer.
+   */
+  const productHref = (slug: string) =>
+    region === "all" ? `/codes/${slug}` : `/codes/${slug}?region=${encodeURIComponent(region)}`;
 
   /* ----------------------------- Facettes ----------------------------- */
+
+  /**
+   * Sous-ensemble sur lequel se CALCULENT les compteurs : tous les filtres
+   * sauf la région (voir le commentaire dans la boucle). Mémorisé pour que
+   * `facets` ne se recalcule pas à chaque rendu.
+   */
+  const facetScope = useMemo(() => {
+    const range = PRICE_RANGES.find((item) => item.id === priceRange) ?? PRICE_RANGES[0];
+    return products.filter((product) => {
+      if (kind !== "all" && product.kind !== kind) return false;
+      if (platform !== "all" && product.platform !== platform) return false;
+      if (range.id !== "all") {
+        const price = lowestPriceUsd(product);
+        if (price == null || price < range.min || price >= range.max) return false;
+      }
+      return matchesDigitalSearch(product, query);
+    });
+  }, [products, kind, platform, priceRange, query]);
 
   /**
    * Les quatre facettes (familles, plateformes, régions, prix) sont calculées
@@ -197,16 +227,25 @@ export function DigitalCatalog({
     // liste filtrée — c'est l'écart « compteur 4 / 8 résultats » corrigé ici.
     const offeredRegions = facetRegions(products, products.map((p) => p.regions).flat());
 
-    for (const product of products) {
+    // Compteurs CONTEXTUELS (défaut corrigé le 08/12/2026) : les facettes
+    // doivent refléter les autres filtres actifs. Avant, « السعودية 6 »
+    // s'affichait même avec la catégorie بطاقة هدايا active, où seules 3
+    // fiches sont réellement proposées. Le compteur annonçait donc un chiffre
+    // qu'aucun clic ne produisait.
+    //
+    // On applique catégorie, plateforme, prix et recherche — mais PAS la
+    // région : c'est précisément la dimension que ce sélecteur sert à choisir,
+    // et la neutraliser est ce qui permet d'afficher les autres régions.
+    for (const product of facetScope) {
       familyCounts.set(product.kind, (familyCounts.get(product.kind) ?? 0) + 1);
 
       const platform = (product.platform ?? "").trim();
       if (platform) platformCounts.set(platform, (platformCounts.get(platform) ?? 0) + 1);
 
-      // MÊME prédicat que le filtre (l.~270) : le compteur d'une région
-      // annonce exactement le nombre de fiches que le clic affichera.
-      for (const region of matchableZones(product, offeredRegions)) {
-        regionCounts.set(region, (regionCounts.get(region) ?? 0) + 1);
+      // MÊME prédicat que le filtre : le compteur d'une région annonce
+      // exactement le nombre de fiches que le clic affichera.
+      for (const zone of matchableZones(product, offeredRegions)) {
+        regionCounts.set(zone, (regionCounts.get(zone) ?? 0) + 1);
       }
 
       const price = lowestPriceUsd(product);
@@ -220,12 +259,25 @@ export function DigitalCatalog({
       }
     }
 
-    const families = FAMILY_ORDER.filter((item) => familyCounts.has(item)).map((item) => ({
+    // Toutes les familles restent proposées, y compris à 0 : un compteur
+    // contextuel ne doit pas faire disparaître une catégorie du sélecteur,
+    // sinon le visiteur ne peut plus en changer (« 0 » est une information).
+    const families = FAMILY_ORDER.map((item) => ({
       kind: item,
       count: familyCounts.get(item) ?? 0,
     }));
 
-    const platforms = Array.from(platformCounts.entries())
+    // Les plateformes proposées restent celles du CATALOGUE entier (le
+    // sélecteur ne doit pas s'effondrer quand un compteur tombe à 0) ; seul
+    // le compteur suit les filtres actifs.
+    const allPlatforms = new Set<string>();
+    for (const product of products) {
+      const value = (product.platform ?? "").trim();
+      if (value) allPlatforms.add(value);
+    }
+    const platforms = Array.from(allPlatforms).map(
+      (value): [string, number] => [value, platformCounts.get(value) ?? 0],
+    )
       .sort(
         (a, b) =>
           demandWeightFor(b[0]) - demandWeightFor(a[0]) ||
@@ -248,7 +300,7 @@ export function DigitalCatalog({
     );
 
     return { families, platforms, regions, priceCounts: priceCountsMap };
-  }, [products]);
+  }, [facetScope, products]);
 
   const { families, platforms, regions, priceCounts } = facets;
 
@@ -697,15 +749,26 @@ export function DigitalCatalog({
                 {filtered.map((product, index) => {
                   const visual = productVisual(product);
                   const visualFit = productVisualFit(product);
-                  const from = lowestPriceUsd(product);
+                  // ── Carte contextualisée à la région sélectionnée ──
+                  // Défaut corrigé (08/12/2026) : sous l'Arabie saoudite,
+                  // PlayStation affichait « États-Unis » et 10,80 USDT — la
+                  // coupure US, la moins chère du catalogue — alors que la
+                  // seule offre vendable sur place était SAR 70 = 19,10 USDT.
+                  // Prix, badge et montants suivent désormais les coupures
+                  // RÉELLEMENT proposables dans la région active. Aucune
+                  // donnée n'est modifiée : on choisit seulement l'affichage.
+                  const from = lowestPriceInRegion(product, region) ?? (region === "all" ? lowestPriceUsd(product) : null);
                   const KindIcon = FAMILY_ICONS[product.kind] ?? Tag;
-                  // Badge région = région du montant le moins cher vendable :
-                  // une variante MENA ne doit pas afficher « عالمية » comme
-                  // la variante mondiale (métadonnées « GLOBAL » périmées).
-                  const primaryRegion = primaryRegionOf(product);
-                  const denominations = product.denominations
-                    .filter((denomination) => denomination.available)
-                    .slice(0, 4);
+                  const primaryRegion =
+                    region === "all" ? primaryRegionOf(product) : primaryRegionInContext(product, region);
+                  // Seules les coupures de la région et les coupures mondiales
+                  // sont listées ; celles d'un autre pays sont masquées ici et
+                  // restent achetables dans leur propre région.
+                  const denominations = (
+                    region === "all"
+                      ? product.denominations.filter((denomination) => denomination.available)
+                      : denominationsForRegion(product.denominations, region)
+                  ).slice(0, 4);
 
                   return (
                     <CardShell key={product.id} index={index}>
@@ -713,7 +776,7 @@ export function DigitalCatalog({
                       {/* Doublon du lien « Détails » : retiré du parcours clavier
                           et des lecteurs d'écran (un seul arrêt par carte). */}
                       <Link
-                        href={`/codes/${product.slug}`}
+                        href={productHref(product.slug)}
                         tabIndex={-1}
                         aria-hidden="true"
                         className="relative block aspect-[2/3] overflow-hidden bg-[#0b1220]"
@@ -837,7 +900,7 @@ export function DigitalCatalog({
                             )}
                           </div>
                           <Link
-                            href={`/codes/${product.slug}`}
+                            href={productHref(product.slug)}
                             className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full bg-[var(--primary)] px-4 text-[12px] font-black text-[var(--primary-foreground)] transition-opacity hover:opacity-90 sm:w-auto"
                           >
                             {ar ? "التفاصيل" : "Details"}
