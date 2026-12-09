@@ -355,7 +355,7 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 |---|---|
 | **Branche** | `arena/befee22a-mon-site` |
 | **Pull Request** | https://github.com/walidhamrit-blip/mon-site/pull/375 |
-| **Dernier commit de code** | Voir l'historique de la PR ; ce rapport est ajouté dans le commit suivant. |
+| **Dernier commit de code** | `29337ca` — inclut le rapport ; le commit suivant ne met à jour que cette référence. |
 | **Contrôles CI** | Lint, typecheck, 1553 tests, audit prod et détection de secrets exécutés localement avec succès. L'état GitHub Checks est visible dans la PR (peut prendre quelques minutes après le push). |
 | **Déploiement Preview** | Aucun déploiement Preview n'a été déclenché manuellement. Vercel peut en créer un automatiquement pour la PR ; il doit être vérifié avant fusion. |
 | **Fusion dans `main`** | **Aucune fusion effectuée.** |
