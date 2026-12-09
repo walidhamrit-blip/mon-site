@@ -121,12 +121,18 @@ test("/api/health explique la panne au lieu de la cacher", () => {
 test("la boutique affiche un bandeau au lieu d'un faux catalogue", () => {
   const flat = code(codesPage);
   const view = code(codesView);
-  // Les props attendues, quel que soit le formatage (le composant reçoit en
-  // plus un badge Trustpilot rendu côté serveur).
-  assert.match(
-    flat,
-    /<DigitalStoreView[\s\S]*?products=\{products\}[\s\S]*?degraded=\{degraded\}[\s\S]*?initialFilters=\{initialFilters\}/,
-  );
+    // Les props attendues, quel que soit le formatage (le composant reçoit en
+    // plus un badge Trustpilot rendu côté serveur).
+    //
+    // `products` est la projection allégée de la grille (« catalogItems ») :
+    // le payload RSC ne doit pas transporter les contenus SEO/GEO de chaque
+    // fiche. Le rendu serveur (JSON-LD, prix) continue de lire `products`.
+    assert.match(
+      flat,
+      /<DigitalStoreView[\s\S]*?products=\{catalogItems\}[\s\S]*?degraded=\{degraded\}[\s\S]*?initialFilters=\{initialFilters\}/,
+    );
+    // La projection est bien dérivée du catalogue complet, une seule fois.
+    assert.match(flat, /const catalogItems = toCatalogItems\(products\);/);
   assert.match(flat, /const status = digitalCatalogStatus\(\);/);
   // L'état de panne vient du snapshot mis en cache ET de l'état courant.
   assert.match(flat, /const degraded = snapshot\.degraded \|\| status\.degraded;/);

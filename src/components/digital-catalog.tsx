@@ -40,8 +40,8 @@ import {
   primaryRegionOf,
   regionLabel,
   type DigitalKind,
-  type DigitalProduct,
 } from "@/lib/digital-types";
+import type { DigitalCatalogItem } from "@/lib/digital-catalog-item";
 import {
   demandWeightFor,
   isCryptoRegion,
@@ -86,12 +86,12 @@ function priceRangeLabel(id: PriceRangeId, ar: boolean): string {
 }
 
 /** Prix d'entrée d'une fiche (0 si aucun montant : la fiche passe en dernier). */
-function entryPrice(product: DigitalProduct): number {
+function entryPrice(product: DigitalCatalogItem): number {
   return lowestPriceUsd(product) ?? Number.POSITIVE_INFINITY;
 }
 
 /** Initiales d'une fiche pour le visuel de repli (« 7 Days to Die » → 7D). */
-function initialsOf(product: DigitalProduct): string {
+function initialsOf(product: DigitalCatalogItem): string {
   const source = (product.titleEn || product.platform || product.slug)
     .replace(/^.*?—\s*/, "")
     .trim();
@@ -136,7 +136,7 @@ export function DigitalCatalog({
   onSortChange,
   onResetFilters,
 }: {
-  products: DigitalProduct[];
+  products: DigitalCatalogItem[];
   kind: DigitalKind | "all";
   onKindChange: (kind: DigitalKind | "all") => void;
   query: string;
@@ -167,7 +167,7 @@ export function DigitalCatalog({
   // Nom commercial nettoyé, identique au H1 de la fiche : le catalogue ne
   // doit pas afficher « Game Top-Up — PUBG Mobile (Auto) » quand la page
   // cible s'intitule « PUBG Mobile ».
-  const displayName = (product: DigitalProduct) => productDisplayName(product, locale);
+  const displayName = (product: DigitalCatalogItem) => productDisplayName(product, locale);
 
   /* ----------------------------- Facettes ----------------------------- */
 
@@ -1061,7 +1061,7 @@ function FallbackArt({
   initials,
   name,
 }: {
-  product: DigitalProduct;
+  product: DigitalCatalogItem;
   initials: string;
   name: string;
 }) {

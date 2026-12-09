@@ -73,7 +73,17 @@ export interface CatalogFilterValidValues {
 }
 
 /** Plateformes présentes dans le catalogue (validation des liens partagés). */
-export function validPlatformsFromProducts(products: DigitalProduct[]): Set<string> {
+/**
+ * Seuls `platform`, `regions` et les montants sont lus : la signature reste
+ * structurelle pour accepter aussi la projection de grille (`DigitalCatalogItem`).
+ */
+type PlatformSource = { platform?: string | null };
+type RegionSource = {
+  regions: readonly string[];
+  denominations: readonly { region?: string | null }[];
+};
+
+export function validPlatformsFromProducts(products: readonly PlatformSource[]): Set<string> {
   const values = new Set<string>();
   for (const product of products) {
     const value = (product.platform ?? "").trim();
@@ -83,7 +93,7 @@ export function validPlatformsFromProducts(products: DigitalProduct[]): Set<stri
 }
 
 /** Régions présentes dans le catalogue, en majuscules (comme dans les fiches). */
-export function validRegionsFromProducts(products: DigitalProduct[]): Set<string> {
+export function validRegionsFromProducts(products: readonly RegionSource[]): Set<string> {
   const values = new Set<string>();
   for (const product of products) {
     for (const region of [...product.regions, ...product.denominations.map((item) => item.region)]) {

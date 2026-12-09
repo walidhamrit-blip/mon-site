@@ -13,12 +13,13 @@ import { StoreUnavailableNotice } from "./store-status-notice";
 import { TelegramShopPanel, TelegramShopStrip } from "./telegram-shop-cta";
 import { storeCategories } from "@/lib/site-hierarchy";
 import { storeFaqs } from "@/lib/digital-seo";
-import { lowestPriceUsd, type DigitalKind, type DigitalProduct } from "@/lib/digital-types";
+import { lowestPriceUsd } from "@/lib/digital-types";
+import type { DigitalCatalogItem } from "@/lib/digital-catalog-item";
 import type { CatalogFilters } from "@/lib/catalog-filters";
 
 /** All visible shop copy follows the live locale, including maintenance. */
 export function DigitalStoreView({ products, degraded, initialFilters, trustBadge, telegramBot }: {
-  products: DigitalProduct[];
+  products: DigitalCatalogItem[];
   degraded: boolean;
   initialFilters: CatalogFilters;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */

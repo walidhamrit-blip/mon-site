@@ -514,9 +514,18 @@ export interface PublicDigitalProduct extends Omit<DigitalProduct, "deliveryNote
  * sont immuables (copie du cache partagé), d'où un cache par référence sans
  * risque de valeurs stales — et sans fuite mémoire (`WeakMap`).
  */
-const lowestPriceCache = new WeakMap<DigitalProduct, number | null>();
+/**
+ * Une fiche allégée (projection de grille) ne porte que les montants : c'est
+ * tout ce que ces calculs de prix lisent. La signature reste donc structurelle
+ * plutôt que liée à `DigitalProduct`, pour servir les deux formes.
+ */
+type PricedProduct = {
+  denominations: readonly { available?: boolean; priceUsd: number }[];
+};
 
-export function lowestPriceUsd(product: DigitalProduct): number | null {
+const lowestPriceCache = new WeakMap<PricedProduct, number | null>();
+
+export function lowestPriceUsd(product: PricedProduct): number | null {
   const cached = lowestPriceCache.get(product);
   if (cached !== undefined) return cached;
   const prices = product.denominations
@@ -528,7 +537,7 @@ export function lowestPriceUsd(product: DigitalProduct): number | null {
 }
 
 /** Prix le plus élevé d'une fiche (en USD), ou `null`. */
-export function highestPriceUsd(product: DigitalProduct): number | null {
+export function highestPriceUsd(product: PricedProduct): number | null {
   const prices = product.denominations
     .filter((d) => d.available && Number.isFinite(d.priceUsd) && d.priceUsd > 0)
     .map((d) => d.priceUsd);
