@@ -18,7 +18,12 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 /**
  * Vrai si la requête présente `CRON_SECRET` — en-tête `Authorization: Bearer`
- * ou paramètre `?key=` (pratique pour ouvrir le diagnostic au navigateur).
+ * ou paramètre `?key=`.
+ *
+ * Le paramètre `?key=` n'est accepté HORS production : une URL contenant le
+ * secret est journalisée par les proxys, les navigateurs et les outils de
+ * monitoring. En production, le diagnostic complet exige donc l'en-tête
+ * `Authorization` (script de supervision) ou une session administrateur.
  *
  * Sans secret configuré, aucune voie serveur-à-serveur n'est ouverte : seul
  * un administrateur authentifié obtient alors les informations détaillées.
@@ -33,10 +38,12 @@ export function hasServerSecret(req: Request): boolean {
     : "";
 
   let queryKey = "";
-  try {
-    queryKey = new URL(req.url).searchParams.get("key")?.trim() ?? "";
-  } catch {
-    /* requête sans URL absolue : on ignore le paramètre */
+  if (process.env.VERCEL_ENV !== "production") {
+    try {
+      queryKey = new URL(req.url).searchParams.get("key")?.trim() ?? "";
+    } catch {
+      /* requête sans URL absolue : on ignore le paramètre */
+    }
   }
 
   return (
