@@ -18,6 +18,7 @@ import {
   orderRefFromText,
   parseTelegramCommand,
   sanitizeStartPayload,
+  telegramWatchTokenFromStartPayload,
   type TelegramLocale,
 } from "@/lib/telegram-core";
 import {
@@ -255,7 +256,15 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
       // avec le statut plutôt qu'avec le menu générique.
       const watchedRef = orderRefFromStartPayload(args);
       if (watchedRef) {
-        await watchFromMessage(chatId, watchedRef, language, ctx);
+        // Le jeton signé accompagne la référence dans le payload : c'est la
+        // preuve que le lien vient de la page de suivi du client.
+        await watchFromMessage(
+          chatId,
+          watchedRef,
+          language,
+          ctx,
+          telegramWatchTokenFromStartPayload(args),
+        );
         return;
       }
       // Arrivée depuis un rayon du site : boutique ouverte directement sur
@@ -282,8 +291,9 @@ async function handleMessage(message: TelegramMessage): Promise<void> {
     case "prevenir":
     case "notify":
     case "notifications":
-      // `/prevenir DGC-…` : même consentement, saisi à la main dans le chat.
-      await watchFromMessage(chatId, args, language, ctx);
+      // `/prevenir DGC-…` : saisie manuelle. Sans jeton signé, l'abonnement
+      // n'est accepté que si ce chat a créé la commande (boutique Telegram).
+      await watchFromMessage(chatId, args, language, ctx, null);
       return;
     case "support":
       await reply(chatId, botCopy(language).supportPrompt, { keyboard: mainMenuKeyboard(language, links(ctx)) });
@@ -551,6 +561,7 @@ async function watchFromMessage(
   rawRef: string,
   language: TelegramLocale,
   ctx: BotContext,
+  watchToken?: string | null,
 ): Promise<void> {
   const copy = botCopy(language);
   const ref = orderRefFromText(rawRef) ?? orderRefFromStartPayload(rawRef);
@@ -561,14 +572,16 @@ async function watchFromMessage(
     return;
   }
 
-  const result = await watchOrderFromTelegram(chatId, ref, language);
+  const result = await watchOrderFromTelegram(chatId, ref, language, watchToken);
   if (!result.ok) {
     const message =
       result.error === "bot_unavailable"
         ? copy.botUnavailable
         : result.error === "not_digital"
           ? copy.watchNotDigital
-          : copy.orderNotFound;
+          : result.error === "unauthorized"
+            ? copy.watchUnauthorized
+            : copy.orderNotFound;
     await reply(chatId, message, { keyboard: mainMenuKeyboard(language, links(ctx)) });
     return;
   }

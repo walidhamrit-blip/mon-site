@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkFazercardsBalance } from "@/lib/fazercards-balance";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { hasCronSecret } from "@/lib/server-secret";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -34,7 +35,7 @@ export async function GET(req: Request) {
       { status: 503 },
     );
   }
-  if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

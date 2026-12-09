@@ -74,7 +74,9 @@ test("chaque offre est traitée indépendamment (une panne ne bloque pas les aut
 
 test("le cron est protégé par CRON_SECRET", () => {
   assert.match(CRON, /process\.env\.CRON_SECRET/);
-  assert.match(CRON, /Bearer/);
+  // Comparaison à temps constante centralisée (audit sécurité 2026-12).
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.doesNotMatch(CRON, /get\("authorization"\)\s*!==/);
   assert.match(CRON, /syncG2gStockAndPrice\(\)/);
 });
 

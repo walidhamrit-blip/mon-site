@@ -814,6 +814,8 @@ export const telegramOrderWatches = pgTable(
     language: text("language").notNull().default("ar"),
     /** Renseigné dès qu'une notification de livraison est partie. */
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    /** Vrai uniquement si l'abonnement a été autorisé (jeton signé ou chat propriétaire). */
+    verified: boolean("verified").notNull().default(false),
   },
   (table) => [
     // Un chat ne s'abonne qu'une fois à une commande ; l'insertion utilise

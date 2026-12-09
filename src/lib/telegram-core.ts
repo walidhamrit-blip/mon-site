@@ -132,6 +132,8 @@ export interface TelegramCopy {
   watchPrompt: string;
   /** La commande existe mais n'est pas une commande numérique. */
   watchNotDigital: string;
+  /** Référence connue mais preuve de propriété absente (jeton signé requis). */
+  watchUnauthorized: string;
   /** Bot désactivé côté serveur (pas de jeton). */
   botUnavailable: string;
   offersAsk: string;
@@ -185,6 +187,8 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "Indiquez la référence de votre commande (ex. <code>DGC-1A2B3C4D5E6F</code>) : je vous enverrai le code ici même dès qu'il sera prêt.",
     watchNotDigital:
       "Cette référence correspond à une autre prestation. Écrivez-nous directement, nous vous répondons ici.",
+    watchUnauthorized:
+      "Pour protéger vos codes, je ne peux activer les notifications qu'à partir de la page de suivi de votre commande. Ouvrez-la (lien reçu par e-mail) et cliquez sur « Recevoir aussi sur Telegram ».",
     botUnavailable:
       "Les notifications Telegram sont momentanément indisponibles. Vous recevrez le code par e-mail ; la page de suivi reste accessible à tout moment.",
     offersAsk:
@@ -197,7 +201,7 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "Un humain peut vous répondre :\n\n💬 WhatsApp : {whatsapp}\n✉️ {email}\n\nVotre message vient d'être transmis à l'équipe.",
     forwarded: "Message transmis à l'équipe ✅ Nous revenons vers vous rapidement.",
     help:
-      "Voici ce que je sais faire :\n\n/start — menu principal\n/shop — acheter dans la boutique\n/codes — catalogue et boutique\n/commande RÉFÉRENCE — statut d'une commande\n/prevenir RÉFÉRENCE — recevoir le code ici\n/offres — recevoir nos offres\n/stop — ne plus recevoir les offres\n/aide — cette aide\n\nUne question ? Écrivez-la simplement ici.",
+      "Voici ce que je sais faire :\n\n/start — menu principal\n/shop — acheter dans la boutique\n/codes — catalogue et boutique\n/commande RÉFÉRENCE — statut d'une commande\n/prevenir RÉFÉRENCE — notifications (lien de la page de suivi)\n/offres — recevoir nos offres\n/stop — ne plus recevoir les offres\n/aide — cette aide\n\nUne question ? Écrivez-la simplement ici.",
     supportPrompt: "Décrivez votre problème dans un message commençant par <b>support</b>, avec votre référence si vous en avez une. Ne partagez jamais vos mots de passe, codes de paiement ou liens de suivi privés.",
     unsubscribed: "Vous ne recevrez plus d'offres. Tapez /start pour rouvrir le menu.",
     fallback:
@@ -249,6 +253,8 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "أرسل مرجع طلبك (مثال <code>DGC-1A2B3C4D5E6F</code>) وسأرسل لك الكود هنا بمجرد أن يصبح جاهزاً.",
     watchNotDigital:
       "هذا المرجع يخص خدمة أخرى. اكتب لنا مباشرة وسنرد عليك هنا.",
+    watchUnauthorized:
+      "لحماية أكوادك، لا يمكنني تفعيل الإشعارات إلا من صفحة متابعة طلبك. افتحها من الرابط الوارد في بريدك ثم اضغط «استلم الكود أيضاً على تيليجرام».",
     botUnavailable:
       "إشعارات تيليجرام غير متوفرة حالياً. سيصلك الكود بالبريد الإلكتروني، وصفحة المتابعة متاحة دائماً.",
     offersAsk:
@@ -261,7 +267,7 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "يمكن لأحد أعضاء الفريق الرد عليك:\n\n💬 واتساب: {whatsapp}\n✉️ {email}\n\nتم تحويل رسالتك إلى الفريق.",
     forwarded: "تم تحويل رسالتك إلى الفريق ✅ سنعود إليك قريباً.",
     help:
-      "هذه هي أوامري:\n\n/start — القائمة الرئيسية\n/shop — الشراء من المتجر\n/codes — الكتالوج والمتجر\n/commande رقم الطلب — حالة الطلب\n/prevenir رقم الطلب — استلام الكود هنا\n/offres — استلام العروض\n/stop — إلغاء اشتراك العروض\n/aide — المساعدة\n\nلديك سؤال؟ اكتبه هنا مباشرة.",
+      "هذه هي أوامري:\n\n/start — القائمة الرئيسية\n/shop — الشراء من المتجر\n/codes — الكتالوج والمتجر\n/commande رقم الطلب — حالة الطلب\n/prevenir رقم الطلب — الإشعارات (رابط صفحة المتابعة)\n/offres — استلام العروض\n/stop — إلغاء اشتراك العروض\n/aide — المساعدة\n\nلديك سؤال؟ اكتبه هنا مباشرة.",
     supportPrompt: "اكتب رسالة تبدأ بكلمة <b>support</b> ثم صف مشكلتك وأضف رقم الطلب إن وجد. لا ترسل كلمات المرور أو رموز الدفع أو رابط المتابعة الخاص.",
     unsubscribed: "لن تستلم عروضاً بعد الآن. اكتب /start لإعادة فتح القائمة.",
     fallback:
@@ -313,6 +319,8 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "Send your order reference (e.g. <code>DGC-1A2B3C4D5E6F</code>) and I'll send the code right here as soon as it is ready.",
     watchNotDigital:
       "That reference belongs to another service. Message us directly and we'll reply here.",
+    watchUnauthorized:
+      "To protect your codes, I can only enable notifications from your order's tracking page. Open it from the link in your email, then tap \"Also receive your code on Telegram\".",
     botUnavailable:
       "Telegram notifications are temporarily unavailable. You will receive the code by email; the tracking page stays available at any time.",
     offersAsk:
@@ -325,7 +333,7 @@ const COPY: Record<TelegramLocale, TelegramCopy> = {
       "A human can reply:\n\n💬 WhatsApp: {whatsapp}\n✉️ {email}\n\nYour message has been forwarded to the team.",
     forwarded: "Message forwarded to the team ✅ We'll get back to you shortly.",
     help:
-      "Here's what I can do:\n\n/start — main menu\n/shop — buy from the shop\n/codes — catalogue & store\n/commande REFERENCE — order status\n/prevenir REFERENCE — get the code here\n/offres — get our offers\n/stop — stop offers\n/aide — this help\n\nAny question? Just type it here.",
+      "Here's what I can do:\n\n/start — main menu\n/shop — buy from the shop\n/codes — catalogue & store\n/commande REFERENCE — order status\n/prevenir REFERENCE — notifications (tracking-page link)\n/offres — get our offers\n/stop — stop offers\n/aide — this help\n\nAny question? Just type it here.",
     supportPrompt: "Send a message beginning with <b>support</b>, describe your problem and include your order reference if available. Never share passwords, payment codes or private tracking links.",
     unsubscribed: "You won't receive offers anymore. Type /start to reopen the menu.",
     fallback:
@@ -777,10 +785,35 @@ export const ORDER_START_PREFIX = "order-";
  * `sanitizeStartPayload` applique minuscules + `[a-z0-9_-]` : la référence
  * traverse sans altération, et un identifiant exotique est neutralisé.
  */
-export function orderStartPayload(ref: string): string {
+export function orderStartPayload(
+  ref: string,
+  watchToken?: string | null,
+): string {
   const clean = (ref ?? "").trim().toLowerCase();
   if (!clean) return "";
-  return sanitizeStartPayload(`${ORDER_START_PREFIX}${clean}`);
+  const base = sanitizeStartPayload(`${ORDER_START_PREFIX}${clean}`);
+  // Jeton d'autorisation signé (cf. `telegram-watch-token.ts`) : il prouve
+  // que le lien vient de la page de suivi du client, et non d'un tiers qui
+  // aurait seulement appris la référence. Sans jeton valide, le bot refuse
+  // l'abonnement (sauf chat ayant créé la commande).
+  const token = (watchToken ?? "").trim().toLowerCase();
+  const suffix = /^[a-f0-9]{20}$/.test(token) ? `-${token}` : "";
+  return sanitizeStartPayload(`${base}${suffix}`);
+}
+
+/**
+ * Extrait le jeton d'autorisation d'un payload `/start`.
+ *
+ * Le jeton est les 20 derniers caractères hexadécimaux après la référence
+ * (`order-dgc-…-a1b2…`). `null` si absent ou malformé : l'abonnement sera
+ * alors refusé sauf si le chat est celui qui a créé la commande.
+ */
+export function telegramWatchTokenFromStartPayload(
+  payload: string | null | undefined,
+): string | null {
+  const raw = sanitizeStartPayload(payload);
+  const match = /-([a-f0-9]{20})$/.exec(raw);
+  return match ? match[1] : null;
 }
 
 /**
@@ -803,9 +836,13 @@ export function orderRefFromStartPayload(payload: string | null | undefined): st
  * URL `t.me` qui ouvre le bot **et** transmet la commande.
  * Vide si le nom du bot est inconnu : mieux vaut aucun bouton qu'un lien mort.
  */
-export function telegramOrderUrl(username: string | null | undefined, ref: string): string {
+export function telegramOrderUrl(
+  username: string | null | undefined,
+  ref: string,
+  watchToken?: string | null,
+): string {
   const handle = (username ?? "").trim().replace(/^@/, "");
-  const payload = orderStartPayload(ref);
+  const payload = orderStartPayload(ref, watchToken);
   if (!handle || !payload) return "";
   return telegramDeepLink(handle, payload);
 }
@@ -815,13 +852,21 @@ export function telegramOrderUrl(username: string | null | undefined, ref: strin
  * (`TELEGRAM_BOT_USERNAME`). `null` si le bot n'est pas configuré : les
  * appelants n'affichent alors AUCUN bouton plutôt qu'un lien mort.
  *
+ * `watchToken` est le jeton signé qui autorise l'abonnement aux
+ * notifications de cette commande (voir `telegram-watch-token.ts`). Sans
+ * jeton, aucun lien n'est produit : un abonnement non prouvé ne doit pas
+ * être proposé.
+ *
  * Volontairement hors de tout composant client : le nom du bot n'est pas
  * `NEXT_PUBLIC_*`, il ne doit jamais être lu dans le navigateur.
  */
-export function telegramOrderUrlFromEnv(ref: string): string | null {
+export function telegramOrderUrlFromEnv(
+  ref: string,
+  watchToken?: string | null,
+): string | null {
   const handle = (process.env.TELEGRAM_BOT_USERNAME ?? "").trim();
   if (!handle) return null;
-  return telegramOrderUrl(handle, ref) || null;
+  return telegramOrderUrl(handle, ref, watchToken) || null;
 }
 
 /**

@@ -2,6 +2,7 @@ import { alertPendingDigitalPayments } from "@/lib/pending-payment-alerts";
 import { NextResponse } from "next/server";
 import { resumeStaleDigitalOrders } from "@/lib/digital-resume";
 import { deliveryQueueStats, runDeliveryQueue } from "@/lib/delivery-queue";
+import { hasCronSecret } from "@/lib/server-secret";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,7 +44,7 @@ export async function GET(req: Request) {
       { status: 503 },
     );
   }
-  if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

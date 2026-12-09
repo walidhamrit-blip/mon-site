@@ -44,3 +44,23 @@ export function hasServerSecret(req: Request): boolean {
     (queryKey.length > 0 && timingSafeEqual(queryKey, secret))
   );
 }
+
+/**
+ * Vrai si la requête présente `CRON_SECRET` dans l'en-tête
+ * `Authorization: Bearer <secret>` — et uniquement là.
+ *
+ * Contrairement à `hasServerSecret`, le paramètre `?key=` n'est PAS accepté :
+ * une URL contenant le secret serait journalisée par les proxys, les
+ * navigateurs et les outils de monitoring. Les routes cron de Vercel
+ * envoient toujours l'en-tête.
+ *
+ * Sans secret configuré, aucune route cron ne s'exécute (échec fermé).
+ */
+export function hasCronSecret(req: Request): boolean {
+  const secret = process.env.CRON_SECRET?.trim();
+  if (!secret) return false;
+
+  const header = req.headers.get("authorization")?.trim() ?? "";
+  if (!header.toLowerCase().startsWith("bearer ")) return false;
+  return timingSafeEqual(header.slice(7).trim(), secret);
+}

@@ -709,6 +709,12 @@ export function ensureSchema(): Promise<void> {
       await pool.query(
         "CREATE INDEX IF NOT EXISTS telegram_order_watches_pending_idx \n          ON telegram_order_watches (notified_at, order_ref)",
       );
+      // Audit sécurité 2026-12 : un abonnement n'est notifié que s'il a été
+      // autorisé (jeton signé ou chat propriétaire). Les lignes antérieures
+      // restent en base mais ne reçoivent plus jamais de code.
+      await pool.query(
+        "ALTER TABLE telegram_order_watches ADD COLUMN IF NOT EXISTS verified boolean NOT NULL DEFAULT false",
+      );
       await pool.query(`
         CREATE TABLE IF NOT EXISTS telegram_campaigns (
           id serial PRIMARY KEY,
