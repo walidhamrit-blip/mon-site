@@ -771,7 +771,7 @@ export function DigitalCatalog({
                   ).slice(0, 4);
 
                   return (
-                    <CardShell key={product.id} index={index}>
+                    <CardShell key={product.slug} index={index}>
                       {/* Jaquette */}
                       {/* Doublon du lien « Détails » : retiré du parcours clavier
                           et des lecteurs d'écran (un seul arrêt par carte). */}
