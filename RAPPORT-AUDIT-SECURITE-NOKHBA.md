@@ -224,7 +224,7 @@ Le webhook `POST /api/webhooks/g2g` ne se contente pas d'enregistrer l'événeme
 
 - Le jeton est un HMAC-SHA256 (20 caractères hexadécimaux) calculé sur la référence de commande, avec un domaine de séparation `telegram-watch:v1:`.
 - Secret de signature, par ordre de priorité : `TELEGRAM_WATCH_SECRET` (recommandé, valeur aléatoire longue), puis `SESSION_SECRET`, puis `ADMIN_PASSWORD` (repli de dernière instance, déconseillé car moins entropique).
-- Pour générer les liens, `TELEGRAM_BOT_USERNAME` doit être renseigné ; pour que le bot fonctionne, `TELEGRAM_BOT_TOKEN` doit être valide.
+- Pour générer les liens, `TELEGRAM_BOT_USERNAME` doit être renseigné ; pour que le bot fonctionne, `TELEGRAM_BOT_TOKEN` doit être valide. La variable `TELEGRAM_WATCH_SECRET` est documentée dans `.env.example`.
 - **Si aucun secret n'est disponible** : aucun jeton n'est signé ni vérifié. Un lien peut encore être produit avec la seule référence, mais le bot refuse alors tout abonnement qui ne vient pas du chat ayant créé la commande (`telegram_chat_id`). Les clients ayant commandé hors Telegram ne peuvent donc pas activer les notifications ; aucun code n'est jamais envoyé à un abonnement non prouvé. En production, définir `TELEGRAM_WATCH_SECRET` (ou vérifier que `SESSION_SECRET` est présent) est indispensable pour que le bouton Telegram fonctionne pour tous les clients.
 - **Réactivation d'un ancien abonnement** : la page de suivi génère un lien signé ; le bot vérifie le jeton, puis l'upsert `telegram_order_watches` repasse la ligne à `verified = true`. Un abonnement antérieur non vérifié ne reçoit aucun code tant que cette réactivation n'a pas eu lieu. Sans secret de signature, seul le chat ayant créé la commande peut réactiver (repli propriétaire).
 
