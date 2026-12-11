@@ -125,3 +125,39 @@ test("en production, le secret de diagnostic n'est accepté que dans l'en-tête"
     else delete process.env.VERCEL_ENV;
   }
 });
+
+test("un ancien abonnement non vérifié ne reçoit aucun code et la page de suivi permet de le réactiver", () => {
+  const delivery = code(read("/src/lib/telegram-delivery.ts"));
+  const notify = delivery.slice(
+    delivery.indexOf("export async function notifyTelegramOrderDelivered"),
+  );
+  // La seule source de destinataires est la réclamation UPDATE : elle filtre
+  // verified = true, donc une ligne antérieure (verified = false) n'est jamais
+  // réclamée ni servie.
+  const claimStart = notify.indexOf(".update(telegramOrderWatches)");
+  const claimEnd = notify.indexOf(".returning(", claimStart);
+  const claim = notify.slice(claimStart, claimEnd);
+  assert.match(claim, /eq\(telegramOrderWatches\.verified, true\)/);
+  assert.match(notify, /for \(const watch of claimed\)/);
+  assert.equal((notify.match(/sendTelegramMessage\(/g) ?? []).length, 1);
+
+  // La réactivation (lien signé de la page de suivi) repasse la ligne à
+  // verified = true, à l'insertion comme à la mise à jour.
+  assert.match(
+    delivery,
+    /values\(\{ orderRef: ref, chatId, language, verified: true \}\)/,
+  );
+  assert.match(
+    delivery,
+    /onConflictDoUpdate\(\{[\s\S]*?set: \{ verified: true, language \}/,
+  );
+
+  // La page de suivi construit son lien avec un jeton signé.
+  const orders = code(read("/src/lib/digital-orders.ts"));
+  assert.match(
+    orders,
+    /telegramOrderUrlFromEnv\(order\.ref, signTelegramWatchToken\(order\.ref\)\)/,
+  );
+  const page = code(read("/src/app/(site)/codes/commande/digital-order-status.tsx"));
+  assert.match(page, /order\.telegramUrl/);
+});

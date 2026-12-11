@@ -24,8 +24,9 @@ const TOKEN_HEX_LENGTH = 20;
 /**
  * Secret de signature. `TELEGRAM_WATCH_SECRET` est recommandé ; à défaut on
  * réutilise le secret de session (domaine séparé par le préfixe ci-dessus).
- * Sans secret, la fonctionnalité est désactivée (aucun lien généré) :
- * l'échec est fermé, jamais « abonnement sans preuve ».
+ * Sans secret, aucun jeton n'est signé ni vérifié : l'abonnement n'est alors
+ * possible que pour le chat ayant créé la commande (repli propriétaire),
+ * jamais pour un tiers. L'échec reste fermé.
  */
 export function telegramWatchSecret(): string | null {
   return (

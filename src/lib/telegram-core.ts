@@ -854,8 +854,10 @@ export function telegramOrderUrl(
  *
  * `watchToken` est le jeton signé qui autorise l'abonnement aux
  * notifications de cette commande (voir `telegram-watch-token.ts`). Sans
- * jeton, aucun lien n'est produit : un abonnement non prouvé ne doit pas
- * être proposé.
+ * jeton, le lien peut encore être produit avec la seule référence : le bot
+ * refusera alors l'abonnement sauf si le chat est celui qui a créé la
+ * commande. En production, configurer un secret de signature pour que le
+ * bouton fonctionne pour tous les clients.
  *
  * Volontairement hors de tout composant client : le nom du bot n'est pas
  * `NEXT_PUBLIC_*`, il ne doit jamais être lu dans le navigateur.

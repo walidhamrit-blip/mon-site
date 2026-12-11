@@ -47,11 +47,15 @@ import { notifyTelegramAdmin } from "@/lib/telegram";
  * renvoyé. Les événements sont dédupliqués par `delivery_id` via la table
  * `webhook_events` (déjà utilisée par l'IPN NOWPayments).
  *
- * ⚠️ PHASE 1 — AUCUN ACHAT FOURNISSEUR, AUCUNE LIVRAISON AUTOMATIQUE.
- * Le webhook valide, trace et alerte, puis répond 200. Tant que la phase 2
- * (achat FazerCards à la commande + POST /v2/orders/{id}/delivery) n'est pas
- * déployée, TOUTES les offres G2G doivent rester à `api_qty = 0` : sinon un
- * acheteur paierait une commande que rien ne livre.
+ * ⚠️ ACHAT PILOTE CONDITIONNEL — Ce webhook contient bien un chemin d'achat
+ * fournisseur (brique 1 de la phase 2), mais il est inerte par défaut. Il ne
+ * peut dépenser que si TOUTES les conditions sont réunies : coupe-circuit
+ * `G2G_AUTO_DELIVERY=1`, offre pilote `G1795521210943KM` désignée par
+ * `G2G_PILOT_OFFER_ID`, événement réel (non synthétique) sur cette offre en
+ * quantité 1, correspondance activée, marge et échéance valides, solde
+ * fournisseur suffisant. Hors de ce périmètre, ou coupe-circuit baissé,
+ * aucune dépense n'est possible. Tant que le pilote n'est pas validé,
+ * garder `api_qty = 0` sur les offres G2G.
  */
 
 export const runtime = "nodejs";
@@ -199,10 +203,11 @@ export async function POST(req: Request) {
   /**
    * Répétition générale de la phase 2.
    *
-   * On calcule la décision qu'on PRENDRAIT, et on la consigne — sans jamais
-   * dépenser un centime : l'achat fournisseur n'est pas encore câblé. Cela
-   * permet de voir, sur des événements réels, exactement ce que l'automation
-   * ferait avant de l'autoriser.
+   * On calcule la décision qu'on PRENDRAIT, et on la consigne. Le calcul
+   * lui-même ne dépense rien : l'achat éventuel passe ensuite par
+   * `shouldPurchaseNow()` et les gardes strictes du pilote. Cela permet de
+   * voir, sur des événements réels, exactement ce que l'automation ferait
+   * avant de l'autoriser.
    */
   let decision: G2gFulfilmentDecision = mappingFound ? "offer_unreadable" : "mapping_disabled";
   let plan: G2gFulfilmentPlan | null = null;

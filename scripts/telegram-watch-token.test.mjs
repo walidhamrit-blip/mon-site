@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   orderRefFromStartPayload,
   orderStartPayload,
+  telegramOrderUrl,
   telegramWatchTokenFromStartPayload,
 } from "../src/lib/telegram-core.ts";
 import {
@@ -73,4 +74,29 @@ test("un jeton invalide n'est jamais inséré dans le lien", () => {
   const payload = orderStartPayload(REF, "PAS-UN-JETON");
   assert.equal(payload, orderStartPayload(REF));
   assert.equal(telegramWatchTokenFromStartPayload(payload), null);
+});
+
+test("sans secret, le lien ne porte aucun jeton : seul le chat propriétaire peut s'abonner", () => {
+  const saved = {
+    watch: process.env.TELEGRAM_WATCH_SECRET,
+    session: process.env.SESSION_SECRET,
+    admin: process.env.ADMIN_PASSWORD,
+  };
+  delete process.env.TELEGRAM_WATCH_SECRET;
+  delete process.env.SESSION_SECRET;
+  delete process.env.ADMIN_PASSWORD;
+  try {
+    assert.equal(signTelegramWatchToken(REF), null);
+    // Le lien peut encore être produit (référence seule), mais il ne transporte
+    // aucune preuve : le bot ne devra l'accepter que pour le chat propriétaire.
+    const url = telegramOrderUrl("NokhbaBot", REF, signTelegramWatchToken(REF));
+    assert.ok(url.length > 0);
+    const start = new URL(url).searchParams.get("start");
+    assert.equal(orderRefFromStartPayload(start), REF);
+    assert.equal(telegramWatchTokenFromStartPayload(start), null);
+  } finally {
+    if (saved.watch !== undefined) process.env.TELEGRAM_WATCH_SECRET = saved.watch;
+    if (saved.session !== undefined) process.env.SESSION_SECRET = saved.session;
+    if (saved.admin !== undefined) process.env.ADMIN_PASSWORD = saved.admin;
+  }
 });

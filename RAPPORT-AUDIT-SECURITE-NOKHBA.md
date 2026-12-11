@@ -69,7 +69,7 @@
 **Webhooks et fournisseurs**
 - NOWPayments : HMAC-SHA512 vérifié sur le corps brut **avant** lecture du JSON ; corps vide refusé.
 - PayGate : jeton HMAC par commande **et** signature RSA-SHA256 officielle ; validation de l'adresse de dépôt, de la pièce, du montant et du portefeuille marchand.
-- G2G : HMAC-SHA256 + fenêtre d'horodatage de 5 minutes ; événements dédupliqués ; aucun achat automatique en phase 1.
+- G2G : HMAC-SHA256 + fenêtre d'horodatage de 5 minutes ; événements dédupliqués. Le webhook contient un chemin d'achat pilote **conditionnel** (inerte par défaut) : conditions d'activation et protections détaillées en §1.5.
 - FazerCards : clé d'idempotence = référence de commande ; second contrôle du prix et de l'identifiant joueur avant achat ; coupe-circuit `FAZERCARDS_AUTO_DELIVERY`.
 
 **Livraison et codes**
@@ -97,7 +97,40 @@
 | CSP avec `'unsafe-inline'` pour les scripts | Réduit la protection XSS | Contrainte Next.js, documenté |
 | Historique Git superficiel (1 commit) | Impossible d'auditer les anciens secrets | Documenté, aucun secret versionné |
 | Vulnérabilités de dépendances de développement | Hors code de production | Dependabot actif, documenté |
-| Pas de balayage de secrets dans la CI | Une clé privée pourrait être commitée | **Corrigé** (§3.5) |
+| Pas de balayage de secrets dans la CI | Une clé privée pourrait être commitée | **Corrigé** (§3.4) |
+| Chemin d'achat pilote G2G conditionnel | Un achat fournisseur peut partir si le pilote est armé | Documenté, inerte par défaut (§1.5) |
+
+### 1.5 Achat pilote G2G : chemin conditionnel déjà présent
+
+Le webhook `POST /api/webhooks/g2g` ne se contente pas d'enregistrer l'événement : il contient déjà un chemin d'achat fournisseur (brique 1 de la phase 2), limité à un **pilote unique**. Ce chemin est **inerte par défaut** et ne peut dépenser que si toutes les conditions suivantes sont réunies.
+
+**Conditions d'activation (toutes obligatoires)**
+
+| # | Condition | Origine |
+|---|---|---|
+| 1 | Signature G2G valide : HMAC-SHA256 sur l'URL de callback, le `user_id` et le timestamp, fenêtre de 5 minutes. | `verifyG2gWebhookSignature` |
+| 2 | Configuration complète : `G2G_WEBHOOK_SECRET_TOKEN`, `G2G_WEBHOOK_URL`, `G2G_USER_ID` (et clés API pour relire l'offre). | `g2gConfig()` |
+| 3 | Événement `order.api_delivery` réel : les événements synthétiques `TESTD…` / `TEST-ORDER-…` sont exclus. | `isSyntheticDelivery` |
+| 4 | Réservation idempotente réussie dans `webhook_events` ; un rejeu répond `duplicate` et n'achète pas. | `reserveWebhookEvent` |
+| 5 | Correspondance d'offre **activée** dans `g2g_offer_mappings`. | `mapping.enabled` |
+| 6 | Coupe-circuit global armé : `G2G_AUTO_DELIVERY` vaut exactement `"1"`. | `g2gAutoDeliveryEnabled` |
+| 7 | Périmètre pilote strict : `G2G_PILOT_OFFER_ID` = `G1795521210943KM`, événement sur cette même offre, quantité exactement `1`, offre non retirée. | `pilotScopeValid` |
+| 8 | Offre G2G lisible, prix > 0, `code_label` présent, type de livraison ≠ top-up, commission `G2G_FEE_PERCENT` explicite, coût fournisseur connu, marge nette ≥ seuil et coût ≤ plafond. | `planG2gFulfilment` |
+| 9 | Échéance G2G valide et à plus de 15 secondes ; **persistée en base avant tout achat** (si la colonne manque, l'UPDATE échoue et aucun achat ne part). | `deadlineValid` |
+| 10 | Solde FazerCards suffisant et lisible ; sinon arrêt pour intervention manuelle. | `purchaseG2gDelivery` |
+| 11 | Prise de possession atomique : `UPDATE … WHERE status = 'planned' AND attempts = 0 AND supplier_idempotency_key IS NULL …` ; un seul traitement peut acheter. | `purchaseG2gDelivery` |
+
+**Protections existantes**
+
+- **Fail-closed** : toute erreur de lecture (offre, SKU, solde, échéance, base) arrête le traitement sans achat.
+- **Journal avant dépense** : la ligne `g2g_deliveries` passe en `purchasing` avec la clé d'idempotence et le payload exact avant l'appel FazerCards ; un crash laisse une trace exploitable.
+- **Idempotence fournisseur** : la clé `g2g-fzr-<uuid>` est envoyée à FazerCards ; un rejeu ne peut pas acheter deux fois.
+- **Livraison verrouillée** : après achat, la file `delivery-queue` réclame la ligne atomiquement, vérifie le statut G2G avant envoi, lit un code unique côté FazerCards et n'émet jamais un second POST.
+- **Alertes** : achat effectué, échec, solde insuffisant et livraison manuelle requise sont signalés à l'administrateur Telegram.
+- **Coupe-circuit sans redéploiement** : `G2G_AUTO_DELIVERY` peut être remis à `0` pour bloquer tout achat.
+- **Aucun achat hors pilote** : autre offre, quantité > 1, offre retirée, événement synthétique, correspondance désactivée ou coupe-circuit baissé → aucun achat.
+
+**Ce qui reste à valider par le propriétaire** : le pilote ne doit être armé qu'après vérification de la migration `expires_at`, de la correspondance `G1795521210943KM`, du solde FazerCards et d'un test en aperçu. Tant que ce n'est pas fait, garder `G2G_AUTO_DELIVERY` absent ou à `0` et `api_qty = 0` sur les offres G2G.
 
 ---
 
@@ -185,7 +218,15 @@
 
 **Justification technique** : la référence n'est pas un secret ; le jeton HMAC est lié à la référence et signé par un secret serveur. Il n'autorise que l'abonnement, jamais la lecture directe des codes. La colonne `verified` garantit que les abonnements créés avant la correction ne recevront plus de code, tout en permettant au client légitime de réactiver le canal depuis sa page de suivi.
 
-**Tests** : `scripts/telegram-watch-token.test.mjs` (4 tests), `scripts/security-audit-2026-12.test.mjs` (3 tests), `scripts/security-abuse-scenarios.test.mjs` (scénario 2).
+**Tests** : `scripts/telegram-watch-token.test.mjs` (5 tests), `scripts/security-audit-2026-12.test.mjs` (8 tests), `scripts/security-abuse-scenarios.test.mjs` (scénario 2).
+
+#### Configuration des liens Telegram
+
+- Le jeton est un HMAC-SHA256 (20 caractères hexadécimaux) calculé sur la référence de commande, avec un domaine de séparation `telegram-watch:v1:`.
+- Secret de signature, par ordre de priorité : `TELEGRAM_WATCH_SECRET` (recommandé, valeur aléatoire longue), puis `SESSION_SECRET`, puis `ADMIN_PASSWORD` (repli de dernière instance, déconseillé car moins entropique).
+- Pour générer les liens, `TELEGRAM_BOT_USERNAME` doit être renseigné ; pour que le bot fonctionne, `TELEGRAM_BOT_TOKEN` doit être valide.
+- **Si aucun secret n'est disponible** : aucun jeton n'est signé ni vérifié. Un lien peut encore être produit avec la seule référence, mais le bot refuse alors tout abonnement qui ne vient pas du chat ayant créé la commande (`telegram_chat_id`). Les clients ayant commandé hors Telegram ne peuvent donc pas activer les notifications ; aucun code n'est jamais envoyé à un abonnement non prouvé. En production, définir `TELEGRAM_WATCH_SECRET` (ou vérifier que `SESSION_SECRET` est présent) est indispensable pour que le bouton Telegram fonctionne pour tous les clients.
+- **Réactivation d'un ancien abonnement** : la page de suivi génère un lien signé ; le bot vérifie le jeton, puis l'upsert `telegram_order_watches` repasse la ligne à `verified = true`. Un abonnement antérieur non vérifié ne reçoit aucun code tant que cette réactivation n'a pas eu lieu. Sans secret de signature, seul le chat ayant créé la commande peut réactiver (repli propriétaire).
 
 ### 3.2 NOKHBA-SEC-002 — Jaquettes
 
@@ -215,6 +256,8 @@
 
 **Règles** : clés privées (avec matériel de clé), jetons AWS/GitHub/Slack/Stripe/Google/GitLab/HuggingFace, fichiers `.env` suivis. Avertissements non bloquants pour les affectations génériques (tests, documentation). Aucune valeur n'est affichée.
 
+**Correction lors de la revue de la PR** : la détection des clés privées est désormais **multiligne**. Un fichier PEM réel place l'en-tête sur une ligne et le matériel base64 sur les suivantes : l'ancienne recherche ligne par ligne ratait ce format. Le scanner analyse maintenant le fichier entier, signale la ligne de l'en-tête et n'affiche jamais le matériel. `scripts/secret-scan.test.mjs` (3 tests) prouve la détection d'une clé RSA et d'une clé chiffrée multilignes, l'absence de blocage sur un en-tête seul et l'absence de divulgation du matériel.
+
 ### 3.5 NOKHBA-SEC-006 — Dépendance de développement
 
 Aucun remplacement forcé. `audit-prod.mjs` reste le juge de paix pour la production ; Dependabot et Dependency Review gèrent les mises à jour. La vulnérabilité est documentée comme hors production.
@@ -230,11 +273,13 @@ Aucun remplacement forcé. `audit-prod.mjs` reste le juge de paix pour la produc
 | `npm ci` | ✅ Réussi (505 paquets) |
 | `npm run lint` | ✅ Réussi — 0 erreur, **1 avertissement préexistant** (`react-hooks/incompatible-library` dans `cta-form.tsx`, sans lien avec l'audit) |
 | `npm run typecheck` | ✅ Réussi — aucune erreur |
-| `npm test` | ✅ **1553 tests, 1553 réussis, 0 échec** |
-| `npm run test:security` | ✅ **19 tests, 19 réussis** |
+| `npm test` | ✅ **1559 tests, 1559 réussis, 0 échec** |
+| `npm run test:security` | ✅ **24 tests, 24 réussis** |
 | `npm run build` | ✅ Réussi — compilation Next.js OK |
 | `node scripts/audit-prod.mjs` | ✅ Aucune vulnérabilité high/critical en production |
-| `npm run audit:secrets` | ✅ 1057 fichiers analysés, 0 secret bloquant, 10 avertissements (tests/examples) |
+| `npm run audit:secrets` | ✅ 1061 fichiers analysés, 0 secret bloquant, 11 avertissements (tests/examples) |
+
+Le scanner de secrets est lui-même couvert par `scripts/secret-scan.test.mjs` : détection multiligne prouvée, faux positif d'en-tête seul exclu, matériel jamais affiché.
 
 ### 4.2 Tests non exécutés ou partiellement exécutés
 
@@ -253,6 +298,8 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 - le bouton Telegram doit être re-cliqué par les clients ayant un abonnement antérieur (voir §5.5) ;
 - le diagnostic `/api/health?key=…` n'est plus utilisable en production (utiliser l'en-tête ou une session admin).
 
+**Périmètre inchangé** : les vérifications de prix, de montant, de statut de commande, les moyens de paiement, le catalogue et les automatismes fournisseurs n'ont pas été modifiés par cette PR. Les seuls changements dans `digital-orders.ts` et `fazercards-orders.ts` sont l'ajout du jeton signé aux liens Telegram ; les routes cron ne changent que leur contrôle d'autorisation. Le chemin d'achat pilote G2G existant est documenté (§1.5) et n'a pas été modifié.
+
 ### 4.4 Risques résiduels
 
 1. **Limites de débit par instance** : sur Vercel, la mémoire n'est pas partagée. La protection est réelle contre les abus courants, mais pas contre une attaque distribuée. Solution proposée §5.3.
@@ -263,6 +310,7 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 6. **Dépendances de développement** : une vulnérabilité critique (`cross-spawn`) reste présente hors production. Dependabot est actif.
 7. **Telegram comme canal de livraison** : si le bot est compromis ou mal configuré, le canal est exposé. Les codes restent chiffrés en base et l'e-mail reste le canal principal.
 8. **Pas de test d'intrusion externe** : cet audit est une revue de code et des tests automatisés, pas un pentest.
+9. **Achat pilote G2G armé par erreur** : le chemin d'achat existe et peut dépenser si `G2G_AUTO_DELIVERY=1` et `G2G_PILOT_OFFER_ID` désignent le pilote. Il est inerte par défaut et protégé par les gardes de §1.5 ; l'armement reste une décision explicite du propriétaire.
 
 ---
 
@@ -290,7 +338,7 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 1. **Protection de branche sur `main`** : exiger une PR, des reviews approbatrices et les contrôles CI obligatoires. C'est le levier le plus efficace et gratuit.
 2. **GitHub secret scanning + push protection** : activer dans les paramètres du dépôt (gratuit pour les dépôts publics ; pour un dépôt privé, dépend de l'offre GitHub). Complète le script local.
 3. **Vercel Preview obligatoire avant fusion** : vérifier la PR sur un aperçu, jamais directement en production.
-4. **Rotation des secrets** : `SESSION_SECRET`, `NOWPAYMENTS_IPN_SECRET`, `FAZERCARDS_API_KEY`, `G2G_*`, `TELEGRAM_BOT_TOKEN`, `CRON_SECRET`, `DIGITAL_CODES_SECRET`. Documenter la date de la prochaine rotation.
+4. **Rotation des secrets** : `SESSION_SECRET`, `TELEGRAM_WATCH_SECRET`, `NOWPAYMENTS_IPN_SECRET`, `FAZERCARDS_API_KEY`, `G2G_*`, `TELEGRAM_BOT_TOKEN`, `CRON_SECRET`, `DIGITAL_CODES_SECRET`. Documenter la date de la prochaine rotation.
 5. **Revue trimestrielle des accès** : comptes Vercel, Neon, GitHub, FazerCards, G2G, NOWPayments, PayGate. Supprimer les accès inutilisés.
 6. **Vérification des sauvegardes** : restaurer une sauvegarde dans un environnement de test au moins une fois par trimestre.
 7. **Test de réaction à incident** : simuler une clé compromise et une livraison bloquée, mesurer le temps de containment.
@@ -369,7 +417,7 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 
 1. **Ouvrir la PR** et vérifier que les contrôles CI sont verts.
 2. **Vérifier l'aperçu Vercel** de la PR : page d'accueil, `/codes`, page de suivi, `/admin/login`.
-3. **Confirmer que `SESSION_SECRET` est défini en production** : il signe les sessions admin et les nouveaux liens Telegram.
+3. **Confirmer le secret de signature Telegram en production** : `TELEGRAM_WATCH_SECRET` (recommandé) ou `SESSION_SECRET` à défaut. Il signe les liens Telegram ; `SESSION_SECRET` signe aussi les sessions admin. Sans aucun secret, seuls les chats ayant créé la commande peuvent activer les notifications (voir §3.1).
 4. **Savoir qu'un clic sera nécessaire** : les clients ayant activé les notifications Telegram avant cette correction devront re-cliquer « Recevoir aussi le code sur Telegram » depuis leur page de suivi. Les nouveaux abonnements fonctionnent sans action.
 5. **Ne pas fusionner sans avoir lu** les points 1 à 3 ci-dessus. La décision finale appartient exclusivement au propriétaire.
 

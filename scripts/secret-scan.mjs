@@ -28,14 +28,23 @@ const SKIP_EXT = new Set([
   ".ttf", ".otf", ".pdf", ".zip", ".gz", ".mp4", ".webm", ".mp3",
 ]);
 
-/** Règles à haute confiance : présence = échec. */
+/**
+ * Règles à haute confiance : présence = échec.
+ *
+ * Une clé privée PEM réelle est multiligne : l'en-tête est seul sur sa
+ * première ligne et le matériel base64 arrive sur les lignes suivantes. Ces
+ * règles sont donc évaluées sur le fichier entier (multiligne), pas ligne par
+ * ligne, et la ligne signalée est celle de l'en-tête.
+ */
 const BLOCKING_RULES = [
   {
-    // L'en-tête seul apparaît dans la documentation et les tests : on exige
-    // du matériel de clé (40+ caractères base64) derrière l'en-tête.
     name: "private-key",
+    multiline: true,
+    // L'en-tête seul apparaît dans la documentation et les tests : on exige
+    // du matériel de clé (40+ caractères base64) derrière l'en-tête. La
+    // recherche traverse les retours à la ligne pour attraper une vraie clé.
     regex:
-      /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP )?PRIVATE KEY-----[\s\S]{0,400}?[A-Za-z0-9+/=]{40,}/,
+      /-----BEGIN (?:RSA |EC |DSA |OPENSSH |PGP |ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----[\s\S]{0,400}?[A-Za-z0-9+/=]{40,}/g,
   },
   { name: "aws-access-key", regex: /\bAKIA[0-9A-Z]{16}\b/ },
   { name: "github-token", regex: /\bgh[pousr]_[A-Za-z0-9]{36,}\b/ },
@@ -72,6 +81,15 @@ function isTextFile(path) {
   return true;
 }
 
+/** Numéro de ligne (base 1) correspondant à un index dans le texte. */
+function lineNumberAt(text, index) {
+  let line = 1;
+  for (let cursor = 0; cursor < index; cursor += 1) {
+    if (text.charCodeAt(cursor) === 10) line += 1;
+  }
+  return line;
+}
+
 function scanFile(path) {
   let text;
   try {
@@ -82,9 +100,11 @@ function scanFile(path) {
   if (text.includes("\0")) return [];
   const lines = text.split("\n");
   const findings = [];
+
   for (let index = 0; index < lines.length; index += 1) {
     const line = lines[index];
     for (const rule of BLOCKING_RULES) {
+      if (rule.multiline) continue;
       if (rule.regex.test(line)) {
         findings.push({ path, line: index + 1, rule: rule.name, blocking: true });
       }
@@ -95,6 +115,21 @@ function scanFile(path) {
       }
     }
   }
+
+  // Les clés privées PEM s'étendent sur plusieurs lignes : on les cherche
+  // dans le fichier entier, puis on signale la ligne de l'en-tête.
+  for (const rule of BLOCKING_RULES) {
+    if (!rule.multiline) continue;
+    for (const match of text.matchAll(rule.regex)) {
+      findings.push({
+        path,
+        line: lineNumberAt(text, match.index ?? 0),
+        rule: rule.name,
+        blocking: true,
+      });
+    }
+  }
+
   return findings;
 }
 
