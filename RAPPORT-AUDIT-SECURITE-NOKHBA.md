@@ -403,13 +403,31 @@ Aucune régression fonctionnelle détectée : la suite complète (1553 tests) et
 |---|---|
 | **Branche** | `arena/befee22a-mon-site` |
 | **Pull Request** | https://github.com/walidhamrit-blip/mon-site/pull/375 |
-| **Dernier commit de code** | `29337ca` (le commit suivant ne met à jour que cette section du rapport). |
-| **Contrôles CI** | **Tous verts** sur la PR : lint + typecheck + 1553 tests, audit des dépendances de production, détection de secrets, CodeQL, Dependency Review, analyse de bundle, SEO/Lighthouse. |
+| **Dernier commit de code** | `47c3be8` (fusion de `main` `c16d472` + corrections de la revue). |
+| **Mise à jour depuis `main`** | `main` `c16d472` fusionné dans la branche par `c8ab10c` ; les quatre commits de sécurité d'origine sont conservés. |
+| **Contrôles CI** | **Tous verts** sur `47c3be8` : lint + typecheck + 1559 tests, audit des dépendances de production, détection de secrets, CodeQL, Dependency Review, analyse de bundle, SEO/Lighthouse. |
 | **Déploiement Preview** | **Ready** — https://mon-site-git-arena-befee22a-mon-site-walid-website.vercel.app (déployé automatiquement par Vercel pour la PR). |
 | **Fusion dans `main`** | **Aucune fusion effectuée.** |
 | **Déploiement de production** | **Aucun déploiement de production déclenché.** |
 | **Secrets de production** | **Aucune modification.** |
 | **Données de production** | **Aucune lecture ni écriture.** |
+
+### 6.1 Diff final de la PR
+
+| Fichier | Nature du changement | Impact fonctionnel |
+|---|---|---|
+| `src/lib/telegram-watch-token.ts` | **Nouveau** : signature HMAC-SHA256 des liens Telegram | Aucun prix, aucune commande, aucun paiement |
+| `src/lib/telegram-core.ts`, `src/lib/telegram-delivery.ts`, `src/app/api/telegram/webhook/route.ts` | Vérification du jeton, repli chat propriétaire, colonne `verified` | Aucun code envoyé à un abonnement non prouvé |
+| `src/lib/digital-orders.ts`, `src/lib/fazercards-orders.ts` | Ajout du jeton signé aux liens Telegram | Aucune modification de prix, de montant, de statut ni de livraison |
+| `src/db/schema.ts`, `src/db/index.ts` | Colonne `telegram_order_watches.verified` (défaut `false`) | Migration automatique additive |
+| `src/app/api/covers/[slug]/route.ts` | Valeurs issues du catalogue, pas de cache pour un slug inconnu, débit limité | Aucun changement du catalogue ni des prix |
+| `src/app/api/cron/*`, `src/lib/server-secret.ts` | Contrôle cron à temps constant, `?key=` refusé en production | Aucun changement des traitements planifiés |
+| `src/app/api/webhooks/g2g/route.ts` | Commentaires corrigés pour décrire le chemin d'achat pilote conditionnel | **Aucun changement de comportement** |
+| `scripts/secret-scan.mjs` | Détection PEM multiligne | Aucun impact applicatif |
+| `scripts/secret-scan.test.mjs` | **Nouveau** : preuve de détection sans divulgation | Aucun impact applicatif |
+| `scripts/security-audit-2026-12.test.mjs`, `scripts/telegram-watch-token.test.mjs` | Tests de réactivation et de configuration sans secret | Aucun impact applicatif |
+| `package.json`, `.github/workflows/ci.yml` | Test de sécurité et balayage des secrets en CI | Aucun impact applicatif |
+| `RAPPORT-AUDIT-SECURITE-NOKHBA.md` | Rapport complet | Document |
 
 ---
 
