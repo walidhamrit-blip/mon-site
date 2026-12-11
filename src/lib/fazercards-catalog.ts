@@ -1,4 +1,5 @@
 import { fazercardsMaxQuantity } from "@/lib/fazercards-quantity";
+import { classifyTopUpCategory } from "@/lib/digital-classification";
 // Adaptateur catalogue FazerCards → DigitalProduct.
 //
 // FazerCards expose des catégories avec des offres (offers / cards / keys) :
@@ -234,17 +235,35 @@ function mapTopupCategory(
     };
   });
 
+  /**
+   * Famille réelle de la catégorie — voir `@/lib/digital-classification`.
+   *
+   * Le flux « topups » du fournisseur contient aussi des logiciels
+   * (CapCut, abonnements…) : les classer tous en `game_topup` les rangeait
+   * dans la mauvaise famille et faussait les compteurs. Le repli reste
+   * `game_topup` quand la marque n'est reconnue par aucune liste.
+   */
+  const kind = classifyTopUpCategory(cat.name);
+
   return {
     id: `fzr-topup-${cat.category_id}`,
     slug: `fzr-topup-${toSlug(cat.name)}`,
-    kind: "game_topup",
+    kind,
     platform: cat.name,
     categoryId: cat.category_id,
     countryCode: region,
-    titleAr: titleFor("game_topup", cat.name, "ar"),
-    titleEn: titleFor("game_topup", cat.name, "en"),
-    descriptionAr: `شحن رصيد لعبة ${cat.name} — تسليم فوري إلى بريدك الإلكتروني بعد تأكيد الدفع.`,
-    descriptionEn: `Top-up for ${cat.name} — instant delivery to your e-mail after payment.`,
+    titleAr: titleFor(kind, cat.name, "ar"),
+    titleEn: titleFor(kind, cat.name, "en"),
+    // La description suit la famille réelle : annoncer « شحن رصيد لعبة »
+    // (recharge de jeu) sur un abonnement logiciel était faux.
+    descriptionAr:
+      kind === "game_topup"
+        ? `شحن رصيد لعبة ${cat.name} — تسليم فوري إلى بريدك الإلكتروني بعد تأكيد الدفع.`
+        : `كود ${cat.name} — تسليم فوري إلى بريدك الإلكتروني بعد تأكيد الدفع.`,
+    descriptionEn:
+      kind === "game_topup"
+        ? `Top-up for ${cat.name} — instant delivery to your e-mail after payment.`
+        : `Code for ${cat.name} — instant delivery to your e-mail after payment.`,
     image: DEFAULT_IMAGE,
     regions: [region],
     denominations,

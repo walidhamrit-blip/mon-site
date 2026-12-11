@@ -442,13 +442,34 @@ test("une recharge garde sa région réelle (« Blood Strike (Mena) » ≠ mondi
 
 test("les titres utilisent les types du domaine (pas les clés fournisseur)", () => {
   const flat = code(catalog);
-  // Le mappeur reçoit `game_topup` / `software_key` : ces clés doivent exister.
-  assert.match(flat, /titleFor\("game_topup"/);
+  // Chaque famille du domaine doit produire un titre dédié. Les cartes-cadeaux
+  // et les clés de jeu sont titrées en dur ; les topups reçoivent leur type
+  // calculé (`titleFor(kind, …)`, voir le test suivant), donc on vérifie la
+  // présence de `game_topup` dans la table des libellés plutôt qu'un appel
+  // littéral devenu faux.
+  assert.match(flat, /game_topup: \{ ar: "شحن لعبة"/);
   assert.match(flat, /titleFor\("software_key"/);
   assert.match(flat, /game_topup:? \{ ar:/);
   assert.match(flat, /software_key:? \{ ar:/);
   // Les anciennes clés (`topup`, `game_key`) donnaient « Digital Product ».
   assert.doesNotMatch(flat, /(?<![_a-z])topup: \{ ar:/);
+});
+
+test("les topups sont classés À LA SOURCE avant d'être titrés (CapCut, 09/12)", () => {
+  // Le flux fournisseur « topups » ne contient pas que des jeux : CapCut y
+  // figure et doit devenir une licence/un abonnement, pas une « recharge de
+  // jeu ». Le classement est calculé une fois, puis utilisé partout (titre,
+  // descriptions, famille, compteurs) — aucune fiche n'est supprimée.
+  const flat = code(catalog);
+  assert.match(flat, /const kind = classifyTopUpCategory\(cat\.name\)/);
+  assert.match(flat, /titleFor\(kind, cat\.name/);
+  assert.doesNotMatch(
+    flat,
+    /kind: "game_topup",\s*platform: cat\.name/,
+    "le type du topup est encore codé en dur",
+  );
+  // La description « recharge de jeu » est conditionnée au vrai type.
+  assert.match(flat, /kind === "game_topup" \? `شحن رصيد لعبة/);
 });
 
 test("aucun nom de fournisseur dans les textes publics", () => {

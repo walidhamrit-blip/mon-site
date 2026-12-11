@@ -58,6 +58,7 @@ import {
   topDemandSlugs,
 } from "@/lib/digital-priority";
 import { productVisual, productVisualFit } from "@/lib/game-covers";
+import { FacetCount } from "@/components/facet-count";
 import {
   PRICE_RANGES,
   type PriceRangeId,
@@ -207,6 +208,19 @@ export function DigitalCatalog({
   }, [products, kind, platform, priceRange, query]);
 
   /**
+   * Les compteurs ne sont fiables que si le catalogue est réellement chargé.
+   *
+   * `products.length === 0` n'est pas un état « prêt » : soit c'est un
+   * catalogue vide (rare), soit — bien plus souvent — les données ne sont pas
+   * encore arrivées. Dans les deux cas, afficher « 0 » est un mensonge
+   * pendant le chargement : on affiche un point de suspension (voir
+   * `FacetCount`) et le vrai nombre dès que le catalogue est là. Le HTML
+   * servi contient déjà les vrais compteurs : l'hydratation ne les change
+   * pas, donc aucun écart serveur/client.
+   */
+  const catalogReady = products.length > 0;
+
+  /**
    * Les quatre facettes (familles, plateformes, régions, prix) sont calculées
    * en UNE seule itération sur le catalogue (point 2 : `js-combine-iterations`).
    * Avant, chacune parcourait la liste — quatre passages sur jusqu'à 2 000
@@ -262,7 +276,7 @@ export function DigitalCatalog({
     // Toutes les familles restent proposées, y compris à 0 : un compteur
     // contextuel ne doit pas faire disparaître une catégorie du sélecteur,
     // sinon le visiteur ne peut plus en changer (« 0 » est une information).
-    const families = FAMILY_ORDER.map((item) => ({
+  const families = FAMILY_ORDER.map((item) => ({
       kind: item,
       count: familyCounts.get(item) ?? 0,
     }));
@@ -377,6 +391,7 @@ export function DigitalCatalog({
               icon={<LayoutGrid className="h-3.5 w-3.5" />}
               label={ar ? "كل المنتجات" : "All products"}
               count={products.length}
+                ready={catalogReady}
             />
           </li>
           {families.map(({ kind: family, count }) => {
@@ -391,6 +406,7 @@ export function DigitalCatalog({
                     ar ? DIGITAL_KIND_LABELS[family].ar : DIGITAL_KIND_LABELS[family].en
                   }
                   count={count}
+                ready={catalogReady}
                 />
               </li>
             );
@@ -412,6 +428,7 @@ export function DigitalCatalog({
                 icon={<Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />}
                 label={ar ? "كل المنصات" : "All platforms"}
                 count={products.length}
+                ready={catalogReady}
               />
             </li>
             {platforms.map((item) => (
@@ -424,6 +441,7 @@ export function DigitalCatalog({
                   icon={<Gamepad2 className="h-3.5 w-3.5" aria-hidden="true" />}
                   label={item.value}
                   count={item.count}
+                ready={catalogReady}
                 />
               </li>
             ))}
@@ -445,6 +463,7 @@ export function DigitalCatalog({
                 icon={<Globe2 className="h-3.5 w-3.5" />}
                 label={ar ? "كل المناطق" : "All regions"}
                 count={products.length}
+                ready={catalogReady}
               />
             </li>
             {regions.map((item) => (
@@ -455,6 +474,7 @@ export function DigitalCatalog({
                   icon={<Globe2 className="h-3.5 w-3.5" />}
                   label={regionLabel(item.value, locale)}
                   count={item.count}
+                ready={catalogReady}
                   hint={isCryptoRegion(item.value) ? "USDT" : undefined}
                   hintLabel={
                     ar
@@ -482,6 +502,7 @@ export function DigitalCatalog({
                 icon={<Wallet className="h-3.5 w-3.5" aria-hidden="true" />}
                 label={priceRangeLabel(range.id, ar)}
                 count={priceCounts.get(range.id) ?? 0}
+                ready={catalogReady}
               />
             </li>
           ))}
@@ -590,6 +611,7 @@ export function DigitalCatalog({
                 onClick={() => setKind("all")}
                 label={ar ? "كل المنتجات" : "All products"}
                 count={products.length}
+                ready={catalogReady}
               />
               {families.map(({ kind: family, count }) => {
                 const Icon = FAMILY_ICONS[family];
@@ -603,6 +625,7 @@ export function DigitalCatalog({
                       ar ? DIGITAL_KIND_LABELS[family].ar : DIGITAL_KIND_LABELS[family].en
                     }
                     count={count}
+                ready={catalogReady}
                   />
                 );
               })}
@@ -775,11 +798,19 @@ export function DigitalCatalog({
                       {/* Jaquette */}
                       {/* Doublon du lien « Détails » : retiré du parcours clavier
                           et des lecteurs d'écran (un seul arrêt par carte). */}
+                      {/*
+                        Conteneur d'image à RATIO CONSTANT (2:3).
+                        Le ratio est porté par le conteneur, pas par l'image :
+                        toutes les cartes ont donc exactement la même hauteur
+                        d'image, quelle que soit la source (jaquette 2:3,
+                        visuel admin d'un autre ratio, ou repli généré).
+                        `shrink-0` empêche la compression en grille serrée.
+                      */}
                       <Link
                         href={productHref(product.slug)}
                         tabIndex={-1}
                         aria-hidden="true"
-                        className="relative block aspect-[2/3] overflow-hidden bg-[#0b1220]"
+                        className="relative block aspect-[2/3] w-full shrink-0 overflow-hidden bg-[#0b1220]"
                       >
                         {visual ? (
                           visualFit === "contain" ? (
@@ -809,7 +840,7 @@ export function DigitalCatalog({
                               quality={75}
                               loading={index < 2 ? "eager" : "lazy"}
                               fetchPriority={index === 0 ? "high" : "auto"}
-                              className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+                              className="absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.045]"
                             />
                           )
                         ) : (
@@ -849,7 +880,7 @@ export function DigitalCatalog({
                           )}
                         </div>
 
-                        <div className="absolute inset-x-2 bottom-2 flex flex-wrap items-center gap-1">
+                        <div className="absolute inset-x-1.5 bottom-1.5 flex flex-wrap items-center gap-1">
                           <span className="inline-flex items-center gap-1 rounded-md border border-white/25 bg-white/12 px-1.5 py-0.5 text-[10px] font-bold text-white backdrop-blur-sm">
                             <Gamepad2 className="h-2.5 w-2.5" aria-hidden="true" />
                             {product.platform || "—"}
@@ -862,13 +893,13 @@ export function DigitalCatalog({
                       </Link>
 
                       {/* Contenu */}
-                      <div className="flex flex-1 flex-col p-3">
-                        <h3 className="line-clamp-2 text-[14px] font-black leading-[1.35] tracking-[-0.01em] sm:text-[15px]">
+                      <div className="flex flex-1 flex-col p-2.5">
+                        <h3 className="line-clamp-2 text-[13.5px] font-black leading-[1.3] tracking-[-0.01em] sm:text-[14.5px]">
                           {displayName(product)}
                         </h3>
 
                         {denominations.length > 0 && (
-                          <p className="mt-1 line-clamp-1 text-[12px] font-semibold text-[var(--muted-foreground)]" dir="ltr">
+                          <p className="mt-0.5 line-clamp-1 text-[11.5px] font-semibold text-[var(--muted-foreground)]" dir="ltr">
                             {denominations
                               .map((denomination) =>
                                 denominationLabel(denomination, locale),
@@ -879,11 +910,11 @@ export function DigitalCatalog({
 
                         {/* Carte strictement régionale : l'avertissement doit
                             être visible AVANT le clic sur la fiche. */}
-                        <RegionalAlert regions={product.regions} compact className="mt-2" />
+                        <RegionalAlert regions={product.regions} compact className="mt-1.5" />
 
                         {/* Prix toujours lisible : jamais de troncature, et
                             bouton pleine largeur sous le prix en mobile. */}
-                        <div className="mt-auto flex flex-col gap-2 pt-3 sm:flex-row sm:items-end sm:justify-between">
+                        <div className="mt-auto flex flex-col gap-1.5 pt-2 sm:flex-row sm:items-end sm:justify-between sm:gap-2">
                           <div className="min-w-0">
                             <div className="text-[12px] font-bold uppercase tracking-wide text-[var(--muted-foreground)]">
                               {ar ? "ابتداءً من" : "From"}
@@ -901,7 +932,7 @@ export function DigitalCatalog({
                           </div>
                           <Link
                             href={productHref(product.slug)}
-                            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full bg-[var(--primary)] px-4 text-[12px] font-black text-[var(--primary-foreground)] transition-opacity hover:opacity-90 sm:w-auto"
+                            className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full bg-[var(--primary)] px-3.5 text-[12px] font-black text-[var(--primary-foreground)] transition-opacity hover:opacity-90 sm:w-auto"
                           >
                             {ar ? "التفاصيل" : "Details"}
                             <span className="sr-only"> — {displayName(product)}</span>
@@ -982,7 +1013,7 @@ const CARD_CLASS =
 
 const CARD_STYLE: React.CSSProperties = {
   contentVisibility: "auto",
-  containIntrinsicSize: "auto 460px",
+  containIntrinsicSize: "auto 430px",
 };
 
 function CardShell({
@@ -1019,6 +1050,7 @@ function RailButton({
   icon,
   label,
   count,
+  ready = true,
   hint,
   hintLabel,
 }: {
@@ -1027,6 +1059,11 @@ function RailButton({
   icon: React.ReactNode;
   label: string;
   count: number;
+  /**
+   * `false` tant que le catalogue n'est pas disponible : le compteur
+   * affiche un point de suspension au lieu d'un « 0 » trompeur.
+   */
+  ready?: boolean;
   /** Pastille courte affichée avant le compteur (« USDT »). */
   hint?: string;
   /** Explication de la pastille (infobulle + lecteurs d'écran). */
@@ -1057,33 +1094,28 @@ function RailButton({
           {hint}
         </span>
       )}
-      <span
-        className={`shrink-0 rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
-          active
-            ? "bg-[var(--accent)] text-[var(--accent-foreground)]"
-            : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
-        }`}
-      >
-        {count}
-      </span>
+      <FacetCount count={count} active={active} ready={ready} />
     </button>
   );
 }
 
 /** Pastille de famille de la barre de filtres. */
-function FamilyChip({
-  active,
-  onClick,
-  icon,
-  label,
-  count,
-}: {
-  active: boolean;
-  onClick: () => void;
-  icon?: React.ReactNode;
-  label: string;
-  count: number;
-}) {
+  function FamilyChip({
+    active,
+    onClick,
+    icon,
+    label,
+    count,
+    ready = true,
+  }: {
+    active: boolean;
+    onClick: () => void;
+    icon?: React.ReactNode;
+    label: string;
+    count: number;
+    /** `false` tant que le catalogue n'est pas disponible (voir FacetCount). */
+    ready?: boolean;
+  }) {
   return (
     <button
       type="button"
@@ -1097,15 +1129,7 @@ function FamilyChip({
     >
       {icon}
       {label}
-      <span
-        className={`rounded-full px-1.5 text-[11px] font-bold tabular-nums ${
-          active
-            ? "bg-white/20"
-            : "bg-[var(--secondary)] text-[var(--muted-foreground)]"
-        }`}
-      >
-        {count}
-      </span>
+      <FacetCount count={count} active={active} ready={ready} />
     </button>
   );
 }
@@ -1218,8 +1242,8 @@ function AdminCoverImage({
         }}
         className={
           offRatio
-            ? "absolute inset-0 h-full w-full object-contain p-2.5 transition-transform duration-500 ease-out group-hover:scale-[1.045]"
-            : "absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+            ? "absolute inset-0 h-full w-full object-contain object-center p-2.5 transition-transform duration-500 ease-out group-hover:scale-[1.045]"
+            : "absolute inset-0 h-full w-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-[1.045]"
         }
       />
     </>
