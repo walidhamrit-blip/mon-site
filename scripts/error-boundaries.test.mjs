@@ -21,7 +21,15 @@ const read = (path) => readFileSync(join(root, path), "utf8");
 const siteError = "src/app/(site)/error.tsx";
 const adminError = "src/app/admin/(panel)/error.tsx";
 const globalError = "src/app/global-error.tsx";
-const loading = "src/app/loading.tsx";
+/**
+ * Ancien emplacement du squelette de chargement global. Mesuré le 2026-12-08 :
+ * une frontière `loading.tsx` fait envoyer la page en deux phases et coûtait
+ * 10 à 12 points de performance sur toutes les pages. Elle est remplacée par
+ * un indicateur par lien (`nav-pending-indicator.tsx`). Le fichier ne doit PAS
+ * revenir sans une mesure qui le justifie.
+ */
+const loadingRemoved = "src/app/loading.tsx";
+const navPending = "src/components/nav-pending-indicator.tsx";
 const instrumentation = "src/instrumentation.ts";
 
 test("les frontières d'erreur existent et sont des composants client", () => {
@@ -59,11 +67,26 @@ test("l'erreur admin ne ressemble pas à une déconnexion", () => {
   assert.doesNotMatch(source, /error\.message/);
 });
 
-test("l'état de chargement est annoncé aux lecteurs d'écran", () => {
-  const source = read(loading);
-  assert.match(source, /role="status"/);
-  assert.match(source, /aria-busy="true"/);
-  assert.match(source, /aria-live="polite"/);
+test("l'attente de navigation est annoncée aux lecteurs d'écran", () => {
+  const source = read(navPending);
+  // L'information ne doit pas être uniquement visuelle (point clignotant) :
+  // l'état doit être publié sur le lien, sinon un lecteur d'écran n'apprend
+  // jamais qu'une navigation est en cours.
+  assert.match(source, /aria-busy/, "l'attente doit poser aria-busy sur le lien");
+  assert.match(source, /useLinkStatus/, "l'état doit venir du routeur, pas d'un minuteur");
+  assert.match(source, /aria-hidden="true"/, "le point visuel doit rester décoratif");
+  // `aria-busy` seul est une propriété technique : le nom accessible doit
+  // porter l'information, sinon un lecteur d'écran n'apprend rien.
+  assert.match(source, /aria-label/, "le nom accessible doit annoncer l'attente");
+  // Un nom posé sans restauration laisserait le lien définitivement étiqueté.
+  assert.match(source, /removeAttribute\("aria-label"\)|setAttribute\("aria-label", originalLabel/, "le nom doit être restauré");
+});
+
+test("aucune frontière loading.tsx globale ne revient sans mesure", () => {
+  assert.ok(
+    !existsSync(join(root, loadingRemoved)),
+    `${loadingRemoved} est de retour : vérifier le coût en deux phases (mesuré —10 à −12 points) avant de le réintroduire`,
+  );
 });
 
 test("onRequestError journalise un JSON structuré sans en-têtes", () => {
