@@ -78,7 +78,10 @@ test("l'échec de livraison reprogramme avec backoff plutôt qu'un échec imméd
 test("le cron est protégé par CRON_SECRET", () => {
   assert.match(CRON, /process\.env\.CRON_SECRET/);
   assert.match(CRON, /CRON_SECRET/);
-  assert.match(CRON, /Bearer \$\{secret\}/);
+  // Comparaison à temps constant centralisée (audit sécurité 2026-12) :
+  // aucune comparaison `!==` du secret ne doit réapparaître dans la route.
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.doesNotMatch(CRON, /get\("authorization"\)\s*!==/);
   assert.match(CRON, /processG2gDeliveryQueue\(/);
 });
 

@@ -51,6 +51,7 @@ import { createTrackingToken, newOrderReference } from "@/lib/order-tracking";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { siteBaseUrl } from "@/lib/site-url";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
+import { signTelegramWatchToken } from "@/lib/telegram-watch-token";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
 import { getSiteData, resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { alertAdminSupplierSpend } from "@/lib/admin-security";
@@ -1325,7 +1326,7 @@ export async function deliverPaidFazercardsOrder(
             config.name,
             config.url,
             config.email,
-            telegramOrderUrlFromEnv(loaded.ref),
+            telegramOrderUrlFromEnv(loaded.ref, signTelegramWatchToken(loaded.ref)),
           );
           await recordDigitalEmailOutcome(loaded.id, email);
         } catch (error) {
@@ -1411,7 +1412,7 @@ export async function deliverPaidFazercardsOrder(
         config.url,
         config.email,
         reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
-        telegramOrderUrlFromEnv(delivered.ref),
+        telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
       );
       await recordDigitalEmailOutcome(loaded.id, email);
     } catch (error) {

@@ -102,6 +102,7 @@ import {
   releaseProviderSync,
 } from "@/lib/provider-budget";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
+import { signTelegramWatchToken } from "@/lib/telegram-watch-token";
 
 import { deliverPaidFazercardsOrder } from "@/lib/fazercards-orders";
 import { reconcilePayGateOrder } from "@/lib/paygate";
@@ -928,7 +929,7 @@ export async function deliverPaidDigitalOrder(
         config.url,
         config.email,
         reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
-        telegramOrderUrlFromEnv(delivered.ref),
+        telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
       );
       await recordDigitalEmailOutcome(order.id, email);
     } catch (error) {
@@ -1297,7 +1298,7 @@ export async function getPublicDigitalOrder(
     manualPaymentStatus: manualGate.isManual ? manualGate.status : null,
     ipnStatus: order.status === "delivered" ? "finished" : (payment?.ipnStatus ?? null),
     payCurrency: payment?.payCurrency ?? null,
-    telegramUrl: telegramOrderUrlFromEnv(order.ref),
+    telegramUrl: telegramOrderUrlFromEnv(order.ref, signTelegramWatchToken(order.ref)),
     notice:
       phoneGate.isPhoneCard && status !== "delivered"
         ? phoneCardPublicNotice(phoneGate.status, locale)
@@ -1470,7 +1471,7 @@ export async function deliverDigitalOrderManually(
       config.url,
       config.email,
       reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
-      telegramOrderUrlFromEnv(delivered.ref),
+      telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
     );
     await recordDigitalEmailOutcome(order.id, email);
     if (!email.ok) emailError = email.error ?? "e-mail non envoyé";
@@ -1507,7 +1508,7 @@ export async function resendDigitalCodesEmail(ref: string): Promise<{ ok: boolea
     config.url,
     config.email,
     null,
-    telegramOrderUrlFromEnv(order.ref),
+    telegramOrderUrlFromEnv(order.ref, signTelegramWatchToken(order.ref)),
   );
   await recordDigitalEmailOutcome(order.id, result);
   return { ok: result.ok, error: result.error };

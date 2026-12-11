@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { hasCronSecret } from "@/lib/server-secret";
 import {
   fazercardsSyncTimeBudgetMs,
   getFazercardsCatalog,
@@ -41,19 +41,14 @@ export const dynamic = "force-dynamic";
  */
 export const maxDuration = 300;
 
-function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const header = req.headers.get("authorization")?.trim() ?? "";
-  if (!header.startsWith("Bearer ")) return false;
-  const token = header.slice(7).trim();
-  const a = Buffer.from(token);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function GET(req: Request) {
-  if (!authorized(req)) {
+  if (!process.env.CRON_SECRET?.trim()) {
+    return NextResponse.json(
+      { ok: false, error: "cron_not_configured" },
+      { status: 503 },
+    );
+  }
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

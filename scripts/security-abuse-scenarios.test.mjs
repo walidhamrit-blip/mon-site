@@ -1,0 +1,234 @@
+/**
+ * Scénarios d'abus demandés dans la mission d'audit — exécutés sur des
+ * fonctions PURES ou par inspection du code, sans base ni réseau.
+ *
+ * Chaque test porte un numéro de scénario (1 à 10) afin que le rapport
+ * d'audit puisse y faire référence. Les scénarios qui exigent une base de
+ * données (file de livraison, journal d'idempotence) sont couverts par les
+ * assertions de code ci-dessous et par les tests existants de la file.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+
+// Les noyaux utilitaires utilisent l'alias `@/` : on les compile comme les
+// autres tests du dépôt (esbuild + alias), sans base ni réseau.
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+function bundle(entry) {
+  const built = buildSync({
+    entryPoints: [`${root}/${entry}`],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    write: false,
+    alias: { "@": `${root}/src` },
+    logLevel: "silent",
+  });
+  const code = built.outputFiles[0].text;
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+}
+
+const { quoteDigitalOrder } = await bundle("src/lib/digital-order-core.ts");
+const { trackingAccess, verifyTrackingToken } = await bundle("src/lib/order-tracking.ts");
+const { nextOrderStatus, validatePaidAmount, verifyIpnSignature } = await bundle(
+  "src/lib/nowpayments.ts",
+);
+const { verifyG2gWebhookSignature } = await bundle("src/lib/g2g-core.ts");
+const {
+  parsePayGateCallbackQuery,
+  validatePayGateSettlement,
+  verifyPayGateCallbackSignature,
+} = await bundle("src/lib/paygate-core.ts");
+
+const read = (path) => readFileSync(`${root}${path}`, "utf8");
+const code = (source) =>
+  source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
+
+const PRODUCT = {
+  id: "p1",
+  slug: "test-product",
+  kind: "gift_card",
+  status: "available",
+  platform: "Test",
+  titleAr: "منتج",
+  titleEn: "Product",
+  color: "#123456",
+  denominations: [
+    { id: "10", label: "10 $", faceValue: "10", priceUsd: "9.5", available: true, minQuantity: 1 },
+  ],
+};
+
+/* 1 — prix modifié par le client ----------------------------------------- */
+
+test("scénario 1 : le prix vient du catalogue, jamais de la requête", () => {
+  const quote = quoteDigitalOrder(PRODUCT, "10", 2);
+  assert.equal(quote.ok, true);
+  assert.equal(quote.quote.totalUsd, 19);
+  // La fonction ne prend AUCUN montant en entrée : un champ `price` envoyé
+  // par le client n'a aucun chemin pour arriver jusqu'ici.
+  assert.equal(quote.quote.unitPriceUsd, 9.5);
+  assert.equal("price" in quote, false);
+});
+
+/* 2 — consultation de la commande d'un autre client --------------------- */
+
+test("scénario 2 : sans le jeton de suivi, la commande est introuvable", () => {
+  const hash = "a".repeat(64);
+  assert.equal(trackingAccess(hash, null), "denied");
+  assert.equal(trackingAccess(hash, "jeton-invalide"), "denied");
+  assert.equal(trackingAccess(hash, "a".repeat(63)), "denied");
+  assert.equal(verifyTrackingToken("x", hash), false);
+  // Seul le porteur du jeton dont le SHA-256 est stocké obtient l'accès.
+  assert.equal(trackingAccess("", null), "legacy"); // commandes antérieures
+});
+
+/* 3 — valider une commande sans paiement -------------------------------- */
+
+test("scénario 3 : un statut fini ne suffit pas, le montant doit correspondre", () => {
+  const order = { amountUsd: "50.00", currency: "usd" };
+  assert.equal(nextOrderStatus("pending", "finished"), "paid");
+  // Sous-paiement : refusé.
+  assert.equal(validatePaidAmount(order, { price_amount: 1, price_currency: "usd" }).ok, false);
+  // Devise différente : refusée.
+  assert.equal(validatePaidAmount(order, { price_amount: 50, price_currency: "eur" }).ok, false);
+  // Montant et devise exacts : acceptés.
+  assert.equal(validatePaidAmount(order, { price_amount: 50, price_currency: "usd" }).ok, true);
+});
+
+/* 7 — référence modifiée ------------------------------------------------- */
+
+test("scénario 7 : une référence modifiée ne donne aucun accès", () => {
+  const hash = "b".repeat(64);
+  // Le hash correspond au jeton légitime ; une autre référence n'a pas ce hash.
+  assert.equal(trackingAccess(hash, "un-jeton-au-hasard"), "denied");
+  // La page de suivi exige référence + jeton : changer la référence sans le
+  // jeton de la nouvelle référence reste « introuvable » (404, jamais 403).
+  assert.equal(trackingAccess(hash, null), "denied");
+});
+
+/* 8 — quantités et valeurs anormales ------------------------------------ */
+
+test("scénario 8 : quantités et valeurs anormales refusées", () => {
+  for (const quantity of [0, -1, 1.5, 11, 100, "abc", NaN]) {
+    const quote = quoteDigitalOrder(PRODUCT, "10", quantity);
+    assert.equal(quote.ok, false, `quantité ${String(quantity)} doit être refusée`);
+    assert.equal(quote.error, "invalid_quantity");
+  }
+  // Dénomination inconnue ou indisponible : refusée.
+  assert.equal(quoteDigitalOrder(PRODUCT, "999", 1).ok, false);
+  assert.equal(
+    quoteDigitalOrder(
+      { ...PRODUCT, denominations: [{ ...PRODUCT.denominations[0], available: false }] },
+      "10",
+      1,
+    ).ok,
+    false,
+  );
+});
+
+/* 9 — webhook falsifié --------------------------------------------------- */
+
+test("scénario 9 : un webhook falsifié ne peut pas déclencher de livraison", () => {
+  process.env.NOWPAYMENTS_IPN_SECRET = "ipn-secret-de-test";
+  const body = JSON.stringify({ payment_id: "1", payment_status: "finished" });
+  assert.equal(verifyIpnSignature(body, "signature-faussse"), false);
+  assert.equal(verifyIpnSignature(body, null), false);
+  assert.equal(verifyIpnSignature("", "peu-importe"), false);
+
+  const g2g = verifyG2gWebhookSignature({
+    secretToken: "g2g-secret",
+    webhookUrl: "https://example.test/api/webhooks/g2g",
+    userId: "user",
+    apiKey: "key",
+    timestamp: String(Date.now()),
+    signature: "0".repeat(64),
+  });
+  assert.equal(g2g, false);
+
+  const parsed = parsePayGateCallbackQuery("order=DGC-1&token=x&value_coin=10&coin=usdt");
+  const paygate = verifyPayGateCallbackSignature({
+    registeredCallbackUrl: "https://example.test/api/payments/paygate/callback",
+    rawQuery: "order=DGC-1&token=x",
+    signature: null,
+    keyId: null,
+  });
+  assert.equal(paygate.valid, false);
+
+  // Un callback PayGate sans txid ou avec une mauvaise adresse est rejeté.
+  assert.equal(
+    validatePayGateSettlement({
+      callback: { ...parsed, txidIn: "" },
+      expectedPolygonAddressIn: "0xabc",
+      expectedMerchantWallet: "0xdef",
+      minAcceptableUsd: 10,
+    }).status,
+    "rejected",
+  );
+  assert.equal(
+    validatePayGateSettlement({
+      callback: { ...parsed, addressIn: "0xautre" },
+      expectedPolygonAddressIn: "0xabc",
+      expectedMerchantWallet: "0xdef",
+      minAcceptableUsd: 10,
+    }).status,
+    "rejected",
+  );
+});
+
+/* 4, 5, 10 — rejeu, double livraison, concurrence ----------------------- */
+
+test("scénarios 4, 5, 10 : idempotence et revendications atomiques dans le code", () => {
+  const queue = code(read("/src/lib/delivery-queue.ts"));
+  // Clé unique + ON CONFLICT DO NOTHING : un seul job par commande.
+  assert.match(queue, /idempotencyKey: key/);
+  assert.match(queue, /onConflictDoNothing\(\{ target: deliveryJobs\.idempotencyKey \}\)/);
+  // Réclamation par UPDATE conditionnel : deux workers ne prennent pas le même job.
+  assert.match(queue, /status: "processing"/);
+  assert.match(queue, /claimToken: token/);
+
+  const ipn = code(read("/src/app/api/payments/ipn/route.ts"));
+  assert.match(ipn, /reserveWebhookEvent/);
+  assert.match(ipn, /if \(!reservation\.fresh\)/);
+
+  const paygate = code(read("/src/app/api/payments/paygate/callback/route.ts"));
+  assert.match(paygate, /reserveWebhookEvent/);
+  assert.match(paygate, /eq\(orders\.status, order\.status\)/);
+
+  const g2g = code(read("/src/app/api/webhooks/g2g/route.ts"));
+  assert.match(g2g, /onConflictDoNothing\(\{ target: webhookEvents\.eventKey \}\)/);
+  assert.match(g2g, /if \(!fresh\)/);
+});
+
+/* 6 — route administrative ---------------------------------------------- */
+
+test("scénario 6 : toutes les routes API administratives sont protégées", () => {
+  const routes = [
+    "/src/app/api/admin/ai/digital-seo/route.ts",
+    "/src/app/api/admin/ai/seo/route.ts",
+    "/src/app/api/admin/digital/recalc/route.ts",
+    "/src/app/api/admin/digital/sync/route.ts",
+    "/src/app/api/admin/fazercards/giftcards/route.ts",
+    "/src/app/api/admin/g2g/deliveries/route.ts",
+    "/src/app/api/admin/g2g/offer-inspection/route.ts",
+    "/src/app/api/admin/g2g/offer-qty/route.ts",
+    "/src/app/api/admin/g2g/route.ts",
+    "/src/app/api/admin/g2g/webhook-test/route.ts",
+    "/src/app/api/admin/media/route.ts",
+    "/src/app/api/admin/payment-blocks/route.ts",
+    "/src/app/api/admin/reloadly/products/route.ts",
+    "/src/app/api/admin/seo-audit/route.ts",
+    "/src/app/api/admin/subscriptions/sync/route.ts",
+    "/src/app/api/admin/tracking-link/route.ts",
+  ];
+  for (const path of routes) {
+    const source = code(read(path));
+    assert.match(
+      source,
+      /requireAdmin\(|isAdminAuthenticated\(/,
+      `${path} doit être protégé`,
+    );
+  }
+});

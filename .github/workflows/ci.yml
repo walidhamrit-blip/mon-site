@@ -36,6 +36,12 @@ jobs:
           node-version: 22
           cache: npm
 
+      # Avant même d'installer les dépendances : aucun secret (clé privée,
+      # jeton cloud, fichier .env) ne doit être versionné. Node seul, sans
+      # dépendance, pour que le contrôle reste léger.
+      - name: Détection de secrets dans les fichiers suivis
+        run: node scripts/secret-scan.mjs
+
       - name: Installation des dépendances
         run: npm ci
 

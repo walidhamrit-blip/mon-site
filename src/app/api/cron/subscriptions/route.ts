@@ -3,6 +3,7 @@ import { getSiteData } from "@/lib/store";
 import { sendEmail } from "@/lib/mailer";
 import { siteBaseUrl } from "@/lib/site-url";
 import { runSubscriptionNotices } from "@/lib/subscriptions";
+import { hasCronSecret } from "@/lib/server-secret";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,7 +19,7 @@ export async function GET(req: Request) {
   if (!secret) {
     return NextResponse.json({ ok: false, error: "cron_not_configured" }, { status: 503 });
   }
-  if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 
