@@ -85,10 +85,11 @@ test("le cron est protégé par CRON_SECRET", () => {
   assert.match(CRON, /processG2gDeliveryQueue\(/);
 });
 
-test("le cron est configuré dans vercel.json à la minute", () => {
-  const vercel = read("vercel.json");
-  assert.match(vercel, /"path": "\/api\/cron\/g2g-delivery"/);
-  assert.match(vercel, /"\* \* \* \* \*"/);
+test("le cron G2G est suspendu dans vercel.json, le handler protégé reste disponible", () => {
+  const vercel = JSON.parse(read("vercel.json"));
+  assert.equal(vercel.crons.some((cron) => cron.path === "/api/cron/g2g-delivery"), false);
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.match(CRON, /processG2gDeliveryQueue\(/);
 });
 
 test("le webhook ne livre pas en concurrence avec le cron", () => {

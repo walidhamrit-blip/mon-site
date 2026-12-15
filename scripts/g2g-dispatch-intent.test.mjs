@@ -77,10 +77,10 @@ test("règles d'appelants strictes sur g2gPatchOffer et g2gDeliverCodes dans tou
   assert.match(patchBody, /\/api\/admin\/g2g\/offer-qty/);
 });
 
-test("horaires vercel.json et règles de paiement manuel préservés", () => {
+test("cron de livraison G2G suspendu ; stock et règles de paiement manuel préservés", () => {
   const vercel = JSON.parse(read("vercel.json"));
   const byPath = Object.fromEntries(vercel.crons.map((c) => [c.path, c.schedule]));
-  assert.equal(byPath["/api/cron/g2g-delivery"], "* * * * *");
+  assert.equal(byPath["/api/cron/g2g-delivery"], undefined);
   assert.equal(byPath["/api/cron/g2g-stock-price"], "0 6 * * *");
 
   const hours = read("src/lib/manual-payment-hours.ts");
