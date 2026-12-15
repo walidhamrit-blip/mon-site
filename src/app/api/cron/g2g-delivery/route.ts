@@ -8,7 +8,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * File de livraison G2G (cron Vercel, toutes les minutes — plan Pro).
+ * File de livraison G2G. Cron Vercel suspendu dans vercel.json jusqu'à
+ * validation de la configuration ; le handler reste disponible pour un appel
+ * manuel protégé par CRON_SECRET.
  *
  * Les lignes anciennes ou en attente sont réclamées pour examen manuel.
  * Aucun code n'est envoyé tant que le format fournisseur n'est pas vérifié.
