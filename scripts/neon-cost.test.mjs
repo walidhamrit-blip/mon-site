@@ -119,9 +119,9 @@ test("la présélection G2G ne transfère que les IDs ; la réclamation reste co
   assert.match(worker, /for \(const delivery of claimedRows\)/);
 });
 
-test("les fréquences de livraison et les contrôles de paiement ne changent pas", () => {
+test("le cron G2G est suspendu, les autres fréquences restent inchangées", () => {
   const crons = JSON.parse(read("vercel.json")).crons;
-  assert.equal(crons.find(c => c.path === "/api/cron/g2g-delivery").schedule, "* * * * *");
+  assert.equal(crons.some(c => c.path === "/api/cron/g2g-delivery"), false);
   assert.equal(crons.find(c => c.path === "/api/cron/digital-orders").schedule, "*/5 * * * *");
 });
 

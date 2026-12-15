@@ -172,6 +172,12 @@ export function DigitalCatalog({
   const setPriceRange = onPriceRangeChange;
   const setSort = onSortChange;
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // Cap initial de cartes rendues : la vitrine compte ~280 fiches, mais les
+  // afficher toutes à chaque requête est coûteux (rendu serveur + DOM client)
+  // et inutile pour la conversion. On montre un premier lot, puis « afficher
+  // plus » révèle la suite côté client (les filtres continuent d'opérer sur
+  // toute la liste). Réduit le coût par requête sans casser le référencement.
+  const [visibleCount, setVisibleCount] = useState(36);
   // Nom commercial nettoyé, identique au H1 de la fiche : le catalogue ne
   // doit pas afficher « Game Top-Up — PUBG Mobile (Auto) » quand la page
   // cible s'intitule « PUBG Mobile ».
@@ -745,8 +751,9 @@ export function DigitalCatalog({
                 </div>
               </div>
             ) : (
+              <>
               <div className="gaming-product-grid grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                {filtered.map((product, index) => {
+                {filtered.slice(0, visibleCount).map((product, index) => {
                   const visual = productVisual(product);
                   const visualFit = productVisualFit(product);
                   // ── Carte contextualisée à la région sélectionnée ──
@@ -912,6 +919,20 @@ export function DigitalCatalog({
                   );
                 })}
               </div>
+              {visibleCount < filtered.length && (
+                <div className="mt-6 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((n) => n + 36)}
+                    className="inline-flex h-11 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--secondary)] px-6 text-sm font-black text-[var(--foreground)] transition-colors hover:bg-[var(--accent)] hover:text-[var(--accent-foreground)]"
+                  >
+                    {ar
+                      ? `عرض المزيد من المنتجات (${filtered.length - visibleCount} متبقية)`
+                      : `Show more products (${filtered.length - visibleCount} remaining)`}
+                  </button>
+                </div>
+              )}
+              </>
             )}
 
             {/* Bandeau de réassurance, comme le bas de rayon d'une boutique */}
