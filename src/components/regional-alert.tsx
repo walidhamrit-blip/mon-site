@@ -52,8 +52,8 @@ export function RegionalAlert({
   return (
     <p
       role="alert"
-      className={`regional-alert flex items-start gap-2 rounded-xl border-2 border-amber-500 bg-amber-50 px-3 py-2 text-amber-950 ${
-        compact ? "text-[11.5px] leading-5" : "text-[13.5px] leading-6"
+      className={`regional-alert flex items-start gap-1.5 rounded-lg border-2 border-amber-500 bg-amber-50 text-amber-950 ${
+        compact ? "px-2 py-1 text-[10.5px] leading-4" : "gap-2 rounded-xl px-3 py-2 text-[13.5px] leading-6"
       } font-black ${className}`}
     >
       <AlertTriangle
