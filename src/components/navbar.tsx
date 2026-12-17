@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { NavPendingDot } from "@/components/nav-pending-indicator";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -275,6 +276,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                   >
                     {link.label}
                     {link.soon ? <span className="nav-soon-badge">{soonLabel}</span> : null}
+                    <NavPendingDot />
                   </Link>
                 );
                 if (link.children.length === 0) return item;

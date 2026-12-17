@@ -186,3 +186,50 @@ test("next/image accepte les jaquettes et les qualités utilisées", () => {
     );
   }
 });
+/**
+ * Une carte à visuel importé affiche le MÊME fichier deux fois : le visuel net
+ * et un fond flouté (`blur-xl`) qui meuble les bandes d'une jaquette hors
+ * format 2:3. Le fond n'a aucun détail lisible : lui faire demander un
+ * candidat large (sizes de la carte, 384 px) téléchargeait ~15 Ko inutiles
+ * par carte — mesuré sur `/codes` le 2026-12-08 (Perf 76 → 78).
+ *
+ * Ce test verrouille le comportement : le fond flouté doit rester déclaré
+ * avec une largeur d'affichage minimale, sinon la régression revient en
+ * silence (aucun autre test ne regarde les attributs `sizes`).
+ */
+test("le fond flouté d'une carte reste au plus petit candidat", () => {
+  const source = code(catalog);
+  const blurStart = source.indexOf("AdminCoverImage");
+  assert.ok(blurStart > 0, "AdminCoverImage introuvable");
+
+  // Le premier <Image> du composant est le fond décoratif. On repère d'abord
+  // la déclaration de la fonction (`function AdminCoverImage`), pas son usage
+  // plus haut dans `DigitalCatalog`.
+  const fnStart = source.indexOf("function AdminCoverImage");
+  assert.ok(fnStart > 0, "composant AdminCoverImage introuvable");
+  const firstImage = source.slice(fnStart).match(/<Image[\s\S]*?\/>/);
+  assert.ok(firstImage, "fond flouté introuvable dans AdminCoverImage");
+
+  const blurBlock = firstImage[0];
+  assert.match(
+    blurBlock,
+    /sizes="(\d+)px"/,
+    "le fond flouté doit déclarer une largeur fixe en pixels (plus petit candidat)",
+  );
+  const pixels = Number(blurBlock.match(/sizes="(\d+)px"/)[1]);
+  assert.ok(
+    pixels <= 128,
+    `le fond flouté demande ${pixels}px : au-delà de 128px on retélécharge un visuel trop lourd pour un flou`,
+  );
+  assert.match(blurBlock, /aria-hidden="true"/, "le fond doit rester décoratif");
+});
+
+test("aucune carte du catalogue n'est préchargée en dehors de l'image LCP", () => {
+  const source = read("src/components/digital-catalog.tsx");
+  // Mesuré le 2026-12-08 : précharger les deux premières cartes (au-dessus de
+  // la grille) mettait deux images produits en concurrence avec l'image LCP
+  // et coûtait ~2 points de performance. Seule l'image éditoriale est LCP.
+  assert.doesNotMatch(source, /priority=\{index < \d\}/, "une carte ne doit pas être prioritaire");
+  assert.doesNotMatch(source, /index < 2 \? "eager"/, "aucune carte ne doit être chargée en eager par index");
+  assert.doesNotMatch(source, /fetchPriority=\{index === 0/, "aucune carte ne doit être en fetchPriority high");
+})
