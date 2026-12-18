@@ -15,12 +15,16 @@ const DEFAULT_INDEXNOW_KEY = "496dc8c7fd1cb72cb39630115e74bdde";
 const ENDPOINT = "https://api.indexnow.org/indexnow";
 
 /**
- * Ne notifie que sur un déploiement Vercel de production — jamais en local,
- * jamais sur les déploiements preview (les URLs de preview ne correspondent
- * pas au domaine vérifié par IndexNow).
+ * Ne notifie que sur le déploiement de production — jamais en local, jamais
+ * sur les déploiements preview (les URLs de preview ne correspondent pas au
+ * domaine vérifié par IndexNow). Sur Vercel, `VERCEL_ENV` fait foi ; sur un
+ * hébergement classique (Docker, VPS…), c'est `NODE_ENV=production`.
  */
 function isProductionHost(): boolean {
-  return process.env.VERCEL_ENV === "production";
+  const hosted = process.env.VERCEL_ENV?.trim();
+  return hosted
+    ? hosted === "production"
+    : process.env.NODE_ENV === "production";
 }
 
 /**

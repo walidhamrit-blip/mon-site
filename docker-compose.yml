@@ -1,0 +1,37 @@
+# ─── Déploiement VPS en une commande ─────────────────────────────────────────
+#   cp .env.example .env.production   ← remplir les vraies valeurs (jamais commité)
+#   docker compose up -d --build
+# Caddy termine TLS (certificat automatique Let's Encrypt) et reverse-proxy
+# vers le serveur Next.js, qui n'est joignable qu'en interne.
+# Mode d'emploi détaillé : docs/hebergement-hors-vercel.md
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      HOSTNAME: "0.0.0.0"
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:

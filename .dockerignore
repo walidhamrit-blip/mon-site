@@ -1,0 +1,22 @@
+# Contexte de build Docker minimal — jamais de secrets ni de sorties locales.
+.git
+.github
+.next
+out
+build
+node_modules
+coverage
+.env
+.env.*
+!.env.example
+backups
+reports
+image-search
+covers-raw
+.scratch
+.cache
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+npm-debug.log*
+.DS_Store

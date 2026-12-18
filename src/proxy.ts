@@ -80,7 +80,13 @@ export function proxy(request: NextRequest) {
   // La Mini App Telegram (`/tg`) est embarquée par web.telegram.org : sa CSP
   // `frame-ancestors` (next.config.ts) remplace X-Frame-Options sur cette
   // seule route. Partout ailleurs, l'anti-clickjacking reste SAMEORIGIN.
-  if (process.env.VERCEL_ENV === "production" && !isTelegramMiniAppPath(pathname)) {
+  // Production = `VERCEL_ENV` sur Vercel (les Preview restent ouverts pour
+  // l'aperçu en iframe), sinon `NODE_ENV` sur un hébergement classique.
+  const hostedEnv = process.env.VERCEL_ENV?.trim();
+  const isProduction = hostedEnv
+    ? hostedEnv === "production"
+    : process.env.NODE_ENV === "production";
+  if (isProduction && !isTelegramMiniAppPath(pathname)) {
     response.headers.set("X-Frame-Options", "SAMEORIGIN");
   }
   response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
