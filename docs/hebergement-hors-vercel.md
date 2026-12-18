@@ -65,11 +65,15 @@ trafic : **un prix fixe mensuel, zéro surprise**.
    (ou Cloudflare si les DNS y sont délégués) : capture complète, en
    particulier les `MX`/`TXT` (e-mails Resend SPF/DKIM, vérifications).
    On ne remplacera que les lignes web (§ 6).
-3. **Vérifier la base** : elle est externe (Neon/Supabase via
-   `DATABASE_URL`) et **survit à la suspension Vercel**. Ouvrez le tableau de
-   bord Neon/Supabase : si la base est éteinte pour quota, réactivez-la
-   (gratuit) — le site, lui, retombe proprement sur les contenus par défaut
-   tant qu'elle est muette.
+3. **Vérifier la base** : elle est externe (Neon via `DATABASE_URL`) et
+   **survit à la suspension Vercel**. Si le projet Neon a été repassé en
+   forfait Free (Launch → Free), les données sont toujours là — seuls les
+   quotas baissent (100 CU-heures/mois, restauration instantanée de 6 h) :
+   vérifiez les compteurs en SQL, plafonnez le calcul à 0,25 CU et lancez un
+   `npm run backup:db` dès la reconnexion. Procédure détaillée :
+   `docs/recuperation-secrets-vercel.md` §2 « Cas particulier : le projet
+   Neon est repassé en forfait Free ». Le site, lui, retombe proprement sur
+   les contenus par défaut tant que la base est muette.
 4. **Contester la facture** auprès du support Vercel (lien facturation explicable
    par le cron 5 min et les fonctions dynamiques, plan déjà downgradé) et
    demander l'export complet du projet. Utile même si on ne revient pas.

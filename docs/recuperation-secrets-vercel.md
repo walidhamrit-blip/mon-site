@@ -66,6 +66,58 @@ Tout le reste se régénère (§2).
 | `PAYGATE_CALLBACK_SECRET` et réglages PayGate | Dashboard PayGate | Vérifiez le wallet de retrait affiché avant le premier vrai paiement. |
 | `GOOGLE_SITE_VERIFICATION`, `TRUSTPILOT_VERIFICATION`, `INDEXNOW_KEY` | Rien à faire : `INDEXNOW_KEY` est déjà publique dans `public/` du dépôt ; le fichier `public/googleaf08e19c9e7d8550.html` est versionné ; les jetons méta se retrouvent dans leurs consoles | Ce ne sont pas les secrets bloquants. |
 
+### Cas particulier : le projet Neon est repassé en forfait Free (Launch → Free)
+
+Le downgrade **ne supprime pas les données** : même projet, même branche,
+mêmes tables. Ce qui change, ce sont les quotas (docs Neon, plans/Free) :
+
+- **100 CU-heures/mois** de calcul, **1 Go** de stockage par projet,
+  **5 Go** de transfert sortant/mois ;
+- le calcul se **suspend après 5 minutes d'inactivité** (fixe en Free) et se
+  réveille à la première requête — un compute « suspendu » dans la console
+  est normal, ce n'est pas une perte ;
+- si le quota est épuisé, le calcul est suspendu **jusqu'à la période
+  suivante** (les requêtes échouent, les données restent) ;
+- l'historique de restauration instantanée passe à **6 heures** : ne comptez
+  plus dessus comme sauvegarde.
+
+C'est exactement l'incident du 29/10/2026 (`docs/incident-neon-quota-2026-10-29.md`) :
+quota gratuit épuisé → base muette → site en mode dégradé. Pour vivre en
+Free avec ce site :
+
+1. **Vérifier que les données sont là** — console Neon → projet → *SQL
+   Editor* (branche `main`) :
+
+   ```sql
+   select pg_size_pretty(pg_database_size(current_database())) as taille;
+   select count(*) as leads from leads;
+   select count(*) as commandes from orders;
+   select count(*) as codes from digital_orders;
+   select count(*) as reglages from settings;
+   ```
+
+   Des compteurs > 0 = données intactes. (Si la taille dépasse 1 Go, les
+   écritures seront refusées en Free : voir la console *Billing/Usage*.)
+2. **Plafonner la taille de calcul à 0,25 CU** (console → projet →
+   *Settings → Compute*, autoscaling min/max ou taille fixe) : à 0,25 CU,
+   les 100 CU-heures durent ~400 heures — c'est le réglage qui avait tenu
+   pendant l'incident d'octobre. Sans plafond, le calcul peut monter
+   jusqu'à 2 CU et brûler le quota près de 8× plus vite.
+3. **Ne pas réactiver le cron `digital-orders` toutes les 5 minutes en
+   Free** : il réveillerait le calcul en permanence (0,25 CU × 744 h ≈
+   186 CU-heures/mois > 100). Il reste donc désactivé en phase 1 (voir
+   `docs/hebergement-hors-vercel.md` §9 pour la phase 2, à réévaluer avec le
+   trafic réel — ou repasser temporairement en Launch, sans minimum mensuel,
+   le temps d'une synchro).
+4. **Sauvegarder tout de suite après reconnexion** :
+   `DATABASE_URL='…' npm run backup:db` (dump local, ignoré par Git — voir
+   `docs/runbook-sauvegardes.md`). Avec un historique de restauration de
+   6 h seulement, ce dump devient votre filet de sécurité.
+5. **Mot de passe masqué dans la console ?** Réinitialisez celui du rôle
+   (section *Roles* du projet), puis copiez la nouvelle chaîne de connexion
+   — directe pour `DATABASE_URL`, et sa variante `-pooler.` pour
+   `DATABASE_POOLED_URL` si vous l'utilisez.
+
 ## 3. Le seul cas « épinglé » : le secret qui chiffre les codes en base
 
 `DIGITAL_CODES_SECRET` (et, historiquement, `SESSION_SECRET`) chiffre en base
