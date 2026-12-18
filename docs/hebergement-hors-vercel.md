@@ -48,14 +48,19 @@ trafic : **un prix fixe mensuel, zéro surprise**.
 
 ## 3. Avant la bascule — 4 vérifications urgentes (30 min)
 
-1. **Exporter les variables d'environnement Vercel maintenant**
-   (Vercel → projet → Settings → Environment Variables → copier chaque valeur
-   Production dans votre gestionnaire de mots de passe). Après une suspension
-   prolongée, cet accès peut disparaître — et sans `DATABASE_URL`,
-   `ADMIN_PASSWORD`, `CRON_SECRET`, clés NOWPayments/FazerCards…, aucun
-   hébergeur ne peut démarrer le site.
+1. **Variables d'environnement : récupérer ce qui peut l'être, régénérer le
+   reste.** Les variables *Secret/Sensitive* de Vercel sont write-only
+   (illisibles même pour le support) : pour elles, l'ancienne valeur est
+   inutile — on crée de **nouveaux secrets chez chaque fournisseur**
+   (Neon, NOWPayments, Resend, FazerCards, BotFather…) et on les pose sur le
+   nouvel hébergeur. Matrice complète, ordre d'exécution et cas spécial du
+   secret qui chiffre les codes en base : **`docs/recuperation-secrets-vercel.md`**.
+   Pour les variables *Config* et les copies locales (`.env.local`,
+   `vercel env pull` en local), copiez Production dans votre gestionnaire de
+   mots de passe.
    ⚠️ Jamais ces valeurs dans Git, un chat ou une issue : fichiers `.env.*`
-   déjà ignorés par Git (voir `.gitignore`).
+   déjà ignorés par Git (voir `.gitignore`). Sur le serveur, `npm run doctor`
+   valide la configuration sans afficher aucune valeur.
 2. **Noter les enregistrements DNS actuels** du domaine chez le registrar
    (ou Cloudflare si les DNS y sont délégués) : capture complète, en
    particulier les `MX`/`TXT` (e-mails Resend SPF/DKIM, vérifications).
