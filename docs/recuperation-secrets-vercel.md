@@ -166,6 +166,26 @@ Dans les deux branches, `npm run doctor` signale l'état du trousseau
 (« Repli sur SESSION_SECRET », « Repli de session encore actif », etc.) —
 sa sortie est copiable ici sans danger.
 
+### État constaté en base (le 18/12/2026, avant bascule)
+
+Comptages effectués sur la base de production (aucune donnée personnelle) :
+
+- `digital_orders` : 213 `pending` (abandons de paiement, sans enjeu),
+  27 `delivered`, 1 `failed`, **5 `paid` + 1 `manual`** ;
+- commandes payées en attente **avec** code déjà acheté et chiffré :
+  **0** ; **sans** code encore acheté : **6** ;
+- `phone_card_payments` : 20 lignes, toutes avec code chiffré —
+  16 `approved`, 1 `rejected`, **3 `pending`** ;
+- `settings` contient notamment `site_config` et
+  `telegram_webhook_secret` (reviennent avec le dump, rien à récupérer).
+
+**Verdict : branche B retenue si l'ancien secret reste introuvable.** Les
+6 commandes payées n'ont aucun code acheté : la file de livraison achètera
+les codes en phase 2 et les chiffrera avec le nouveau secret. Seuls les
+3 paiements par carte téléphonique `pending` demanderont à recontacter les
+clients (ils détiennent physiquement le code). Sans impact phase 1
+« Services ».
+
 ## 4. Ordre d'exécution recommandé (le site est éteint : rien à casser)
 
 1. **Base** : récupérer/réinitialiser la chaîne Neon (§2, ligne 1). C'est la
