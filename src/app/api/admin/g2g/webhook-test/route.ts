@@ -131,7 +131,13 @@ export async function POST(req: Request) {
     );
   }
   const isLoopback = ["localhost", "127.0.0.1", "[::1]", "::1"].includes(target.hostname);
-  const allowPlainHttp = isLoopback && process.env.VERCEL_ENV !== "production";
+  // HTTP en clair toléré en local hors production uniquement — sur Vercel
+  // comme sur un hébergement classique (`NODE_ENV=production`).
+  const hostedEnv = process.env.VERCEL_ENV?.trim();
+  const inProduction = hostedEnv
+    ? hostedEnv === "production"
+    : process.env.NODE_ENV === "production";
+  const allowPlainHttp = isLoopback && !inProduction;
   if (target.protocol !== "https:" && !(target.protocol === "http:" && allowPlainHttp)) {
     return noStoreJson(
       {

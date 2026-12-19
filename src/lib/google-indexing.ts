@@ -234,8 +234,14 @@ export function isPreviewOrLocalOrigin(urlOrOrigin: string): boolean {
 export function googleIndexingAllowed(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
+  // Sur Vercel, `VERCEL_ENV` fait foi (une Preview n'écrit jamais) ; hors
+  // Vercel (Docker, VPS, Railway…), `NODE_ENV=production` suffit.
+  const hosted = env.VERCEL_ENV?.trim();
+  const inProduction = hosted
+    ? hosted === "production"
+    : env.NODE_ENV === "production";
   return (
-    env.VERCEL_ENV === "production" ||
+    inProduction ||
     env.GOOGLE_INDEXING_ALLOW_NON_PRODUCTION === "true" ||
     env.NODE_ENV === "test"
   );

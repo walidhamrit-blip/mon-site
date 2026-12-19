@@ -1,0 +1,105 @@
+name: Crons externes (hors Vercel)
+
+# Remplace les Vercel Crons (vercel.json) quand le site est hébergé sur un
+# serveur classique (Docker/VPS/Railway…) : GitHub Actions appelle les mêmes
+# routes `/api/cron/*` avec l'en-tête `Authorization: Bearer $CRON_SECRET`
+# que Vercel envoyait — les routes ne changent pas d'un hébergeur à l'autre.
+#
+# Prérequis (une seule fois) :
+#   - Secret   : CRON_SECRET = même valeur que sur l'hébergeur (jamais en clair)
+#   - Variable (optionnelle) : SITE_URL = URL publique du site (voir le
+#     repli explicite dans `env:` ci-dessous)
+#
+# ⚠️ `/api/cron/digital-orders` (toutes les 5 min côté Vercel : 8 640
+# exécutions/mois) est VOLONTAIREMENT absent des planifications : GitHub
+# facturerait des milliers de minutes et les déclenchements y sont retardés.
+# En phase « boutique » (phase 2), planifiez-le avec un pingeur externe
+# gratuit (cron-job.org, UptimeRobot…) : URL `<domaine-du-site>/api/cron/
+# digital-orders` + en-tête `Authorization: Bearer <CRON_SECRET>`, toutes les
+# 5 minutes. Voir docs/hebergement-hors-vercel.md § Phase 2.
+# Il reste déclenchable manuellement ci-dessous (workflow_dispatch).
+
+on:
+  schedule:
+    # Relances d'abonnement — quotidien 08:00 UTC (comme vercel.json)
+    - cron: "0 8 * * *"
+    # Synchro catalogue fournisseurs — quotidien 04:00 UTC
+    - cron: "0 4 * * *"
+    # Prix/stock G2G — quotidien 06:00 UTC
+    - cron: "0 6 * * *"
+    # Solde fournisseur — horaire, minute 0
+    - cron: "0 * * * *"
+  workflow_dispatch:
+    inputs:
+      cron:
+        description: "Route cron à déclencher manuellement"
+        required: true
+        type: choice
+        options:
+          - subscriptions
+          - fazercards-catalog
+          - fazercards-balance
+          - g2g-stock-price
+          - digital-orders
+
+concurrency:
+  group: cron-externe
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  cron:
+    name: Appel cron planifié
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://nokhba.net.ly' }}
+
+    steps:
+      - name: Relances d'abonnement (08:00 UTC)
+        if: github.event.schedule == '0 8 * * *' || inputs.cron == 'subscriptions'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/subscriptions"
+
+      - name: Synchro catalogue fournisseurs (04:00 UTC)
+        if: github.event.schedule == '0 4 * * *' || inputs.cron == 'fazercards-catalog'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 600 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/fazercards-catalog"
+
+      - name: Prix et stock G2G (06:00 UTC)
+        if: github.event.schedule == '0 6 * * *' || inputs.cron == 'g2g-stock-price'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 300 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/g2g-stock-price"
+
+      - name: Solde fournisseur (chaque heure)
+        if: github.event.schedule == '0 * * * *' || inputs.cron == 'fazercards-balance'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/fazercards-balance"
+
+      - name: File de livraison digitale (manuel uniquement — voir l'en-tête)
+        if: inputs.cron == 'digital-orders'
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail-with-body --silent --show-error --max-time 180 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "$SITE_URL/api/cron/digital-orders"

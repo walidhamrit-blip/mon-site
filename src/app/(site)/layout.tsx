@@ -26,6 +26,14 @@ import { requestLocale } from "@/lib/locale-server";
 // pose `data-universe` sur `.public-shell` : en-tête, pied de page, style et
 // données structurées « agence » s'adaptent, sans changer aucune URL.
 export default async function SiteLayout({ children }: { children: ReactNode }) {
+  // Vercel Web Analytics / Speed Insights ne sont servis que sur Vercel
+  // (`VERCEL_ENV` y est toujours défini) : hors Vercel (Docker, VPS,
+  // Railway…), leurs scripts appelleraient `/_vercel/…` en 404 à chaque
+  // page. Réactivables explicitement avec
+  // `NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=1` si un jour ils sont auto-hébergés.
+  const vercelAnalyticsEnabled =
+    Boolean(process.env.VERCEL_ENV?.trim()) ||
+    process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS === "1";
   const { config, content } = await getSiteDataCachedShared();
   const manualMethods = publicManualPaymentOptions(config.manualPayments).map(({ method }) => method);
   // ProfessionalService (SEO local + avis) + catalogue des offres web :
@@ -66,11 +74,12 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       </UniverseShell>
       <FloatingWidgets />
       </OrderSupportProvider>
-      <Analytics />
+      {vercelAnalyticsEnabled ? <Analytics /> : null}
       {/* Speed Insights : mesure des Core Web Vitals réels (LCP, INP, CLS…).
           Le script est servi depuis `/_vercel/speed-insights/script.js`
-          (même origine, donc couvert par la CSP `script-src 'self'`). */}
-      <SpeedInsights />
+          (même origine, donc couvert par la CSP `script-src 'self'`).
+          Uniquement sur Vercel : voir `vercelAnalyticsEnabled` ci-dessus. */}
+      {vercelAnalyticsEnabled ? <SpeedInsights /> : null}
     </>
   );
 }

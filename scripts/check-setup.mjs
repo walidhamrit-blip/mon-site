@@ -18,9 +18,11 @@ import { existsSync } from "node:fs";
 import dotenv from "dotenv";
 import pg from "pg";
 
-// .env.local est prioritaire sur .env ; les variables déjà exportées dans le
-// shell restent prioritaires sur les deux (comportement de dotenv).
-for (const file of [".env.local", ".env"]) {
+// .env.local est prioritaire, puis .env.production (hébergement classique :
+// Docker/VPS — voir docs/hebergement-hors-vercel.md), puis .env ; les
+// variables déjà exportées dans le shell restent prioritaires sur les trois
+// (comportement de dotenv).
+for (const file of [".env.local", ".env.production", ".env"]) {
   if (existsSync(file)) dotenv.config({ path: file, quiet: true });
 }
 

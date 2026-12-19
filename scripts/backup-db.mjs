@@ -10,7 +10,7 @@
  */
 import { spawn } from "node:child_process";
 import { createWriteStream } from "node:fs";
-import { mkdir, stat } from "node:fs/promises";
+import { mkdir, rm, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { createGzip } from "node:zlib";
 import { pipeline } from "node:stream/promises";
@@ -48,16 +48,27 @@ async function main() {
   child.on("error", (error) => {
     spawnError = error;
   });
+  // Le code de sortie doit être capturé AVANT le pipeline : si pg_dump
+  // échoue immédiatement (sortie vide, connexion refusée, version
+  // incompatible…), son événement « close » part avant la fin du pipeline.
+  // Écouté après coup, il ne se déclenchait plus jamais : le script se
+  // terminait en silence en laissant un .sql.gz vide (20 octets).
+  const exited = new Promise((resolveCode) => child.once("close", resolveCode));
 
   try {
     await pipeline(child.stdout, createGzip({ level: 9 }), createWriteStream(file, { mode: 0o600 }));
   } catch (error) {
+    await rm(file, { force: true }).catch(() => {});
     if (spawnError) throw new Error(`pg_dump est introuvable ou non exécutable : ${spawnError.message}`);
     throw error;
   }
-  if (spawnError) throw new Error(`pg_dump est introuvable ou non exécutable : ${spawnError.message}`);
-  const code = await new Promise((resolveCode) => child.on("close", resolveCode));
+  if (spawnError) {
+    await rm(file, { force: true }).catch(() => {});
+    throw new Error(`pg_dump est introuvable ou non exécutable : ${spawnError.message}`);
+  }
+  const code = await exited;
   if (code !== 0) {
+    await rm(file, { force: true }).catch(() => {});
     throw new Error(`pg_dump a échoué (code ${code}) : ${stderr().trim().split("\n").slice(-1)[0]}`);
   }
   const { size } = await stat(file);

@@ -3,7 +3,16 @@ import type { NextConfig } from "next";
 import { OPTIMIZED_IMAGE_HOSTS } from "./src/lib/image-source";
 import { TELEGRAM_MINI_APP_PATH, telegramMiniAppCsp } from "./src/lib/telegram-mini-app-core";
 
-const isVercelProduction = process.env.VERCEL_ENV === "production";
+// « Production » selon l'hébergeur : sur Vercel, `VERCEL_ENV` fait foi
+// (un déploiement Preview a `NODE_ENV=production` mais ne doit PAS recevoir
+// les en-têtes stricts, sinon l'aperçu en iframe serait bloqué). Hors
+// Vercel (Docker, Railway, VPS…), `VERCEL_ENV` est absent et `NODE_ENV`
+// prend le relais : un serveur classique en production reçoit alors les
+// mêmes protections anti-clickjacking plutôt que le mode « aperçu ».
+const hostedEnv = process.env.VERCEL_ENV?.trim();
+const isProduction = hostedEnv
+  ? hostedEnv === "production"
+  : process.env.NODE_ENV === "production";
 
 /**
  * En-têtes de sécurité — appliqués à toutes les réponses servies par
@@ -54,7 +63,7 @@ const CSP_DIRECTIVES = [
   "img-src 'self' data: blob: https:",
   "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com https://api.nowpayments.io https://api-sandbox.nowpayments.io https://api.openai.com https://*.openai.azure.com https://openrouter.ai https://api.indexnow.org https://www.google-analytics.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io",
   "frame-src 'self' https:",
-  isVercelProduction
+  isProduction
     ? "frame-ancestors 'self'"
     : "frame-ancestors 'self' https: http:",
   "base-uri 'self'",
@@ -63,7 +72,7 @@ const CSP_DIRECTIVES = [
   "media-src 'self' data: blob: https:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  ...(isVercelProduction ? ["upgrade-insecure-requests"] : []),
+  ...(isProduction ? ["upgrade-insecure-requests"] : []),
 ];
 
 const SECURITY_HEADERS = [
@@ -72,7 +81,7 @@ const SECURITY_HEADERS = [
     value: "max-age=31536000; includeSubDomains",
   },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  ...(isVercelProduction
+  ...(isProduction
     ? [{ key: "X-Frame-Options", value: "SAMEORIGIN" }]
     : []),
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -108,6 +117,13 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Hébergement classique (Docker/VPS/Railway…) : produire un serveur
+  // autonome (`node .next/standalone/server.js`) quand le build est lancé
+  // avec `STANDALONE_OUTPUT=1` (voir Dockerfile). Sans cette variable — cas
+  // de Vercel et de la CI — la configuration reste exactement celle d'avant.
+  ...(process.env.STANDALONE_OUTPUT === "1"
+    ? { output: "standalone" as const }
+    : {}),
   // Hôtes autorisés à charger les ressources du serveur de développement.
   // `*.e2b.app` couvre l'aperçu Arena, `localhost`/`127.0.0.1` le poste local :
   // sans ces entrées, Next bloque `/_next/hmr` en cross-origin, le runtime

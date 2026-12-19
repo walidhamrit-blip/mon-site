@@ -1,0 +1,24 @@
+# Configuration Railway (config-as-code) — déploiement automatique depuis
+# la branche `main`. Voir docs/hebergement-hors-vercel.md §7-8.
+#
+# Build : le Dockerfile du dépôt (image autonome `output: "standalone"`,
+# `STANDALONE_OUTPUT=1` est déjà appliqué dans l'étape builder).
+# Runtime : Railway fournit `PORT` ; `server.js` écoute `0.0.0.0:$PORT`
+# (HOSTNAME/PORT posés dans le Dockerfile).
+# Secrets : JAMAIS ici — ils se posent dans le panneau « Variables » du
+# service Railway (docs/recuperation-secrets-vercel.md).
+
+[build]
+builder = "DOCKERFILE"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+# Healthcheck sur la racine (200 dès que Next répond). `/api/health` exige
+# une base joignable et peut répondre 503 au tout premier démarrage, le
+# temps que le compute Neon Free se réveille : on le vérifie à la main
+# après déploiement (guide §8), pas comme critère de déploiement.
+healthcheckPath = "/"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 3
+numReplicas = 1

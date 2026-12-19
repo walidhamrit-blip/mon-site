@@ -9,6 +9,17 @@
 //  - la comparaison est à temps constant, ce qui mérite d'être centralisé
 //    plutôt que recopié dans chaque route.
 
+/**
+ * Vrai en déploiement de production, quel que soit l'hébergeur : sur Vercel,
+ * `VERCEL_ENV` fait foi (une Preview garde l'accès `?key=` de diagnostic) ;
+ * ailleurs (Docker, VPS, Railway…), c'est `NODE_ENV=production` qui ferme
+ * cette voie — sans quoi le secret fuiterait dans les URL journalisées.
+ */
+function isProductionDeployment(): boolean {
+  const hosted = process.env.VERCEL_ENV?.trim();
+  return hosted ? hosted === "production" : process.env.NODE_ENV === "production";
+}
+
 function timingSafeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) return false;
   let diff = 0;
@@ -38,7 +49,7 @@ export function hasServerSecret(req: Request): boolean {
     : "";
 
   let queryKey = "";
-  if (process.env.VERCEL_ENV !== "production") {
+  if (!isProductionDeployment()) {
     try {
       queryKey = new URL(req.url).searchParams.get("key")?.trim() ?? "";
     } catch {
