@@ -173,7 +173,10 @@ Services :
 
 Les variables `NEXT_PUBLIC_*` sont figées **au build** : sur Docker, passez-les
 en `--build-arg` si vous les posez (voir l'en-tête du `Dockerfile`) ; sur
-Railway, elles sont visibles pendant le build.
+Railway, elles sont visibles pendant le build. La configuration de
+déploiement Railway est versionnée dans `railway.toml` à la racine du dépôt
+(build `Dockerfile`, healthcheck racine, redémarrage automatique, 1 replica) ;
+les variables se posent dans le panneau « Variables » du service.
 
 ## 8. Vérifications après bascule (10 min)
 
