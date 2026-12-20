@@ -1,0 +1,412 @@
+@import "tailwindcss";
+
+:root {
+  --bg-primary: #EEEEEE;
+  --bg-secondary: #FFFFFF;
+  --bg-elevated: #FFFFFF;
+  --text-primary: #1A1A1A;
+  --text-secondary: #5A5A5A;
+  --accent-primary: #E30613;
+  --accent-primary-hover: #C10510;
+  --accent-secondary: #222222;
+  --border-color: #DCDCDC;
+  --badge-bg: #E30613;
+  --badge-text: #FFFFFF;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  font-family: Inter, "IBM Plex Sans Arabic", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(150, 150, 150, 0.35);
+  border-radius: 9999px;
+}
+
+/* ------------------------------------------------------------------------ *
+ * Coquille d'affichage de la vitrine (storefront shell)
+ *
+ * UNE largeur et UNE gouttière pour toute la page : barre d'annonce, en-tête,
+ * barre de navigation, toutes les sections placées sous les rubans de marques
+ * (bannières, tuiles de départements, carrousels produits, passerelle gros,
+ * bandeau services) et pied de page tombent sur exactement les mêmes bords.
+ *
+ * 1760 px, la largeur déjà employée par l'en-tête et le pied de page. Sur un
+ * écran de 1920 px le contenu laissait 336 px de vide à 1584 px ; il n'en
+ * laisse plus que 160 px — la moitié du blanc latéral est rendue au contenu.
+ * Les rubans de marques restent pleine largeur (.brand-ribbon).
+ * ------------------------------------------------------------------------ */
+.storefront-shell {
+  width: 100%;
+  max-width: 1760px;
+  margin-inline: auto;
+  padding-inline: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .storefront-shell {
+    padding-inline: 0.75rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .storefront-shell {
+    padding-inline: 1rem;
+  }
+}
+
+/* ------------------------------------------------------------------------ *
+ * Tuiles des départements de la page d'accueil
+ *
+ * Une grille, plus une piste qui défile : `auto-fit` ouvre autant de colonnes
+ * que la largeur le permet et les tuiles s'étirent pour occuper toute la
+ * ligne. Conséquence : un département n'est jamais coupé au bord de la zone
+ * d'affichage. Si l'administrateur coche des départements supplémentaires, les
+ * tuiles se resserrent puis passent à la ligne suivante — au lieu d'être
+ * tronquées par un débordement horizontal.
+ *
+ * 145 px de minimum : les 11 départements du catalogue de référence tiennent
+ * sur une seule ligne dans la coquille de 1760 px (11 × 145 + 10 × 12 = 1715
+ * ≤ 1728 utiles), soit ≈ 146 px par tuile sur un écran de 1920 px.
+ * ------------------------------------------------------------------------ */
+.category-tile-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .category-tile-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 145px), 1fr));
+    gap: 0.75rem;
+  }
+}
+
+/* ------------------------------------------------------------------------ *
+ * Piste des carrousels produits
+ *
+ * Un nombre ENTIER de cartes par vue — 1, puis 2, puis 3, puis 4 — et jamais
+ * plus de 4. La largeur d'une carte est exactement
+ * (100% − (n − 1) × gouttière) / n : la piste est donc toujours remplie bord à
+ * bord par des cartes complètes, et chaque position d'arrêt du scroll-snap
+ * tombe sur le bord d'une carte (aucune carte entamée au repos, y compris en
+ * fin de piste, où le dernier point d'ancrage reste atteignable).
+ * Les cartes s'élargissent avec la coquille : ≈ 423 px à 1920 px de large.
+ * ------------------------------------------------------------------------ */
+.product-carousel-track {
+  --carousel-gap: 0.75rem;
+  display: flex;
+  gap: var(--carousel-gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding-block-end: 0.5rem;
+}
+
+.product-carousel-card {
+  flex: 0 0 100%;
+  scroll-snap-align: start;
+}
+
+@media (min-width: 640px) {
+  .product-carousel-card {
+    flex-basis: calc((100% - var(--carousel-gap)) / 2);
+  }
+}
+
+@media (min-width: 1024px) {
+  .product-carousel-card {
+    flex-basis: calc((100% - 2 * var(--carousel-gap)) / 3);
+  }
+}
+
+@media (min-width: 1280px) {
+  .product-carousel-card {
+    flex-basis: calc((100% - 3 * var(--carousel-gap)) / 4);
+  }
+}
+
+@keyframes kenburns-zoom {
+  0% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.18) translate3d(-2.2%, -1.4%, 0);
+  }
+  100% {
+    transform: scale(1.04) translate3d(0, 0, 0);
+  }
+}
+
+.kenburns-bg {
+  animation: kenburns-zoom 22s ease-in-out infinite;
+  transform-origin: 55% 42%;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kenburns-bg {
+    animation: none;
+    transform: scale(1.06);
+  }
+}
+
+/* Mytek-style product card hover */
+.product-card-mytek {
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
+}
+.product-card-mytek:hover {
+  box-shadow: 0 4px 20px rgba(0,0,0,0.12);
+  transform: translateY(-2px);
+}
+
+/* Mytek-style promotional badge pulse */
+@keyframes badge-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+.badge-promo-pulse {
+  animation: badge-pulse 2s ease-in-out infinite;
+}
+
+/* Mytek-style category card hover effect */
+.category-card-mytek {
+  transition: box-shadow 0.25s ease, transform 0.25s ease, border-color 0.25s ease;
+}
+.category-card-mytek:hover {
+  box-shadow: 0 6px 24px rgba(227, 24, 55, 0.15);
+  transform: translateY(-3px);
+  border-color: #E31837;
+}
+/* LTR tracks in both languages, with opposite seamless animations. */
+/* Rubans de marques alignés sur la largeur du contenu de la page d'accueil. */
+.brand-ribbon { margin: 0.375rem 0; padding: 0.375rem 0; width: 100%; overflow: hidden; }
+.brand-ribbon--it { background: #123c78; color: white; }
+.brand-ribbon--stationery { background: #f4f6fa; color: #17304d; }
+.brand-ribbon-window { direction: ltr; overflow: hidden; }
+.brand-ribbon-track { display: flex; width: max-content; direction: ltr; animation: brand-ribbon-scroll 32s linear infinite; }
+.brand-ribbon--stationery .brand-ribbon-track { animation-name: brand-ribbon-scroll-right; }
+.brand-ribbon-set { display: flex; flex-shrink: 0; gap: 12px; padding-inline-end: 12px; }
+.brand-ribbon-set button { flex: 0 0 160px; width: 160px; height: 56px; padding: 4px 12px; border-radius: 8px; background: white; color: #17304d; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.brand-ribbon-set img { display: block; width: 136px; height: 44px; object-fit: contain; }
+.brand-ribbon-set button:focus-visible { outline: 3px solid #efac25; outline-offset: -3px; }
+.brand-ribbon:hover .brand-ribbon-track, .brand-ribbon:focus-within .brand-ribbon-track { animation-play-state: paused; }
+@keyframes brand-ribbon-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes brand-ribbon-scroll-right { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .brand-ribbon-track { animation: none; }
+  .brand-ribbon-window { overflow-x: auto; }
+  .brand-ribbon-set[aria-hidden="true"], .brand-ribbon-set button[data-decorative="true"] { display: none; }
+}
+
+/* ------------------------------------------------------------------------ *
+ * Hot Deals promotional badge (promo-badge)
+ *
+ * One badge per Hot Deals product card, in the corner opposite the discount
+ * percentage. Shape: a slightly irregular oval, golden yellow, red outline,
+ * small black shadow. Motion, all on a single 3.6s cycle:
+ *   - promo-shimmer : a light sweep crossing the badge,
+ *   - promo-lift    : a gentle bounce,
+ *   - promo-twinkle : four small red sparkles near the rim.
+ * Deliberately no long rays bursting from the centre and no harsh blinking:
+ * the sparkles never fade below ~28% opacity and the whole cycle is disabled
+ * by prefers-reduced-motion at the bottom of this block.
+ *
+ * `pointer-events: none` keeps the card clickable: the badge is not a control.
+ * ------------------------------------------------------------------------ */
+.promo-badge {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  inset-inline-end: 0.5rem;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.9rem;
+  padding: 0.3rem 0.7rem 0.34rem;
+  overflow: hidden;
+  pointer-events: none;
+  border: 2px solid #e30613;
+  border-radius: 52% 48% 46% 54% / 60% 56% 44% 40%;
+  background: linear-gradient(148deg, #ffe9a3 0%, #ffd447 38%, #f4b400 72%, #e59b00 100%);
+  box-shadow: 0 2px 3px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+  color: #7d0b12;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.5);
+  rotate: -6deg;
+  transform-origin: 50% 62%;
+  animation: promo-lift 3.6s ease-in-out infinite;
+}
+
+/* The tilt mirrors itself so the badge leans into the card in both readings. */
+[dir="rtl"] .promo-badge {
+  rotate: 6deg;
+}
+
+.promo-badge__label {
+  position: relative;
+  z-index: 1;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+
+[data-promo-lang="ar"] .promo-badge__label {
+  font-size: 0.82rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.promo-badge__sheen {
+  position: absolute;
+  inset: -60% -30%;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0) 36%,
+    rgba(255, 255, 255, 0.95) 50%,
+    rgba(255, 255, 255, 0) 64%
+  );
+  opacity: 0;
+  animation: promo-shimmer 3.6s ease-in-out infinite;
+}
+
+.promo-badge__sparkles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.promo-badge__sparkle {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  background: #e30613;
+  opacity: 0.3;
+  clip-path: polygon(50% 0%, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0% 50%, 42% 42%);
+  filter: drop-shadow(0 0 2px rgba(227, 6, 19, 0.55));
+  animation: promo-twinkle 3.6s ease-in-out infinite;
+}
+
+.promo-badge__sparkle:nth-child(1) {
+  inset-block-start: 2px;
+  inset-inline-start: 9px;
+}
+
+.promo-badge__sparkle:nth-child(2) {
+  inset-block-start: 7px;
+  inset-inline-end: 7px;
+  width: 4px;
+  height: 4px;
+  animation-delay: 0.9s;
+}
+
+.promo-badge__sparkle:nth-child(3) {
+  inset-block-end: 3px;
+  inset-inline-start: 41%;
+  animation-delay: 1.8s;
+}
+
+.promo-badge__sparkle:nth-child(4) {
+  inset-block-end: 2px;
+  inset-inline-end: 24%;
+  width: 4px;
+  height: 4px;
+  animation-delay: 2.7s;
+}
+
+/* One light sweep, early in the cycle, then the badge rests. */
+@keyframes promo-shimmer {
+  0% {
+    opacity: 0;
+    transform: translateX(-140%) rotate(6deg);
+  }
+  5% {
+    opacity: 0.92;
+  }
+  24% {
+    opacity: 0;
+    transform: translateX(140%) rotate(6deg);
+  }
+  100% {
+    opacity: 0;
+    transform: translateX(140%) rotate(6deg);
+  }
+}
+
+/* Gentle bounce: barely lifts, never snaps. */
+@keyframes promo-lift {
+  0%,
+  32%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  42% {
+    transform: translateY(-2.5px) scale(1.035);
+  }
+  50% {
+    transform: translateY(0) scale(0.995);
+  }
+  58% {
+    transform: translateY(-1.2px) scale(1.015);
+  }
+  68% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Sparkles stay lit: opacity never reaches 0, so there is no flashing. */
+@keyframes promo-twinkle {
+  0%,
+  10%,
+  100% {
+    opacity: 0.28;
+    transform: scale(0.8);
+  }
+  30% {
+    opacity: 0.95;
+    transform: scale(1.15);
+  }
+  52% {
+    opacity: 0.42;
+    transform: scale(0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .promo-badge,
+  .promo-badge__sheen,
+  .promo-badge__sparkle {
+    animation: none;
+  }
+  .promo-badge__sheen {
+    opacity: 0;
+  }
+  .promo-badge__sparkle {
+    opacity: 0.55;
+    transform: none;
+  }
+}
