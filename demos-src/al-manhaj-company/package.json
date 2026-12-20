@@ -1,0 +1,56 @@
+{
+  "name": "al-manhaj-company",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:brands": "tsx --test tests/brand-ribbons.test.tsx",
+    "test:promo": "tsx --test tests/promo-badge.test.tsx",
+    "test:wholesale": "tsx --test tests/wholesale-page.test.tsx",
+    "test:online": "tsx --test tests/online-sales-page.test.tsx",
+    "test:product-ui": "tsx --test tests/product-quick-view.test.tsx",
+    "test:layout": "tsx --test tests/storefront-layout.test.tsx",
+    "test:banners": "tsx --test tests/banner-arabic-photo.test.tsx",
+    "test:wordmark": "tsx --test tests/brand-wordmark.test.tsx",
+    "test:badge": "tsx --test tests/nukhba-badge.test.tsx",
+    "test:theme": "tsx --test tests/store-theme.test.tsx"
+  },
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1",
+    "dotenv": "17.3.1",
+    "drizzle-orm": "0.45.2",
+    "lucide-react": "^1.48.0",
+    "next": "^16.5.3",
+    "pg": "8.20.0",
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.9",
+    "@tailwindcss/postcss": "4.1.17",
+    "@types/jsdom": "27.0.0",
+    "@types/node": "22.19.15",
+    "@types/pg": "8.18.0",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "drizzle-kit": "0.31.10",
+    "eslint": "9.39.4",
+    "eslint-config-next": "^16.4.0",
+    "jsdom": "27.0.1",
+    "postcss": "8.5.29",
+    "tailwindcss": "4.1.17",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "postcss": "8.5.29",
+    "source-map-js": "1.2.2",
+    "braces": "3.0.3",
+    "micromatch": "4.0.8",
+    "fast-glob": "3.3.3",
+    "esbuild": "0.25.11"
+  }
+}
