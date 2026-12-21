@@ -21,10 +21,15 @@ import {
   Sparkles,
 } from "lucide-react";
 
+// Sites qui refusent l'affichage en iframe (en-têtes anti-cadrage du site
+// cible) : plutôt qu'un cadre vide, on affiche la page de repli avec un
+// accès direct au site réel. La Dolce Maison (Workers) est dans ce cas.
+const EMBED_BLOCKED_SLUGS = new Set(["la-dolce-maison"]);
+
 export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] }) {
   const { locale } = useI18n();
   const config = useSiteConfig();
-  const hasLiveUrl = isRealUrl(demo.previewUrl);
+  const hasLiveUrl = isRealUrl(demo.previewUrl) && !EMBED_BLOCKED_SLUGS.has(demo.slug);
   const [mode, setMode] = useState<"desktop" | "mobile">("desktop");
 
   // Si la démo possède une vraie URL (ex: https://al-manhaj-company.vercel.app/),
@@ -156,6 +161,18 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
                     </li>
                   ))}
                 </ul>
+
+                {isRealUrl(demo.previewUrl) && (
+                  <a
+                    href={demo.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-5 h-12 w-full rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center gap-2 font-black text-sm hover:opacity-90"
+                  >
+                    {locale === "ar" ? "فتح الموقع الحي الكامل" : "Open the Live Website"}
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
 
                 {classification && (
                   <div className="mt-5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">

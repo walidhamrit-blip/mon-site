@@ -172,6 +172,23 @@ export function FullscreenLiveViewer({
   );
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [failedFrameKey, setFailedFrameKey] = useState("");
+  const loadingRef = useRef(loading);
+  useEffect(() => {
+    loadingRef.current = loading;
+  }, [loading]);
+  const frameKey = `${demo.slug}-${reloadKey}`;
+  const loadFailed = failedFrameKey === frameKey;
+
+  // Filet de sécurité : si l'iframe ne déclenche jamais onLoad (site qui
+  // bloque l'embedding), on cesse de tourner indéfiniment et on propose
+  // l'ouverture directe plutôt qu'un écran blanc.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (loadingRef.current) setFailedFrameKey(frameKey);
+    }, 10000);
+    return () => window.clearTimeout(timer);
+  }, [frameKey]);
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -350,15 +367,38 @@ export function FullscreenLiveViewer({
           mode === "mobile" ? "bg-[#0B0B0E] p-0 sm:p-6" : "bg-white p-0"
         }`}
       >
-        {loading && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0B0E] text-white p-6 text-center">
-            <div className="h-11 w-11 rounded-full border-3 border-[var(--accent)] border-t-transparent animate-spin mb-3" />
-            <div className="text-base font-bold">{title}</div>
-            <div className="text-xs text-zinc-400 mt-1 break-all" dir="ltr">
-              {demo.previewUrl}
+        {loading &&
+          (loadFailed ? (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0B0E] text-white p-6 text-center">
+              <div className="text-base font-bold">
+                {locale === "ar"
+                  ? "تعذر العرض المضمّن لهذا الموقع"
+                  : "This website cannot be embedded"}
+              </div>
+              <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-400">
+                {locale === "ar"
+                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
+                  : "This website blocks display inside a frame. Open it in a new window to view it fully."}
+              </p>
+              <a
+                href={demo.previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
+              >
+                {locale === "ar" ? "فتح الموقع الحي" : "Open Live Website"}
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0B0E] text-white p-6 text-center">
+              <div className="h-11 w-11 rounded-full border-3 border-[var(--accent)] border-t-transparent animate-spin mb-3" />
+              <div className="text-base font-bold">{title}</div>
+              <div className="text-xs text-zinc-400 mt-1 break-all" dir="ltr">
+                {demo.previewUrl}
+              </div>
+            </div>
+          ))}
 
         <div
           className={
