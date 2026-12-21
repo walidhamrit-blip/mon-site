@@ -18,7 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import { useSectionHeading, useSiteContent } from "@/components/site-provider";
 import { useTheme } from "@/components/theme-provider";
 import { ThemeGallery } from "@/components/theme-switcher";
-import { FullscreenLiveViewer } from "@/components/live-site-frames";
+import { FullscreenLiveViewer, isEmbedBlockedDemo } from "@/components/live-site-frames";
 import { demos as fallbackDemos } from "@/lib/content";
 import type { Demo } from "@/lib/site-types";
 
@@ -83,6 +83,7 @@ export function IdentityStudio() {
 
   const count = slides.length;
   const current = slides[index % Math.max(count, 1)];
+  const currentEmbedBlocked = isEmbedBlockedDemo(current);
   const playing =
     count > 1 && !paused && !hovered && !reducedMotion && inView && pageVisible;
 
@@ -319,6 +320,7 @@ export function IdentityStudio() {
                     </div>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
+                    {!currentEmbedBlocked && (
                     <button
                       type="button"
                       onClick={() => setFullscreen(current)}
@@ -328,9 +330,10 @@ export function IdentityStudio() {
                       <Maximize2 className="h-2.5 w-2.5" aria-hidden="true" />
                       {ar ? "معاينة" : "Preview"}
                     </button>
+                    )}
                     <a
                       href={current.previewUrl}
-                      target="_blank"
+                      target={currentEmbedBlocked ? undefined : "_blank"}
                       rel="noopener noreferrer"
                       className="inline-flex h-6 items-center gap-1 rounded-full px-2 text-[10px] font-bold text-white"
                       style={{ background: accent.hex }}
@@ -397,7 +400,7 @@ export function IdentityStudio() {
         </div>
       </div>
 
-      {fullscreen && (
+      {fullscreen && !isEmbedBlockedDemo(fullscreen) && (
         <FullscreenLiveViewer
           demo={fullscreen}
           initialMode="desktop"

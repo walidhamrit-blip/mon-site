@@ -7,7 +7,7 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import type { Demo } from "@/lib/site-types";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/site-provider";
-import { isRealUrl, FullscreenLiveViewer } from "@/components/live-site-frames";
+import { isRealUrl, isEmbedBlockedDemo, FullscreenLiveViewer } from "@/components/live-site-frames";
 import { ReservationButton } from "@/components/reservation-dialog";
 import { demoImageAlt, resolveDemoClassification } from "@/lib/classification";
 import { formatUsd } from "@/lib/installments";
@@ -21,15 +21,10 @@ import {
   Sparkles,
 } from "lucide-react";
 
-// Sites qui refusent l'affichage en iframe (en-têtes anti-cadrage du site
-// cible) : plutôt qu'un cadre vide, on affiche la page de repli avec un
-// accès direct au site réel. La Dolce Maison (Workers) est dans ce cas.
-const EMBED_BLOCKED_SLUGS = new Set(["la-dolce-maison"]);
-
 export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] }) {
   const { locale } = useI18n();
   const config = useSiteConfig();
-  const hasLiveUrl = isRealUrl(demo.previewUrl) && !EMBED_BLOCKED_SLUGS.has(demo.slug);
+  const hasLiveUrl = isRealUrl(demo.previewUrl) && !isEmbedBlockedDemo(demo);
   const [mode, setMode] = useState<"desktop" | "mobile">("desktop");
 
   // Si la démo possède une vraie URL (ex: https://al-manhaj-company.vercel.app/),

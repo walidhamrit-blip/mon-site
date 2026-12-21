@@ -29,6 +29,29 @@ export function isRealUrl(url?: string): boolean {
   return Boolean(url && url !== "#" && (/^https?:\/\//i.test(url.trim()) || url.trim().startsWith("/")));
 }
 
+// Sites qui refusent l'affichage en iframe (en-têtes anti-cadrage du site
+// cible) : le navigateur affiche alors « refused to connect » dans le cadre.
+// Pour ces démos, on ne tente jamais l'iframe : on propose l'ouverture
+// directe dans le même onglet. La Dolce Maison (Workers) est dans ce cas.
+export const EMBED_BLOCKED_SLUGS = new Set(["la-dolce-maison"]);
+const EMBED_BLOCKED_HOST_SUFFIXES = ["dolce-maison26.workers.dev"];
+
+export function isEmbedBlockedUrl(url?: string): boolean {
+  if (!url) return false;
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return EMBED_BLOCKED_HOST_SUFFIXES.some(
+      (suffix) => host === suffix || host.endsWith(`.${suffix}`),
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isEmbedBlockedDemo(demo: Pick<Demo, "slug" | "previewUrl">): boolean {
+  return EMBED_BLOCKED_SLUGS.has(demo.slug) || isEmbedBlockedUrl(demo.previewUrl);
+}
+
 export function getIframeSrc(url: string): string {
   if (/tulin-magazin\.vercel\.app/i.test(url)) {
     return "/live-demos/tulin-magazin/index.html";
@@ -49,15 +72,19 @@ export function ScaledLiveIframe({
   reloadKey = 0,
   onLoaded,
   interactive = true,
+  slug,
 }: {
   url: string;
   title: string;
   mode: "desktop" | "mobile";
   reloadKey?: number;
   onLoaded?: () => void;
+  /** Slug de la démo : permet de bloquer les sites anti-iframe par avance. */
+  slug?: string;
   /** Hero slides are visual previews; the Visit site link handles navigation. */
   interactive?: boolean;
 }) {
+  const { locale } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0.5);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
@@ -83,6 +110,34 @@ export function ScaledLiveIframe({
     ro.observe(el);
     return () => ro.disconnect();
   }, [baseWidth]);
+
+  // Site anti-iframe : jamais de cadre (refus de connexion du navigateur),
+  // on propose directement l'ouverture dans le même onglet.
+  if ((slug && EMBED_BLOCKED_SLUGS.has(slug)) || isEmbedBlockedUrl(url)) {
+    return (
+      <div
+        dir="ltr"
+        className="relative w-full h-full bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center"
+      >
+        <div className="text-sm font-bold" dir={locale === "ar" ? "rtl" : "ltr"}>
+          {title}
+        </div>
+        <p className="max-w-sm text-xs leading-5 text-zinc-400" dir={locale === "ar" ? "rtl" : "ltr"}>
+          {locale === "ar"
+            ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه مباشرة لمشاهدته كاملاً."
+            : "This website blocks display inside a frame. Open it directly to view it fully."}
+        </p>
+        <a
+          href={url}
+          rel="noopener noreferrer"
+          className="mt-1 inline-flex h-10 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-xs font-black text-[var(--accent-foreground)] hover:opacity-90"
+        >
+          {locale === "ar" ? "فتح الموقع الحي" : "Open Live Website"}
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -209,6 +264,7 @@ export function FullscreenLiveViewer({
   }, []);
 
   const title = locale === "ar" ? demo.title : demo.titleEn;
+  const embedBlocked = isEmbedBlockedDemo(demo);
 
   const content = (
     <div
@@ -368,6 +424,7 @@ export function FullscreenLiveViewer({
         }`}
       >
         {loading &&
+          !embedBlocked &&
           (loadFailed ? (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0B0E] text-white p-6 text-center">
               <div className="text-base font-bold">
@@ -411,15 +468,34 @@ export function FullscreenLiveViewer({
               <div className="h-1.5 w-16 rounded-full bg-zinc-700" />
             </div>
           )}
-          <iframe
-            key={`${demo.slug}-${reloadKey}`}
-            src={getIframeSrc(demo.previewUrl)}
-            title={title}
-            className="w-full flex-1 h-full border-0 bg-white block"
-            loading="eager"
-            onLoad={() => setLoading(false)}
-            allow="clipboard-write; fullscreen"
-          />
+          {embedBlocked ? (
+            <div className="w-full flex-1 h-full bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto">
+              <div className="text-base font-bold">{title}</div>
+              <p className="max-w-sm text-sm leading-6 text-zinc-400">
+                {locale === "ar"
+                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه مباشرة لمشاهدته كاملاً."
+                  : "This website blocks display inside a frame. Open it directly to view it fully."}
+              </p>
+              <a
+                href={demo.previewUrl}
+                rel="noopener noreferrer"
+                className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
+              >
+                {locale === "ar" ? "فتح الموقع الحي" : "Open Live Website"}
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
+          ) : (
+            <iframe
+              key={`${demo.slug}-${reloadKey}`}
+              src={getIframeSrc(demo.previewUrl)}
+              title={title}
+              className="w-full flex-1 h-full border-0 bg-white block"
+              loading="eager"
+              onLoad={() => setLoading(false)}
+              allow="clipboard-write; fullscreen"
+            />
+          )}
         </div>
       </div>
 
