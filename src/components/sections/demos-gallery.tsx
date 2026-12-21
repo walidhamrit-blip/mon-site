@@ -19,6 +19,7 @@ import { SectionHeading } from "@/components/section-heading";
 import type { CustomSiteSection, Demo } from "@/lib/site-types";
 import {
   isRealUrl,
+  isEmbedBlockedDemo,
   ScaledLiveIframe,
   FullscreenLiveViewer,
 } from "@/components/live-site-frames";
@@ -83,7 +84,9 @@ function InteractiveShowcase({
     items.find((d) => d.slug === active) ||
     filtered[0] ||
     items[0];
-  const hasLiveUrl = isRealUrl(activeDemo?.previewUrl);
+  const activeIsLive = isRealUrl(activeDemo?.previewUrl);
+  const activeEmbedBlocked = activeIsLive && isEmbedBlockedDemo(activeDemo);
+  const hasLiveUrl = activeIsLive && !activeEmbedBlocked;
 
   const activeClassification = resolveDemoClassification(
     activeDemo,
@@ -204,7 +207,7 @@ function InteractiveShowcase({
                       }
                       className="min-h-11 px-4 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] inline-flex items-center gap-1.5 text-xs font-black hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
                     />
-                    {dIsLive && (
+                    {dIsLive && !isEmbedBlockedDemo(d) && (
                       <button
                         type="button"
                         onClick={() => setFullscreenDemo(d)}
@@ -213,6 +216,16 @@ function InteractiveShowcase({
                         <Maximize2 className="h-3.5 w-3.5" aria-hidden="true" />
                         {locale === "ar" ? "معاينة حية" : "Live View"}
                       </button>
+                    )}
+                    {dIsLive && isEmbedBlockedDemo(d) && (
+                      <a
+                        href={d.previewUrl}
+                        rel="noopener noreferrer"
+                        className="min-h-11 px-3.5 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center gap-1.5 text-xs font-bold hover:opacity-90 transition-opacity"
+                      >
+                        <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                        {locale === "ar" ? "زيارة الموقع" : "Visit Website"}
+                      </a>
                     )}
                     <Link
                       href={`/demos/${d.slug}`}
@@ -227,7 +240,7 @@ function InteractiveShowcase({
           </div>
         </div>
 
-        {fullscreenDemo && isRealUrl(fullscreenDemo.previewUrl) && (
+        {fullscreenDemo && isRealUrl(fullscreenDemo.previewUrl) && !isEmbedBlockedDemo(fullscreenDemo) && (
           <FullscreenLiveViewer
             demo={fullscreenDemo}
             initialMode={mode}
@@ -315,7 +328,7 @@ function InteractiveShowcase({
                 <span className="h-2.5 w-2.5 rounded-full bg-green-400 flex-shrink-0" />
 
                 <div className="ms-2 flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--secondary)] border border-[var(--border)] text-xs min-w-0 max-w-full">
-                  {hasLiveUrl ? (
+                  {activeIsLive ? (
                     <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-bold flex-shrink-0">
                       <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                       {locale === "ar" ? "موقع حقيقي حي" : "LIVE SITE"}
@@ -377,6 +390,7 @@ function InteractiveShowcase({
                   liveSlug === activeDemo.slug ? (
                     <ScaledLiveIframe
                       url={activeDemo.previewUrl}
+                      slug={activeDemo.slug}
                       title={locale === "ar" ? activeDemo.title : activeDemo.titleEn}
                       mode={mode}
                       reloadKey={iframeKey}
@@ -431,6 +445,16 @@ function InteractiveShowcase({
                           </span>
                         ))}
                       </div>
+                      {activeEmbedBlocked && (
+                        <a
+                          href={activeDemo.previewUrl}
+                          rel="noopener noreferrer"
+                          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
+                        >
+                          {locale === "ar" ? "فتح الموقع الحي الكامل" : "Open the Live Website"}
+                          <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                        </a>
+                      )}
                     </div>
                   </div>
                 )}
@@ -444,7 +468,7 @@ function InteractiveShowcase({
                   <span className="font-bold">
                     {locale === "ar" ? activeDemo.title : activeDemo.titleEn}
                   </span>
-                  {hasLiveUrl && (
+                  {activeIsLive && (
                     <span className="text-[11px] whitespace-nowrap px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 font-bold">
                       {locale === "ar" ? "✓ تصفح حقيقي مباشر" : "✓ Real Interactive Site"}
                     </span>
@@ -509,6 +533,23 @@ function InteractiveShowcase({
                       {locale === "ar" ? "زيارة الموقع الكامل" : "Visit Real Website"}
                       <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
                     </a>
+                  </>
+                ) : activeEmbedBlocked ? (
+                  <>
+                    <a
+                      href={activeDemo.previewUrl}
+                      rel="noopener noreferrer"
+                      className="min-h-10 px-4 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] inline-flex items-center gap-1.5 whitespace-nowrap text-xs sm:text-sm font-bold hover:opacity-90 transition-opacity"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                      {locale === "ar" ? "زيارة الموقع الكامل" : "Visit Real Website"}
+                    </a>
+                    <Link
+                      href={`/demos/${activeDemo.slug}`}
+                      className="min-h-10 px-4 rounded-full border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] inline-flex items-center gap-1 text-xs sm:text-sm font-semibold hover:border-[var(--accent)] transition-opacity"
+                    >
+                      {t.demos.viewDemo} <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
                   </>
                 ) : (
                   <Link
@@ -591,7 +632,7 @@ function InteractiveShowcase({
         </div>
       </div>
 
-      {fullscreenDemo && isRealUrl(fullscreenDemo.previewUrl) && (
+      {fullscreenDemo && isRealUrl(fullscreenDemo.previewUrl) && !isEmbedBlockedDemo(fullscreenDemo) && (
         <FullscreenLiveViewer
           demo={fullscreenDemo}
           initialMode={mode}
