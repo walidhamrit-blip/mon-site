@@ -100,7 +100,10 @@ test("header and footer adapt to the universe and keep the endorsement visible",
   assert.match(footer, /إحدى خدمات نخبة/);
   assert.match(footer, /Also by Nukhba:/);
   const gateway = read("src/components/sections/home-gateway.tsx");
-  assert.match(gateway, /data-universe-preview=\{door\.universe\}/);
+  // Refonte 2026-12-21 : les deux catégories sont des services du studio —
+  // plus aucun aperçu « store » sur l'accueil.
+  assert.match(gateway, /data-universe-preview="studio"/);
+  assert.doesNotMatch(gateway, /data-universe-preview="store"/);
 });
 
 function luminance(hex) {

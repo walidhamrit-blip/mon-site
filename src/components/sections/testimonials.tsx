@@ -70,7 +70,7 @@ export function Testimonials() {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true, margin: "-60px" }}
               transition={{ delay: i * 0.06, duration: 0.5 }}
-              className="card-surface card-interactive flex flex-col p-6"
+              className="card-surface card-interactive home-testimonial-card flex flex-col p-6"
             >
               <div className="flex items-center gap-3">
                 <span

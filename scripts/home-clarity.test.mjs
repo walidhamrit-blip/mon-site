@@ -11,15 +11,29 @@ test("homepage explains the offer before the visual banner with a visible H1 and
   const gateway = read("src/components/sections/home-gateway.tsx");
   const shell = read("src/components/sections/hero-marquee-shell.tsx");
   const page = read("src/app/(site)/page.tsx");
-  const introIndex = page.indexOf("homeIntro={<HomeIntro locale={locale} />}");
-  const heroIndex = sections.indexOf("<Hero locale={locale} visuals={visuals} />");
+  const motion = read("src/components/sections/home-motion.tsx");
+  const introIndex = page.indexOf("<HomeIntro");
+  const heroIndex = sections.indexOf("<Hero locale={locale} visuals={visuals}");
   assert.ok(introIndex > 0 && heroIndex > 0);
   assert.match(sections, /\{homeIntro\}/);
   assert.doesNotMatch(sections, /<HomeIntro\s*\/>/);
   assert.match(intro, /<h1/);
   assert.doesNotMatch(intro, /sr-only/);
-  assert.match(intro, /href="\/codes"/);
+  // Refonte 2026-12-21 : le hero oriente vers les deux catégories de
+  // création ; la boutique n'y figure plus (lien en tout dernier).
   assert.match(intro, /href="\/creation-sites"/);
+  assert.match(intro, /href="\/services"/);
+  // Direction visuelle premium : hero en deux colonnes avec collage et
+  // compteurs réels ; l'animation vit dans une feuille cliente dédiée,
+  // les sections restent rendues côté serveur.
+  assert.match(intro, /home-hero-grid/);
+  assert.match(intro, /Counter/);
+  assert.match(motion, /^"use client";/);
+  assert.match(motion, /useReducedMotion/);
+  assert.match(gateway, /Reveal/);
+  assert.doesNotMatch(intro, /href="\/codes"/);
+  assert.match(sections, /href="\/codes"/);
+  assert.match(sections, /Nos produits numériques/);
   assert.doesNotMatch(hero, /<h1/);
   assert.doesNotMatch(sections, /^"use client";/);
   assert.doesNotMatch(gateway, /^"use client";/);

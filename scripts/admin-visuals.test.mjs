@@ -26,8 +26,12 @@ test("public banners and section cards consume the saved visuals", () => {
   assert.match(hero, /src=\{visual\.src\}/);
   assert.match(hero, /alt=\{ar \? visual\.altAr : visual\.altEn\}/);
 
+  // Refonte 2026-12-21 : la passerelle d'accueil ne montre plus que les
+  // deux catégories de création (gatewayWebsites + webBanner). Les visuels
+  // boutique (gatewayGiftCards, gatewayTopUps, storeBanner) restent gérés
+  // dans /admin → Médias et utilisés sur les pages /codes.
   const gateway = read("src/components/sections/home-gateway.tsx");
-  for (const id of ["gatewayWebsites", "gatewayGiftCards", "gatewayTopUps"]) {
+  for (const id of ["gatewayWebsites", "webBanner"]) {
     assert.match(gateway, new RegExp(`visual: visuals\\.${id}`));
   }
   assert.match(gateway, /src=\{item\.visual\.src\}/);
