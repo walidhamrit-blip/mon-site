@@ -3,27 +3,19 @@ import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { HomeSections } from "@/components/sections/home-sections";
 import { HomeIntro } from "@/components/sections/home-intro";
-import {
-  getPublicCatalogCached,
-  getSiteDataCachedShared as getSiteDataCached,
-} from "@/lib/catalog-cache";
-import {
-  pageMetadata,
-  siteLocale,
-} from "@/lib/seo";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
+import { pageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
-import { digitalCatalogStatus } from "@/lib/digital-store";
-import { sortByDemand } from "@/lib/digital-priority";
-import { lowestPriceUsd } from "@/lib/digital-types";
-import { DigitalShowcase } from "@/components/sections/digital-showcase";
 import { homeFaqs } from "@/lib/site-hierarchy";
-import { StoreUnavailableNotice } from "@/components/store-status-notice";
-import { productDisplayName } from "@/lib/digital-seo";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
+import { WEBSITE_BASE_PRICE_USD } from "@/lib/website-offer";
 
 /**
- * Le bandeau boutique lit le catalogue vivant : rafraîchissement horaire,
- * sans dégrader la mise en cache de la page d'accueil.
+ * Accueil orienté services (refonte 2026-12-21) : la page présente les deux
+ * catégories de création (sites & applications, puis services à la carte).
+ * La boutique n'y est plus qu'un lien « Nos produits numériques » en tout
+ * dernier : plus aucune lecture du catalogue vivant ici, donc plus de
+ * vitrine produits au milieu de la page. Les pages /codes sont inchangées.
  */
 export const revalidate = 3600;
 
@@ -37,9 +29,9 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     path: "/",
     title:
       locale === "ar"
-        ? "نخبة — إنشاء مواقع وبطاقات وأكواد رقمية"
-        : "Nukhba — Websites, Gift Cards & Digital Codes",
-    description: locale === "ar" ? "خدمات إنشاء المواقع والمتاجر في {city}، وبطاقات الهدايا ومفاتيح الألعاب والبرامج وشحن الألعاب. اختر المتجر الرقمي أو ابدأ مشروع موقعك مع نخبة." : "Website and online store creation in {cityEn}, plus gift cards, game and software keys, and game top-ups. Shop digital products or start your website with Nukhba.",
+        ? "نخبة — إنشاء مواقع وتطبيقات وخدمات إنشاء"
+        : "Nukhba — Websites, Apps & Creation Services",
+    description: locale === "ar" ? "إنشاء مواقع ومتاجر إلكترونية وتطبيقات في {city}، وخدمات إنشاء حسب الطلب بأسعار معلنة. ابدأ مشروعك مع نخبة." : "Website, online store and app creation in {cityEn}, plus à la carte creation services at published prices. Start your project with Nukhba.",
     keywords: [
       "web design agency",
       "website design USD",
@@ -62,30 +54,8 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function HomePage({ searchParams }: LocalePageProps) {
-  // Lectures indépendantes en parallèle (point 2) : configuration + catalogue
-  // partagé. La langue dépend de la configuration, elle est lue après.
-  const [{ config, content }, catalogSnapshot] = await Promise.all([
-    getSiteDataCached(),
-    getPublicCatalogCached(),
-  ]);
+  const { config, content } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
-  // Vitrine de la boutique : les six produits les plus demandés, ordonnés
-  // côté serveur. Le maillage vers /codes et les fiches est ainsi présent
-  // dans le HTML initial de la page d'accueil.
-  // Même cache de données partagé que /codes : la page d'accueil ne paie
-  // plus une lecture Neon complète à chaque visite (ISR horaire sinon).
-  const { products: catalogProducts, degraded: catalogDegraded } = catalogSnapshot;
-  const catalog = sortByDemand(catalogProducts);
-  const showcase = catalog.slice(0, 6).map((product) => ({
-    slug: product.slug,
-    image: product.image || undefined,
-    // Nom nettoyé (« Game Top-Up — PUBG Mobile (Auto) » → « PUBG Mobile »).
-    title: productDisplayName(product, locale),
-    platform: product.platform,
-    kind: product.kind,
-    fromUsd: lowestPriceUsd(product),
-  }));
-  const degraded = catalogDegraded || digitalCatalogStatus().degraded;
   const ar = locale === "ar";
   const schemas = [{
     "@context": "https://schema.org",
@@ -101,9 +71,20 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
         locale={locale}
         market={config.market}
         visuals={content.visuals}
-        homeIntro={<HomeIntro locale={locale} />}
+        demos={content.demos}
+        services={config.standaloneServices.map((service) => ({ id: service.id, titleAr: service.titleAr, titleEn: service.titleEn }))}
+        homeIntro={
+          <HomeIntro
+            locale={locale}
+            visuals={content.visuals}
+            featuredDemo={content.demos[0] ?? null}
+            examplesCount={content.demos.length}
+            servicesCount={config.standaloneServices.length}
+            startingPriceUsd={WEBSITE_BASE_PRICE_USD}
+            siteDomain={config.domain}
+          />
+        }
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
-        storeShowcase={degraded ? <StoreUnavailableNotice ar={ar} phone={config.whatsapp} /> : <DigitalShowcase locale={locale} products={showcase} total={catalog.length} />}
       />
     </>
   );

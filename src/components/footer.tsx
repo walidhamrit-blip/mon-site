@@ -18,7 +18,7 @@ type FooterGroup = { title: string; icon: typeof Gamepad2; links: readonly Foote
  * discrètement, l'autre service Nukhba.
  */
 function footerContent(universe: Universe, ar: boolean) {
-  const storeGroup: FooterGroup = { title: ar ? "المنتجات الرقمية" : "Digital products", icon: Gamepad2, links: [
+  const storeGroup: FooterGroup = { title: ar ? "منتجاتنا الرقمية" : "Nos produits numériques", icon: Gamepad2, links: [
     ["/codes", ar ? "كل المنتجات" : "All products"],
     ["/codes/category/gift_card", ar ? "بطاقات هدايا" : "Gift cards"],
     ["/codes/category/software_key", ar ? "مفاتيح ألعاب وبرامج" : "Game & software keys"],
@@ -74,18 +74,19 @@ function footerContent(universe: Universe, ar: boolean) {
       groups: [studioGroup, studioResourcesGroup],
       resources: legal,
       motto: ar ? "تصميم · تطوير · إطلاق" : "DESIGN / BUILD / LAUNCH",
-      sibling: ["/codes", ar ? "المنتجات الرقمية" : "Digital products"] as FooterLink,
+      sibling: ["/codes", ar ? "منتجاتنا الرقمية" : "Nos produits numériques"] as FooterLink,
     };
   }
   return {
     kicker: ar ? "خطوتك التالية" : "YOUR NEXT MOVE",
-    heading: ar ? "اختر مسارك: مشروع موقع أو منتجات رقمية." : "Choose your path: website project or digital products.",
-    actions: [["/creation-sites#lead-form", ar ? "أنشئ موقعك" : "Build your website"], ["/codes", ar ? "تصفح المنتجات الرقمية" : "Browse digital products"]] as FooterLink[],
-    about: ar ? "خدمتان مستقلتان تحت علامة واحدة: استوديو لإنشاء المواقع والتطبيقات، ومتجر للبطاقات الرقمية ومفاتيح الألعاب." : "Two independent services under one brand: a studio for websites and apps, and a store for digital cards and game keys.",
-    // Même ordre que le menu : sites et applications, puis produits numériques.
+    heading: ar ? "لنبنِ موقعك أو تطبيقك القادم." : "Let's build your next website or app.",
+    actions: [["/creation-sites#lead-form", ar ? "اطلب عرض سعر" : "Request a quote"], ["/services", ar ? "خدمات الإنشاء" : "Creation services"]] as FooterLink[],
+    about: ar ? "استوديو لإنشاء المواقع والتطبيقات وخدمات الإنشاء حسب الطلب، بأسعار معلنة ومتابعة بعد التسليم. المنتجات الرقمية خدمة مستقلة تجدها في نهاية الصفحة." : "A studio for websites, apps and à la carte creation services, at published prices with support after delivery. Digital products are a separate service, linked at the end of the page.",
+    // Même ordre que le menu : création de sites & applications, services à
+    // la carte, puis — en dernier — nos produits numériques.
     groups: [studioGroup, storeGroup],
     resources: [...studioResourcesGroup.links, ...legal],
-    motto: ar ? "مواقع · تطبيقات · منتجات رقمية" : "WEBSITES / APPS / DIGITAL PRODUCTS",
+    motto: ar ? "مواقع · تطبيقات · خدمات إنشاء" : "WEBSITES / APPS / SERVICES",
     sibling: null,
   };
 }

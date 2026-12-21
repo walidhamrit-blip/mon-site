@@ -103,11 +103,14 @@ export const universeNavigation: Record<Exclude<Universe, "hub">, readonly Unive
     { href: "/codes/category/subscription_code", ar: "اشتراكات", en: "Subscriptions" },
   ],
   studio: [
-    { href: "/creation-sites", ar: "إنشاء المواقع", en: "Websites" },
-    { href: "/apps", ar: "التطبيقات", en: "Apps", soon: true },
+    // Deux catégories non chevauchantes (refonte 2026-12-21) : création
+    // complète de sites & applications, puis services à la carte. Les
+    // applications restent une sous-offre de la première (page /apps liée
+    // depuis la carte création et le pied de page), pas une porte à part.
+    { href: "/creation-sites", ar: "إنشاء المواقع والتطبيقات", en: "Websites & apps" },
+    { href: "/services", ar: "خدمات الإنشاء", en: "Creation services" },
     { href: "/demos", ar: "النماذج", en: "Examples" },
     { href: "/pricing", ar: "الأسعار", en: "Pricing" },
-    { href: "/services", ar: "الخدمات", en: "Services" },
     { href: "/contact", ar: "تواصل معنا", en: "Contact" },
   ],
 };
@@ -127,7 +130,7 @@ export const universePrimaryAction: Record<Universe, UniverseLink> = {
 export const universeSwitcher: readonly (UniverseLink & { universe: Universe })[] = [
   { universe: "hub", href: "/", ar: "نخبة", en: "Nukhba" },
   { universe: "studio", href: "/creation-sites", ar: "مواقع وتطبيقات", en: "Websites & apps" },
-  { universe: "store", href: "/codes", ar: "المنتجات الرقمية", en: "Digital products" },
+  { universe: "store", href: "/codes", ar: "منتجاتنا الرقمية", en: "Our digital products" },
 ];
 
 /** Univers qui suivent la palette gaming choisie par le visiteur. */

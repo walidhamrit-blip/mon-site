@@ -7,10 +7,14 @@ const { outputFiles } = await build({ entryPoints: ["src/lib/site-hierarchy.ts"]
 const hierarchy = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 const read = (path) => readFileSync(path, "utf8");
 
-test("primary destinations in reading order: websites, apps (soon), digital products, contact", () => {
-  assert.deepEqual(hierarchy.primaryNavigation.map((link) => link.href), ["/", "/creation-sites", "/apps", "/codes", "/contact"]);
+test("primary destinations in reading order: websites & apps, creation services, digital products, contact", () => {
+  // Refonte 2026-12-21 : deux catégories non chevauchantes. Les
+  // applications sont une sous-offre de /creation-sites (page /apps
+  // conservée, liée depuis la carte création), plus une porte à part.
+  assert.deepEqual(hierarchy.primaryNavigation.map((link) => link.href), ["/", "/creation-sites", "/services", "/codes", "/contact"]);
   for (const link of hierarchy.primaryNavigation) { assert.ok(link.ar); assert.ok(link.en); }
-  assert.equal(hierarchy.primaryNavigation.find((link) => link.href === "/apps").soon, true);
+  assert.equal(hierarchy.primaryNavigation.find((link) => link.href === "/apps"), undefined);
+  assert.match(read("src/components/sections/home-gateway.tsx"), /href: "\/apps"/);
   // Les produits numériques sont UNE catégorie : ses sous-catégories sont
   // les rayons indexés /codes/category/[kind], dans l'ordre des facettes.
   const products = hierarchy.primaryNavigation.find((link) => link.href === "/codes");
@@ -60,7 +64,12 @@ test("home FAQ has one source for visible text and structured data", () => {
   assert.match(page, /homeFaqs\.map/);
   assert.match(view, /homeFaqs\.map/);
   assert.doesNotMatch(page, /howToJsonLd/);
-  assert.match(page, /degraded \? <StoreUnavailableNotice/);
+  // Refonte 2026-12-21 : plus de vitrine boutique sur l'accueil (lien
+  // « Nos produits numériques » en tout dernier), donc plus de lecture du
+  // catalogue vivant dans la page d'accueil.
+  assert.doesNotMatch(page, /DigitalShowcase/);
+  assert.doesNotMatch(page, /getPublicCatalogCached/);
+  assert.match(view, /Nos produits numériques/);
   for (const faq of hierarchy.homeFaqs) for (const key of ["qAr", "qEn", "aAr", "aEn"]) assert.ok(faq[key]);
 });
 

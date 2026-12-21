@@ -11,20 +11,32 @@ export interface NavigationItem {
 }
 
 /**
- * Ordre de lecture voulu : d'abord les sites (le cœur de l'agence), puis les
- * applications (annoncées, bientôt disponibles), puis les produits
- * numériques, présentés comme UNE catégorie avec ses sous-catégories — ce qui
- * reflète exactement l'arborescence indexée : /codes → /codes/category/[kind].
- * Mêmes libellés sur ordinateur et mobile.
+ * Deux grandes catégories de services, non chevauchantes (refonte accueil
+ * 2026-12-21, inspirée de Panda Design) :
+ *
+ * 1. « Création de sites & applications » (/creation-sites) — le projet
+ *    complet, de l'idée au lancement : site vitrine, boutique en ligne,
+ *    application web/mobile (annoncée, bientôt). Exemples, prix publiés,
+ *    devis gratuit.
+ * 2. « Services de création à la carte » (/services) — la mission ponctuelle
+ *    à périmètre fixe : restyle, nouvelle section, landing page, identité
+ *    visuelle, slides, correctifs. Prix publié, livraison rapide.
+ *
+ * Les applications ne forment plus une porte à part : elles sont une
+ * sous-offre de la catégorie 1 (page /apps conservée, liée depuis la carte
+ * création et le pied de page). La boutique (/codes) n'est plus une
+ * catégorie de l'accueil : elle reste accessible via le menu, mais sur la
+ * page d'accueil elle n'apparaît qu'en tout dernier, comme un simple lien
+ * « Nos produits numériques ».
  */
 export const primaryNavigation: readonly NavigationItem[] = [
   { href: "/", ar: "الرئيسية", en: "Home" },
-  { href: "/creation-sites", ar: "إنشاء المواقع", en: "Websites" },
-  { href: "/apps", ar: "التطبيقات", en: "Apps", soon: true },
+  { href: "/creation-sites", ar: "إنشاء المواقع والتطبيقات", en: "Websites & apps" },
+  { href: "/services", ar: "خدمات الإنشاء", en: "Creation services" },
   {
     href: "/codes",
-    ar: "المنتجات الرقمية",
-    en: "Digital products",
+    ar: "منتجاتنا الرقمية",
+    en: "Our digital products",
     children: [
       { href: "/codes/category/gift_card", ar: "بطاقات هدايا", en: "Gift cards" },
       { href: "/codes/category/software_key", ar: "مفاتيح ألعاب وبرامج", en: "Game & software keys" },
@@ -46,7 +58,7 @@ export const storeCategories = [
 ] as const;
 
 export const homeFaqs: Faq[] = [
-  { qAr: "ماذا تقدم نخبة؟", qEn: "What does Nukhba offer?", aAr: "مساران واضحان: إنشاء مواقع ومتاجر إلكترونية حسب الطلب، ومتجر رقمي لبطاقات الهدايا ومفاتيح الألعاب والبرامج وشحن الألعاب حسب التوفر.", aEn: "Two separate services: custom websites and online stores, and a digital shop for available gift cards, game and software keys, and game top-ups." },
-  { qAr: "كيف أبدأ مشروع موقع؟", qEn: "How do I start a website project?", aAr: "انتقل إلى إنشاء المواقع، راجع العروض والأمثلة ثم أرسل احتياجاتك لطلب عرض سعر. تفاصيل النطاق والتكلفة تُراجع قبل بدء المشروع.", aEn: "Visit Website creation, review the offers and examples, then send your requirements for a quote. Scope and costs are reviewed before the project starts." },
-  { qAr: "كيف أختار بطاقة أو مفتاح لعبة؟", qEn: "How do I choose a gift card or game key?", aAr: "افتح المتجر الرقمي واختر الفئة، ثم تحقق من المنصة والمنطقة والقيمة وتعليمات التفعيل في صفحة المنتج قبل الطلب. عند الصيانة، تواصل معنا للتحقق من التوفر.", aEn: "Open the Digital store and choose a category. Check the platform, region, value and activation instructions on the product page before ordering. During maintenance, contact us to check availability." },
+  { qAr: "ماذا تقدم نخبة؟", qEn: "What does Nukhba offer?", aAr: "خدمات إنشاء رقمية بمسارين واضحين: إنشاء مواقع وتطبيقات كاملة لنشاطك، وخدمات إنشاء حسب الطلب بنطاق ثابت وسعر معلن. متجر المنتجات الرقمية (بطاقات ومفاتيح وشحن) خدمة مستقلة تجدها في نهاية هذه الصفحة.", aEn: "Digital creation services with two clear paths: complete websites and apps for your business, and à la carte creation services with a fixed scope and published price. The digital products shop (cards, keys, top-ups) is a separate service, linked at the end of this page." },
+  { qAr: "ما الفرق بين إنشاء موقع وخدمة حسب الطلب؟", qEn: "What is the difference between website creation and an à la carte service?", aAr: "إنشاء موقع يعني مشروعاً كاملاً: تختار نموذجاً من المعرض ويُخصص بمحتواك حتى الإطلاق. الخدمة حسب الطلب مهمة واحدة محددة: إعادة تصميم، قسم جديد، صفحة هبوط، هوية بصرية، شرائح أو إصلاح — بنطاق وسعر وتسليم متفق عليها مسبقاً.", aEn: "Website creation is a complete project: you choose a model from the gallery and it is personalized with your content up to launch. An à la carte service is one defined mission: restyle, new section, landing page, branding, slides or fixes — with an agreed scope, price and delivery." },
+  { qAr: "كيف أبدأ؟", qEn: "How do I start?", aAr: "اختر المسار المناسب، راجع الأمثلة والأسعار، ثم اطلب عرض سعر مجانياً. نراجع النطاق والتكلفة معك قبل بدء أي مشروع.", aEn: "Choose the right path, review the examples and prices, then request a free quote. We review the scope and cost with you before starting any project." },
 ];

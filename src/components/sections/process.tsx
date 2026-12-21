@@ -51,9 +51,13 @@ export function Process() {
         />
 
         <div className="relative mt-12">
-          <div
+          <m.div
             aria-hidden="true"
-            className={`absolute inset-x-0 top-[26px] hidden h-px bg-gradient-to-r from-transparent via-[var(--accent)]/35 to-transparent ${lineClass}`}
+            initial={{ scaleX: 0 }}
+            whileInView={{ scaleX: 1 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 1.1, ease: "easeOut" }}
+            className={`home-process-line absolute inset-x-0 top-[26px] hidden h-px bg-gradient-to-r from-transparent via-[var(--accent)]/45 to-transparent ${lineClass}`}
           />
 
           <ol className={`grid gap-4 ${gridClass}`}>
@@ -64,10 +68,10 @@ export function Process() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ delay: i * 0.06, duration: 0.5 }}
-                className="card-surface relative p-6"
+                className="card-surface home-process-card group relative p-6"
               >
                 <div className="flex items-center justify-between gap-3">
-                  <span className="relative z-10 grid h-11 w-11 place-items-center rounded-full bg-[var(--primary)] text-[13px] font-black text-[var(--primary-foreground)] ring-4 ring-[var(--background)]">
+                  <span className="home-process-num relative z-10 grid h-11 w-11 place-items-center rounded-full bg-[var(--primary)] text-[13px] font-black text-[var(--primary-foreground)] ring-4 ring-[var(--background)]">
                     {step.num}
                   </span>
                   <span className="rounded-full bg-[var(--accent)]/12 px-2.5 py-1 text-[11px] font-bold text-[var(--accent)]">
