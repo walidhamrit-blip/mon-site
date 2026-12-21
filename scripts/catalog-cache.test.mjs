@@ -84,7 +84,6 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
     ["/codes", codesPage],
     ["/codes/[slug]", productPage],
     ["/codes/category/[kind]", categoryPage],
-    ["/", homePage],
   ]) {
     assert.match(source, /getPublicCatalogCached\(\)/, `${name} doit lire le cache partagé`);
     assert.doesNotMatch(
@@ -93,6 +92,13 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
       `${name} ne doit plus appeler getDigitalCatalog directement au rendu`,
     );
   }
+  // Refonte 2026-12-21 : l'accueil ne lit plus le catalogue vivant (la
+  // boutique n'y est qu'un lien « Nos produits numériques » en tout dernier,
+  // sans vitrine produits). Il continue de lire le cache partagé des données
+  // du site, mais jamais le catalogue public.
+  assert.match(homePage, /getSiteDataCachedShared/);
+  assert.doesNotMatch(code(homePage), /getPublicCatalogCached\(\)/);
+  assert.doesNotMatch(code(homePage), /getDigitalCatalog\(/);
   // La fiche produit ne relit plus le catalogue via getDigitalProductBySlug
   // (seul le commentaire d'en-tête en parle encore, pour expliquer le choix).
   assert.doesNotMatch(code(productPage), /getDigitalProductBySlug/);
@@ -107,7 +113,8 @@ test("l'état de panne affiché reste celui de la lecture", () => {
     code(categoryPage),
     /const degraded = snapshot\.degraded \|\| digitalCatalogStatus\(\)\.degraded;/,
   );
-  assert.match(code(homePage), /const degraded = catalogDegraded \|\| digitalCatalogStatus\(\)\.degraded;/);
+  // L'accueil ne lit plus le catalogue (refonte 2026-12-21) : aucun état de
+  // panne catalogue à y afficher.
 });
 
 test("le panier revérifie le stock et le prix en base, en temps réel", () => {
