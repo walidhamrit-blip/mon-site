@@ -183,3 +183,44 @@ aucun asset de tiers importé (police d'accent : serif système Georgia, zéro r
   avant de conclure à une régression.
 - Aucun déploiement, aucune migration, aucune modification backend/base : la page
   reste en PR pour revue, comme demandé.
+
+## 8. Addendum — reprise après interruption (nouveau cahier NOKHBA)
+
+État récupéré en lecture seule avant reprise : dépôt `walidhamrit-blip/mon-site`,
+branche `arena/45c478e8-mon-site`, HEAD `6a1c284`, arbre propre (rien de staged/
+unstaged), PR #391 ouverte et `MERGEABLE` (CI du commit vert). Aucune suppression,
+aucun reset, aucun écrasement : le travail existant a été réutilisé.
+
+Alignements avec le nouveau cahier (§7/§04/§10) :
+
+- **Ordre des sections réordonné** (déplacement pur de blocs JSX, aucun contenu
+  supprimé) : Hero → Introduction/positionnement (About + « Pourquoi ») →
+  galerie de démos réelles → **03 Services** (sélecteur) → **04 Comparaison** →
+  **05 Processus** (étapes 01-03) → 06 FAQ → 07 Contact → 08 conclusion locale
+  (footer global inchangé). L'ordre DOM est vérifié par la QA
+  (`hero>intro>services>processus>faq>contact`).
+- **Comparaison éditorialisée (§04)** : le composant partagé `ComparisonStrip`
+  n'est pas modifié ; un wrapper `.svc-compare-wrap` + CSS scopé transforment la
+  bande en lignes hairline monochromes (pastilles ✓/✗ texte conservées, liens
+  `/compare` et `/compare/[id]` inchangés).
+- **QA finale élargie (§10)** : largeurs **1440 / 1280 / 1024 / 768 / 390 / 360**
+  en arabe, 1440 / 1024 / 390 en anglais — partout `overflow=false`,
+  `broken=0`, 6 options, `#services-answer` présent, clic sur la 4e prestation
+  → panneau « تصميم وهوية » / « Branding & Design » avec prix et délai
+  dynamiques. Erreurs console : les 2 préexistantes du dev sandbox uniquement.
+- **Prix (§8) — écart documenté, aucune valeur réécrite** : les prix affichés
+  viennent de la source vivante (`config.standaloneServices` repli →
+  49/19/29/39/59/90 USD, valeur enregistrée en base prioritaire via l'admin).
+  La liste « de contrôle » du cahier (15/23/30/35/65) correspond à d'anciens
+  montants : un test du dépôt (`service-price-consistency`) interdit justement
+  de figer « $15 » dans les contenus publics. Changer un prix reste une décision
+  commerciale via l'admin/configuration, pas un codage en dur dans la page.
+  Les délais affichés (`services.ts`) correspondent en revanche exactement au
+  cahier : 48–72 h (refonte, section), 2–4 j (présentations), 3–5 j (branding,
+  landing), 24–48 h (fix).
+- **Limite relevée hors périmètre** : à ~1024 px, le header global (partagé,
+  non modifié) tronque légèrement logo/dernier lien ; préexistant, à traiter
+  dans le composant header si le propriétaire le souhaite — pas dans cette mission.
+- Référence CNSL404 : structure re-vérifiée par extraction texte le 2026-12-21
+  (même contenu) ; captures directes toujours impossibles depuis le sandbox
+  (réseau sortant limité) — comparaison structurelle + cahier, pas pixel contre pixel.

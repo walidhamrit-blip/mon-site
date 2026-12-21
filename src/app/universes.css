@@ -1569,3 +1569,50 @@ html[dir="rtl"] .svc-explore-label { letter-spacing: 0; }
   .svc-root .svc-option.is-active .svc-option-title,
   .svc-root .svc-shot:hover .svc-shot-img { transform: none !important; }
 }
+
+/* ── Comparaison : bandeau éditorialisé dans la page (le composant partagé
+   garde ses styles ailleurs ; ici on neutralise cartes/pastilles pastel
+   en lignes hairline monochromes, contenu et liens inchangés). */
+.svc-compare-wrap > section {
+  background: transparent;
+  border-bottom: 1px solid var(--svc-line);
+}
+.svc-compare-wrap > section > div { padding-top: 4rem; padding-bottom: 4rem; }
+.svc-compare-wrap h2 {
+  font-size: clamp(1.8rem, 3vw, 2.6rem);
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+}
+html[dir="rtl"] .svc-compare-wrap h2 { letter-spacing: 0; }
+.svc-compare-wrap section a[href="/compare"] {
+  background: var(--svc-ink);
+  color: var(--svc-bg);
+  border: 1px solid var(--svc-ink);
+}
+.svc-compare-wrap section div[class*="gap-3"] { gap: 0; }
+.svc-compare-wrap section a[href^="/compare/"] {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--svc-line);
+  border-radius: 0;
+  padding: 1.15rem 0.25rem;
+}
+.svc-compare-wrap section a[href^="/compare/"]:hover {
+  background: color-mix(in srgb, var(--svc-ink) 4%, transparent);
+  border-top-color: var(--svc-line);
+}
+.svc-compare-wrap section a[href^="/compare/"]:focus-visible svg { opacity: 1; }
+.svc-compare-wrap section a[href^="/compare/"] p {
+  font-size: clamp(1.05rem, 1.6vw, 1.35rem);
+  font-weight: 700;
+}
+.svc-compare-wrap section a[href^="/compare/"] > div:last-child > span {
+  background: transparent;
+  border: 1px solid var(--svc-line);
+  border-radius: 999px;
+  color: var(--svc-muted);
+}
+.svc-compare-wrap section a[href^="/compare/"] > div:last-child > span:last-child {
+  color: var(--svc-ink);
+  font-weight: 800;
+}

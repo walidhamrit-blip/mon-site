@@ -241,99 +241,6 @@ export function ServicesHubView({
         </div>
       </section>
 
-      {/* ── Galerie : travaux réels, composition asymétrique ── */}
-      {galleryItems.length > 0 && (
-        <section className="svc-section svc-gallery" aria-labelledby="svc-gallery-title">
-          <div className="svc-container">
-            <Reveal>
-              <div className="svc-section-head">
-                <div>
-                  <p className="svc-eyebrow">
-                    <span className="svc-eyebrow-line" aria-hidden="true" />
-                    {pick("أعمال مختارة", "Selected work")}
-                  </p>
-                  <h2 id="svc-gallery-title" className="svc-big-title">
-                    {ar ? (
-                      <>
-                        أعمال حقيقية، <span className="svc-accent">لا وعود</span>
-                      </>
-                    ) : (
-                      <>
-                        Proof, <span className="svc-accent">not promises.</span>
-                      </>
-                    )}
-                  </h2>
-                </div>
-                <p className="svc-head-text">
-                  {pick(
-                    "لقطات من معرض أعمالنا الحية. افتح أي نموذج وتأمّل التفاصيل — يبدأ مشروعك من نموذج مشابه.",
-                    "Screenshots from our live examples gallery. Open one and look closely — your project starts from a model like these.",
-                  )}
-                </p>
-              </div>
-            </Reveal>
-            <div className="svc-shots">
-              {galleryItems.map((item, index) => (
-                <Reveal key={item.slug} className={`svc-shot-cell svc-shot-cell-${index + 1}`} y={36}>
-                  <Link href={`/demos/${item.slug}`} className="svc-shot group">
-                    <span className="svc-shot-media">
-                      <Image
-                        src={item.src}
-                        alt=""
-                        fill
-                        sizes="(max-width: 767px) 92vw, (max-width: 1100px) 48vw, 36vw"
-                        loading="lazy"
-                        className="svc-shot-img"
-                        {...imageOptimizationProps(item.src)}
-                      />
-                    </span>
-                    <span className="svc-shot-caption">
-                      <span>{pick(item.titleAr, item.titleEn)}</span>
-                      <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </Reveal>
-              ))}
-            </div>
-            <Reveal>
-              <Link href="/demos" className="svc-text-link svc-gallery-more">
-                {pick(s.linkDemosAr, s.linkDemosEn)}
-                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-            </Reveal>
-          </div>
-        </section>
-      )}
-
-      {/* ── Organisation : les trois étapes, en lignes numérotées ── */}
-      <section className="svc-section" aria-labelledby="svc-steps-title">
-        <div className="svc-container">
-          <Reveal>
-            <p className="svc-eyebrow">
-              <span className="svc-eyebrow-line" aria-hidden="true" />
-              {pick("كيف نعمل", "How it works")}
-            </p>
-            <h2 id="svc-steps-title" className="svc-big-title">
-              {pick(s.stepsTitleAr, s.stepsTitleEn)}
-            </h2>
-            <p className="svc-head-text">{pick(s.stepsSubAr, s.stepsSubEn)}</p>
-          </Reveal>
-          <Reveal>
-            <ol className="svc-rows">
-              {steps.map((step) => (
-                <li key={step.num} className="svc-row">
-                  <span className="svc-row-num" aria-hidden="true">
-                    {step.num}
-                  </span>
-                  <h3 className="svc-row-title">{step.title}</h3>
-                  <p className="svc-row-desc">{step.desc}</p>
-                </li>
-              ))}
-            </ol>
-          </Reveal>
-        </div>
-      </section>
-
       {/* ── Pourquoi nous : trois arguments éditoriaux, faits réels ── */}
       <section className="svc-section" aria-labelledby="svc-why-title">
         <div className="svc-container">
@@ -398,9 +305,69 @@ export function ServicesHubView({
         </div>
       </section>
 
-      {/* Comparaisons — juste avant la sélection : le visiteur qui hésite
-          trouve la réponse comparative avant de choisir sa prestation. */}
-      <ComparisonStrip items={comparisons} />
+      {/* ── Galerie : travaux réels, composition asymétrique ── */}
+      {galleryItems.length > 0 && (
+        <section className="svc-section svc-gallery" aria-labelledby="svc-gallery-title">
+          <div className="svc-container">
+            <Reveal>
+              <div className="svc-section-head">
+                <div>
+                  <p className="svc-eyebrow">
+                    <span className="svc-eyebrow-line" aria-hidden="true" />
+                    {pick("أعمال مختارة", "Selected work")}
+                  </p>
+                  <h2 id="svc-gallery-title" className="svc-big-title">
+                    {ar ? (
+                      <>
+                        أعمال حقيقية، <span className="svc-accent">لا وعود</span>
+                      </>
+                    ) : (
+                      <>
+                        Proof, <span className="svc-accent">not promises.</span>
+                      </>
+                    )}
+                  </h2>
+                </div>
+                <p className="svc-head-text">
+                  {pick(
+                    "لقطات من معرض أعمالنا الحية. افتح أي نموذج وتأمّل التفاصيل — يبدأ مشروعك من نموذج مشابه.",
+                    "Screenshots from our live examples gallery. Open one and look closely — your project starts from a model like these.",
+                  )}
+                </p>
+              </div>
+            </Reveal>
+            <div className="svc-shots">
+              {galleryItems.map((item, index) => (
+                <Reveal key={item.slug} className={`svc-shot-cell svc-shot-cell-${index + 1}`} y={36}>
+                  <Link href={`/demos/${item.slug}`} className="svc-shot group">
+                    <span className="svc-shot-media">
+                      <Image
+                        src={item.src}
+                        alt=""
+                        fill
+                        sizes="(max-width: 767px) 92vw, (max-width: 1100px) 48vw, 36vw"
+                        loading="lazy"
+                        className="svc-shot-img"
+                        {...imageOptimizationProps(item.src)}
+                      />
+                    </span>
+                    <span className="svc-shot-caption">
+                      <span>{pick(item.titleAr, item.titleEn)}</span>
+                      <ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    </span>
+                  </Link>
+                </Reveal>
+              ))}
+            </div>
+            <Reveal>
+              <Link href="/demos" className="svc-text-link svc-gallery-more">
+                {pick(s.linkDemosAr, s.linkDemosEn)}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </Reveal>
+          </div>
+        </section>
+      )}
 
       {/* ── Sélection de service : liste éditoriale + panneau de détail ── */}
       <section className="svc-section" aria-labelledby="svc-services-title">
@@ -501,6 +468,41 @@ export function ServicesHubView({
               </div>
             )}
           </div>
+        </div>
+      </section>
+
+      {/* Comparaisons — après la sélection des prestations : le visiteur qui hésite
+          trouve ici la réponse comparative avant de passer au processus. */}
+      <div className="svc-compare-wrap">
+        <ComparisonStrip items={comparisons} />
+      </div>
+
+      {/* ── Organisation : les trois étapes, en lignes numérotées ── */}
+      <section className="svc-section" aria-labelledby="svc-steps-title">
+        <div className="svc-container">
+          <Reveal>
+            <p className="svc-eyebrow">
+              <span className="svc-eyebrow-line" aria-hidden="true" />
+              {pick("كيف نعمل", "How it works")}
+            </p>
+            <h2 id="svc-steps-title" className="svc-big-title">
+              {pick(s.stepsTitleAr, s.stepsTitleEn)}
+            </h2>
+            <p className="svc-head-text">{pick(s.stepsSubAr, s.stepsSubEn)}</p>
+          </Reveal>
+          <Reveal>
+            <ol className="svc-rows">
+              {steps.map((step) => (
+                <li key={step.num} className="svc-row">
+                  <span className="svc-row-num" aria-hidden="true">
+                    {step.num}
+                  </span>
+                  <h3 className="svc-row-title">{step.title}</h3>
+                  <p className="svc-row-desc">{step.desc}</p>
+                </li>
+              ))}
+            </ol>
+          </Reveal>
         </div>
       </section>
 
