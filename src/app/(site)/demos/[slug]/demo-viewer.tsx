@@ -165,7 +165,6 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
                 {isRealUrl(demo.previewUrl) && (
                   <a
                     href={demo.previewUrl}
-                    target="_blank"
                     rel="noopener noreferrer"
                     className="mt-5 h-12 w-full rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center gap-2 font-black text-sm hover:opacity-90"
                   >

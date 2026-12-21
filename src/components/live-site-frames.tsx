@@ -382,7 +382,6 @@ export function FullscreenLiveViewer({
               </p>
               <a
                 href={demo.previewUrl}
-                target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
               >
