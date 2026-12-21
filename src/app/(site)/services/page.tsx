@@ -10,7 +10,8 @@ import {
   type ServiceLike,
 } from "@/lib/services";
 import { JsonLd } from "@/components/json-ld";
-import { ServicesHubView } from "@/components/services-hub-view";
+import { ServicesExperience } from "@/components/services-experience/services-experience";
+import "@/app/services-experience.css";
 import { comparisonIds, getComparison, resolveComparisonTokens } from "@/lib/comparisons";
 import { formatMainPrice } from "@/lib/installments";
 import { lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
@@ -61,8 +62,8 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
   const { config, content } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
   const services: ReadonlyArray<ServiceLike> = config.standaloneServices;
-  // Comparaisons affichées en haut de page (bandeau « pas sûr entre deux
-  // options ? ») : même source de données que les pages /compare.
+  // Comparaisons affichées dans la section services (bandeau « pas sûr
+  // entre deux options ? ») : même source de données que les pages /compare.
   const comparisons = comparisonIds
     .map((id) => getComparison(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
@@ -112,7 +113,7 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
         ]}
       />
 
-      <ServicesHubView
+      <ServicesExperience
         services={services}
         comparisons={comparisons}
         faqs={servicesHubFaqs}
