@@ -4,6 +4,12 @@ Suite du dossier de livraison examiné : la partie « thèmes » était acquise,
 reste (accueil, onglets, boutique, dédoublonnage) ne l'était pas. Ce document
 décrit **ce qui a été fait, comment c'est vérifié, et ce qui reste**.
 
+> **Passe éditoriale suivante.** Les répétitions entre sections ont été retirées ensuite :
+> tableau, captures avant/après et contrôles dans
+> [preuves/2026-12-22-passe-editoriale](preuves/2026-12-22-passe-editoriale/README.md).
+> Les captures de l'accueil et de `/services` du dossier `2026-12-22-refonte` montrent
+> l'état antérieur.
+
 ## 1. Une seule expérience, deux variantes
 
 | Fichier | Rôle |
@@ -100,9 +106,9 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 
 ## 5. Contenus balisés alignés sur le visible
 
-- Le bouton du héros pointe vers une section qui existe : `#offers` sur
-  l'accueil, `#services` sur `/services` (`servicesAnchor`), verrouillé par un
-  test.
+- Le second bouton du héros pointe vers une section qui existe : `#studio` sur
+  l'accueil, `#services` sur `/services` (`opening.exploreHref`), verrouillé par
+  un test.
 - L'accueil n'affiche aucune FAQ : plus aucun `FAQPage` déclaratif n'y est
   publié. La FAQ visible de `/services` garde son balisage, issu de la même
   source (`servicesHubFaqs`).
@@ -111,7 +117,7 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 
 | Contrôle | Résultat |
 | --- | --- |
-| `DATABASE_URL="" npm test` | **1586 / 1586** |
+| `DATABASE_URL="" npm test` | **1617 / 1617** (après la passe éditoriale) |
 | `npx tsc --noEmit` | 0 erreur |
 | `npm run lint` | 0 erreur, 1 avertissement préexistant (`src/components/sections/cta-form.tsx`) |
 | `next build` | OK |
@@ -130,8 +136,7 @@ npm run lint
 npx next build
 
 # débordements, liens, contrastes (serveur de prévisualisation sur :3100)
-node tools/sweep.mjs
-node tools/links.mjs
+node docs/preuves/2026-12-22-passe-editoriale/controle-pages.mjs
 node docs/preuves/2026-12-22-refonte/matrice-axe.mjs   # matrice complète
 ```
 

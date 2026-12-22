@@ -3,7 +3,7 @@ import { servicesHubFaqs, type ServiceLike } from "@/lib/services";
 import { comparisonIds, getComparison, resolveComparisonTokens } from "@/lib/comparisons";
 import { publicManualPaymentOptions } from "@/lib/manual-payment-public";
 import { marketLabels, resolveMarket } from "@/lib/market";
-import { demoName, showcaseDemos } from "@/lib/services-experience";
+import { comparisonHighlight, demoName, showcaseDemos } from "@/lib/services-experience";
 import { getDemoPreview } from "@/lib/preview-manifest";
 import type { ExperiencesProps } from "@/components/services-experience/services-experience";
 
@@ -28,14 +28,17 @@ export async function loadStudioExperience(
     .map((id) => getComparison(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .map((item) => resolveComparisonTokens(item, config.market, config.standaloneServices))
-    .map((item) => ({
-      id: item.id,
-      rival: pick(item.competitorAr, item.competitorEn),
-      rivalPrice: item.themPriceLabel,
-      rivalNote: pick(item.themPriceAr, item.themPriceEn),
-      ownPrice: pick(item.usPriceLabelAr, item.usPriceLabelEn),
-      ownNote: pick(item.usPriceNoteAr, item.usPriceNoteEn),
-    }));
+    .map((item) => {
+      const highlight = comparisonHighlight(item.id, item.criteria);
+      return {
+        id: item.id,
+        rival: pick(item.competitorAr, item.competitorEn),
+        rivalPrice: item.themPriceLabel,
+        rivalNote: pick(item.themPriceAr, item.themPriceEn),
+        ownTitle: highlight ? pick(highlight.labelAr, highlight.labelEn) : pick(item.usPriceLabelAr, item.usPriceLabelEn),
+        ownNote: highlight ? pick(highlight.usAr, highlight.usEn) : pick(item.usPriceNoteAr, item.usPriceNoteEn),
+      };
+    });
 
   // Réalisations : uniquement des démos publiées qui ont une capture locale.
   const demos = showcaseDemos(content.demos.filter((demo) => getDemoPreview(demo, "desktop").local)).map((demo) => {

@@ -18,7 +18,7 @@ type FooterGroup = { title: string; icon: typeof Gamepad2; links: readonly Foote
  * discrètement, l'autre service Nokhba.
  */
 function footerContent(universe: Universe, ar: boolean) {
-  const storeGroup: FooterGroup = { title: ar ? "منتجاتنا الرقمية" : "Nos produits numériques", icon: Gamepad2, links: [
+  const storeGroup: FooterGroup = { title: ar ? "منتجاتنا الرقمية" : "Our digital products", icon: Gamepad2, links: [
     ["/codes", ar ? "كل المنتجات" : "All products"],
     ["/codes/category/gift_card", ar ? "بطاقات هدايا" : "Gift cards"],
     ["/codes/category/software_key", ar ? "مفاتيح ألعاب وبرامج" : "Game & software keys"],
@@ -74,7 +74,7 @@ function footerContent(universe: Universe, ar: boolean) {
       groups: [studioGroup, studioResourcesGroup],
       resources: legal,
       motto: ar ? "تصميم · تطوير · إطلاق" : "DESIGN / BUILD / LAUNCH",
-      sibling: ["/codes", ar ? "منتجاتنا الرقمية" : "Nos produits numériques"] as FooterLink,
+      sibling: ["/codes", ar ? "منتجاتنا الرقمية" : "Our digital products"] as FooterLink,
     };
   }
   return {

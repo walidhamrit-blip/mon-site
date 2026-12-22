@@ -7,19 +7,16 @@ import type { Locale } from "@/lib/locale";
 import { servicesHubLabels } from "@/lib/services-hub-labels";
 import { resolveServiceLanding, servicePath, type ServiceLike } from "@/lib/services";
 import {
-  countedServices,
   deliveryRange,
   experienceText,
   formatDuration,
   serviceTint,
   stretchArabicName,
-  theServices,
   titleLines,
   type ExperienceCopyKey,
 } from "@/lib/services-experience";
-import { formatServicePrice, lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
+import { lowestServicePrice } from "@/lib/service-pricing";
 import type { Faq } from "@/lib/site-types";
-import { fillTemplate, renderTemplate } from "@/lib/text-template";
 import { universeNavigation } from "@/lib/universes";
 import { sectorSeo } from "@/lib/sectors";
 import { whatsappLink } from "@/lib/utils";
@@ -29,7 +26,7 @@ import { ServiceTabs } from "./service-tabs";
 import { ShopBlock } from "./shop-block";
 import { DotWave, HalftoneWordmark } from "./halftone";
 import { ExperienceHeader } from "./header";
-import { CopyButton, FaqList, NamesMarquee, QuoteBuilder, WhatsAppPill } from "./interactions";
+import { CopyButton, FaqList, QuoteBuilder, WhatsAppPill } from "./interactions";
 import { PageMotion, ScrollWords } from "./motion";
 import { BillingNote, CurrencyField, PriceFigure } from "./price";
 import { ServicePicker } from "./service-picker";
@@ -50,7 +47,8 @@ export interface ExperienceComparison {
   rival: string;
   rivalPrice: string;
   rivalNote: string;
-  ownPrice: string;
+  /** Différence propre à cette alternative (critère publié sur /compare). */
+  ownTitle: string;
   ownNote: string;
 }
 
@@ -90,8 +88,9 @@ export interface ExperiencesProps {
   manualMethods: string[];
   phoneCardEnabled: boolean;
   /**
-   * `home` : la page principale — identité, onglets d'offres, réalisations,
-   * arguments, comparaisons, méthode, boutique, FAQ, contact.
+   * `home` : la page principale — identité, studio, onglets d'offres,
+   * réalisations, arguments, comparaisons, méthode, boutique, contact. Les
+   * prestations n'y sont listées qu'une fois : dans les onglets.
    * `services` : la page /services, recentrée sur les six prestations, la FAQ
    * et la demande de devis. Même composant, mêmes données, aucune section
    * recopiée d'une page à l'autre.
@@ -118,8 +117,6 @@ export function ServicesExperience({
   const tokens = {
     brand: contact.brand,
     place: contact.place,
-    services: countedServices(services.length, locale),
-    theServices: theServices(services.length, locale),
     count: demoCount,
   };
   const text = (key: ExperienceCopyKey, values: Record<string, string | number> = {}) =>
@@ -129,18 +126,6 @@ export function ServicesExperience({
   const lowest = lowestServicePrice(services, 19);
   const range = deliveryRange(services);
   const fast = range ? formatDuration(range.minHours, locale) : "";
-  const slow = range ? formatDuration(range.maxHours, locale) : "";
-  const answerPrice = (id: string, fallback: number) =>
-    formatServicePrice(serviceStartingPrice(services, id, fallback), "en");
-  const answer = fillTemplate(label(labels.answerAr, labels.answerEn), {
-    count: services.length,
-    restyle: answerPrice("restyle", 49),
-    addSection: answerPrice("add-section", 19),
-    slides: answerPrice("slides", 29),
-    branding: answerPrice("branding", 39),
-    landing: answerPrice("landing", 59),
-    fix: answerPrice("fix-optimize", 90),
-  });
 
   const generalMessage = text("contactGeneral");
   const title = (first: ExperienceCopyKey, second: ExperienceCopyKey) => [
@@ -185,19 +170,36 @@ export function ServicesExperience({
       id: service.id,
       titleAr: service.titleAr,
       titleEn: service.titleEn,
+      descAr: service.descAr,
+      descEn: service.descEn,
       priceFromUsd: service.priceFromUsd,
     })),
     Object.values(sectorSeo).map((sector) => ({ id: sector.id, labelAr: sector.labelAr, labelEn: sector.labelEn })),
   );
   const isHome = variant === "home";
-  // Le bouton « explorer » doit pointer sur une section réellement présente :
-  // l'accueil expose ses offres (`#offers`), /services son détail (`#services`).
-  const servicesAnchor = isHome ? "#offers" : "#services";
+  // Ouverture : l'accueil présente le Studio et y invite (`#studio`), /services
+  // annonce ses tarifs et mène aux prestations (`#services`). Les deux ancres
+  // existent dans leur variante respective.
+  const opening = isHome
+    ? {
+        eyebrow: text("homeEyebrow"),
+        title: titleLines(text("homeTitle"), text("homeAccent")),
+        lead: text("homeText"),
+        exploreHref: "#studio",
+        explore: text("discoverStudio"),
+      }
+    : {
+        eyebrow: text("heroEyebrow"),
+        title: titleLines(label(labels.heroTitleAr, labels.heroTitleEn), text("heroAccent")),
+        lead: label(labels.heroTextAr, labels.heroTextEn),
+        exploreHref: "#services",
+        explore: text("exploreServices"),
+      };
 
-  const reasons = (["why1", "why2", "why3", "why4", "why5", "why6"] as const).map((key) => ({
+  const reasons = (["why1", "why2", "why3", "why4"] as const).map((key) => ({
     key,
     title: text(`${key}Title`),
-    text: key === "why3" ? (range ? text("why3Text", { fast, slow }) : text("why3Fallback")) : text(`${key}Text`),
+    text: text(`${key}Text`),
   }));
   const steps = [
     { title: label(labels.step1TitleAr, labels.step1TitleEn), text: label(labels.step1DescAr, labels.step1DescEn) },
@@ -236,7 +238,7 @@ export function ServicesExperience({
       <div id="top" className="svx-sec svx-hero" data-tone="base">
         <div className="svx-wrap">
           <div className="svx-hero-top">
-            <Eyebrow>{text("heroEyebrow")}</Eyebrow>
+            <Eyebrow>{opening.eyebrow}</Eyebrow>
             <p className="svx-label svx-hero-scroll" aria-hidden="true">
               <span />
               {text("scroll")}
@@ -250,55 +252,49 @@ export function ServicesExperience({
             />
           </div>
           <div className="svx-hero-grid">
-            <HeroTitle
-              lines={titleLines(label(labels.heroTitleAr, labels.heroTitleEn), text("heroAccent"))}
-            />
+            <HeroTitle lines={opening.title} />
             <div className="svx-hero-side">
-              <p>
-                {renderTemplate(label(labels.heroTextAr, labels.heroTextEn), {
-                  from: <PriceFigure usd={lowest} />,
-                  delivery: fast,
-                })}
-              </p>
+              <p>{opening.lead}</p>
               <div className="svx-actions">
                 <Pill href="#contact" magnetic>
                   {label(labels.ctaQuoteAr, labels.ctaQuoteEn)}
                 </Pill>
-                <Pill href={servicesAnchor} tone="ghost">
-                  {text("exploreServices")}
+                <Pill href={opening.exploreHref} tone="ghost">
+                  {opening.explore}
                 </Pill>
               </div>
             </div>
           </div>
 
-          <dl className="svx-facts">
-            <div>
-              <dt className="svx-label">{text("factServices")}</dt>
-              <dd className="svx-display svx-num">{services.length}</dd>
-            </div>
-            <div>
-              <dt className="svx-label">{text("factPrice")}</dt>
-              <dd className="svx-display">
-                <PriceFigure usd={lowest} />
-              </dd>
-            </div>
-            {range ? (
-              <div>
-                <dt className="svx-label">{text("factDelivery")}</dt>
-                <dd className="svx-display">{fast}</dd>
-              </div>
-            ) : null}
-            <div>
-              <dt className="svx-label">{text("factWrittenLabel")}</dt>
-              <dd className="svx-display">{text("factWritten")}</dd>
-            </div>
-          </dl>
+          {/* Chiffres et conditions : sur la page des tarifs seulement. */}
+          {!isHome ? (
+            <>
+              <dl className="svx-facts">
+                <div>
+                  <dt className="svx-label">{text("factServices")}</dt>
+                  <dd className="svx-display svx-num">{services.length}</dd>
+                </div>
+                <div>
+                  <dt className="svx-label">{text("factPrice")}</dt>
+                  <dd className="svx-display">
+                    <PriceFigure usd={lowest} />
+                  </dd>
+                </div>
+                {range ? (
+                  <div>
+                    <dt className="svx-label">{text("factDelivery")}</dt>
+                    <dd className="svx-display">{fast}</dd>
+                  </div>
+                ) : null}
+              </dl>
 
-          {/* Réponse directe, citée par le balisage `speakable` de la page. */}
-          <div className="svx-answer">
-            <p className="svx-label">{label(labels.shortAr, labels.shortEn)}</p>
-            <p id="services-answer">{answer}</p>
-          </div>
+              {/* Réponse directe, citée par le balisage `speakable` de la page. */}
+              <div className="svx-answer">
+                <p className="svx-label">{label(labels.shortAr, labels.shortEn)}</p>
+                <p id="services-answer">{label(labels.answerAr, labels.answerEn)}</p>
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -329,7 +325,6 @@ export function ServicesExperience({
             ))}
           </ul>
         </div>
-        <NamesMarquee names={services.map((service) => label(service.titleAr, service.titleEn))} label={text("marquee")} ar={ar} />
       </section>
       ) : null}
 
@@ -339,7 +334,7 @@ export function ServicesExperience({
         <div className="svx-wrap">
           <div className="svx-services-head">
             <div>
-              <Eyebrow>{fillTemplate(label(labels.gridTitleAr, labels.gridTitleEn), { count: services.length })}</Eyebrow>
+              <Eyebrow>{label(labels.gridTitleAr, labels.gridTitleEn)}</Eyebrow>
               <DisplayTitle id="services-title" size="giant" lines={title("servicesTitle1", "servicesTitle2")} />
             </div>
             <div className="svx-services-note" data-reveal="">
@@ -468,7 +463,7 @@ export function ServicesExperience({
       </section>
       ) : null}
 
-      {/* ── Réalisations ── */}
+      {/* ── Catalogue des offres ── */}
       {isHome ? (
         <section id="offers" className="svx-sec svx-sheet svx-offers" data-tone="base" aria-labelledby="offers-title">
           <div className="svx-wrap">
@@ -480,6 +475,8 @@ export function ServicesExperience({
           </div>
         </section>
       ) : null}
+
+      {/* ── Réalisations ── */}
       {isHome ? (
 <section id="work" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="work-title">
         <div className="svx-wrap">
@@ -521,7 +518,6 @@ export function ServicesExperience({
                 </div>
                 <p className="svx-label svx-work-sector">{demo.sector}</p>
                 <p className="svx-work-features">{demo.features}</p>
-                <p className="svx-label svx-work-tag">{text("workTag")}</p>
               </li>
             ))}
           </ul>
@@ -601,7 +597,7 @@ export function ServicesExperience({
                 </p>
                 <p className="svx-versus-cell">
                   <span className="svx-versus-side">{text("compareOurs")}</span>
-                  <strong>{item.ownPrice}</strong>
+                  <strong>{item.ownTitle}</strong>
                   <span>{item.ownNote}</span>
                 </p>
                 <span className="svx-versus-arrow">
@@ -667,16 +663,17 @@ export function ServicesExperience({
       </section>
       ) : null}
 
-      {/* ── Contact ── */}
+      {/* ── Boutique ── */}
       {isHome ? <ShopBlock locale={locale} /> : null}
 
+      {/* ── Contact ── */}
       <section id="contact" className="svx-sec svx-sheet svx-contact" data-tone="deep" aria-labelledby="contact-title">
         <div className="svx-wrap">
           <div className="svx-head">
             <Eyebrow>{text("contactEyebrow")}</Eyebrow>
             <DisplayTitle id="contact-title" size="contact" lines={title("contactTitle1", "contactTitle2")} />
             <p className="svx-lead" data-reveal="">
-              {text("contactLead")}
+              {text(isHome ? "homeContactLead" : "contactLead")}
             </p>
           </div>
         </div>
@@ -686,38 +683,40 @@ export function ServicesExperience({
             tone="paper"
             magnetic
             className="svx-wave-cta"
-            source="services-contact"
-            href={whatsappLink(contact.whatsapp, generalMessage)}
+            source={isHome ? "home-contact" : "services-contact"}
+            href={whatsappLink(contact.whatsapp, isHome ? text("homeContactMessage") : generalMessage)}
             newTab={text("newTab")}
           >
             {label(labels.ctaQuoteAr, labels.ctaQuoteEn)}
           </WhatsAppPill>
         </div>
         <div className="svx-wrap svx-contact-grid">
-          <QuoteBuilder
-            whatsapp={contact.whatsapp}
-            services={services.map((service, index) => ({
-              id: service.id,
-              title: label(service.titleAr, service.titleEn),
-              tint: serviceTint(service.id, index),
-              priceUsd: service.priceFromUsd,
-            }))}
-            texts={{
-              pick: text("contactPick"),
-              brief: text("contactBrief"),
-              placeholder: text("contactPlaceholder"),
-              send: text("contactSend"),
-              note: text("contactNote"),
-              privacy: text("contactPrivacy"),
-              // `{count}` et `{services}` sont remplis dans le navigateur, au fil des choix.
-              selected: experienceText("contactSelected", locale),
-              general: generalMessage,
-              greeting: experienceText("contactGreeting", locale, { brand: contact.brand }),
-              details: text("contactDetails"),
-              separator: ar ? "، " : ", ",
-              newTab: text("newTab"),
-            }}
-          />
+          {/* Le choix des prestations vit avec les prestations, sur /services. */}
+          {!isHome ? (
+            <QuoteBuilder
+              whatsapp={contact.whatsapp}
+              services={services.map((service, index) => ({
+                id: service.id,
+                title: label(service.titleAr, service.titleEn),
+                tint: serviceTint(service.id, index),
+              }))}
+              texts={{
+                pick: text("contactPick"),
+                brief: text("contactBrief"),
+                placeholder: text("contactPlaceholder"),
+                send: text("contactSend"),
+                note: text("contactNote"),
+                privacy: text("contactPrivacy"),
+                // `{count}` et `{services}` sont remplis dans le navigateur, au fil des choix.
+                selected: experienceText("contactSelected", locale),
+                general: generalMessage,
+                greeting: experienceText("contactGreeting", locale, { brand: contact.brand }),
+                details: text("contactDetails"),
+                separator: ar ? "، " : ", ",
+                newTab: text("newTab"),
+              }}
+            />
+          ) : null}
           <div className="svx-details">
             <dl>
               <div>
