@@ -210,7 +210,7 @@ test("la trame du nom de marque balaie une lumière, sans mouvement imposé", ()
   // Le balayage est périodique et borné : une fonction pure, pas un minuteur caché.
   assert.match(halftone, /const SWEEP_PERIOD_MS = 7000;/);
   assert.match(halftone, /const SWEEP_TRAVEL = 0\.68;/);
-  assert.match(halftone, /function sweepAt\(elapsed: number\): number \| null \{/);
+  assert.match(halftone, /export function sweepAt\(elapsed: number, style: SweepStyle = "linear"\): Sweep \| null \{/);
   // La lumière ne déborde jamais du mot : elle est découpée par le chemin des points.
   assert.match(halftone, /ctx\.clip\(shape\);/);
   assert.match(halftone, /ctx\.globalCompositeOperation = glowMode === "fade" \? "destination-out" : "lighter";/);
@@ -218,7 +218,13 @@ test("la trame du nom de marque balaie une lumière, sans mouvement imposé", ()
   assert.match(halftone, /resolveColor\(canvas, "var\(--svx-signal, currentColor\)"\)/);
   assert.doesNotMatch(halftone, /#ffb800|#1b2b48/);
   // Mouvement réduit : aucun balayage, la trame reste une image fixe.
-  assert.match(halftone, /const sweep = reduced \? null : sweepAt\(elapsed\);/);
+  assert.match(halftone, /const sweep = reduced \? null : sweepAt\(elapsed, style\);/);
+  // Styles d'essai : une liste fermée, lue dans l'URL, et un défaut linéaire.
+  assert.match(halftone, /export const SWEEP_STYLES = \["linear", "ease", "comet", "diagonal", "tide", "pingpong"\] as const;/);
+  assert.match(halftone, /return \(SWEEP_STYLES as readonly string\[\]\)\.includes\(value\) \? \(value as SweepStyle\) : "linear";/);
+  assert.match(halftone, /if \(style === "pingpong"\)/);
+  assert.match(halftone, /case "tide":/);
+  assert.match(halftone, /const angle = \(18 \* Math\.PI\) \/ 180;/);;
   // La boucle s'arrête hors écran et se libère au démontage.
   assert.match(halftone, /IntersectionObserver/);
   assert.match(halftone, /cancelAnimationFrame\(request\)/);

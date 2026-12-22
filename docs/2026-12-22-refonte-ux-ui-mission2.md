@@ -65,6 +65,10 @@ est un dégradé de la teinte de la palette, et le reste de la trame ne bouge pa
   points sont déjà blancs sur fond noir).
 - `prefers-reduced-motion: reduce` : aucun balayage, la trame reste une image
   fixe. Vérifié en navigateur (trame identique après 900 ms).
+- **Six styles de balayage** sont implémentés et se comparent sur l'aperçu avec
+  `?lueur=<style>` : `linear` (livré par défaut), `ease`, `comet`, `diagonal`,
+  `tide`, `pingpong`. La planche `styles-balayage.png` montre quatre instants de
+  chacun ; le défaut ne change qu'après choix.
 - Coût : 59 i/s mesurées pendant le passage, 30 i/s au repos, boucle coupée
   hors écran (`IntersectionObserver`) et libérée au démontage.
 

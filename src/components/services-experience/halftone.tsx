@@ -28,11 +28,61 @@ function fitCanvas(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D,
   context.setTransform(density, 0, 0, density, 0, 0);
 }
 
-/** Position du balayage : 0 → 1 pendant le passage, `null` pendant le trou. */
-function sweepAt(elapsed: number): number | null {
+/**
+ * Styles de balayage. `linear` est le réglage livré ; les autres s'essaient avec
+ * `?lueur=<style>` sur l'accueil, le temps de choisir.
+ */
+export const SWEEP_STYLES = ["linear", "ease", "comet", "diagonal", "tide", "pingpong"] as const;
+export type SweepStyle = (typeof SWEEP_STYLES)[number];
+
+export interface Sweep {
+  /** Position de la lumière sur son trajet, 0 → 1. */
+  progress: number;
+  /** Opacité du passage : les styles en impulsion l'estompent aux extrémités. */
+  intensity: number;
+}
+
+/** Lit `?lueur=` sans casser le rendu serveur (aucun `window` au build). */
+export function readSweepStyle(search = typeof window === "undefined" ? "" : window.location.search): SweepStyle {
+  const value = new URLSearchParams(search).get("lueur") ?? "";
+  return (SWEEP_STYLES as readonly string[]).includes(value) ? (value as SweepStyle) : "linear";
+}
+
+const easeInOut = (value: number) => (value < 0.5 ? 2 * value * value : 1 - 2 * (1 - value) ** 2);
+
+/**
+ * Position du balayage dans le cycle.
+ *
+ * `null` pendant le repos. Chaque style garde la même durée de cycle, seule la
+ * répartition du mouvement change :
+ *  - `linear`  : vitesse constante (réglage livré) ;
+ *  - `ease`    : la lumière arrive et repart lentement, file au milieu ;
+ *  - `comet`   : passage rapide à front net, longue traîne derrière ;
+ *  - `diagonal` : même trajet, incliné — le reflet balaie le mot en biais ;
+ *  - `tide`    : onde circulaire qui naît au centre et s'efface ;
+ *  - `pingpong` : aller-retour, sans trou, la lumière repart d'où elle vient.
+ */
+export function sweepAt(elapsed: number, style: SweepStyle = "linear"): Sweep | null {
   const phase = (elapsed % SWEEP_PERIOD_MS) / SWEEP_PERIOD_MS;
+  if (style === "pingpong") {
+    if (phase > 0.92) return null;
+    const half = phase < 0.46 ? phase / 0.46 : 1 - (phase - 0.46) / 0.46;
+    return { progress: easeInOut(Math.min(1, Math.max(0, half))), intensity: 1 };
+  }
   if (phase > SWEEP_TRAVEL) return null;
-  return phase / SWEEP_TRAVEL;
+  const linear = phase / SWEEP_TRAVEL;
+  switch (style) {
+    case "ease":
+      return { progress: easeInOut(linear), intensity: 1 };
+    case "comet":
+      // Départ franc puis ralentissement : la traîne s'étire en fin de course.
+      return { progress: linear ** 0.72, intensity: 1 };
+    case "tide":
+      // L'onde naît et meurt : l'intensité suit une arche.
+      return { progress: linear, intensity: Math.sin(Math.PI * linear) ** 0.7 };
+    default:
+      return { progress: linear, intensity: 1 };
+  }
 }
 
 /** Résout une couleur CSS (`var(--…)`, `color-mix(…)`) en `rgb()` via une sonde. */
@@ -96,6 +146,8 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
     let visible = true;
     let disposed = false;
 
+    const style = readSweepStyle();
+
     /** Relit l'encre et la couleur de lumière de la palette courante. */
     const readPalette = () => {
       color = getComputedStyle(canvas).color;
@@ -124,25 +176,48 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
      * de découpe, puis la bande est remplie d'un dégradé doux. Les points hors
      * de la bande ne bougent pas et rien ne déborde sur le fond.
      */
-    const paintSweep = (ctx: CanvasRenderingContext2D, shape: Path2D, progress: number) => {
+    const paintSweep = (ctx: CanvasRenderingContext2D, shape: Path2D, sweep: Sweep) => {
       if (width === 0) return;
-      const band = Math.max(90, width * 0.24);
-      const travel = width + band * 2;
-      const head = -band + progress * travel;
-      // En arabe, la lumière remonte le mot dans le sens de lecture.
-      const center = rtl ? width - head : head;
-      const gradient = ctx.createLinearGradient(center - band, 0, center + band, 0);
-      const tint = (alpha: number) => `rgb(${glowRgb} / ${Math.min(1, alpha * glowAlpha)})`;
-      // Frange courte : la lumière reste franche au lieu de salir la trame.
-      gradient.addColorStop(0, tint(0));
-      gradient.addColorStop(0.33, tint(0.05));
-      gradient.addColorStop(0.45, tint(0.7));
-      // Cœur à pleine intensité de la teinte : la lumière reste celle de la
-      // palette, un blanc pur se lirait comme une tache grise sur la trame.
-      gradient.addColorStop(0.5, tint(1));
-      gradient.addColorStop(0.55, tint(0.7));
-      gradient.addColorStop(0.67, tint(0.05));
-      gradient.addColorStop(1, tint(0));
+      const { progress, intensity } = sweep;
+      const tint = (alpha: number) => `rgb(${glowRgb} / ${Math.min(1, alpha * glowAlpha * intensity)})`;
+      let gradient: CanvasGradient;
+
+      if (style === "tide") {
+        // Onde circulaire : la lumière naît au centre du mot et s'élargit.
+        const centerX = width / 2;
+        const centerY = height / 2;
+        const radius = Math.max(width * 0.08, progress * width * 0.72);
+        gradient = ctx.createRadialGradient(centerX, centerY, radius * 0.45, centerX, centerY, radius);
+        gradient.addColorStop(0, tint(0));
+        gradient.addColorStop(0.72, tint(0.35));
+        gradient.addColorStop(0.92, tint(0.95));
+        gradient.addColorStop(1, tint(0));
+      } else {
+        const band = Math.max(90, width * 0.24) * (style === "comet" ? 1.35 : 1);
+        const travel = width + band * 2;
+        const head = -band + progress * travel;
+        // En arabe, la lumière remonte le mot dans le sens de lecture.
+        const center = rtl ? width - head : head;
+        if (style === "diagonal") {
+          // Même trajet, incliné : le reflet traverse le mot en biais.
+          const angle = (18 * Math.PI) / 180;
+          const dx = Math.cos(angle) * band;
+          const dy = Math.sin(angle) * band;
+          gradient = ctx.createLinearGradient(center - dx, -dy, center + dx, height + dy);
+        } else {
+          gradient = ctx.createLinearGradient(center - band, 0, center + band, 0);
+        }
+        // `comet` : front net côté avancée, longue traîne derrière.
+        const stops: ReadonlyArray<readonly [number, number]> =
+          style === "comet"
+            ? [[0, 0], [0.16, 0.05], [0.36, 0.4], [0.47, 0.9], [0.5, 1], [0.505, 0.18], [0.55, 0.04], [1, 0]]
+            : [[0, 0], [0.33, 0.05], [0.45, 0.7], [0.5, 1], [0.55, 0.7], [0.67, 0.05], [1, 0]];
+        const placed = stops
+          .map(([position, alpha]) => [rtl ? 1 - position : position, alpha] as const)
+          .sort((a, b) => a[0] - b[0]);
+        for (const [position, alpha] of placed) gradient.addColorStop(position, tint(alpha));
+      }
+
       ctx.save();
       ctx.clip(shape);
       // Sur une encre claire, la lumière ne peut pas éclaircir des points déjà
@@ -157,7 +232,7 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
       request = 0;
       if (disposed || columns === 0) return;
       const elapsed = now - startedAt;
-      const sweep = reduced ? null : sweepAt(elapsed);
+      const sweep = reduced ? null : sweepAt(elapsed, style);
       const idle = !sweep && elapsed > 2600 && pointer.targetStrength === 0 && pointer.strength < 0.01;
       if (!reduced && idle && now - lastDraw < IDLE_FRAME_MS) {
         if (visible) request = requestAnimationFrame(draw);
