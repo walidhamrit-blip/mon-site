@@ -2,6 +2,7 @@ import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { imageOptimizationProps } from "@/lib/image-source";
 import { compareLabels } from "@/lib/compare-labels";
+import { studioOfferGroups } from "@/lib/services-experience";
 import type { Locale } from "@/lib/locale";
 import { servicesHubLabels } from "@/lib/services-hub-labels";
 import { resolveServiceLanding, servicePath, type ServiceLike } from "@/lib/services";
@@ -20,9 +21,12 @@ import { formatServicePrice, lowestServicePrice, serviceStartingPrice } from "@/
 import type { Faq } from "@/lib/site-types";
 import { fillTemplate, renderTemplate } from "@/lib/text-template";
 import { universeNavigation } from "@/lib/universes";
+import { sectorSeo } from "@/lib/sectors";
 import { whatsappLink } from "@/lib/utils";
 import { WEBSITE_BASE_PRICE_USD, WEBSITE_LANGUAGE_PRICE_USD } from "@/lib/website-offer";
 import { ExperienceFooter } from "./footer";
+import { ServiceTabs } from "./service-tabs";
+import { ShopBlock } from "./shop-block";
 import { DotWave, HalftoneWordmark } from "./halftone";
 import { ExperienceHeader } from "./header";
 import { CopyButton, FaqList, NamesMarquee, QuoteBuilder, WhatsAppPill } from "./interactions";
@@ -74,6 +78,27 @@ const number = (index: number) => String(index + 1).padStart(2, "0");
  * gestes (en-tête, scène des services, FAQ, devis, trames) sont des composants
  * client. Voir docs/2026-12-22-services-experience.md.
  */
+export interface ExperiencesProps {
+  locale: Locale;
+  services: ReadonlyArray<ServiceLike>;
+  faqs: ReadonlyArray<Faq>;
+  demos: ReadonlyArray<ExperienceDemo>;
+  demoCount: number;
+  comparisons: ReadonlyArray<ExperienceComparison>;
+  contact: ExperienceContact;
+  year: number;
+  manualMethods: string[];
+  phoneCardEnabled: boolean;
+  /**
+   * `home` : la page principale — identité, onglets d'offres, réalisations,
+   * arguments, comparaisons, méthode, boutique, FAQ, contact.
+   * `services` : la page /services, recentrée sur les six prestations, la FAQ
+   * et la demande de devis. Même composant, mêmes données, aucune section
+   * recopiée d'une page à l'autre.
+   */
+  variant?: "home" | "services";
+}
+
 export function ServicesExperience({
   locale,
   services,
@@ -85,18 +110,8 @@ export function ServicesExperience({
   year,
   manualMethods,
   phoneCardEnabled,
-}: {
-  locale: Locale;
-  services: ReadonlyArray<ServiceLike>;
-  faqs: ReadonlyArray<Faq>;
-  demos: ReadonlyArray<ExperienceDemo>;
-  demoCount: number;
-  comparisons: ReadonlyArray<ExperienceComparison>;
-  contact: ExperienceContact;
-  year: number;
-  manualMethods: string[];
-  phoneCardEnabled: boolean;
-}) {
+  variant = "services",
+}: ExperiencesProps) {
   const ar = locale === "ar";
   const labels = servicesHubLabels;
   const label = <T,>(arabic: T, english: T): T => (ar ? arabic : english);
@@ -133,16 +148,23 @@ export function ServicesExperience({
     { text: text(second), accent: true },
   ];
 
-  const sections = [
-    { id: "studio", label: text("navStudio") },
-    { id: "services", label: text("navServices") },
-    { id: "work", label: text("navWork") },
-    { id: "why", label: text("navWhy") },
-    { id: "compare", label: text("navCompare") },
-    { id: "process", label: text("navProcess") },
-    { id: "faq", label: text("navFaq") },
+  // Navigation interne : uniquement les ancres réellement présentes dans la
+  // variante affichée, sinon le menu pointerait dans le vide.
+  const sectionNav = [
+    { id: "studio", label: text("navStudio"), home: true },
+    { id: "offers", label: text("navOffers"), home: true },
+    { id: "work", label: text("navWork"), home: true },
+    { id: "why", label: text("navWhy"), home: true },
+    { id: "compare", label: text("navCompare"), home: true },
+    { id: "process", label: text("navProcess"), home: true },
+    { id: "shop", label: text("navShop"), home: true },
+    { id: "services", label: text("navServices"), home: false },
+    { id: "faq", label: text("navFaq"), home: false },
     { id: "contact", label: text("navContact") },
   ];
+  const sections = sectionNav
+    .filter((entry) => entry.home === undefined || entry.home === (variant === "home"))
+    .map(({ id, label }) => ({ id, label }));
   const siteLinks = [
     { href: "/", label: text("home") },
     ...universeNavigation.studio
@@ -157,6 +179,18 @@ export function ServicesExperience({
     title: text(`${key}Title`),
     text: text(`${key}Text`),
   }));
+  const offerGroups = studioOfferGroups(
+    locale,
+    services.map((service) => ({
+      id: service.id,
+      titleAr: service.titleAr,
+      titleEn: service.titleEn,
+      priceFromUsd: service.priceFromUsd,
+    })),
+    Object.values(sectorSeo).map((sector) => ({ id: sector.id, labelAr: sector.labelAr, labelEn: sector.labelEn })),
+  );
+  const isHome = variant === "home";
+
   const reasons = (["why1", "why2", "why3", "why4", "why5", "why6"] as const).map((key) => ({
     key,
     title: text(`${key}Title`),
@@ -169,28 +203,31 @@ export function ServicesExperience({
   ];
 
   return (
-    <div id={ROOT_ID} className="svx">
+    <div id={ROOT_ID} className="svx" data-variant={variant}>
       <PageMotion rootId={ROOT_ID} revision={locale} />
-      <ExperienceHeader
-        brand={contact.brand}
-        sections={sections}
-        siteLinks={siteLinks}
-        email={contact.email}
-        phone={contact.phone}
-        place={contact.place}
-        texts={{
-          sections: text("navSections"),
-          site: text("navSite"),
-          home: text("home"),
-          quote: text("quote"),
-          menuOpen: text("menuOpen"),
-          menuClose: text("menuClose"),
-          menuTitle: text("menuTitle"),
-          language: text("language"),
-          theme: text("theme"),
-          currency: text("currency"),
-        }}
-      />
+      {/* En-tête et pied d'expérience : seulement là où la coque publique est masquée (/services). */}
+      {!isHome ? (
+        <ExperienceHeader
+          brand={contact.brand}
+          sections={sections}
+          siteLinks={siteLinks}
+          email={contact.email}
+          phone={contact.phone}
+          place={contact.place}
+          texts={{
+            sections: text("navSections"),
+            site: text("navSite"),
+            home: text("home"),
+            quote: text("quote"),
+            menuOpen: text("menuOpen"),
+            menuClose: text("menuClose"),
+            menuTitle: text("menuTitle"),
+            language: text("language"),
+            theme: text("theme"),
+            currency: text("currency"),
+          }}
+        />
+      ) : null}
 
       {/* ── Ouverture ── */}
       <div id="top" className="svx-sec svx-hero" data-tone="base">
@@ -263,7 +300,8 @@ export function ServicesExperience({
       </div>
 
       {/* ── Présentation ── */}
-      <section id="studio" className="svx-sec svx-sheet svx-studio" data-tone="deep" aria-labelledby="studio-title">
+      {isHome ? (
+<section id="studio" className="svx-sec svx-sheet svx-studio" data-tone="deep" aria-labelledby="studio-title">
         <div className="svx-wrap">
           <div className="svx-head">
             <Eyebrow>{text("studioEyebrow")}</Eyebrow>
@@ -290,8 +328,10 @@ export function ServicesExperience({
         </div>
         <NamesMarquee names={services.map((service) => label(service.titleAr, service.titleEn))} label={text("marquee")} ar={ar} />
       </section>
+      ) : null}
 
       {/* ── Services ── */}
+{!isHome ? (
       <section id="services" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="services-title">
         <div className="svx-wrap">
           <div className="svx-services-head">
@@ -423,9 +463,22 @@ export function ServicesExperience({
           </aside>
         </div>
       </section>
+      ) : null}
 
       {/* ── Réalisations ── */}
-      <section id="work" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="work-title">
+      {isHome ? (
+        <section id="offers" className="svx-sec svx-sheet svx-offers" data-tone="base" aria-labelledby="offers-title">
+          <div className="svx-wrap">
+            <div className="svx-offers-head">
+              <p className="svx-eyebrow"><span aria-hidden="true" />{text("offersEyebrow")}</p>
+              <h2 id="offers-title" className="svx-display svx-offers-title">{text("offersTitle")}</h2>
+            </div>
+            <ServiceTabs groups={offerGroups} locale={locale} />
+          </div>
+        </section>
+      ) : null}
+      {isHome ? (
+<section id="work" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="work-title">
         <div className="svx-wrap">
           <div className="svx-head svx-head--end">
             <Eyebrow>{text("workEyebrow")}</Eyebrow>
@@ -477,9 +530,11 @@ export function ServicesExperience({
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* ── Arguments ── */}
-      <section id="why" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="why-title">
+      {isHome ? (
+<section id="why" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="why-title">
         <div className="svx-wrap">
           <div className="svx-head">
             <Eyebrow>{text("navWhy")}</Eyebrow>
@@ -502,9 +557,11 @@ export function ServicesExperience({
           </ul>
         </div>
       </section>
+      ) : null}
 
       {/* ── Comparaisons ── */}
-      <section id="compare" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="compare-title">
+      {isHome ? (
+<section id="compare" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="compare-title">
         <div className="svx-wrap">
           <div className="svx-head">
             <Eyebrow>{label(compareLabels.badgeAr, compareLabels.badgeEn)}</Eyebrow>
@@ -557,9 +614,11 @@ export function ServicesExperience({
           </div>
         </div>
       </section>
+      ) : null}
 
       {/* ── Étapes ── */}
-      <section id="process" className="svx-sec svx-sheet" data-tone="signal" aria-labelledby="process-title">
+      {isHome ? (
+<section id="process" className="svx-sec svx-sheet" data-tone="signal" aria-labelledby="process-title">
         <div className="svx-wrap">
           <div className="svx-head">
             <Eyebrow>{text("processEyebrow")}</Eyebrow>
@@ -590,9 +649,11 @@ export function ServicesExperience({
           </ol>
         </div>
       </section>
+      ) : null}
 
       {/* ── Questions ── */}
-      <section id="faq" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="faq-title">
+      {!isHome ? (
+<section id="faq" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="faq-title">
         <div className="svx-wrap svx-faq-grid">
           <div>
             <Eyebrow>{label(labels.faqSubAr, labels.faqSubEn)}</Eyebrow>
@@ -601,8 +662,11 @@ export function ServicesExperience({
           <FaqList items={faqs.map((faq) => ({ question: label(faq.qAr, faq.qEn), answer: label(faq.aAr, faq.aEn) }))} />
         </div>
       </section>
+      ) : null}
 
       {/* ── Contact ── */}
+      {isHome ? <ShopBlock locale={locale} /> : null}
+
       <section id="contact" className="svx-sec svx-sheet svx-contact" data-tone="deep" aria-labelledby="contact-title">
         <div className="svx-wrap">
           <div className="svx-head">
@@ -711,14 +775,16 @@ export function ServicesExperience({
         </div>
       </section>
 
-      <ExperienceFooter
-        locale={locale}
-        services={services}
-        contact={contact}
-        year={year}
-        manualMethods={manualMethods}
-        phoneCardEnabled={phoneCardEnabled}
-      />
+      {!isHome ? (
+        <ExperienceFooter
+          locale={locale}
+          services={services}
+          contact={contact}
+          year={year}
+          manualMethods={manualMethods}
+          phoneCardEnabled={phoneCardEnabled}
+        />
+      ) : null}
     </div>
   );
 }

@@ -133,9 +133,16 @@ export const universeSwitcher: readonly (UniverseLink & { universe: Universe })[
   { universe: "store", href: "/codes", ar: "منتجاتنا الرقمية", en: "Our digital products" },
 ];
 
-/** Univers qui suivent la palette gaming choisie par le visiteur. */
-export function universeUsesVisitorPalette(universe: Universe): boolean {
-  return universe === "store";
+/**
+ * Univers qui suivent la palette choisie par le visiteur.
+ *
+ * Depuis la mission « thèmes sur tout le Studio », les huit palettes
+ * s'appliquent partout : accueil, Studio, pages de prestations et boutique.
+ * La palette signature (cyber-violet) conserve l'identité papier/encre du
+ * Studio ; les autres repeignent réellement la coque.
+ */
+export function universeUsesVisitorPalette(_universe: Universe): boolean {
+  return true;
 }
 
 /** Données structurées « agence » (ProfessionalService, catalogue d'offres) : hors boutique. */

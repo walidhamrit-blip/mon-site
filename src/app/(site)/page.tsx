@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { HomeSections } from "@/components/sections/home-sections";
-import { HomeIntro } from "@/components/sections/home-intro";
+import { ServicesExperience } from "@/components/services-experience/services-experience";
+import { loadStudioExperience } from "@/lib/services-experience-page";
+import "@/app/services-experience.css";
 import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
-import { homeFaqs } from "@/lib/site-hierarchy";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
-import { WEBSITE_BASE_PRICE_USD } from "@/lib/website-offer";
+import { homeFaqs } from "@/lib/site-hierarchy";
 
 /**
  * Accueil orienté services (refonte 2026-12-21) : la page présente les deux
@@ -54,7 +54,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function HomePage({ searchParams }: LocalePageProps) {
-  const { config, content } = await getSiteDataCached();
+  const { config } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
   const ar = locale === "ar";
   const schemas = [{
@@ -64,28 +64,15 @@ export default async function HomePage({ searchParams }: LocalePageProps) {
     mainEntity: homeFaqs.map((faq) => ({ "@type": "Question", name: ar ? faq.qAr : faq.qEn, acceptedAnswer: { "@type": "Answer", text: ar ? faq.aAr : faq.aEn } })),
   }];
 
+  const experience = await loadStudioExperience(locale);
+
   return (
     <>
       {schemas.length > 0 && <JsonLd data={schemas} />}
-      <HomeSections
-        locale={locale}
-        market={config.market}
-        visuals={content.visuals}
-        demos={content.demos}
-        services={config.standaloneServices.map((service) => ({ id: service.id, titleAr: service.titleAr, titleEn: service.titleEn }))}
-        homeIntro={
-          <HomeIntro
-            locale={locale}
-            visuals={content.visuals}
-            featuredDemo={content.demos[0] ?? null}
-            examplesCount={content.demos.length}
-            servicesCount={config.standaloneServices.length}
-            startingPriceUsd={WEBSITE_BASE_PRICE_USD}
-            siteDomain={config.domain}
-          />
-        }
-        trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
-      />
+      <ServicesExperience {...experience} variant="home" />
+      <div className="svx-wrap flex justify-center py-8">
+        <TrustpilotBadge config={config} locale={locale} />
+      </div>
     </>
   );
 }

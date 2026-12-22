@@ -150,6 +150,13 @@ html[data-theme="black-white"] .svx :is(.svx-stage, .svx-picker-fill, .svx-quote
   --svx-tint: color-mix(in srgb, var(--theme-foreground) 12%, var(--theme-background));
   --svx-tint-fg: var(--theme-foreground);
 }
+/* Les teintes de service sont posées en ligne sur la carte : `!important` est
+   le seul moyen de les neutraliser pour la palette N&B, sans quoi le fond
+   pastel et le texte de la palette se contredisent. */
+html[data-theme="black-white"] .svx :is(.svx-picker-item, .svx-stage, .svx-quote-options button) {
+  --svx-tint: color-mix(in srgb, var(--theme-foreground) 12%, var(--theme-background)) !important;
+  --svx-tint-fg: var(--theme-foreground) !important;
+}
 html.dark[data-theme]:not([data-theme="cyber-violet"]) .svx {
   --svx-deep-bg: color-mix(in srgb, var(--theme-foreground) 10%, var(--theme-background));
   --svx-deep-fg: var(--theme-foreground);
@@ -651,7 +658,11 @@ html[dir="rtl"] .svx-picker-name.svx-display { line-height: 1.45; }
 html[dir="rtl"] .svx-picker-price .svx-label { font-size: 12px; }
 .svx-picker-price .svx-price { font-size: clamp(22px, 2vw, 30px); font-weight: 600; line-height: 1.2; }
 .svx-picker-price .svx-price-unit { font-size: 0.5em; }
-.is-active > .svx-picker-head { color: var(--svx-ink); }
+/* La carte active est peinte par sa teinte de service (`--svx-tint`) ; son
+   texte vient donc du jeton de contraste associé, et non de la couleur du
+   document — sinon la carte devient illisible. */
+.is-active > .svx-picker-head { color: var(--svx-tint-fg); }
+.is-active .svx-picker-price .svx-label { opacity: 0.92; }
 .is-active > .svx-picker-head > button > .svx-picker-fill { transform: none; }
 .is-active .svx-picker-name, .is-active .svx-picker-index { opacity: 1; }
 @media (hover: hover) {
@@ -926,7 +937,8 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
    inset négatif débordait de 8 px et faussait les contrôles de débordement.
    Le rembourrage ne s'ajoute que côté texte, annulé par une marge négative :
    le libellé ne bouge pas et la boîte ne dépasse pas de la colonne. */
-.svx-copy { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-block: -10px; margin-inline-start: -8px; padding-block: 10px; padding-inline-start: 8px; border-radius: 8px; color: var(--svx-signal); font-size: 14px; cursor: pointer; }
+.svx-copy { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-block: -10px; margin-inline-start: -8px; padding-block: 10px; padding-inline-start: 8px; border-radius: 8px; color: inherit; font-size: 14px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: pointer; }
+.svx-copy:hover { opacity: 0.8; }
 .svx-socials { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .svx-socials a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 17px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 14.5px; transition: background-color 0.3s, border-color 0.3s, color 0.3s; }
 @media (hover: hover) {
@@ -1079,3 +1091,118 @@ html[dir="rtl"] .svx-giant > span { font-size: min(23vw, 380px); line-height: 1.
     .svx-wave-canvas { display: none !important; }
   }
 }
+
+/* ── Onglets d'offres ───────────────────────────────────────────────────── */
+.svx-offers-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin-bottom: clamp(26px, 3vw, 44px); }
+.svx-offers-title { font-size: clamp(30px, 4.6vw, 64px); line-height: 0.98; letter-spacing: -0.035em; }
+html[dir="rtl"] .svx-offers-title { line-height: 1.35; letter-spacing: 0; }
+.svx-tabs { display: grid; gap: clamp(18px, 2.4vw, 30px); }
+.svx-tabs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+.svx-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding-inline: 16px;
+  border: 1px solid color-mix(in srgb, var(--fg) 26%, var(--bg));
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: clamp(13px, 1.1vw, 15px);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.25s, border-color 0.25s, color 0.25s;
+}
+.svx-tab-index { font-family: var(--svx-f-label); font-size: 11px; opacity: 0.6; }
+.svx-tab[aria-selected="true"] {
+  background: var(--fg);
+  border-color: var(--fg);
+  color: var(--bg);
+}
+.svx-tab[aria-selected="true"] .svx-tab-index { opacity: 0.75; }
+.svx-tab:focus-visible { outline: 3px solid var(--ring); outline-offset: 3px; }
+@media (hover: hover) {
+  .svx-tab[aria-selected="false"]:hover { background: color-mix(in srgb, var(--fg) 8%, var(--bg)); }
+}
+.svx-tab-panel:focus-visible { outline: 3px solid var(--ring); outline-offset: 6px; border-radius: 12px; }
+.svx-tab-panel[hidden] { display: none; }
+.svx-tab-hint { margin-bottom: 20px; color: var(--muted); font-size: clamp(14px, 1.2vw, 16px); }
+.svx-tab-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+@media (min-width: 640px) { .svx-tab-grid { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1100px) { .svx-tab-grid { grid-template-columns: repeat(3, 1fr); } }
+.svx-tab-card { min-width: 0; }
+.svx-tab-link {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  height: 100%;
+  min-height: 168px;
+  padding: 20px;
+  border: 1px solid color-mix(in srgb, var(--fg) 16%, var(--bg));
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--fg) 3%, var(--bg));
+  color: inherit;
+  transition: border-color 0.25s, background-color 0.25s, transform 0.25s var(--svx-ease);
+}
+@media (hover: hover) {
+  .svx-tab-link:hover { border-color: var(--fg); background: color-mix(in srgb, var(--fg) 7%, var(--bg)); transform: translateY(-2px); }
+}
+.svx-tab-title { font-size: clamp(18px, 1.7vw, 23px); line-height: 1.15; }
+html[dir="rtl"] .svx-tab-title { line-height: 1.45; }
+.svx-tab-text { color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+.svx-tab-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; }
+.svx-tab-meta { padding: 4px 10px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-family: var(--svx-f-label); font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; }
+.svx-tab-arrow { margin-inline-start: auto; font-size: 18px; transition: transform 0.25s var(--svx-ease); }
+@media (hover: hover) { .svx-tab-link:hover .svx-tab-arrow { transform: translate(3px, -3px); } }
+
+/* ── Bloc boutique de l'accueil ─────────────────────────────────────────── */
+.svx-shop-grid { display: grid; gap: clamp(22px, 3vw, 48px); align-items: center; }
+@media (min-width: 900px) { .svx-shop-grid { grid-template-columns: 1.05fr 0.95fr; } }
+.svx-shop-title { font-size: clamp(34px, 5.4vw, 76px); line-height: 0.96; letter-spacing: -0.04em; margin-block: 14px 18px; }
+html[dir="rtl"] .svx-shop-title { line-height: 1.3; letter-spacing: 0; }
+.svx-shop-points { display: grid; gap: 8px; margin-top: 22px; color: var(--muted); font-size: 14.5px; }
+.svx-shop-points li { display: flex; gap: 10px; align-items: baseline; }
+.svx-shop-visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: clamp(220px, 26vw, 340px);
+  padding: clamp(18px, 2.4vw, 30px);
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, var(--bg));
+  border-radius: 22px;
+  overflow: hidden;
+  background:
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--fg) 6%, transparent) 0 1px, transparent 1px 12px),
+    color-mix(in srgb, var(--fg) 4%, var(--bg));
+  color: inherit;
+  text-decoration: none;
+}
+.svx-shop-tag { font-family: var(--svx-f-label); font-size: 11.5px; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.8; }
+.svx-shop-word { font-size: clamp(52px, 9vw, 132px); line-height: 0.9; letter-spacing: -0.05em; }
+html[dir="rtl"] .svx-shop-word { line-height: 1.25; letter-spacing: 0; }
+.svx-shop-badge { position: absolute; inset-block-start: clamp(14px, 2vw, 22px); inset-inline-end: clamp(14px, 2vw, 22px); padding: 6px 12px; border-radius: 999px; background: var(--svx-signal); color: var(--svx-signal-fg); font-family: var(--svx-f-label); font-size: 11.5px; }
+@media (hover: hover) { .svx-shop-visual:hover { border-color: var(--fg); } }
+
+/* Accueil : la coque publique (navbar, pied de page) fournit déjà l'en-tête ;
+   l'expérience n'ajoute donc pas de barre et repart du haut de page. */
+.svx[data-variant="home"] .svx-hero { padding-top: clamp(18px, 2.4vw, 36px); }
+.svx[data-variant="home"] .svx-sec:first-of-type { scroll-margin-top: 0; }
+
+/* Flèches dessinées (les fontes d'affichage n'ont pas la flèche nord-est). */
+.svx-tab-arrow svg,
+.svx-btn-chip svg { width: 15px; height: 15px; display: block; }
+.svx-tab-arrow svg { width: 17px; height: 17px; }
