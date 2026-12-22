@@ -55,6 +55,19 @@ offre de site complet, FAQ, coordonnées.
 
 ## Contrôles
 
-`controle-pages.mjs` rejoue débordements, liens et ancres, console, clavier des onglets,
-conservation du thème et concordance FAQ / données structurées. La matrice axe reste
-`../2026-12-22-refonte/matrice-axe.mjs`.
+Relevés sur le code livré, commits `55f9b6a` et `2cc2da9` de la PR #393 compris.
+
+| Contrôle | Résultat |
+| --- | --- |
+| `DATABASE_URL="" npm test` | 1594 / 1594 |
+| `npx tsc --noEmit`, `npx next build` | 0 erreur, réussi |
+| `npm run lint` | 0 erreur, 1 avertissement antérieur (`cta-form.tsx`) |
+| `npm run seo:check` | 155 pages, 0 erreur, 0 avertissement |
+| `npm run audit:catalog` | 9 fiches conformes sur 9 |
+| `../2026-12-22-refonte/matrice-axe.mjs` | 384 exécutions, 0 violation |
+| `controle-pages.mjs` : largeurs | 96 mises en page de 320 à 2560 px, aucun débordement |
+| `controle-pages.mjs` : liens | 117 liens internes vers 86 pages, ancres comprises, aucun cassé |
+| `controle-pages.mjs` : console | 0 erreur ; 1 avertissement antérieur par page d'accueil (police Cairo préchargée, inutilisée) |
+| `controle-pages.mjs` : onglets, thème, FAQ | flèches, `Home`, `End` en AR et EN ; thème conservé ; FAQ visible = JSON-LD |
+
+Limites : Chromium uniquement, sans base de données (valeurs par défaut de la configuration).
