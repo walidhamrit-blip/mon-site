@@ -53,6 +53,10 @@ règle : s'ils sont enregistrés en base, ils se modifient depuis `/admin`, pas 
 
 - `npm test` : 1582 / 1582. ESLint : 0 erreur, 1 avertissement antérieur. `tsc --noEmit` : 0 erreur.
   `next build` : succès.
+- CodeQL : le premier jet du renommage a fait apparaître une alerte haute sur
+  `/\s*\|\s*(?:nokhba|nukhba|نخبة).*$/i` (`src/lib/ai/digital-seo-generator.ts`), qui peut ralentir
+  sur un titre fourni par l'utilisateur. Remplacée par une recherche de chaîne (`stripBrandTail`),
+  même résultat vérifié sur 10 cas. CI du commit final : tout vert, CodeQL compris.
 - Pages servies après reconstruction : `/`, `/services`, `/pricing`, `/codes`, `/badge`, `/compare`,
   `/avis`, `/conditions` — plus aucune occurrence de « Nukhba » dans le HTML, sauf la puce de code
   `export function NukhbaBadge()` montrée volontairement dans la page `/badge` (c'est le nom réel du
