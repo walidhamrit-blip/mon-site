@@ -76,14 +76,17 @@
   /* Assez large pour que les widgets flottants du site restent dans la marge. */
   --svx-gutter: clamp(20px, 5.6vw, 88px);
 
+  --svx-signal-fg: var(--svx-ink);
+  /* Les teintes de service sont posées en ligne ; leur encre reste sombre. */
+  --svx-tint-fg: #0d0d0b;
   --svx-base-bg: var(--svx-paper);
   --svx-base-fg: var(--svx-ink);
   --svx-deep-bg: var(--svx-ink);
   --svx-deep-fg: var(--svx-paper);
-  --svx-bar-bg: rgb(243 240 232 / 82%);
+  --svx-bar-bg: color-mix(in srgb, var(--svx-paper) 82%, transparent);
   --svx-bar-fg: var(--svx-ink);
-  --svx-bar-line: rgb(13 13 11 / 8%);
-  --svx-bar-dark: rgb(13 13 11 / 93%);
+  --svx-bar-line: color-mix(in srgb, var(--svx-ink) 8%, transparent);
+  --svx-bar-dark: color-mix(in srgb, var(--svx-ink) 93%, transparent);
 
   --svx-f-body: "Inter Tight", "Plex Arabic Core", system-ui, sans-serif;
   --svx-f-display: "Inter Tight", "Noto Kufi Arabic", system-ui, sans-serif;
@@ -110,10 +113,47 @@ html.dark .svx {
   --svx-base-fg: #f3f0e8;
   --svx-deep-bg: #1f1f1a;
   --svx-deep-fg: #f3f0e8;
-  --svx-bar-bg: rgb(35 35 30 / 86%);
+  --svx-bar-bg: color-mix(in srgb, #232320 86%, transparent);
   --svx-bar-fg: #f3f0e8;
-  --svx-bar-line: rgb(243 240 232 / 12%);
-  --svx-bar-dark: rgb(41 41 35 / 95%);
+  --svx-bar-line: color-mix(in srgb, #f3f0e8 12%, transparent);
+  --svx-bar-dark: color-mix(in srgb, #292923 95%, transparent);
+}
+
+/* ── Palettes du site ───────────────────────────────────────────────────────
+   La palette « signature » garde l'identité d'origine de la page : papier,
+   encre et ambre. Toute autre palette pilote réellement la page — surfaces,
+   texte, bordures et accent viennent des variables sémantiques du site, pour
+   que les treize autres combinaisons (sept palettes historiques + Noir & Blanc,
+   en clair et en sombre) s'appliquent ici comme ailleurs. Les visuels et les
+   illustrations gardent leurs couleurs : ce sont des images, pas des surfaces. */
+html[data-theme]:not([data-theme="cyber-violet"]) .svx {
+  /* `--theme-*` : la palette choisie par le visiteur, publiée par `themes.ts`
+     au-dessus des identités d'univers — celles-ci écrasent `--background` et
+     `--accent`, jamais `--theme-*`. */
+  --svx-paper: var(--theme-background);
+  --svx-ink: var(--theme-foreground);
+  --svx-signal: var(--theme-accent);
+  --svx-signal-fg: var(--theme-accent-foreground);
+  --svx-base-bg: var(--theme-background);
+  --svx-base-fg: var(--theme-foreground);
+  --svx-deep-bg: var(--theme-foreground);
+  --svx-deep-fg: var(--theme-background);
+  --svx-bar-bg: color-mix(in srgb, var(--theme-background) 84%, transparent);
+  --svx-bar-fg: var(--theme-foreground);
+  --svx-bar-line: color-mix(in srgb, var(--theme-foreground) 10%, transparent);
+  --svx-bar-dark: color-mix(in srgb, var(--theme-foreground) 94%, transparent);
+}
+/* Noir & Blanc : les teintes de service deviennent des gris neutres. La règle
+   porte sur les éléments qui consomment la teinte, car celle-ci est posée en
+   ligne par les composants (une valeur héritée ne se surcharge pas). */
+html[data-theme="black-white"] .svx :is(.svx-stage, .svx-picker-fill, .svx-quote-options button[aria-pressed="true"]) {
+  --svx-tint: color-mix(in srgb, var(--theme-foreground) 12%, var(--theme-background));
+  --svx-tint-fg: var(--theme-foreground);
+}
+html.dark[data-theme]:not([data-theme="cyber-violet"]) .svx {
+  --svx-deep-bg: color-mix(in srgb, var(--theme-foreground) 10%, var(--theme-background));
+  --svx-deep-fg: var(--theme-foreground);
+  --svx-bar-dark: color-mix(in srgb, var(--theme-foreground) 12%, var(--theme-background));
 }
 
 .svx [data-tone] {
@@ -125,9 +165,9 @@ html.dark .svx {
 }
 .svx [data-tone="base"] { --bg: var(--svx-base-bg); --fg: var(--svx-base-fg); }
 .svx [data-tone="deep"] { --bg: var(--svx-deep-bg); --fg: var(--svx-deep-fg); --ring: var(--svx-signal); }
-.svx [data-tone="signal"] { --bg: var(--svx-signal); --fg: var(--svx-ink); }
+.svx [data-tone="signal"] { --bg: var(--svx-signal); --fg: var(--svx-signal-fg); }
 
-.svx ::selection { background: var(--svx-signal); color: var(--svx-ink); }
+.svx ::selection { background: var(--svx-signal); color: var(--svx-signal-fg); }
 
 /* ── Structure ──────────────────────────────────────────────────────────── */
 .svx-wrap {
@@ -146,7 +186,7 @@ html.dark .svx {
   border-start-start-radius: var(--svx-sheet);
   border-start-end-radius: var(--svx-sheet);
 }
-html.dark .svx-sheet:not([data-tone="signal"]) { box-shadow: 0 -1px 0 rgb(243 240 232 / 9%); }
+html.dark .svx-sheet:not([data-tone="signal"]) { box-shadow: 0 -1px 0 color-mix(in srgb, var(--svx-base-fg) 9%, transparent); }
 
 /* ── Typographie ────────────────────────────────────────────────────────── */
 .svx-display {
@@ -290,8 +330,8 @@ html[dir="rtl"] .svx-btn::before { transform: translate3d(102%, 0, 0); }
 .svx-btn--solid .svx-btn-chip { background: var(--bg); color: var(--fg); }
 .svx-btn--paper { background: var(--svx-paper); color: var(--svx-ink); }
 .svx-btn--paper .svx-btn-chip { background: var(--svx-ink); color: var(--svx-paper); }
-.svx-btn--signal { --fill: var(--svx-paper); background: var(--svx-signal); color: var(--svx-ink); }
-.svx-btn--signal .svx-btn-chip { background: var(--svx-ink); color: var(--svx-paper); }
+.svx-btn--signal { --fill: var(--svx-paper); background: var(--svx-signal); color: var(--svx-signal-fg); }
+.svx-btn--signal .svx-btn-chip { background: var(--svx-signal-fg); color: var(--svx-signal); }
 .svx-btn--ghost { --fill: var(--fg); --fill-fg: var(--bg); border-color: color-mix(in srgb, currentColor 38%, transparent); }
 .svx-btn--ghost .svx-btn-chip { background: color-mix(in srgb, currentColor 13%, transparent); }
 .svx-btn--small { min-height: 46px; padding-inline: 20px 5px; gap: 10px; font-size: 15px; }
@@ -364,7 +404,7 @@ html[dir="rtl"] .svx-progress { transform-origin: 100% 50%; }
   transition: background-color 0.5s, color 0.5s, border-color 0.5s;
 }
 .svx-header:is([data-scrolled], [data-open]) .svx-bar {
-  border-color: rgb(243 240 232 / 12%);
+  border-color: color-mix(in srgb, var(--svx-base-fg) 12%, transparent);
   background: var(--svx-bar-dark);
   color: var(--svx-paper);
 }
@@ -426,7 +466,7 @@ html[dir="rtl"] .svx-brand-name { font-weight: 700; letter-spacing: 0; line-heig
 }
 .svx-language a[lang="ar"] { font-family: "Plex Arabic Core", sans-serif; }
 .svx-language a[lang="en"] { font-family: var(--svx-f-num); }
-.svx-language a[aria-current] { background-color: var(--svx-signal); color: var(--svx-ink); }
+.svx-language a[aria-current] { background-color: var(--svx-signal); color: var(--svx-signal-fg); }
 
 .svx-icon-button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; transition: background-color 0.3s; }
 .svx-bar-quote {
@@ -437,7 +477,7 @@ html[dir="rtl"] .svx-brand-name { font-weight: 700; letter-spacing: 0; line-heig
   padding-inline: 18px;
   border-radius: 999px;
   background: var(--svx-signal);
-  color: var(--svx-ink);
+  color: var(--svx-signal-fg);
   font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -623,8 +663,8 @@ html[dir="rtl"] .svx-picker-price .svx-label { font-size: 12px; }
 .svx-stage {
   /* La scène garde ses couleurs vives et son encre dans les deux thèmes. */
   --bg: var(--svx-tint);
-  --fg: var(--svx-ink);
-  --ring: var(--svx-ink);
+  --fg: var(--svx-tint-fg);
+  --ring: var(--svx-tint-fg);
   --muted: color-mix(in srgb, var(--fg) 78%, var(--bg));
   --line: color-mix(in srgb, var(--fg) 22%, var(--bg));
   display: none;
@@ -667,7 +707,7 @@ html[dir="rtl"] .svx-stage-price .svx-display { line-height: 1.05; }
 
 /* ── Illustrations ──────────────────────────────────────────────────────── */
 /* `* { border-color }` (globals.css) l'emporte sur les utilitaires de bordure. */
-.svx-old, .svx-old * { border-color: rgb(13 13 11 / 32%); }
+.svx-old, .svx-old * { border-color: color-mix(in srgb, var(--svx-ink) 32%, transparent); }
 .svx-old .svx-old-banner { border-color: #7a2e2e; }
 .svx-ink-border { border-color: var(--svx-ink); }
 .svx-signal-border { border-color: var(--svx-signal); }
@@ -693,12 +733,12 @@ html[dir="rtl"] .svx-stage-price .svx-display { line-height: 1.05; }
 .svx-compare-handle > svg { position: absolute; top: 50%; left: 50%; box-sizing: content-box; padding: 10px; border-radius: 50%; background: var(--svx-ink); color: var(--svx-paper); transform: translate(-50%, -50%); }
 .svx-compare-tag { position: absolute; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; line-height: 1.4; pointer-events: none; }
 .svx-compare-tag--before { top: 10px; left: 10px; background: var(--svx-ink); color: var(--svx-paper); }
-.svx-compare-tag--after { right: 10px; bottom: 10px; background: var(--svx-signal); color: var(--svx-ink); }
+.svx-compare-tag--after { right: 10px; bottom: 10px; background: var(--svx-signal); color: var(--svx-signal-fg); }
 .svx .svx-compare-frame input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: ew-resize; touch-action: pan-y; }
 .svx-compare-frame:has(input:focus-visible) { outline: 3px solid var(--svx-ink); outline-offset: 4px; }
 
 .svx-new-block { max-height: 64px; margin-block: 6px; overflow: hidden; }
-.svx-kind { padding: 7px 12px; border: 1px solid rgb(13 13 11 / 70%); border-radius: 999px; font-size: 13px; line-height: 1.2; }
+.svx-kind { padding: 7px 12px; border: 1px solid color-mix(in srgb, var(--svx-ink) 70%, transparent); border-radius: 999px; font-size: 13px; line-height: 1.2; }
 .svx-slide { position: absolute; top: 12px; width: 62%; aspect-ratio: 16 / 9; padding: 12px; border-radius: 8px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / 22%), 0 0 0 1px rgb(0 0 0 / 10%); transition: transform 0.7s var(--svx-ease); }
 .svx-slide--left { left: 0; transform: rotate(-9deg); transform-origin: 100% 100%; }
 .svx-slide--right { right: 0; transform: rotate(9deg); transform-origin: 0 100%; }
@@ -709,7 +749,7 @@ html[dir="rtl"] .svx-stage-price .svx-display { line-height: 1.05; }
 .svx-check-state > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; font-size: 13px; font-weight: 700; line-height: 1; }
 .svx-check-state > span:first-child { background: #ff6a4d; opacity: 0; }
 .svx-check-state > span:last-child { background: #157a51; }
-.svx-check-bar { flex: 1; height: 8px; border-radius: 999px; overflow: hidden; background: rgb(13 13 11 / 10%); }
+.svx-check-bar { flex: 1; height: 8px; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, var(--svx-ink) 10%, transparent); }
 .svx-check-bar > span { display: block; height: 100%; border-radius: inherit; background: #1fa971; transform-origin: 0 50%; }
 html[dir="rtl"] .svx-check-bar > span { transform-origin: 100% 50%; }
 
@@ -848,7 +888,7 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
 @media (hover: hover) {
   .svx-faq-item button:hover > .svx-display { transform: translateX(6px); }
   html[dir="rtl"] .svx-faq-item button:hover > .svx-display { transform: translateX(-6px); }
-  .svx-faq-item:not([data-open]) button:hover .svx-faq-sign { border-color: var(--svx-signal); background: var(--svx-signal); color: var(--svx-ink); }
+  .svx-faq-item:not([data-open]) button:hover .svx-faq-sign { border-color: var(--svx-signal); background: var(--svx-signal); color: var(--svx-signal-fg); }
 }
 
 /* ── Contact ────────────────────────────────────────────────────────────── */
@@ -862,7 +902,7 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
 .svx-quote legend, .svx-quote-brief > label { display: block; margin-bottom: 16px; color: var(--muted); }
 .svx-quote-options { display: flex; flex-wrap: wrap; gap: 10px; }
 .svx-quote-options button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding-inline: 18px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 16px; text-align: start; cursor: pointer; transition: border-color 0.25s; }
-.svx-quote-options button[aria-pressed="true"] { border-color: transparent; background: var(--svx-tint); color: var(--svx-ink); }
+.svx-quote-options button[aria-pressed="true"] { border-color: transparent; background: var(--svx-tint); color: var(--svx-tint-fg); }
 .svx-quote-options .svx-price { color: var(--muted); font-size: 13.5px; }
 .svx-quote-options .svx-price-unit { font-size: 0.86em; }
 .svx-quote-options [aria-pressed="true"] .svx-price { color: inherit; }
@@ -891,7 +931,7 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
 .svx-socials a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 17px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 14.5px; transition: background-color 0.3s, border-color 0.3s, color 0.3s; }
 @media (hover: hover) {
   .svx-quote-options button:not([aria-pressed="true"]):hover { border-color: var(--fg); }
-  .svx-socials a:hover { border-color: var(--svx-signal); background: var(--svx-signal); color: var(--svx-ink); }
+  .svx-socials a:hover { border-color: var(--svx-signal); background: var(--svx-signal); color: var(--svx-signal-fg); }
 }
 
 /* ── Pied de page ───────────────────────────────────────────────────────── */

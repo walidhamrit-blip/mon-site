@@ -192,3 +192,15 @@ test("les liens du pied de page studio du site restent sur /services", () => {
   }
   assert.match(footer, /<PaymentMethodsRibbon/);
 });
+
+test("la page suit la palette choisie, la signature garde son identité", () => {
+  // Les palettes du site sont publiées en `--theme-*` : `universes.css` écrase
+  // `--background`/`--accent` dans la coque publique, jamais ces variables.
+  assert.match(css, /--svx-signal: var\(--theme-accent\)/);
+  assert.match(css, /--svx-paper: var\(--theme-background\)/);
+  assert.match(css, /html\[data-theme\]:not\(\[data-theme="cyber-violet"\]\) \.svx/);
+  assert.match(css, /html\[data-theme="black-white"\] \.svx :is\(\.svx-stage/);
+  const themes = read("src/lib/themes.ts");
+  assert.match(themes, /--theme-\$\{v\}/);
+  assert.match(themes, /id: "black-white"/);
+});
