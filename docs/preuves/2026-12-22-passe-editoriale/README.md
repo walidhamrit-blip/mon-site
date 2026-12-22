@@ -22,9 +22,24 @@ n'y figurent que sur le premier écran.
 | Page | Mots AR | Mots EN | Hauteur AR 1440 / 390 | Hauteur EN 1440 / 390 |
 | --- | --- | --- | --- | --- |
 | `/` | 1056 → 705 | 1217 → 826 | 12231 → 10813 / 16202 → 13528 px | 12546 → 10877 / 16786 → 13956 px |
-| `/services` | 595 → 504 | 678 → 581 | 7016 → 6871 / 8428 → 8168 px | 6949 → 6783 / 8756 → 8468 px |
+| `/services` | 703 → 612 | 792 → 695 | 7016 → 6871 / 8428 → 8168 px | 6949 → 6783 / 8756 → 8468 px |
 
 Mots : texte affiché dans la page à 1440 px, onglet et question ouverts par défaut.
+
+Occurrences dans ce texte, avant → après (anglais) :
+
+| Expression | `/` | `/services` |
+| --- | --- | --- |
+| Nom ou reprise de « Restyle an Old Website » | 6 → 0 | 6 → 4 |
+| « New section », « landing page », « Fix & Optimize » (chacune) | 6 → 0 | 4 → 2 |
+| « 24 hours » | 3 → 0 | 2 → 1 |
+| « Free to start » | 5 → 0 | 0 → 0 |
+| Prix écrit ou fixé par écrit | 7 → 0 | 3 → 1 |
+| USDT | 11 → 2 | 21 → 13 |
+
+Sur l'accueil, les noms des prestations apparaissent à l'ouverture de l'onglet « Quick
+services ». Sur `/services`, il reste la liste des fiches, le sélecteur de devis et la fiche
+ouverte ; « USDT » accompagne chaque prix.
 
 ## Répétitions supprimées, contenus conservés
 
@@ -55,11 +70,11 @@ offre de site complet, FAQ, coordonnées.
 
 ## Contrôles
 
-Relevés sur le code livré, commits `55f9b6a` et `2cc2da9` de la PR #393 compris.
+Relevés sur le code livré, synchronisé avec la PR #393 jusqu'à `4fdc302`.
 
 | Contrôle | Résultat |
 | --- | --- |
-| `DATABASE_URL="" npm test` | 1594 / 1594 |
+| `DATABASE_URL="" npm test` | 1605 / 1605 |
 | `npx tsc --noEmit`, `npx next build` | 0 erreur, réussi |
 | `npm run lint` | 0 erreur, 1 avertissement antérieur (`cta-form.tsx`) |
 | `npm run seo:check` | 155 pages, 0 erreur, 0 avertissement |
@@ -69,5 +84,6 @@ Relevés sur le code livré, commits `55f9b6a` et `2cc2da9` de la PR #393 compri
 | `controle-pages.mjs` : liens | 117 liens internes vers 86 pages, ancres comprises, aucun cassé |
 | `controle-pages.mjs` : console | 0 erreur ; 1 avertissement antérieur par page d'accueil (police Cairo préchargée, inutilisée) |
 | `controle-pages.mjs` : onglets, thème, FAQ | flèches, `Home`, `End` en AR et EN ; thème conservé ; FAQ visible = JSON-LD |
+| `controle-theme-boutique.mjs` | `cyber-violet` par défaut ; Noir & Blanc choisi par le menu et conservé sur 5 pages ; boutique en AR et EN : liens, catégorie, commande et fiche en 200, 0 erreur JS |
 
 Limites : Chromium uniquement, sans base de données (valeurs par défaut de la configuration).

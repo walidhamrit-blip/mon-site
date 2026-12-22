@@ -117,7 +117,7 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 
 | Contrôle | Résultat |
 | --- | --- |
-| `DATABASE_URL="" npm test` | **1594 / 1594** (après la passe éditoriale) |
+| `DATABASE_URL="" npm test` | **1605 / 1605** (après la passe éditoriale) |
 | `npx tsc --noEmit` | 0 erreur |
 | `npm run lint` | 0 erreur, 1 avertissement préexistant (`src/components/sections/cta-form.tsx`) |
 | `next build` | OK |
