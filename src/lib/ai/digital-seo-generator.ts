@@ -49,9 +49,30 @@ function clampWords(raw: string, max: number): string {
   return `${cut.replace(/[\s—–\-|,،.:;]+$/, "")}…`;
 }
 
+const BRAND_TAILS = ["nokhba", "nukhba", "نخبة"];
+
+/**
+ * Retire un suffixe de marque déjà présent (« Titre | Nokhba »).
+ * Écrit avec des opérations de chaîne et non une expression régulière : le titre
+ * peut venir de l'utilisateur, et CodeQL signale un risque de lenteur sur
+ * `\s*\|\s*(?:…).*$`.
+ */
+function stripBrandTail(value: string): string {
+  const text = value ?? "";
+  const lower = text.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const bar = text.indexOf("|", from);
+    if (bar < 0) return text;
+    const tail = lower.slice(bar + 1).trimStart();
+    if (BRAND_TAILS.some((brand) => tail.startsWith(brand))) return text.slice(0, bar);
+    from = bar + 1;
+  }
+}
+
 function fitBrandTitle(base: string, locale: "ar" | "en"): string {
   const suffix = locale === "ar" ? " | نخبة" : " | Nokhba";
-  const clean = base.replace(/\s*\|\s*(?:nokhba|nukhba|نخبة).*$/i, "").trim();
+  const clean = stripBrandTail(base).trim();
   if (clean.length + suffix.length <= DIGITAL_SEO_LIMITS.seoTitle) {
     return `${clean}${suffix}`;
   }
