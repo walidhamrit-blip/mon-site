@@ -1,37 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties } from "react";
-import { MarqueePauseButton } from "@/components/marquee-pause-button";
 import { trackEvent } from "@/lib/analytics";
 import { whatsappLink } from "@/lib/utils";
-import { PriceFigure } from "./price";
 import { Pill } from "./ui";
 
 /** Lien WhatsApp avec message prérempli et mesure du clic (jamais de contenu saisi). */
 export function WhatsAppPill({ source, ...props }: ComponentProps<typeof Pill> & { source: string }) {
   return <Pill {...props} onClick={() => trackEvent({ name: "whatsapp_click", source })} />;
-}
-
-/** Bandeau des noms de services, avec pause au clavier et au toucher (WCAG 2.2.2). */
-export function NamesMarquee({ names, label, ar }: { names: ReadonlyArray<string>; label: string; ar: boolean }) {
-  const [paused, setPaused] = useState(false);
-  return (
-    <div className="svx-marquee" data-paused={paused || undefined}>
-      <MarqueePauseButton paused={paused} onToggle={() => setPaused((value) => !value)} ar={ar} label={label} className="svx-marquee-pause" />
-      <div aria-hidden="true" className="svx-marquee-track">
-        {[0, 1].map((copy) => (
-          <div key={copy}>
-            {names.map((name) => (
-              <span key={name} className="svx-display">
-                {name}
-                <i />
-              </span>
-            ))}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 /** Questions en accordéon : une réponse ouverte à la fois. */
@@ -92,14 +68,15 @@ export interface QuoteTexts {
  * Demande de devis : services cochés et description courte composent un message
  * WhatsApp. Rien n'est envoyé ni stocké par le site. C'est un lien et non un
  * formulaire vers wa.me, que la politique de sécurité (`form-action 'self'`)
- * bloquerait.
+ * bloquerait. Les prix ne sont pas répétés ici : la section des prestations,
+ * juste au-dessus, les affiche déjà.
  */
 export function QuoteBuilder({
   services,
   whatsapp,
   texts,
 }: {
-  services: ReadonlyArray<{ id: string; title: string; tint: string; priceUsd: number }>;
+  services: ReadonlyArray<{ id: string; title: string; tint: string }>;
   whatsapp: string;
   texts: QuoteTexts;
 }) {
@@ -133,7 +110,6 @@ export function QuoteBuilder({
                 </svg>
               </span>
               {service.title}
-              <PriceFigure usd={service.priceUsd} />
             </button>
           ))}
         </div>

@@ -20,7 +20,6 @@ export interface SiteTheme {
   dark: ThemePalette;
 }
 export const DEFAULT_THEME_ID = "cyber-violet";
-export const THEME_COUNT = 7;
 
 function palette(mode: "light" | "dark", accent: string, hover: string): ThemePalette {
   const dark = mode === "dark";
@@ -47,6 +46,40 @@ function palette(mode: "light" | "dark", accent: string, hover: string): ThemePa
   };
 }
 
+/**
+ * Palette « Noir & Blanc » : les sept autres palettes ne changent que l'accent
+ * au-dessus des mêmes surfaces. Celle-ci est éditoriale de bout en bout —
+ * surfaces, bordures, textes secondaires et boutons sont neutres, sans doré
+ * ni ambre. Les images et les visuels réels gardent leurs couleurs.
+ */
+function neutralPalette(mode: "light" | "dark"): ThemePalette {
+  const dark = mode === "dark";
+  return {
+    background: dark ? "#000000" : "#FFFFFF",
+    foreground: dark ? "#FAFAFA" : "#0A0A0A",
+    card: dark ? "#0A0A0A" : "#FFFFFF",
+    "card-foreground": dark ? "#FAFAFA" : "#0A0A0A",
+    popover: dark ? "#0A0A0A" : "#FFFFFF",
+    "popover-foreground": dark ? "#FAFAFA" : "#0A0A0A",
+    primary: dark ? "#FFFFFF" : "#0A0A0A",
+    "primary-foreground": dark ? "#0A0A0A" : "#FFFFFF",
+    secondary: dark ? "#1A1A1A" : "#F2F2F2",
+    "secondary-foreground": dark ? "#F5F5F5" : "#171717",
+    muted: dark ? "#262626" : "#EDEDED",
+    "muted-foreground": dark ? "#BDBDBD" : "#525252",
+    accent: dark ? "#FFFFFF" : "#0A0A0A",
+    "accent-foreground": dark ? "#0A0A0A" : "#FFFFFF",
+    "accent-hover": dark ? "#D4D4D4" : "#2E2E2E",
+    border: dark ? "#333333" : "#D4D4D4",
+    input: dark ? "#6E6E6E" : "#8C8C8C",
+    ring: dark ? "#FFFFFF" : "#0A0A0A",
+    "chart-1": dark ? "#FFFFFF" : "#0A0A0A",
+  };
+}
+
+/** Palettes qui ne suivent pas le générateur « accent seul ». */
+const NEUTRAL_THEMES = new Set(["black-white"]);
+
 const definitions = [
   { id: "cyber-violet", ar: "سايبر بنفسجي", en: "Cyber Violet", day: "#7036D3", hover: "#5424A8", night: "#BE9AFF", descAr: "بنفسجي تقني، وهوية نخبة الجديدة", descEn: "Electric violet, the new Nokhba signature", usesAr: "تقنية · ألعاب · عوالم رقمية", usesEn: "Tech · gaming · digital worlds" },
   { id: "electric-blue", ar: "أزرق كهربائي", en: "Electric Blue", day: "#1D52D6", hover: "#153DAA", night: "#86ADFF", descAr: "أزرق واضح نهاراً ومضيء ليلاً", descEn: "Precision blue by day, luminous blue by night", usesAr: "حاسوب · تطوير · أداء", usesEn: "Computing · development · performance" },
@@ -55,14 +88,18 @@ const definitions = [
   { id: "solar-orange", ar: "برتقالي شمسي", en: "Solar Orange", day: "#B8450C", hover: "#913407", night: "#FFAD69", descAr: "برتقالي مشبع مع لمسة شمسية دافئة", descEn: "Saturated orange with a warm solar glow", usesAr: "متجر · عروض · اكتشاف", usesEn: "Store · offers · discovery" },
   { id: "arctic-cyan", ar: "سماوي قطبي", en: "Arctic Cyan", day: "#006D87", hover: "#005368", night: "#66DFEF", descAr: "سماوي بارد مستوحى من أجهزة المستقبل", descEn: "Cool cyan inspired by next-generation hardware", usesAr: "أجهزة · شبكات · مستقبل", usesEn: "Hardware · networks · future" },
   { id: "royal-gold", ar: "ذهبي ملكي", en: "Royal Gold", day: "#8A620C", hover: "#6B4908", night: "#F0CE78", nightHover: "#FFE2A0", descAr: "ذهبي دافئ ومضيء على الأسود، مع تباين واضح في الوضع الفاتح", descEn: "Warm luminous gold on black, with rich contrast in light mode", usesAr: "ذهبي · أناقة · ألعاب", usesEn: "Gold · elegance · gaming" },
+  { id: "black-white", ar: "أبيض وأسود", en: "Black & White", day: "#0A0A0A", hover: "#2E2E2E", night: "#FFFFFF", descAr: "أسود على أبيض، بأسلوب تحريري هادئ من دون لون زخرفي", descEn: "Editorial black on white, with no decorative colour", usesAr: "تحريري · هادئ · فاخر", usesEn: "Editorial · minimal · premium" },
 ];
 export const THEMES: SiteTheme[] = definitions.map((theme, index) => ({
   id: theme.id, rank: index + 1, featured: index === 0,
   labelAr: theme.ar, labelEn: theme.en,
   descAr: theme.descAr, descEn: theme.descEn, usesAr: theme.usesAr, usesEn: theme.usesEn,
-  light: palette("light", theme.day, theme.hover),
-  dark: palette("dark", theme.night, theme.nightHover ?? "#E3EAF8"),
+  light: NEUTRAL_THEMES.has(theme.id) ? neutralPalette("light") : palette("light", theme.day, theme.hover),
+  dark: NEUTRAL_THEMES.has(theme.id) ? neutralPalette("dark") : palette("dark", theme.night, theme.nightHover ?? "#E3EAF8"),
 }));
+
+/** Nombre de palettes réellement proposées (dérivé : jamais désynchronisé). */
+export const THEME_COUNT = THEMES.length;
 
 /** Preserve saved visitor choices and old admin configuration without a reset. */
 export const RETIRED_THEMES: Record<string, string> = {
@@ -93,7 +130,13 @@ export function themeRankLabel(theme: SiteTheme, locale: "ar" | "en"): string {
 }
 
 function paletteBlock(selector: string, palette: ThemePalette) {
-  const body = THEME_VARS.map((v) => `--${v}:${palette[v]};`).join("");
+  // Les variables historiques (`--accent`, `--background`…) sont surchargées par
+  // les identités d'univers dans `universes.css` et par les jetons de la page
+  // /services. La même palette est donc aussi publiée sous `--theme-*`, que
+  // rien d'autre ne redéfinit : c'est la source de vérité du visiteur.
+  const body =
+    THEME_VARS.map((v) => `--${v}:${palette[v]};`).join("") +
+    THEME_VARS.map((v) => `--theme-${v}:${palette[v]};`).join("");
   return `${selector}{${body}}`;
 }
 

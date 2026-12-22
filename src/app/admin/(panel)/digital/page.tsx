@@ -8,6 +8,7 @@ import { G2gPanel } from "./g2g-panel";
 import { getFazercardsBalanceStatus } from "@/lib/fazercards-balance";
 import { getFazercardsDigitalCatalog } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -17,6 +18,7 @@ export const metadata = {
 };
 
 export default async function AdminDigitalPage() {
+  await requireAdmin();
   // Catalogue réellement vendu : celui du fournisseur. Il ne vient PAS de la
   // base : le panneau fournisseur est la seule source de vente.
   let liveProducts: Awaited<ReturnType<typeof getFazercardsDigitalCatalog>>["products"] = [];

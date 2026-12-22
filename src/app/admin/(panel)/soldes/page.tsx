@@ -7,6 +7,7 @@ import {
 import { displayLyd } from "@/lib/client-credits-core";
 import { listCreditRequests, type AdminCreditRequest } from "@/lib/client-credit-requests";
 import { ClientCreditsManager } from "./client-credits-manager";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export const metadata = {
  * suivis ici, mouvement par mouvement, jusqu'à utilisation ou remboursement.
  */
 export default async function AdminClientCreditsPage() {
+  await requireAdmin();
   let credits: Awaited<ReturnType<typeof listClientCredits>> = [];
   let movements: Awaited<ReturnType<typeof listCreditMovements>> = [];
   let requests: AdminCreditRequest[] = [];

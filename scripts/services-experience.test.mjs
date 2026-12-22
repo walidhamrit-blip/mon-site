@@ -68,18 +68,6 @@ test("experienceText remplit les jetons connus et laisse les autres visibles", (
   assert.match(experience.experienceText("askService", "en", { brand: "N", service: "A & $1" }), /A & \$1/);
 });
 
-test("le nombre de services s'accorde dans les deux langues", () => {
-  const { countedServices, theServices } = experience;
-  assert.deepEqual([1, 2, 3, 6, 10, 12].map((n) => countedServices(n, "ar")), [
-    "خدمة واحدة", "خدمتين", "ثلاث خدمات", "ست خدمات", "عشر خدمات", "12 خدمة",
-  ]);
-  assert.deepEqual([1, 6, 12].map((n) => countedServices(n, "en")), ["one service", "six services", "12 services"]);
-  assert.equal(theServices(6, "ar"), "الخدمات الست");
-  assert.equal(theServices(6, "en"), "the six services");
-  assert.equal(theServices(12, "ar"), "كل الخدمات");
-  assert.equal(theServices(1, "en"), "all services");
-});
-
 test("les délais affichés viennent des services publiés", () => {
   const { parseDeliveryWindow, deliveryRange, formatDuration } = experience;
   assert.deepEqual(parseDeliveryWindow("48 – 72 hours after receiving content"), { minHours: 48, maxHours: 72 });
@@ -97,6 +85,8 @@ test("le titre est composé en lignes sans changer un mot", () => {
   for (const [title, accent] of [
     [servicesHubLabels.heroTitleAr, experience.servicesExperienceCopy.heroAccentAr],
     [servicesHubLabels.heroTitleEn, experience.servicesExperienceCopy.heroAccentEn],
+    [experience.servicesExperienceCopy.homeTitleAr, experience.servicesExperienceCopy.homeAccentAr],
+    [experience.servicesExperienceCopy.homeTitleEn, experience.servicesExperienceCopy.homeAccentEn],
   ]) {
     const lines = experience.titleLines(title, accent);
     assert.equal(lines.map((line) => line.text).join(" "), title);
@@ -191,4 +181,123 @@ test("les liens du pied de page studio du site restent sur /services", () => {
     assert.ok(footer.includes(`"${path}"`), path);
   }
   assert.match(footer, /<PaymentMethodsRibbon/);
+});
+
+test("la page suit la palette choisie, la signature garde son identité", () => {
+  // Les palettes du site sont publiées en `--theme-*` : `universes.css` écrase
+  // `--background`/`--accent` dans la coque publique, jamais ces variables.
+  assert.match(css, /--svx-signal: var\(--theme-accent\)/);
+  assert.match(css, /--svx-paper: var\(--theme-background\)/);
+  assert.match(css, /html\[data-theme\]:not\(\[data-theme="cyber-violet"\]\) \.svx/);
+  assert.match(css, /html\[data-theme="black-white"\] \.svx :is\(\.svx-stage/);
+  const themes = read("src/lib/themes.ts");
+  assert.match(themes, /--theme-\$\{v\}/);
+  assert.match(themes, /id: "black-white"/);
+});
+
+test("la trame du nom de marque balaie une lumière, sans mouvement imposé", () => {
+  const halftone = read("src/components/services-experience/halftone.tsx");
+  // Le balayage est périodique et borné : une fonction pure, pas un minuteur caché.
+  assert.match(halftone, /const SWEEP_PERIOD_MS = 7000;/);
+  assert.match(halftone, /const SWEEP_TRAVEL = 0\.68;/);
+  assert.match(halftone, /export function sweepAt\(elapsed: number, style: SweepStyle = "tide"\): Sweep \| null \{/);
+  // La lumière ne déborde jamais du mot : elle est découpée par le chemin des points.
+  assert.match(halftone, /ctx\.clip\(shape\);/);
+  assert.match(halftone, /ctx\.globalCompositeOperation = glowMode === "fade" \? "destination-out" : "lighter";/);
+  // Elle se lit dans la palette courante, jamais dans une couleur écrite en dur.
+  assert.match(halftone, /resolveColor\(canvas, "var\(--svx-signal, currentColor\)"\)/);
+  assert.doesNotMatch(halftone, /#ffb800|#1b2b48/);
+  // Mouvement réduit : aucun balayage, la trame reste une image fixe.
+  assert.match(halftone, /const sweep = reduced \? null : sweepAt\(elapsed, style\);/);
+  // Styles d'essai : une liste fermée, lue dans l'URL, et un défaut linéaire.
+  assert.match(halftone, /export const SWEEP_STYLES = \["linear", "ease", "comet", "diagonal", "tide", "pingpong"\] as const;/);
+  assert.match(halftone, /return \(SWEEP_STYLES as readonly string\[\]\)\.includes\(value\) \? \(value as SweepStyle\) : DEFAULT_SWEEP_STYLE;/);
+  // Défaut livré : l'onde (validée par le client), les autres restent des essais.
+  assert.match(halftone, /export const DEFAULT_SWEEP_STYLE: SweepStyle = "tide";/);
+  assert.match(halftone, /if \(style === "pingpong"\)/);
+  assert.match(halftone, /case "tide":/);
+  assert.match(halftone, /const angle = \(18 \* Math\.PI\) \/ 180;/);
+  // L'onde est verticale et inclinée : pas de rayon qui ne laisse que deux taches.
+  assert.match(halftone, /const cy = height \* 1\.15 - progress \* height \* 1\.3;/);
+  assert.match(halftone, /const tilt = Math\.sin\(progress \* Math\.PI\) \* height \* 0\.3;/);
+  // Aucune valeur non finie ne doit atteindre le canvas : un `NaN` faisait
+  // échouer `addColorStop` et coupait la boucle d'animation.
+  assert.match(halftone, /const clamp01 = \(value: number\) => \(Number\.isFinite\(value\) \? Math\.min\(1, Math\.max\(0, value\)\) : 0\);/);
+  assert.match(halftone, /intensity: clamp01\(Math\.sin\(Math\.PI \* linear\)\) \*\* 0\.7/);
+  assert.match(halftone, /const progress = clamp01\(sweep\.progress\);/);;
+  // La boucle s'arrête hors écran et se libère au démontage.
+  assert.match(halftone, /IntersectionObserver/);
+  assert.match(halftone, /cancelAnimationFrame\(request\)/);
+});
+
+/* ── Une information, un emplacement (passe éditoriale du 22/12/2026) ────── */
+
+const view = read("src/components/services-experience/services-experience.tsx");
+const interactions = read("src/components/services-experience/interactions.tsx");
+const groupsIn = (locale) =>
+  experience.studioOfferGroups(locale, siteConfig.standaloneServices, [
+    { id: "medical", labelAr: "عيادات", labelEn: "Clinics" },
+    { id: "restaurant", labelAr: "مطاعم", labelEn: "Restaurants" },
+  ]);
+
+test("les prestations ne sont énumérées que dans le catalogue et les cartes", () => {
+  // Mots propres à chacune des six prestations : une phrase qui en réunit trois
+  // recopie le catalogue.
+  const words = {
+    En: [/restyle|redesign|refresh|fresh face/i, /section/i, /slides|decks?\b|presentation/i, /branding|identit/i, /landing/i, /\bfix|repair/i],
+    Ar: [/إعادة تصميم|تجديد|وجه جديد/, /قسم/, /عرض تقديمي|عروض تقديمية|عرض يُقنع|شرائح/, /هوية/, /هبوط/, /إصلاح/],
+  };
+  const hits = (key, value) => words[key.slice(-2)].filter((word) => word.test(value)).length;
+  for (const [key, value] of Object.entries({ ...experience.servicesExperienceCopy, ...servicesHubLabels })) {
+    assert.ok(hits(key, value) < 3, `${key} énumère les prestations : ${value}`);
+  }
+  // Le détecteur reconnaît bien les anciennes formulations.
+  assert.ok(hits("xEn", "a fresh face for an old site, a missing section, a deck that persuades, an identity") >= 3);
+  assert.ok(hits("xAr", "تجديد موقعك، إضافة قسم، عرض تقديمي، هوية بصرية") >= 3);
+  assert.doesNotMatch(view + interactions, /NamesMarquee/);
+  // Le sélecteur de prestations n'existe que sur /services, sans reprendre les prix.
+  assert.match(view, /\{!isHome \? \(\s*<QuoteBuilder/);
+  assert.doesNotMatch(interactions, /priceUsd|PriceFigure/);
+  // Chiffres et réponse directe : sur la page des tarifs seulement.
+  assert.match(view, /\{!isHome \? \(\s*<>\s*<dl className="svx-facts">[\s\S]*?id="services-answer"/);
+});
+
+test("aucune carte du catalogue ne répète une autre, dans un onglet ou entre deux", () => {
+  for (const locale of ["ar", "en"]) {
+    const groups = groupsIn(locale);
+    assert.deepEqual(groups.map((group) => group.id), ["sites-apps", "quick", "maintenance", "sectors"]);
+    const items = groups.flatMap((group) => group.items);
+    const texts = items.map((item) => item.text).filter(Boolean);
+    assert.equal(new Set(texts).size, texts.length, `${locale} : texte de carte répété`);
+    const titles = items.map((item) => item.title);
+    assert.equal(new Set(titles).size, titles.length, `${locale} : titre de carte répété`);
+    const services = items.filter((item) => item.href.startsWith("/services/")).map((item) => item.href);
+    assert.deepEqual(services, siteConfig.standaloneServices.map((service) => `/services/${service.id}`));
+    // Prix vivants : chaque montant affiché vient de la configuration.
+    for (const [index, item] of groups[1].items.entries()) {
+      assert.ok(item.meta.includes(String(siteConfig.standaloneServices[index].priceFromUsd)), item.title);
+    }
+  }
+});
+
+test("chaque comparaison de l'accueil montre une différence distincte, publiée sur /compare", async () => {
+  const { comparisonIds, getComparison } = await load("src/lib/comparisons.ts", "comparisons");
+  assert.deepEqual(Object.keys(experience.COMPARISON_HIGHLIGHTS).sort(), [...comparisonIds].sort());
+  const picked = comparisonIds.map((id) => {
+    const highlight = experience.comparisonHighlight(id, getComparison(id).criteria);
+    assert.equal(highlight?.labelEn, experience.COMPARISON_HIGHLIGHTS[id], `${id} : critère introuvable`);
+    return highlight;
+  });
+  for (const key of ["labelAr", "labelEn", "usAr", "usEn"]) {
+    assert.equal(new Set(picked.map((item) => item[key])).size, picked.length, `${key} répété`);
+  }
+  assert.equal(experience.comparisonHighlight("inconnu", [{ labelEn: "a", winner: "them" }, { labelEn: "b", winner: "us" }]).labelEn, "b");
+});
+
+test("les titres du catalogue et de la boutique ont une taille propre en arabe", () => {
+  // En RTL, `.svx-display` lit `--size-ar` : un simple `font-size` retombait à 16 px.
+  const css = read("src/app/services-experience.css");
+  for (const name of ["offers-title", "tab-title", "shop-title", "shop-word"]) {
+    assert.match(css, new RegExp(`\\n\\.svx-${name} \\{ --size: clamp\\([^)]*\\); --size-ar: clamp\\(`), name);
+  }
 });
