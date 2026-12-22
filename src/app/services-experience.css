@@ -527,7 +527,7 @@ html[dir="rtl"] .svx-brand-name { font-weight: 700; letter-spacing: 0; line-heig
 .svx-menu-sections a { display: flex; align-items: baseline; gap: 16px; padding-block: 10px; }
 .svx-menu-sections .svx-label { width: 28px; }
 .svx-menu-sections .svx-display { --size: clamp(30px, 5.4vw, 56px); --size-ar: clamp(27px, 4.6vw, 48px); transition: color 0.3s; }
-.svx-menu-sections a[aria-current] .svx-display { color: var(--svx-signal); }
+.svx-menu-sections a[aria-current] .svx-display { color: color-mix(in srgb, var(--svx-signal) 42%, var(--fg)); }
 .svx-menu-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; margin-top: 10px; }
 .svx-menu-pages a { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 48px; border-bottom: 1px solid var(--line); font-size: 16px; }
 .svx-menu-side { display: flex; flex-direction: column; gap: 26px; }
@@ -541,7 +541,7 @@ html[dir="rtl"] .svx-brand-name { font-weight: 700; letter-spacing: 0; line-heig
 }
 .svx-menu[data-open] :is(.svx-menu-sections li, .svx-menu-side) { opacity: 1; transform: none; transition-delay: calc(var(--i) * 55ms + 260ms); }
 @media (hover: hover) {
-  .svx-menu-sections a:hover .svx-display, .svx-menu-pages a:hover { color: var(--svx-signal); }
+  .svx-menu-sections a:hover .svx-display, .svx-menu-pages a:hover { color: color-mix(in srgb, var(--svx-signal) 42%, var(--fg)); }
 }
 
 /* Rideau du changement de langue. */
@@ -597,7 +597,9 @@ html[dir="rtl"] .svx-brand-name { font-weight: 700; letter-spacing: 0; line-heig
 .svx-studio [data-word] { transition: opacity 0.35s linear; }
 .svx-pillars { display: grid; margin-top: clamp(64px, 7.6vw, 112px); border-top: 1px solid var(--line); }
 .svx-pillars > li { display: flex; flex-direction: column; gap: 18px; padding-block: 30px; border-bottom: 1px solid var(--line); }
-.svx-pillars .svx-label { color: var(--svx-signal); }
+/* Sur les surfaces sombres, l'accent seul ne passe pas le contraste : on le
+   mêle à la couleur de texte du ton pour garder la teinte, lisible. */
+.svx-pillars .svx-label { color: color-mix(in srgb, var(--svx-signal) 42%, var(--fg)); }
 .svx-pillars p { max-width: 40ch; color: var(--muted); }
 .svx-marquee { position: relative; margin-top: clamp(72px, 6vw, 88px); }
 .svx-marquee-track { display: flex; width: max-content; animation: svx-marquee 40s linear infinite; }
@@ -812,7 +814,7 @@ html[dir="rtl"] .svx-check-bar > span { transform-origin: 100% 50%; }
 .svx-shot-arrow { position: absolute; inset-inline-end: 23px; bottom: 23px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--svx-paper); color: var(--svx-ink); box-shadow: 0 6px 18px -6px rgb(0 0 0 / 55%); transition: transform 0.5s var(--svx-ease); }
 .svx-work-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 16px; }
 .svx-work-line .svx-label { color: var(--muted); }
-.svx-work-sector { margin-top: 4px; color: var(--svx-signal); }
+.svx-work-sector { margin-top: 4px; color: color-mix(in srgb, var(--svx-signal) 42%, var(--fg)); }
 .svx-work-features { max-width: 46ch; margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.6; }
 .svx-work-tag { width: fit-content; margin-top: 14px; padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 10px; }
 html[dir="rtl"] .svx-work-tag { font-size: 12px; }
@@ -855,7 +857,7 @@ html[dir="rtl"] .svx-versus-fill { transform-origin: 100% 50%; }
 .svx-versus-cell strong { width: fit-content; font-family: var(--svx-f-num); font-size: clamp(19px, 1.7vw, 27px); font-weight: 600; line-height: 1.3; transition: color 0.45s; }
 html[dir="rtl"] .svx-versus-cell strong:not([dir]) { font-family: var(--svx-f-body); }
 .svx-versus-cell > span { color: var(--muted); font-size: 14px; line-height: 1.5; transition: color 0.45s; }
-.svx-versus-cell + .svx-versus-cell strong { color: var(--svx-signal); }
+.svx-versus-cell + .svx-versus-cell strong { color: color-mix(in srgb, var(--svx-signal) 42%, var(--fg)); }
 .svx-versus-arrow { position: absolute; inset-inline-end: 4px; top: 26px; display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 50%; transition: transform 0.5s var(--svx-ease), background-color 0.4s, color 0.4s, border-color 0.4s; }
 .svx-versus-foot { margin-top: 40px; }
 @media (hover: hover) {

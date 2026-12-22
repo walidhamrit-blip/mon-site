@@ -78,19 +78,18 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 | `npx tsc --noEmit` | 0 erreur |
 | `npm run lint` | 0 erreur, 1 avertissement préexistant (`src/components/sections/cta-form.tsx`) |
 | `next build` | OK |
-| axe `color-contrast` sur `/` (N&B clair/sombre, cyber-violet, royal-gold sombre, electric-blue sombre, 390 px) | 0 violation |
-| axe `color-contrast` sur `/services` (N&B clair/sombre, royal-gold sombre, electric-blue sombre, plasma-rose clair) | 0 violation |
-| axe `color-contrast` sur `/codes` (N&B clair/sombre) | 0 violation |
+| axe (contraste, noms de boutons/liens, ARIA, ids) : **8 palettes × 2 modes × 4 pages × 3 largeurs**, AR et EN | **256 exécutions, 0 violation** |
 | `sweep` 320 → 2560 px, clair et sombre | aucun débordement |
 | `links` (ar / en) | 29 liens internes par langue, aucun 404 (seul faux positif connu : `?lang=en`) |
 | Clavier sur les onglets | flèches, `Home`, `End`, RTL vérifiés au clavier réel |
 
 ## 6. Points non terminés / non vérifiés
 
-- **Matrice complète 8 palettes × 2 modes × 4 pages × AR/EN × 3 largeurs** :
-  non exécutée intégralement. Les captures et les audits couvrent 6 palettes
-  (dont N&B et la signature) sur l'accueil et les prestations, 3 sur la
-  boutique. Les combinaisons restantes ne sont pas déclarées conformes.
+- La matrice ci-dessus est un audit **automatisé** (axe) par page et par
+  palette : elle ne remplace pas une revue visuelle de chacune des
+  combinaisons. Les captures couvrent l'accueil (N&B clair/sombre, desktop et
+  mobile, AR et EN, plus cyber-violet, royal-gold et solar-orange), les
+  onglets, le bloc boutique, `/services` et `/codes`.
 - `src/components/sections/*` (ancienne accueil) n'est plus monté par `/` :
   les fichiers restent en place, à supprimer dans une passe dédiée une fois
   les derniers consommateurs vérifiés.
