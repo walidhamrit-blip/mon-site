@@ -1,5 +1,9 @@
 # Mission Arena — Reproduction haute fidélité CNSL404 pour la page Services
 
+> **Version remplacée le 22/12/2026.** La page `/services` actuelle est décrite dans
+> [2026-12-22-services-experience.md](2026-12-22-services-experience.md). Le code décrit ici
+> reste dans l'historique Git (commit `9ecc33b`).
+
 **Date :** 2026-12-21
 **Dépôt :** `walidhamrit-blip/mon-site` (Nukhba, https://nokhba.net.ly)
 **Route modifiée :** `/services`

@@ -1,5 +1,9 @@
 # CNSL404 — analyse visuelle de la référence (§2) et plan de reconstruction
 
+> **Version remplacée le 22/12/2026.** La page `/services` actuelle est décrite dans
+> [2026-12-22-services-experience.md](2026-12-22-services-experience.md). Le code décrit ici
+> reste dans l'historique Git (commit `9f624e8`).
+
 **Date :** 2026-12-21
 **Référence :** https://www.cnsl404.com/ — capture pleine page fournie par le
 propriétaire : `docs/assets/cnsl404-reference-fullpage.png` (1240 × 5482 px,
