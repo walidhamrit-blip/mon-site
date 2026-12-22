@@ -271,8 +271,10 @@ function checkPage(entry, html) {
 
   const schemaTypes = new Set(parsedSchemas.map((s) => s && s["@type"]).filter(Boolean));
   const hasFaqSchema = schemaTypes.has("FAQPage");
+  // `/` ne figure plus dans cette liste : l'accueil n'affiche aucune FAQ depuis
+  // la refonte, donc il ne doit publier aucun balisage `FAQPage`. S'il en
+  // réapparaissait un, la branche `else` ci-dessous le signalerait.
   const isFaqExpected =
-    pathname === "/" ||
     pathname === "/pricing" ||
     pathname === "/creation-sites" ||
     pathname === "/services" ||

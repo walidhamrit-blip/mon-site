@@ -75,6 +75,12 @@ test("la FAQ balisée correspond à une FAQ réellement affichée", () => {
   // Refonte 2026-12-21 : plus de vitrine boutique sur l'accueil.
   assert.doesNotMatch(page, /DigitalShowcase/);
   assert.doesNotMatch(page, /getPublicCatalogCached/);
+  // Le garde-fou SEO doit exiger une FAQ là où elle est visible, et seulement là.
+  const audit = read("scripts/seo-check.mjs");
+  const expected = audit.match(/const isFaqExpected =([\s\S]*?);\n  if \(isFaqExpected\)/);
+  assert.ok(expected, "liste des pages à FAQ attendue");
+  assert.doesNotMatch(expected[1], /pathname === "\/"/);
+  assert.match(expected[1], /pathname === "\/services"/);
   for (const faq of hierarchy.homeFaqs) for (const key of ["qAr", "qEn", "aAr", "aEn"]) assert.ok(faq[key]);
 });
 
