@@ -70,6 +70,54 @@ panneau oublie ce garde.
 | mêmes pages avec cookie | OK | OK, 0 erreur JS |
 | 24 routes du panneau avec cookie | — | 200, 0 erreur JS |
 
+## Audit de verrouillage (2026-12-22)
+
+### Périmètre contrôlé
+
+| Élément | Nombre | Contrôle |
+| --- | --- | --- |
+| Pages du panneau (`src/app/admin/(panel)/**/page.tsx`) | **22** | `await requireAdmin();` en **première instruction** de l'export par défaut (AST, pas une recherche de texte) |
+| Alias sans données (`codes`, `creation-sites`) | 2 | `redirect("/admin/media")` en première instruction, **aucun appel de données**, aucun import de `@/db` ou `@/lib/store` |
+| Page publique `/admin/login` | 1 | ne lit **aucune** donnée ; `isAdminAuthenticated()` sert seulement à rediriger un admin déjà connecté |
+| Layout du panneau | 1 | garde en première instruction |
+| Layout racine `/admin` | 1 | aucune lecture de données |
+| Server Actions (`src/app/admin/actions.ts`) | **39** | garde en première instruction, sauf 3 exceptions documentées (`login`, `logout`, `emergencyRevokeAdminSessions`) dont la protection propre est vérifiée (anti-force-brute, mot de passe avant émission de jeton ou révocation, cookies seuls pour `logout`) |
+| Route handlers admin (`src/app/api/admin/**` + `leads/export`) | **17 fichiers / 21 handlers** | 20 authentifient **avant** toute lecture ; `PATCH /api/admin/g2g` est une méthode retirée (405, aucune donnée) |
+| Lecture de données au niveau module (import) | toutes les pages et routes admin | aucune |
+
+Le contrôle est structurel : il lit l'arbre syntaxique TypeScript et compare
+les positions. Un appel déplacé après une lecture, supprimé, ou présent
+seulement dans un commentaire est signalé. Des tests de mutation synthétiques
+(`scripts/admin-access.test.mjs`) prouvent que le détecteur réagit.
+
+### Vérification HTTP/RSC avec canari
+
+Base PGlite locale jetable, cookie signé avec un secret **de test**, demande
+témoin `CANARI-393-7f2a`. Détail et reproduction :
+`docs/preuves/2026-12-22-acces/README.md`.
+
+| Contrôle | Résultat |
+| --- | --- |
+| 167 requêtes (124 anonymes ou refusées, 43 authentifiées), dont 77 RSC | **0 canari** dans une réponse anonyme |
+| Pages anonymes | 200 + `NEXT_REDIRECT`, ou 307 → `/admin/login` (export) |
+| Routes API admin anonymes | 401 × 12, 403 × 6 |
+| Cookie falsifié / session révoquée | redirection, export 307, 0 canari |
+| Cookie de test valide | 25 pages 200 ; `/admin`, `/admin/leads`, export CSV servent le canari |
+| Contre-preuve : garde retiré de `/admin/leads` | **5 fuites détectées** (HTML + 4 rejeux RSC), code de sortie 1 |
+
+### Appel anonyme direct des Server Actions
+
+Les 47 Server Actions du build (manifeste `server-reference-manifest.json`) ont
+été appelées **sans cookie**, avec deux jeux d'arguments (`[]` et `[1]`), soit
+94 appels : `docs/preuves/2026-12-22-acces/resultats-server-actions.json`.
+
+| Contrôle | Résultat |
+| --- | --- |
+| Actions admin appelées anonymement | **90 appels → 200 avec `x-action-redirect: /admin/login`**, aucune exécution |
+| Action `login` (publique, limitée) | 200 `{ ok: false, "Trop de tentatives…" }` — la limite anti-force-brute a répondu avant le mot de passe |
+| Actions attendant un `FormData` | 500 `{"digest":"…"}` : aucun détail interne, aucune donnée |
+| Données témoin après les 94 appels | **intactes** (`temoinIntact: true`), 0 fuite |
+
 ## Preuve
 
 - `node --test scripts/admin-access.test.mjs` : 10 tests (compteurs, fenêtre

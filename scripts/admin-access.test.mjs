@@ -11,6 +11,7 @@ import {
   sessionRevocationState,
   utcStamp,
 } from "../src/lib/admin-access.ts";
+import { analyse, pageViolations } from "./helpers/admin-guard-scan.mjs";
 
 const panel = "src/app/admin/(panel)/";
 const page = readFileSync(panel + "acces/page.tsx", "utf8");
@@ -29,6 +30,10 @@ const event = (over) => ({
   ...over,
 });
 
+/* ------------------------------------------------------------------ */
+/* La page /admin/acces                                               */
+/* ------------------------------------------------------------------ */
+
 test("la page /admin/acces existe et figure dans le menu", () => {
   assert.ok(existsSync(panel + "acces/page.tsx"));
   assert.match(nav, /href: "\/admin\/acces", label: "Accès & trafic"/);
@@ -42,11 +47,6 @@ test("la page est strictement en lecture seule", () => {
   assert.match(page, /listRecentAdminAccessEvents/);
   assert.match(page, /listAdminAccessEventsSince/);
   assert.match(page, /adminSessionsRevokedAt/);
-  // Deux portes, volontairement : le layout redirige, mais ses enfants sont
-  // sérialisés avant que le `redirect()` ne se propage — la page doit donc se
-  // garder elle-même pour ne rien envoyer à un visiteur non authentifié.
-  assert.match(page, /await requireAdmin\(\);/);
-  assert.match(readFileSync(panel + "layout.tsx", "utf8"), /await requireAdmin\(\);/);
   // Aucune colonne sensible n'est sélectionnée.
   assert.doesNotMatch(security, /adminSecurityEvents\.(token|password|cookie)/);
 });
@@ -94,7 +94,6 @@ test("les libellés d'événements couvrent le journal réel", () => {
     label: "Événement de sécurité",
     tone: "neutral",
   });
-  // Chaque type écrit par `admin-security.ts` doit avoir un libellé.
   for (const type of ["login_failed", "login_rate_limited", "sessions_revoked"]) {
     assert.match(security, new RegExp(`"${type}"`));
     assert.notEqual(accessEventMeta(type).label, "Événement de sécurité");
@@ -136,27 +135,257 @@ test("les événements de parcours décrits sont exactement ceux envoyés", () =
   assert.deepEqual(described, declared);
 });
 
-test("chaque page du panneau se garde elle-même avant de lire la base", () => {
+/* ------------------------------------------------------------------ */
+/* Contrôle structurel des pages du panneau                          */
+/* ------------------------------------------------------------------ */
+
+const ALIAS_PAGES = new Set(["codes/page.tsx", "creation-sites/page.tsx"]);
+const PUBLIC_PAGES = new Set(["login/page.tsx"]);
+
+function panelPages() {
+  return readdirSync(panel, { recursive: true })
+    .map((entry) => String(entry).replaceAll("\\", "/"))
+    .filter((entry) => entry.endsWith("page.tsx"))
+    .sort();
+}
+
+test("chaque page du panneau se garde AVANT toute lecture de données", () => {
   // Le `redirect()` du layout ne suffit pas : Next sérialise les enfants dans
   // la charge RSC avant que l'erreur de redirection ne se propage, donc une
-  // page non gardée livre ses données à un visiteur anonyme. Constaté sur
-  // /admin/leads (nom + e-mail d'une demande lisibles sans cookie).
-  const aliases = new Set(["codes/page.tsx", "creation-sites/page.tsx"]);
-  const pages = readdirSync(panel, { recursive: true })
-    .map((entry) => String(entry).replaceAll("\\", "/"))
-    .filter((entry) => entry.endsWith("page.tsx"));
+  // page non gardée livre ses données à un visiteur anonyme (constaté sur
+  // /admin/leads : nom + e-mail lisibles sans cookie).
+  const pages = panelPages();
+  assert.ok(pages.length >= 24, `pages trouvées : ${pages.length}`);
 
-  assert.ok(pages.length >= 20, `pages trouvées : ${pages.length}`);
+  const problems = [];
   for (const entry of pages) {
-    if (aliases.has(entry)) continue;
+    if (ALIAS_PAGES.has(entry) || PUBLIC_PAGES.has(entry)) continue;
     const source = readFileSync(panel + entry, "utf8");
-    assert.match(source, /await requireAdmin\(\);/, `${entry} doit appeler requireAdmin()`);
+    const report = analyse(source, { filename: entry });
+    const violations = pageViolations(report.defaultExport);
+    if (report.moduleScopeDataCalls.length > 0) {
+      violations.push(`lecture au niveau module : ${report.moduleScopeDataCalls.map((c) => c.text).join(", ")}`);
+    }
+    if (violations.length > 0) problems.push(`${entry} → ${violations.join(" ; ")}`);
   }
-  // Les deux alias ne lisent rien : ils redirigent immédiatement.
-  for (const alias of aliases) {
-    const source = readFileSync(panel + alias, "utf8");
-    assert.doesNotMatch(source, /from "@\/db"|from "@\/lib\/store"/);
-    assert.match(source, /redirect\("\/admin\/media"\)/);
+  assert.deepEqual(problems, [], problems.join("\n"));
+});
+
+test("le layout du panneau garde avant de rendre ses enfants", () => {
+  const source = readFileSync(panel + "layout.tsx", "utf8");
+  const report = analyse(source, { filename: "layout.tsx" });
+  assert.deepEqual(pageViolations(report.defaultExport), []);
+});
+
+test("le layout racine de /admin ne lit aucune donnée", () => {
+  const source = readFileSync("src/app/admin/layout.tsx", "utf8");
+  const report = analyse(source, { filename: "layout.tsx" });
+  assert.deepEqual(report.moduleScopeDataCalls, []);
+  for (const fn of report.functions) assert.deepEqual(fn.dataCalls, [], fn.name);
+  if (report.defaultExport) assert.deepEqual(report.defaultExport.dataCalls, []);
+});
+
+test("la page de connexion reste publique mais ne lit aucune donnée", () => {
+  const source = readFileSync("src/app/admin/login/page.tsx", "utf8");
+  const report = analyse(source, { filename: "login/page.tsx" });
+  const info = report.defaultExport;
+  assert.ok(info, "export par défaut attendu");
+  assert.equal(info.guardStart, null, "la connexion ne doit pas exiger de session");
+  assert.deepEqual(info.dataCalls, []);
+  assert.match(source, /isAdminAuthenticated\(\)/);
+});
+
+test("les alias redirigent immédiatement, sans lire de données", () => {
+  for (const entry of ALIAS_PAGES) {
+    const source = readFileSync(panel + entry, "utf8");
+    const report = analyse(source, { filename: entry });
+    const info = report.defaultExport;
+    assert.ok(info, `${entry} : export par défaut attendu`);
+    assert.match(String(info.firstStatement), /^redirect\("\/admin\/media"\)/, entry);
+    assert.deepEqual(info.dataCalls, [], entry);
+    assert.deepEqual(report.moduleScopeDataCalls, [], entry);
+    // Aucun import de la base ni du magasin de contenu.
+    assert.doesNotMatch(source, /from "@\/db"|from "@\/lib\/store"/, entry);
   }
-  assert.match(readFileSync(panel + "layout.tsx", "utf8"), /await requireAdmin\(\);/);
+});
+
+/* ------------------------------------------------------------------ */
+/* Server Actions                                                     */
+/* ------------------------------------------------------------------ */
+
+// Exceptions documentées : elles ne peuvent pas exiger de session, mais
+// doivent prouver une autre protection et n'accéder à aucune donnée avant.
+const ACTION_EXCEPTIONS = new Set(["login", "logout", "emergencyRevokeAdminSessions"]);
+
+test("chaque Server Action admin s'authentifie avant d'agir", () => {
+  const path = "src/app/admin/actions.ts";
+  const source = readFileSync(path, "utf8");
+  const report = analyse(source, { filename: "actions.ts" });
+  const actions = report.functions.filter((fn) => fn.isAsync);
+  assert.ok(actions.length >= 39, `actions async trouvées : ${actions.length}`);
+
+  const problems = [];
+  for (const action of actions) {
+    const body = source.slice(action.bodyStart, action.bodyEnd);
+    if (!ACTION_EXCEPTIONS.has(action.name)) {
+      if (action.firstStatement !== "await requireAdmin();") {
+        problems.push(`${action.name} → première instruction : ${action.firstStatement}`);
+      }
+      if (action.dataCallsBeforeGuard.length > 0) {
+        problems.push(`${action.name} → lecture avant le garde`);
+      }
+      continue;
+    }
+    if (action.name === "login") {
+      // Anti-force-brute puis mot de passe, avant toute émission de jeton.
+      assert.match(body, /isAdminLoginBlocked\(/, "login doit vérifier le blocage persistant");
+      assert.match(body, /checkRateLimitHeaders\(/, "login doit limiter la fréquence");
+      assert.match(body, /checkPassword\(/, "login doit vérifier le mot de passe");
+      assert.ok(body.indexOf("checkPassword(") < body.indexOf("createSessionToken("), "aucun jeton avant le mot de passe");
+    }
+    if (action.name === "emergencyRevokeAdminSessions") {
+      assert.match(body, /checkRateLimitHeaders\(/);
+      assert.match(body, /checkPassword\(/);
+      assert.ok(body.indexOf("checkPassword(") < body.indexOf("revokeAllAdminSessions("), "aucune révocation avant le mot de passe");
+    }
+    if (action.name === "logout") {
+      assert.deepEqual(action.dataCalls, [], "logout ne touche qu'aux cookies");
+    }
+  }
+  assert.deepEqual(problems, [], problems.join("\n"));
+});
+
+/* ------------------------------------------------------------------ */
+/* Route handlers administratifs                                      */
+/* ------------------------------------------------------------------ */
+
+const GUARD_NAMES = ["requireAdmin", "isAdminAuthenticated"];
+const HANDLER_NAMES = /^(GET|POST|PUT|PATCH|DELETE|OPTIONS|HEAD)$/;
+
+function routeFiles() {
+  const files = [];
+  const collect = (dir) => {
+    for (const entry of readdirSync(dir, { recursive: true })) {
+      const rel = String(entry).replaceAll("\\", "/");
+      if (rel.endsWith("route.ts")) files.push(`${dir}/${rel}`);
+    }
+  };
+  collect("src/app/api/admin");
+  collect("src/app/admin");
+  return [...new Set(files)].sort();
+}
+
+test("chaque route handler admin authentifie avant de lire", () => {
+  const files = routeFiles();
+  assert.ok(files.length >= 17, `routes trouvées : ${files.length}`);
+  assert.ok(files.some((file) => file.endsWith("/leads/export/route.ts")), "export des demandes couvert");
+
+  const problems = [];
+  for (const file of files) {
+    const source = readFileSync(file, "utf8");
+    const report = analyse(source, { filename: file, guardNames: GUARD_NAMES });
+    assert.deepEqual(report.moduleScopeDataCalls, [], `${file} : lecture au niveau module`);
+    const handlers = report.functions.filter((fn) => HANDLER_NAMES.test(fn.name));
+    if (handlers.length === 0) problems.push(`${file} → aucun handler HTTP exporté`);
+    for (const handler of handlers) {
+      if (handler.guardStart === null) {
+        // Une méthode retirée (stub 405) ne touche à rien : elle doit le dire
+        // explicitement et n'exécuter aucune lecture.
+        const retired = handler.dataCalls.length === 0 && /method_not_allowed/.test(source);
+        if (!retired) problems.push(`${file} ${handler.name} → aucun garde`);
+      }
+      if (handler.dataCallsBeforeGuard.length > 0) {
+        problems.push(`${file} ${handler.name} → lecture avant le garde`);
+      }
+    }
+    // Refus explicite : 401/403 pour un handler qui teste le cookie, ou
+    // redirection vers la connexion quand il passe par `requireAdmin()`.
+    const usesRequireAdmin = /requireAdmin\(/.test(source);
+    if (!usesRequireAdmin && !/\b(401|403)\b/.test(source)) {
+      problems.push(`${file} → aucun refus explicite`);
+    }
+  }
+  assert.deepEqual(problems, [], problems.join("\n"));
+});
+
+test("l'export CSV des demandes se garde avant d'imposer sa limite de débit", () => {
+  const source = readFileSync(panel + "leads/export/route.ts", "utf8");
+  const report = analyse(source, { filename: "export/route.ts", guardNames: GUARD_NAMES });
+  const handler = report.functions.find((fn) => fn.name === "GET");
+  assert.ok(handler, "GET attendu");
+  assert.equal(handler.firstStatement, "await requireAdmin();");
+  assert.deepEqual(handler.dataCallsBeforeGuard, []);
+  assert.ok(source.indexOf("requireAdmin()") < source.indexOf("checkRateLimit("), "garde avant la limite");
+  assert.match(source, /Cache-Control",\s*"no-store|"Cache-Control": "no-store"/);
+});
+
+/* ------------------------------------------------------------------ */
+/* Le détecteur détecte réellement les régressions (mutations)        */
+/* ------------------------------------------------------------------ */
+
+const LEADS_PAGE = "src/app/admin/(panel)/leads/page.tsx";
+const LEADS_SOURCE = readFileSync(LEADS_PAGE, "utf8");
+
+test("mutation : retirer le garde d'une page est détecté", () => {
+  assert.deepEqual(pageViolations(analyse(LEADS_SOURCE, { filename: "leads.tsx" }).defaultExport), []);
+  const mutated = LEADS_SOURCE.replace("  await requireAdmin();\n", "");
+  assert.notEqual(mutated, LEADS_SOURCE, "la mutation doit s'appliquer");
+  const violations = pageViolations(analyse(mutated, { filename: "leads.tsx" }).defaultExport);
+  assert.ok(violations.some((v) => v.includes("absent")), violations.join(" ; "));
+});
+
+test("mutation : déplacer le garde après une lecture est détecté", () => {
+  const mutated = LEADS_SOURCE.replace(
+    "  await requireAdmin();",
+    "  const probe = await ensureSchema();\n  await requireAdmin();",
+  );
+  assert.notEqual(mutated, LEADS_SOURCE);
+  const violations = pageViolations(analyse(mutated, { filename: "leads.tsx" }).defaultExport);
+  assert.ok(violations.some((v) => v.includes("lecture avant le garde")), violations.join(" ; "));
+});
+
+test("mutation : une nouvelle page admin sans garde est détectée", () => {
+  const synthetic = `import { db } from "@/db";
+import { leads } from "@/db/schema";
+
+export default async function Page() {
+  const rows = await db.select().from(leads);
+  return null;
+}
+`;
+  const violations = pageViolations(analyse(synthetic, { filename: "nouvelle/page.tsx" }).defaultExport);
+  assert.ok(violations.length > 0);
+  assert.ok(violations.some((v) => v.includes("absent")), violations.join(" ; "));
+});
+
+test("mutation : une action ou une route sans garde est détectée", () => {
+  const action = `export async function deleteEverything(id: number) {
+  await db.delete(leads);
+  return { ok: true };
+}
+`;
+  const report = analyse(action, { filename: "actions.ts" });
+  const fn = report.functions[0];
+  assert.notEqual(fn.firstStatement, "await requireAdmin();");
+  assert.ok(fn.dataCalls.length > 0);
+
+  const route = `export async function GET() {
+  const rows = await db.select().from(leads);
+  return Response.json(rows);
+}
+`;
+  const routeReport = analyse(route, { filename: "route.ts", guardNames: GUARD_NAMES });
+  assert.equal(routeReport.functions[0].guardStart, null);
+  assert.ok(routeReport.functions[0].dataCallsBeforeGuard.length > 0);
+});
+
+test("mutation : un garde placé seulement dans un commentaire ne compte pas", () => {
+  const synthetic = `export default async function Page() {
+  // await requireAdmin();
+  const rows = await db.select().from(leads);
+  return null;
+}
+`;
+  const violations = pageViolations(analyse(synthetic, { filename: "page.tsx" }).defaultExport);
+  assert.ok(violations.some((v) => v.includes("absent")), violations.join(" ; "));
 });
