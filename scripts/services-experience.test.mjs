@@ -204,3 +204,22 @@ test("la page suit la palette choisie, la signature garde son identité", () => 
   assert.match(themes, /--theme-\$\{v\}/);
   assert.match(themes, /id: "black-white"/);
 });
+
+test("la trame du nom de marque balaie une lumière, sans mouvement imposé", () => {
+  const halftone = read("src/components/services-experience/halftone.tsx");
+  // Le balayage est périodique et borné : une fonction pure, pas un minuteur caché.
+  assert.match(halftone, /const SWEEP_PERIOD_MS = 7000;/);
+  assert.match(halftone, /const SWEEP_TRAVEL = 0\.68;/);
+  assert.match(halftone, /function sweepAt\(elapsed: number\): number \| null \{/);
+  // La lumière ne déborde jamais du mot : elle est découpée par le chemin des points.
+  assert.match(halftone, /ctx\.clip\(shape\);/);
+  assert.match(halftone, /ctx\.globalCompositeOperation = glowMode === "fade" \? "destination-out" : "lighter";/);
+  // Elle se lit dans la palette courante, jamais dans une couleur écrite en dur.
+  assert.match(halftone, /resolveColor\(canvas, "var\(--svx-signal, currentColor\)"\)/);
+  assert.doesNotMatch(halftone, /#ffb800|#1b2b48/);
+  // Mouvement réduit : aucun balayage, la trame reste une image fixe.
+  assert.match(halftone, /const sweep = reduced \? null : sweepAt\(elapsed\);/);
+  // La boucle s'arrête hors écran et se libère au démontage.
+  assert.match(halftone, /IntersectionObserver/);
+  assert.match(halftone, /cancelAnimationFrame\(request\)/);
+});

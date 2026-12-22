@@ -48,6 +48,26 @@ donnée commerciale** (ni produit, ni prix, ni stock). Le catalogue, les
 catégories, la recherche, les filtres, le panier, le parcours de commande et le
 suivi restent inchangés.
 
+## 3 bis. Balayage lumineux du nom de marque
+
+Le grand mot « NOKHBA » est une trame de points dessinée sur `<canvas>`. Une
+bande de lumière la traverse maintenant en continu, **à l'intérieur des
+lettres** : le chemin des points sert de découpe (`ctx.clip(shape)`), la bande
+est un dégradé de la teinte de la palette, et le reste de la trame ne bouge pas.
+
+- Rythme : passage de 4,8 s toutes les 7 s, avec un temps de repos (fonction
+  pure `sweepAt`, testée).
+- Sens de lecture respecté : la lumière remonte le mot de droite à gauche en
+  arabe.
+- Couleur : `--svx-signal` de la palette courante, jamais une valeur écrite en
+  dur. Sur la palette signature, le passage est doré ; en N&B il se lit comme un
+  reflet (la lumière retire de la matière au lieu de l'ajouter, puisque les
+  points sont déjà blancs sur fond noir).
+- `prefers-reduced-motion: reduce` : aucun balayage, la trame reste une image
+  fixe. Vérifié en navigateur (trame identique après 900 ms).
+- Coût : 59 i/s mesurées pendant le passage, 30 i/s au repos, boucle coupée
+  hors écran (`IntersectionObserver`) et libérée au démontage.
+
 ## 4. Thèmes appliqués à toute la coque
 
 Deux causes, deux corrections :

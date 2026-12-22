@@ -3,6 +3,10 @@
 import { useEffect, useRef } from "react";
 
 const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
+/** Durée d'un balayage lumineux, trou compris : la lumière repasse toutes les 7 s. */
+const SWEEP_PERIOD_MS = 7000;
+/** Part du cycle réellement occupée par le passage de la lumière. */
+const SWEEP_TRAVEL = 0.68;
 /** Hors interaction, la trame ondule lentement : 30 images par seconde suffisent. */
 const IDLE_FRAME_MS = 32;
 
@@ -22,6 +26,34 @@ function fitCanvas(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D,
   canvas.width = Math.round(width * density);
   canvas.height = Math.round(height * density);
   context.setTransform(density, 0, 0, density, 0, 0);
+}
+
+/** Position du balayage : 0 → 1 pendant le passage, `null` pendant le trou. */
+function sweepAt(elapsed: number): number | null {
+  const phase = (elapsed % SWEEP_PERIOD_MS) / SWEEP_PERIOD_MS;
+  if (phase > SWEEP_TRAVEL) return null;
+  return phase / SWEEP_TRAVEL;
+}
+
+/** Résout une couleur CSS (`var(--…)`, `color-mix(…)`) en `rgb()` via une sonde. */
+function resolveColor(host: HTMLElement, value: string): string {
+  const probe = document.createElement("span");
+  probe.style.cssText = `position:absolute;left:-9999px;top:0;width:0;height:0;color:${value}`;
+  host.appendChild(probe);
+  const resolved = getComputedStyle(probe).color;
+  probe.remove();
+  return resolved;
+}
+
+/** Luminance relative (0 = noir, 1 = blanc) d'une couleur `rgb()`/`rgba()`. */
+function luminance(color: string): number {
+  const parts = color.match(/[\d.]+/g);
+  if (!parts || parts.length < 3) return 0;
+  const [r, g, b] = parts.slice(0, 3).map((value) => {
+    const channel = Number(value) / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
 /**
@@ -53,17 +85,80 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
     let width = 0;
     let height = 0;
     let color = "";
+    let glowRgb = "255 255 255";
+    let glowAlpha = 0.92;
+    // « add » ajoute de la lumière, « fade » en retire : sur une encre déjà
+    // blanche (palette N&B sombre) seul un retrait reste perceptible.
+    let glowMode: "add" | "fade" = "add";
     let startedAt = 0;
     let lastDraw = 0;
     let request = 0;
     let visible = true;
     let disposed = false;
 
+    /** Relit l'encre et la couleur de lumière de la palette courante. */
+    const readPalette = () => {
+      color = getComputedStyle(canvas).color;
+      const signal = resolveColor(canvas, "var(--svx-signal, currentColor)");
+      const inkLight = luminance(color);
+      const signalLight = luminance(signal);
+      const channels = signal.match(/[\d.]+/g) ?? [];
+      if (inkLight > 0.72) {
+        // Encre claire : la lumière se lit en retirant de la matière.
+        glowMode = "fade";
+        glowRgb = "255 255 255";
+        glowAlpha = 0.78;
+      } else if (signalLight > inkLight + 0.12 && channels.length >= 3) {
+        glowMode = "add";
+        glowRgb = channels.slice(0, 3).map((value) => Math.round(Number(value))).join(" ");
+        glowAlpha = 0.95;
+      } else {
+        glowMode = "add";
+        glowRgb = "255 255 255";
+        glowAlpha = 0.9;
+      }
+    };
+
+    /**
+     * Peint la lumière *à l'intérieur* des lettres : le chemin des points sert
+     * de découpe, puis la bande est remplie d'un dégradé doux. Les points hors
+     * de la bande ne bougent pas et rien ne déborde sur le fond.
+     */
+    const paintSweep = (ctx: CanvasRenderingContext2D, shape: Path2D, progress: number) => {
+      if (width === 0) return;
+      const band = Math.max(90, width * 0.24);
+      const travel = width + band * 2;
+      const head = -band + progress * travel;
+      // En arabe, la lumière remonte le mot dans le sens de lecture.
+      const center = rtl ? width - head : head;
+      const gradient = ctx.createLinearGradient(center - band, 0, center + band, 0);
+      const tint = (alpha: number) => `rgb(${glowRgb} / ${Math.min(1, alpha * glowAlpha)})`;
+      // Frange courte : la lumière reste franche au lieu de salir la trame.
+      gradient.addColorStop(0, tint(0));
+      gradient.addColorStop(0.33, tint(0.05));
+      gradient.addColorStop(0.45, tint(0.7));
+      // Cœur à pleine intensité de la teinte : la lumière reste celle de la
+      // palette, un blanc pur se lirait comme une tache grise sur la trame.
+      gradient.addColorStop(0.5, tint(1));
+      gradient.addColorStop(0.55, tint(0.7));
+      gradient.addColorStop(0.67, tint(0.05));
+      gradient.addColorStop(1, tint(0));
+      ctx.save();
+      ctx.clip(shape);
+      // Sur une encre claire, la lumière ne peut pas éclaircir des points déjà
+      // blancs : elle retire de la matière, ce qui se lit comme un reflet.
+      ctx.globalCompositeOperation = glowMode === "fade" ? "destination-out" : "lighter";
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+      ctx.restore();
+    };
+
     const draw = (now: number) => {
       request = 0;
       if (disposed || columns === 0) return;
       const elapsed = now - startedAt;
-      const idle = elapsed > 2600 && pointer.targetStrength === 0 && pointer.strength < 0.01;
+      const sweep = reduced ? null : sweepAt(elapsed);
+      const idle = !sweep && elapsed > 2600 && pointer.targetStrength === 0 && pointer.strength < 0.01;
       if (!reduced && idle && now - lastDraw < IDLE_FRAME_MS) {
         if (visible) request = requestAnimationFrame(draw);
         return;
@@ -80,8 +175,7 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
       const spread = 2 * (gap * 9) ** 2;
 
       context.clearRect(0, 0, width, height);
-      context.fillStyle = color;
-      context.beginPath();
+      const path = new Path2D();
       for (let row = 0; row < rows; row += 1) {
         const y = offsetY + row * gap + gap / 2;
         for (let column = 0; column < columns; column += 1) {
@@ -102,11 +196,13 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
           }
           if (radius < 0.25) continue;
           const drawn = Math.min(radius, maxRadius * 1.05);
-          context.moveTo(x + drawn, y);
-          context.arc(x, y, drawn, 0, Math.PI * 2);
+          path.moveTo(x + drawn, y);
+          path.arc(x, y, drawn, 0, Math.PI * 2);
         }
       }
-      context.fill();
+      context.fillStyle = color;
+      context.fill(path);
+      if (sweep) paintSweep(context, path, sweep);
       if (!reduced && visible) request = requestAnimationFrame(draw);
     };
 
@@ -167,7 +263,7 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
         }
       }
       coverage = next;
-      color = getComputedStyle(canvas).color;
+      readPalette();
       if (startedAt === 0) startedAt = performance.now();
       cancelAnimationFrame(request);
       lastDraw = 0;
@@ -203,7 +299,7 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
       schedule();
     });
     const stopWatching = watchRootAppearance(() => {
-      color = getComputedStyle(canvas).color;
+      readPalette();
       schedule();
     });
 

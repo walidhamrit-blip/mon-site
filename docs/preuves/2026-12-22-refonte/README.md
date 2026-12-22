@@ -14,6 +14,9 @@ Captures réelles, non retouchées, prises sur la prévisualisation locale
 | `mobile-menu.png` | Menu mobile : « المتجر الرقمي » au même niveau que le Studio |
 | `services2-black-white-dark-ar.png` | `/services`, N&B sombre, AR |
 | `boutique-page-*.png` | `/codes` dans les palettes auditées |
+| `titre-lumineux-signature.png` | Balayage lumineux du mot « NOKHBA », palette signature |
+| `titre-lumineux-nb-clair.png` | Même balayage, N&B clair (reflet clair dans la trame) |
+| `titre-lumineux-nb-sombre.png` | Même balayage, N&B sombre (reflet qui retire de la matière) |
 
 Les combinaisons non capturées restent couvertes par l'audit axe :
 **8 palettes × 2 modes × 4 pages × 3 largeurs × 2 langues = 384 combinaisons,
