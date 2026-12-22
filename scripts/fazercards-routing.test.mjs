@@ -399,7 +399,7 @@ test("la rotation est persistée et le catalogue fusionné (aucune fiche perdue)
   const flat = code(catalog);
   assert.match(flat, /export interface FazercardsRotation/);
   assert.match(flat, /export function mergeFazercardsCatalog\(/);
-  assert.match(flat, /const merged = mergeFazercardsCatalog\(stored\?\.result\.products \?\? \[\], fresh\.products/);
+  assert.match(flat, /const merged = mergeFazercardsCatalog\(previous\?\.result\.products \?\? \[\], fresh\.products/);
   assert.match(flat, /writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\)/);
 
   const persisted = code(read("src/lib/fazercards-catalog-store.ts"));
