@@ -6,6 +6,7 @@ import { getSearchConsoleConfigStatus } from "@/lib/google-indexing";
 import { googleSiteVerification } from "@/lib/seo";
 import { runSeoAudit } from "@/lib/seo-audit";
 import { SearchConsolePanel } from "./search-console-panel";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Google Search Console — Administration",
@@ -15,6 +16,7 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function AdminSearchConsolePage() {
+  await requireAdmin();
   const { config, content } = await getSiteDataCached();
   const configStatus = getSearchConsoleConfigStatus(config.url);
   const googleVerificationConfigured = Boolean(googleSiteVerification(config.domain));

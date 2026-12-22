@@ -33,6 +33,7 @@ import { ADMIN_PUBLIC_LINKS } from "@/lib/admin-navigation";
 import { SystemHealth } from "./system-health";
 import { StatusBadge } from "./status-badge";
 import { ManualPaymentsOverview } from "./manual-payments-overview";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ function frDate(value: Date | string): string {
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdmin();
   let dbError: string | null = null;
   let totalLeads = 0;
   let newLeads = 0;

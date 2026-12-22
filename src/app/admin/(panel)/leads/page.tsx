@@ -10,6 +10,7 @@ import {
   type LeadStatus,
 } from "@/lib/site-types";
 import { LeadsTable } from "./leads-table";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -34,6 +35,7 @@ interface Props {
 }
 
 export default async function AdminLeadsPage({ searchParams }: Props) {
+  await requireAdmin();
   const params = await searchParams;
   const activeStatus =
     params.status && (LEAD_STATUSES as readonly string[]).includes(params.status)

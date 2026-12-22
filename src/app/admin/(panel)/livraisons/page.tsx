@@ -1,6 +1,7 @@
 import { ClipboardCheck } from "lucide-react";
 import { listDeliveries } from "@/lib/deliveries";
 import { DeliveriesManager } from "./deliveries-manager";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
  * Démarche complète : docs/livraison-site-apres-paiement-2026-11-04.md
  */
 export default async function AdminDeliveriesPage() {
+  await requireAdmin();
   let rows: Awaited<ReturnType<typeof listDeliveries>> = [];
   let dbError: string | null = null;
   try {
