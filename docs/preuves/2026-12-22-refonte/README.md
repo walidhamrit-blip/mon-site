@@ -17,6 +17,9 @@ Captures réelles, non retouchées, prises sur la prévisualisation locale
 | `titre-lumineux-signature.png` | Balayage lumineux du mot « NOKHBA », palette signature |
 | `titre-lumineux-nb-clair.png` | Même balayage, N&B clair (reflet clair dans la trame) |
 | `titre-lumineux-nb-sombre.png` | Même balayage, N&B sombre (reflet qui retire de la matière) |
+| `onde-cycle.png` | L'onde retenue : 20 instants d'un cycle de 7 s |
+| `onde-palettes.png` | La même onde sur quatre palettes |
+| `styles-balayage.png` | Les six styles comparés (`?lueur=…`), quatre instants chacun |
 
 Les combinaisons non capturées restent couvertes par l'audit axe :
 **8 palettes × 2 modes × 4 pages × 3 largeurs × 2 langues = 384 combinaisons,
