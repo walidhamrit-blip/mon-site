@@ -22,6 +22,12 @@
 import { writeFileSync } from "node:fs";
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:3200").replace(/\/$/, "");
+// Le script envoie un cookie administrateur et rejoue des requêtes lues dans un
+// fichier : il refuse toute cible autre que la machine locale.
+if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(BASE).hostname)) {
+  console.error(`Cible refusée : ${BASE} (serveur de test local uniquement).`);
+  process.exit(2);
+}
 const COOKIE = process.env.ADMIN_COOKIE ?? "";
 const OUT = process.env.OUT ?? "docs/preuves/2026-12-22-acces/resultats-http-rsc.json";
 
@@ -107,7 +113,9 @@ async function call(path, { method = "GET", headers = {}, withCookie = false, co
   const finalHeaders = { ...headers };
   if (cookie) finalHeaders.Cookie = cookie;
   else if (withCookie && COOKIE) finalHeaders.Cookie = COOKIE;
-  const response = await fetch(`${BASE}${path}`, {
+  const target = new URL(path, BASE);
+  if (target.origin !== new URL(BASE).origin) throw new Error(`Cible hors du serveur de test : ${path}`);
+  const response = await fetch(target, {
     method,
     headers: finalHeaders,
     body: method === "POST" || method === "PATCH" ? "{}" : undefined,
