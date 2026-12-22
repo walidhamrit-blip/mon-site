@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { matchesDigitalSearch } from "@/lib/search";
 import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { m } from "framer-motion";
 import {
   ArrowUpDown,
   Check,
@@ -746,7 +745,7 @@ export function DigitalCatalog({
               </div>
             ) : (
               <div className="gaming-product-grid grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                {filtered.map((product, index) => {
+                {filtered.map((product) => {
                   const visual = productVisual(product);
                   const visualFit = productVisualFit(product);
                   // ── Carte contextualisée à la région sélectionnée ──
@@ -771,7 +770,7 @@ export function DigitalCatalog({
                   ).slice(0, 4);
 
                   return (
-                    <CardShell key={product.slug} index={index}>
+                    <CardShell key={product.slug}>
                       {/* Jaquette */}
                       {/* Doublon du lien « Détails » : retiré du parcours clavier
                           et des lecteurs d'écran (un seul arrêt par carte). */}
@@ -981,12 +980,9 @@ export function DigitalCatalog({
  *    les cartes visibles, les autres coûtent une ligne de HTML. `auto` dans
  *    `contain-intrinsic-size` mémorise la hauteur réelle après le premier
  *    rendu, donc aucun saut de mise en page au défilement ;
- *  - **animation d'apparition limitée aux premières cartes** : `whileInView`
- *    installe un observateur par carte. Au-delà de la première ligne, une
- *    apparition au défilement n'apporte rien mais coûte cher.
+ *  - **aucune animation d'apparition** : un `opacity: 0` initial rendait les
+ *    premières cartes invisibles tant que le JavaScript n'était pas chargé.
  */
-const REVEAL_LIMIT = 16;
-
 const CARD_CLASS =
   "group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-xs)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent)_55%,var(--border))] hover:shadow-[var(--shadow-md)]";
 
@@ -996,30 +992,14 @@ const CARD_STYLE: React.CSSProperties = {
 };
 
 function CardShell({
-  index,
   children,
 }: {
-  index: number;
   children: React.ReactNode;
 }) {
-  if (index >= REVEAL_LIMIT) {
-    return (
-      <article className={CARD_CLASS} style={CARD_STYLE}>
-        {children}
-      </article>
-    );
-  }
   return (
-    <m.article
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-30px" }}
-      transition={{ duration: 0.32, delay: Math.min(index * 0.035, 0.21) }}
-      className={CARD_CLASS}
-      style={CARD_STYLE}
-    >
+    <article className={CARD_CLASS} style={CARD_STYLE}>
       {children}
-    </m.article>
+    </article>
   );
 }
 
