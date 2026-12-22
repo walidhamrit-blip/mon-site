@@ -1,5 +1,17 @@
 # Consolidation des PR ouvertes — état mesuré au 22/12/2026
 
+> **Rectification après lecture du code (PR #396).** L'ordre proposé au § 4 est
+> remplacé par le contenu de #396 :
+>
+> - **#374 ne doit pas être fusionnée** : elle modifie `kind`, qui choisit l'API
+>   d'achat fournisseur ; des commandes payées ne pourraient plus être livrées.
+> - **#361 ne doit pas être fusionnée** : sa garde exige `VERCEL_ENV=production`,
+>   absent sur Railway ; elle bloquerait paiements et livraisons.
+> - **#337 est déjà dans `main`** (aucune ligne manquante).
+> - **#346 à #357 sont déjà reprises dans `main`** pour l'essentiel, par #360.
+> - Les PR dites « hors-histoire » ont bien un ancêtre commun avec `main` : le
+>   constat venait d'un clone superficiel.
+
 Base de référence : branche de **#393** (`arena/e57376af-mon-site`), HEAD
 `05c7ae78` (audit de verrouillage admin validé), synchronisée avec `main`
 `03cb3357` (fusion de **#394**, double authentification TOTP).
