@@ -35,6 +35,9 @@ function fitCanvas(canvas: HTMLCanvasElement, context: CanvasRenderingContext2D,
 export const SWEEP_STYLES = ["linear", "ease", "comet", "diagonal", "tide", "pingpong"] as const;
 export type SweepStyle = (typeof SWEEP_STYLES)[number];
 
+/** Style livré par défaut. */
+export const DEFAULT_SWEEP_STYLE: SweepStyle = "tide";
+
 export interface Sweep {
   /** Position de la lumière sur son trajet, 0 → 1. */
   progress: number;
@@ -45,7 +48,7 @@ export interface Sweep {
 /** Lit `?lueur=` sans casser le rendu serveur (aucun `window` au build). */
 export function readSweepStyle(search = typeof window === "undefined" ? "" : window.location.search): SweepStyle {
   const value = new URLSearchParams(search).get("lueur") ?? "";
-  return (SWEEP_STYLES as readonly string[]).includes(value) ? (value as SweepStyle) : "linear";
+  return (SWEEP_STYLES as readonly string[]).includes(value) ? (value as SweepStyle) : DEFAULT_SWEEP_STYLE;
 }
 
 const easeInOut = (value: number) => (value < 0.5 ? 2 * value * value : 1 - 2 * (1 - value) ** 2);
@@ -62,7 +65,9 @@ const easeInOut = (value: number) => (value < 0.5 ? 2 * value * value : 1 - 2 * 
  *  - `tide`    : onde circulaire qui naît au centre et s'efface ;
  *  - `pingpong` : aller-retour, sans trou, la lumière repart d'où elle vient.
  */
-export function sweepAt(elapsed: number, style: SweepStyle = "linear"): Sweep | null {
+const clamp01 = (value: number) => (Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 0);
+
+export function sweepAt(elapsed: number, style: SweepStyle = "tide"): Sweep | null {
   const phase = (elapsed % SWEEP_PERIOD_MS) / SWEEP_PERIOD_MS;
   if (style === "pingpong") {
     if (phase > 0.92) return null;
@@ -78,8 +83,10 @@ export function sweepAt(elapsed: number, style: SweepStyle = "linear"): Sweep | 
       // Départ franc puis ralentissement : la traîne s'étire en fin de course.
       return { progress: linear ** 0.72, intensity: 1 };
     case "tide":
-      // L'onde naît et meurt : l'intensité suit une arche.
-      return { progress: linear, intensity: Math.sin(Math.PI * linear) ** 0.7 };
+      // L'onde naît et meurt : l'intensité suit une arche. Le sinus peut
+      // devenir très légèrement négatif en fin de course (1,2e-16) : une
+      // puissance fractionnaire en ferait `NaN`, d'où le garde-fou.
+      return { progress: clamp01(linear), intensity: clamp01(Math.sin(Math.PI * linear)) ** 0.7 };
     default:
       return { progress: linear, intensity: 1 };
   }
@@ -177,20 +184,29 @@ export function HalftoneWordmark({ text, fill = 0.9 }: { text: string; fill?: nu
      * de la bande ne bougent pas et rien ne déborde sur le fond.
      */
     const paintSweep = (ctx: CanvasRenderingContext2D, shape: Path2D, sweep: Sweep) => {
-      if (width === 0) return;
-      const { progress, intensity } = sweep;
+      if (!width || !height || !Number.isFinite(width) || !Number.isFinite(height)) return;
+      const progress = clamp01(sweep.progress);
+      const intensity = clamp01(sweep.intensity);
       const tint = (alpha: number) => `rgb(${glowRgb} / ${Math.min(1, alpha * glowAlpha * intensity)})`;
       let gradient: CanvasGradient;
 
       if (style === "tide") {
-        // Onde circulaire : la lumière naît au centre du mot et s'élargit.
-        const centerX = width / 2;
-        const centerY = height / 2;
-        const radius = Math.max(width * 0.08, progress * width * 0.72);
-        gradient = ctx.createRadialGradient(centerX, centerY, radius * 0.45, centerX, centerY, radius);
+        // Onde : la lumière monte du bas vers le haut, comme une marée qui
+        // passe sur le mot. Un balayage radial serait plus joli en théorie mais
+        // sur une trame large et plate il ne laisse voir que deux taches aux
+        // extrémités : ici toute la largeur s'allume, puis s'éteint.
+        const band = height * 0.44;
+        const cy = height * 1.15 - progress * height * 1.3;
+        // La crête se penche puis se redresse : le passage ondule au lieu
+        // d'être une règle qui monte.
+        const tilt = Math.sin(progress * Math.PI) * height * 0.3;
+        gradient = ctx.createLinearGradient(0, cy - band, width, cy + band + tilt);
         gradient.addColorStop(0, tint(0));
-        gradient.addColorStop(0.72, tint(0.35));
-        gradient.addColorStop(0.92, tint(0.95));
+        gradient.addColorStop(0.3, tint(0.06));
+        gradient.addColorStop(0.44, tint(0.55));
+        gradient.addColorStop(0.5, tint(1));
+        gradient.addColorStop(0.56, tint(0.55));
+        gradient.addColorStop(0.7, tint(0.06));
         gradient.addColorStop(1, tint(0));
       } else {
         const band = Math.max(90, width * 0.24) * (style === "comet" ? 1.35 : 1);

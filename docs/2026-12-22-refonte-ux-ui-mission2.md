@@ -66,9 +66,13 @@ est un dégradé de la teinte de la palette, et le reste de la trame ne bouge pa
 - `prefers-reduced-motion: reduce` : aucun balayage, la trame reste une image
   fixe. Vérifié en navigateur (trame identique après 900 ms).
 - **Six styles de balayage** sont implémentés et se comparent sur l'aperçu avec
-  `?lueur=<style>` : `linear` (livré par défaut), `ease`, `comet`, `diagonal`,
-  `tide`, `pingpong`. La planche `styles-balayage.png` montre quatre instants de
-  chacun ; le défaut ne change qu'après choix.
+  `?lueur=<style>` : `tide` (livré par défaut), `linear`, `ease`, `comet`,
+  `diagonal`, `pingpong`.
+- **Onde (`tide`)** : la lumière monte du bas vers le haut en traversant toute la
+  largeur, la crête se penche puis se redresse, et l'intensité suit une arche
+  (elle apparaît et s'efface). Un balayage radial avait été essayé d'abord : sur
+  une trame aussi large et plate il ne laissait voir que deux taches aux
+  extrémités, il a donc été abandonné.
 - Coût : 59 i/s mesurées pendant le passage, 30 i/s au repos, boucle coupée
   hors écran (`IntersectionObserver`) et libérée au démontage.
 
