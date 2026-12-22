@@ -91,17 +91,17 @@ repli de la configuration), avec Chromium 158.
 | Interactions dans le navigateur | 47 réussies sur 47 |
 | Largeurs de 320 à 2560 px, deux langues, deux thèmes | 44 sur 44 sans débordement |
 | axe-core (WCAG 2.2 AA et bonnes pratiques) | 0 règle en défaut dans 5 configurations |
-| Autres pages comparées à `main` | 62 captures identiques au pixel, textes identiques |
+| Autres pages comparées à `main` | 38 routes, 0,091 % de pixels différents au maximum, textes identiques hors marque |
 | Fuites | aucune boucle hors écran ; mémoire et écouteurs stables sur 20 allers-retours |
 
-Lighthouse local, médiane de trois passes :
+Lighthouse local, relevés du 22 décembre au soir sur la branche `49d8371` (trois passes
+pour l'arabe mobile, une pour les deux autres) :
 
 | Page | Performance | Accessibilité | Bonnes pratiques | SEO | LCP | CLS |
 | --- | --- | --- | --- | --- | --- | --- |
-| Arabe, mobile | 96 | 100 | 100 | 100 | 1,5 s | 0,005 |
-| Anglais, mobile | 95 | 100 | 100 | 100 | 1,5 s | 0,001 |
-| Arabe, bureau | 100 | 100 | 100 | 100 | 0,4 s | 0,007 |
-| `main`, arabe mobile | 80 | 100 | 100 | 100 | 4,5 s | 0 |
+| Arabe, mobile | 93 (93, 93, 92) | 100 | 100 | 100 | 1,5 s | 0,005 |
+| Anglais, mobile | 98 | 100 | 100 | 100 | 1,5 s | 0,001 |
+| Arabe, bureau | 98 | 100 | 100 | 100 | 1,1 s | 0,007 |
 
 ## Limites connues
 
