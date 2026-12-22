@@ -677,7 +677,7 @@ async function botContext(): Promise<BotContext> {
     config?.social?.whatsapp ??
     "";
   return {
-    siteName: config?.name ?? "Nukhba",
+    siteName: config?.name ?? "Nokhba",
     siteUrl: siteBaseUrl().replace(/\/+$/, ""),
     email: config?.email ?? "",
     whatsapp: whatsappUrl,

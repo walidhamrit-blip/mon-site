@@ -16,7 +16,7 @@ const CONTENT: Record<"ar" | "en", { title: string; updated: string; intro: stri
     title: "الشروط العامة للبيع والخدمة",
     updated: "آخر تحديث: 23/11/2026",
     intro:
-      "تحدد هذه الشروط الأحكام التي تنظم العلاقة بين نخبة Nukhba Studio («نخبة») وكل عميل يطلب موقعاً إلكترونياً أو يشترك في إحدى باقاتنا عبر هذا الموقع.",
+      "تحدد هذه الشروط الأحكام التي تنظم العلاقة بين نخبة Nokhba Studio («نخبة») وكل عميل يطلب موقعاً إلكترونياً أو يشترك في إحدى باقاتنا عبر هذا الموقع.",
     sections: [
       {
         title: "1. الأسعار والدفع",
@@ -105,7 +105,7 @@ const CONTENT: Record<"ar" | "en", { title: string; updated: string; intro: stri
     title: "Terms & conditions of sale",
     updated: "Last updated: November 23, 2026",
     intro:
-      "These terms set out the rules that govern the relationship between Nukhba Studio (\"Nukhba\") and each client who orders a website or subscribes to one of our plans through this site.",
+      "These terms set out the rules that govern the relationship between Nokhba Studio (\"Nokhba\") and each client who orders a website or subscribes to one of our plans through this site.",
     sections: [
       {
         title: "1. Prices and payment",
@@ -123,7 +123,7 @@ const CONTENT: Record<"ar" | "en", { title: string; updated: string; intro: stri
         title: "2. Booking and deposit",
         items: [
           "Booking requires a deposit credited on a confirmed balance invoice. Direct full-price checkout does not deduct it automatically; contact us with your reservation reference before paying the balance.",
-          "The deposit is not refunded once work has started, unless Nukhba is clearly at fault.",
+          "The deposit is not refunded once work has started, unless Nokhba is clearly at fault.",
         ],
       },
       {
@@ -144,14 +144,14 @@ const CONTENT: Record<"ar" | "en", { title: string; updated: string; intro: stri
       {
         title: "5. Intellectual property",
         items: [
-          "Ownership of the website passes to the client once all amounts due have been paid in full. Until then, Nukhba keeps the rights to the website and its code.",
-          "Nukhba may mention the project in its portfolio, unless otherwise agreed in writing.",
+          "Ownership of the website passes to the client once all amounts due have been paid in full. Until then, Nokhba keeps the rights to the website and its code.",
+          "Nokhba may mention the project in its portfolio, unless otherwise agreed in writing.",
         ],
       },
       {
         title: "6. Client obligations",
         items: [
-          "The client provides the content Nukhba needs (texts, images, logo and information) on the agreed timeline.",
+          "The client provides the content Nokhba needs (texts, images, logo and information) on the agreed timeline.",
           "The client warrants that the content provided does not infringe the rights of third parties.",
         ],
       },
@@ -165,7 +165,7 @@ const CONTENT: Record<"ar" | "en", { title: string; updated: string; intro: stri
       {
         title: "8. Limitation of liability",
         paragraphs: [
-          "Nukhba takes reasonable care in providing its services and is not liable for indirect losses. Its liability is limited to the amount paid for the service concerned.",
+          "Nokhba takes reasonable care in providing its services and is not liable for indirect losses. Its liability is limited to the amount paid for the service concerned.",
         ],
       },
       {

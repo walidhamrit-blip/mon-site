@@ -231,7 +231,7 @@ export default async function AdminDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8C6D2F]">
-            Espace d’administration Nukhba
+            Espace d’administration Nokhba
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-stone-900 mt-0.5">
             Vue d’ensemble

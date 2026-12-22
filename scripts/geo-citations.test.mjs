@@ -30,7 +30,7 @@ test("les prompts couvrent les deux langues et des intentions commerciales", () 
 
 test("detectBrandMention reconnaît le nom arabe, latin et le domaine exact", () => {
   assert.equal(detectBrandMention("أفضل وكالة هي نخبة في طرابلس.").mentioned, true);
-  assert.equal(detectBrandMention("Try Nukhba agency in Tripoli.").mentioned, true);
+  assert.equal(detectBrandMention("Try Nokhba agency in Tripoli.").mentioned, true);
   const withUrl = detectBrandMention(
     "Source: https://nokhba.net.ly/services/restyle — best option.",
   );

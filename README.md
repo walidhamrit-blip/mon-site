@@ -1,4 +1,4 @@
-# نخبة Nukhba — Agence Web Premium
+# نخبة Nokhba — Agence Web Premium
 
 Site vitrine haut de gamme construit avec Next.js 16 + Tailwind + Framer Motion.
 **Langue principale : l’arabe** (`dir="rtl"`, servi dès le HTML initial) —
@@ -133,7 +133,7 @@ e-commerce premium) et classés par fréquence de demande (`rank`) :
 
 | Rang | Thème | ID | Secteurs où il est le plus demandé |
 |---|---|---|---|
-| 1 ★ | نخبة الذهبي — Nukhba Gold | `nukhba` | agences, marques de luxe, hôtellerie haut de gamme |
+| 1 ★ | نخبة الذهبي — Nokhba Gold | `nukhba` | agences, marques de luxe, hôtellerie haut de gamme |
 | 2 | أزرق ملكي — Royal Blue | `royal` | finance, SaaS, corporate |
 | 3 | فحمي مينيمال — Graphite | `graphite` | studios, portfolios, design |
 | 4 | زمردي أخضر — Emerald | `emerald` | santé, durabilité, e-commerce |
@@ -252,7 +252,7 @@ Aucun fournisseur d'e-mail n'est obligatoire : sans configuration, le formulaire
 | Variable | Effet |
 | --- | --- |
 | `RESEND_API_KEY` | Envoi via l'API Resend (appel REST, aucune dépendance supplémentaire) |
-| `EMAIL_FROM` | Expéditeur — par défaut `Nukhba <no-reply@<domaine canonique>>` (domaine à vérifier chez Resend) |
+| `EMAIL_FROM` | Expéditeur — par défaut `Nokhba <no-reply@<domaine canonique>>` (domaine à vérifier chez Resend) |
 | `EMAIL_DOMAIN` | Domaine de l'expéditeur — vide = domaine canonique du site |
 | `SMTP_HOST` | Serveur SMTP — utilisé à la place de Resend si défini |
 | `SMTP_PORT` | Port SMTP — `587` par défaut |

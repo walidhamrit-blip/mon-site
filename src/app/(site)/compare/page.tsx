@@ -36,11 +36,11 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "مقارنات صريحة: نخبة مقابل البدائل"
-        : "Honest Comparisons: Nukhba vs the Alternatives",
+        : "Honest Comparisons: Nokhba vs the Alternatives",
     description:
       locale === "ar"
         ? "مقارنات صريحة بين نخبة وإعلانات جوجل وفيسبوك ومنشئات المواقع والمستقلين واشتراكات SEO: التكلفة، السرعة، ملكية العملاء والأثر بعد المشروع."
-        : "Honest side-by-side comparisons: Google Ads, Facebook ads, website builders, freelancers and SEO retainers vs a Nukhba site — cost, speed, ownership.",
+        : "Honest side-by-side comparisons: Google Ads, Facebook ads, website builders, freelancers and SEO retainers vs a Nokhba site — cost, speed, ownership.",
     keywords: [
       "مقارنة المواقع",
       "مقارنة إعلانات جوجل",
@@ -77,10 +77,10 @@ export default async function CompareHubPage({ searchParams }: LocalePageProps) 
           webPageJsonLd(config, {
             path: "/compare",
             locale,
-            name: ar ? "مقارنات صريحة — نخبة" : "Honest Comparisons — Nukhba",
+            name: ar ? "مقارنات صريحة — نخبة" : "Honest Comparisons — Nokhba",
             description: ar
               ? "مقارنات صريحة: إعلانات جوجل وفيسبوك ومنشئات المواقع والمستقلون واشتراكات SEO، مقابل موقع نخبة. التكلفة والملكية والسرعة والأثر بعد المشروع."
-              : "Honest side-by-side comparisons: Google Ads, Facebook ads, website builders, freelancers and SEO retainers vs a custom Nukhba site.",
+              : "Honest side-by-side comparisons: Google Ads, Facebook ads, website builders, freelancers and SEO retainers vs a custom Nokhba site.",
             speakable: ["h1", "#compare-answer"],
             about: ar ? "مقارنات تصميم المواقع والإعلانات" : "Website design and marketing comparisons",
           }),

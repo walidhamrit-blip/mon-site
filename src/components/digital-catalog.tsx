@@ -358,7 +358,7 @@ export function DigitalCatalog({
 
   const requestMessage = ar
     ? "مرحبا نخبة 👋 أبحث عن كود أو بطاقة هدايا غير مدرجة في الكتالوج."
-    : "Hello Nukhba 👋 I'm looking for a code or gift card that isn't listed.";
+    : "Hello Nokhba 👋 I'm looking for a code or gift card that isn't listed.";
 
   /* ------------------------------- Rendu ------------------------------- */
 

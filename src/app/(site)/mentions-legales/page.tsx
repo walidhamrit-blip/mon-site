@@ -16,12 +16,12 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "المعلومات القانونية وبيانات الناشر — نخبة"
-        : "Legal Notice, Publisher & Hosting Info — Nukhba",
+        : "Legal Notice, Publisher & Hosting Info — Nokhba",
     description:
       locale === "ar"
         ? "البيانات القانونية الرسمية: الاسم التجاري، السجل التجاري، العنوان في طرابلس، الهاتف، البريد الإلكتروني، مسؤول النشر ومزوّد الاستضافة."
         : "Official publisher details: trading name, commercial registration, Tripoli address, phone, support email, publication manager and hosting provider.",
-    keywords: ["المعلومات القانونية", "mentions légales", "Nukhba"],
+    keywords: ["المعلومات القانونية", "mentions légales", "Nokhba"],
   });
 }
 

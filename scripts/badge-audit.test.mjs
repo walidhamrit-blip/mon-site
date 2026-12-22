@@ -111,7 +111,7 @@ test("detectBadge trouve un lien dofollow avec ancre et utm", () => {
     <footer>
       <a href="https://nokhba.net.ly/?utm_source=client_footer&amp;utm_medium=badge"
          target="_blank" rel="noopener" title="نخبة">
-        <img src="https://nokhba.net.ly/badge/nukhba-badge.svg" alt="Website by Nukhba">
+        <img src="https://nokhba.net.ly/badge/nukhba-badge.svg" alt="Website by Nokhba">
       </a>
     </footer>`;
   const result = badge.detectBadge(html);
@@ -122,11 +122,11 @@ test("detectBadge trouve un lien dofollow avec ancre et utm", () => {
 });
 
 test("detectBadge reconnaît un lien nofollow (qualification acceptée)", () => {
-  const html = `<a rel="nofollow noopener" href="https://www.nokhba.net.ly/">Website by Nukhba</a>`;
+  const html = `<a rel="nofollow noopener" href="https://www.nokhba.net.ly/">Website by Nokhba</a>`;
   const result = badge.detectBadge(html);
   assert.equal(result.found, true);
   assert.equal(result.nofollow, true);
-  assert.equal(result.anchor, "Website by Nukhba");
+  assert.equal(result.anchor, "Website by Nokhba");
   assert.equal(result.rel, "nofollow noopener");
 });
 
@@ -174,7 +174,7 @@ test("badgeHtmlSnippet variante claire et texte visible", () => {
   const html = badge.badgeHtmlSnippet({ variant: "light", withText: true });
   assert.match(html, /nukhba-badge-light\.svg/);
   assert.match(html, /<span style=/);
-  assert.match(html, /Website by Nukhba/);
+  assert.match(html, /Website by Nokhba/);
 });
 
 test("badgeReactSnippet produit du JSX avec crédit qualifié", () => {
@@ -327,7 +327,7 @@ test("mergeClients conserve checkedAt quand le statut ne change pas", () => {
 
   const changed = mergeClients(
     previous,
-    [{ url: "https://a.vercel.app", slug: "a", status: "verified", anchor: "Nukhba" }],
+    [{ url: "https://a.vercel.app", slug: "a", status: "verified", anchor: "Nokhba" }],
     { now: new Date("2026-10-20T00:00:00.000Z") },
   );
   assert.equal(changed.changed, true);
@@ -460,14 +460,14 @@ function fakeDeps() {
           return {
             ok: true,
             status: 200,
-            html: `<footer><a rel="noopener" href="https://nokhba.net.ly/?utm_source=client_footer"><img src="/b.svg" alt="Nukhba"><span>Website by Nukhba</span></a></footer>`,
+            html: `<footer><a rel="noopener" href="https://nokhba.net.ly/?utm_source=client_footer"><img src="/b.svg" alt="Nokhba"><span>Website by Nokhba</span></a></footer>`,
           };
         }
         if (url.includes("nofollow.")) {
           return {
             ok: true,
             status: 200,
-            html: `<a rel="nofollow" href="https://nokhba.net.ly/">Website by Nukhba</a>`,
+            html: `<a rel="nofollow" href="https://nokhba.net.ly/">Website by Nokhba</a>`,
           };
         }
         return { ok: true, status: 200, html: "<footer>rien</footer>" };
@@ -511,7 +511,7 @@ test("auditAll classe les quatre cas de figure", async () => {
 test("auditAll mémorise l'ancre et le rel trouvés", async () => {
   const { deps } = fakeDeps();
   const { results } = await auditAll({ sites: [sites[0]], deps });
-  assert.match(results[0].anchor ?? "", /Nukhba/);
+  assert.match(results[0].anchor ?? "", /Nokhba/);
   assert.equal(results[0].rel, "noopener");
   assert.equal(results[0].utm, true);
   assert.equal(results[0].href, "https://nokhba.net.ly/?utm_source=client_footer");
@@ -545,7 +545,7 @@ test("une racine en erreur réseau n'empêche pas les autres audits", async () =
     deps: {
       fetchHtml: async (url) => {
         if (url.includes("dead.")) throw new Error("ENOTFOUND");
-        return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">Nukhba</a>` };
+        return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">Nokhba</a>` };
       },
       detect: badge.detectBadge,
     },
@@ -564,7 +564,7 @@ test("le fallback /ar est utilisé quand la racine ne porte pas le badge", async
       fetchHtml: async (url) => {
         calls.push(url);
         if (url.endsWith("/ar"))
-          return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">Nukhba</a>` };
+          return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">Nokhba</a>` };
         return { ok: true, status: 200, html: "<footer>sans crédit</footer>" };
       },
       detect: badge.detectBadge,
@@ -584,7 +584,7 @@ test("/en est essayé en dernier et un échec réseau n'arrête pas la boucle", 
         calls.push(url);
         if (url.endsWith("/ar")) throw new Error("ECONNRESET");
         if (url.endsWith("/en"))
-          return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">By Nukhba</a>` };
+          return { ok: true, status: 200, html: `<a href="https://nokhba.net.ly/">By Nokhba</a>` };
         return { ok: true, status: 200, html: "<footer>sans crédit</footer>" };
       },
       detect: badge.detectBadge,
@@ -671,10 +671,10 @@ test("les extraits qualifiés restent détectables et le crédit reste volontair
       assert.equal(result.found, true);
       assert.equal(result.nofollow, true);
       assert.match(result.rel, /\bsponsored\b/);
-      assert.match(result.anchor, /Website by Nukhba/);
+      assert.match(result.anchor, /Website by Nokhba/);
     }
   }
-  assert.equal(badge.BADGE_ANCHOR_EN, "Website by Nukhba");
+  assert.equal(badge.BADGE_ANCHOR_EN, "Website by Nokhba");
   assert.equal(badge.BADGE_ANCHOR_AR, "نخبة");
   assert.doesNotMatch(adviceFor("nofollow"), /transmettre|à corriger/);
 });

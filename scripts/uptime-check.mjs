@@ -37,7 +37,7 @@ async function fetchText(path) {
   const response = await fetch(`${BASE}${path}`, {
     redirect: "follow",
     signal: AbortSignal.timeout(TIMEOUT_MS),
-    headers: { "user-agent": "Nukhba-Surveillance/1.0" },
+    headers: { "user-agent": "Nokhba-Surveillance/1.0" },
   });
   const body = await response.text();
   return { status: response.status, body };
@@ -102,10 +102,10 @@ function label(status) {
 async function main() {
   await checkHttp("Santé", "/api/health", evaluateHealth);
   await checkHttp("Accueil", "/", (status, body) =>
-    evaluatePage(status, body, ["نخبة", "NUKHBA"]),
+    evaluatePage(status, body, ["نخبة", "NOKHBA"]),
   );
   await checkHttp("Boutique", "/codes", (status, body) =>
-    evaluatePage(status, body, ["<html", "NUKHBA", "نخبة"]),
+    evaluatePage(status, body, ["<html", "NOKHBA", "نخبة"]),
   );
   await checkTls();
 

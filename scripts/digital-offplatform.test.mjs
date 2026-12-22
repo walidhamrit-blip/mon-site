@@ -54,7 +54,7 @@ test("l'e-mail au client ne contient jamais la note interne", () => {
     channel: "whatsapp",
     note: "numéro de téléphone du client : 0912345678",
     trackingUrl: "https://nokhba.net.ly/codes/commande?ref=DGC-1&t=secret",
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteUrl: "https://nokhba.net.ly",
     supportEmail: "contact@nokhba.net.ly",
     deliveredAtLabel: "07/11/2026 à 21:45",
@@ -74,7 +74,7 @@ test("l'e-mail échappe le HTML (titre produit hostile)", () => {
     productTitle: '<script>alert("x")</script>',
     channel: "phone",
     trackingUrl: "https://exemple.test/codes/commande?ref=DGC-X&t=y",
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteUrl: "https://exemple.test",
   });
   assert.ok(!content.html.includes("<script>"));

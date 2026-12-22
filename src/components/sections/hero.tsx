@@ -18,7 +18,7 @@ import { getDemoPreview } from "@/lib/preview-manifest";
  */
 export function Hero({ locale, visuals, demos = [] }: { locale: Locale; visuals: SiteVisuals; demos?: readonly Demo[] }) {
   const ar = locale === "ar";
-  const label = ar ? "شريط صور نخبة" : "Nukhba visuals marquee";
+  const label = ar ? "شريط صور نخبة" : "Nokhba visuals marquee";
   // homeHero en tête, puis les visuels du studio uniquement (refonte
   // 2026-12-21) : l'accueil présente les services de création, la boutique
   // n'y apparaît qu'en tout dernier comme un lien. Les visuels boutique

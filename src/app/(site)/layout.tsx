@@ -22,7 +22,7 @@ import { requestLocale } from "@/lib/locale-server";
 // il n'affiche donc ni navbar, ni pied de page, ni bouton WhatsApp du site,
 // et n'envoie aucune donnée à Vercel Web Analytics ni à Vercel Speed Insights.
 //
-// Deux univers sous la marque Nukhba (src/lib/universes.ts) : la boutique
+// Deux univers sous la marque Nokhba (src/lib/universes.ts) : la boutique
 // (`/codes`) et le studio web (`/creation-sites`, `/demos`…). `UniverseShell`
 // pose `data-universe` sur `.public-shell` : en-tête, pied de page, style et
 // données structurées « agence » s'adaptent, sans changer aucune URL.

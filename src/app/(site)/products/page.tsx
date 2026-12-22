@@ -22,12 +22,12 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     description:
       locale === "ar"
         ? "المنتجات الرقمية والبرامج الجاهزة من نخبة قريباً — أنظمة نقاط البيع وإدارة المخزون والفوترة السحابية وقوالب الأعمال للشركات في طرابلس وليبيا."
-        : "Nukhba digital products and ready-to-use software — POS systems, inventory management, cloud invoicing and business templates for companies in Tripoli and Libya.",
+        : "Nokhba digital products and ready-to-use software — POS systems, inventory management, cloud invoicing and business templates for companies in Tripoli and Libya.",
     keywords: [
       "برامج محاسبة ومخازن {country}",
       "نظام نقاط بيع {city}",
       "منتجات رقمية وبرامج سحابية",
-      "Nukhba software & digital products",
+      "Nokhba software & digital products",
       "POS software {cityEn}",
       "inventory software Libya",
     ],

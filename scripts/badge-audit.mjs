@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Audit du badge de netlinking client (« badge Nukhba »).
+ * Audit du badge de netlinking client (« badge Nokhba »).
  *
  *   npm run badge:audit                 # vérifie tous les clients
  *   npm run badge:audit -- --dry-run    # plan, sans réseau
@@ -465,7 +465,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-Audit du badge de netlinking client (Nukhba)
+Audit du badge de netlinking client (Nokhba)
 
   --dry-run              plan seulement, aucun appel réseau
   --prune                retire les clients absents du contenu (défaut sur

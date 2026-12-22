@@ -35,7 +35,7 @@ export default async function AdminLoginPage() {
               Administration sécurisée
             </div>
             <h1 className="text-2xl font-black tracking-tight text-stone-900">
-              Espace Nukhba
+              Espace Nokhba
             </h1>
             <p className="mt-1.5 text-sm text-stone-500">
               Gérez vos sections, sites, applications, tarifs et demandes clients.

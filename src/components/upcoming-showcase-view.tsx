@@ -87,17 +87,17 @@ export function UpcomingShowcaseView({
       ? "مرحبا نخبة 👋 أرغب في الانضمام لقائمة الإطلاق المبكر لتطبيقات نخبة الجديدة."
       : "مرحبا نخبة 👋 أرغب في الانضمام لقائمة الإطلاق المبكر للمنتجات الرقمية والبرامج."
     : kind === "apps"
-      ? "Hello Nukhba 👋 I would like early launch notifications for your upcoming applications."
-      : "Hello Nukhba 👋 I would like early launch notifications for your digital products & software.";
+      ? "Hello Nokhba 👋 I would like early launch notifications for your upcoming applications."
+      : "Hello Nokhba 👋 I would like early launch notifications for your digital products & software.";
 
   const itemWhatsappMsg = (item: UpcomingCatalogItem) =>
     ar
       ? `مرحبا نخبة 👋 أودّ استلام إشعار فور إطلاق «${item.titleAr}» ومعرفة تفاصيل الحجز المبكر.`
-      : `Hello Nukhba 👋 Please notify me as soon as "${item.titleEn}" launches and share early-access details.`;
+      : `Hello Nokhba 👋 Please notify me as soon as "${item.titleEn}" launches and share early-access details.`;
 
   return (
     <div className="pt-6">
-      {/* Hero éditorial dans la même esthétique Nukhba */}
+      {/* Hero éditorial dans la même esthétique Nokhba */}
       <section className="section-tight relative overflow-hidden border-b border-[var(--border)] bg-[var(--secondary)]/35">
         <div
           aria-hidden="true"

@@ -472,7 +472,7 @@ export function TelegramMiniApp({
   const whatsappHref = useMemo(() => {
     const digits = (whatsapp ?? "").replace(/\D/g, "");
     if (!digits) return null;
-    const text = ar ? "مرحباً نخبة 👋 أتواصل من متجر تيليجرام." : "Hi Nukhba 👋 I'm writing from the Telegram store.";
+    const text = ar ? "مرحباً نخبة 👋 أتواصل من متجر تيليجرام." : "Hi Nokhba 👋 I'm writing from the Telegram store.";
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   }, [whatsapp, ar]);
 

@@ -457,7 +457,7 @@ const translations = {
       paidNoteAr:
         "شكراً لثقتك بنخبة! أكملنا طلبك وسنتواصل معك خلال أوقات العمل لبدء مشروعك.",
       paidNoteEn:
-        "Thank you for trusting Nukhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
+        "Thank you for trusting Nokhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
       failedTitleAr: "الدفع لم يكتمل",
       failedTitleEn: "Payment not completed",
       expiredTitleAr: "انتهت صلاحية الدفع",
@@ -567,7 +567,7 @@ const translations = {
       support: "support",
     },
     why: {
-      title: "Why Nukhba?",
+      title: "Why Nokhba?",
       subtitle: "Not just designers — your digital growth partner",
     },
     demos: {
@@ -627,7 +627,7 @@ const translations = {
       links: "Quick links",
       services: "Services",
       contact: "Contact",
-      rights: "© 2026 Nukhba. All rights reserved.",
+      rights: "© 2026 Nokhba. All rights reserved.",
       madeIn: "From {city} — for the world",
     },
     contactPage: {
@@ -794,9 +794,9 @@ const translations = {
       paidTitleAr: "Payment received ✓",
       paidTitleEn: "Payment received ✓",
       paidNoteAr:
-        "Thank you for trusting Nukhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
+        "Thank you for trusting Nokhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
       paidNoteEn:
-        "Thank you for trusting Nukhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
+        "Thank you for trusting Nokhba! Your order is confirmed and we'll contact you within 2 hours to start your project.",
       failedTitleAr: "Payment not completed",
       failedTitleEn: "Payment not completed",
       expiredTitleAr: "Payment expired",

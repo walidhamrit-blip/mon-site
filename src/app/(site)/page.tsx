@@ -30,8 +30,8 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "نخبة — إنشاء مواقع وتطبيقات وخدمات إنشاء"
-        : "Nukhba — Websites, Apps & Creation Services",
-    description: locale === "ar" ? "إنشاء مواقع ومتاجر إلكترونية وتطبيقات في {city}، وخدمات إنشاء حسب الطلب بأسعار معلنة. ابدأ مشروعك مع نخبة." : "Website, online store and app creation in {cityEn}, plus à la carte creation services at published prices. Start your project with Nukhba.",
+        : "Nokhba — Websites, Apps & Creation Services",
+    description: locale === "ar" ? "إنشاء مواقع ومتاجر إلكترونية وتطبيقات في {city}، وخدمات إنشاء حسب الطلب بأسعار معلنة. ابدأ مشروعك مع نخبة." : "Website, online store and app creation in {cityEn}, plus à la carte creation services at published prices. Start your project with Nokhba.",
     keywords: [
       "web design agency",
       "website design USD",
@@ -47,7 +47,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
       "web design {cityEn}",
       "web design {countryEn}",
       "e-commerce {countryEn}",
-      "Nukhba web agency",
+      "Nokhba web agency",
       "web design agency worldwide",
     ],
   });

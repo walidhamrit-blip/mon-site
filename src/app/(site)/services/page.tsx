@@ -40,7 +40,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     `هوية بصرية من ${price("branding", 39)}، صفحة هبوط من ${price("landing", 59)}، ` +
     `وإصلاح موقع من ${price("fix-optimize", 90)}.`;
   const descriptionEn =
-    `Nukhba digital services in Tripoli at published prices: site restyle from ${price("restyle", 49)}, ` +
+    `Nokhba digital services in Tripoli at published prices: site restyle from ${price("restyle", 49)}, ` +
     `new section from ${price("add-section", 19)}, decks from ${price("slides", 29)}, ` +
     `branding from ${price("branding", 39)}, landing page from ${price("landing", 59)}, ` +
     `fix from ${price("fix-optimize", 90)}.`;
@@ -123,7 +123,7 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
     locale,
     name: ar
       ? "خدمات نخبة الرقمية السريعة — أسعار معلنة وتسليم سريع"
-      : "Nukhba Open Digital Services — Published USD Prices",
+      : "Nokhba Open Digital Services — Published USD Prices",
     description: ar
       ? `خدمات رقمية حسب الطلب في طرابلس: إعادة تصميم موقع، إضافة قسم، عروض تقديمية، هوية بصرية، صفحة هبوط، وإصلاح وتحسين — بأسعار تبدأ من ${minUsd} دولاراً.`
       : `On-demand digital services in Tripoli: website restyle, new sections, pitch decks, brand identity, landing pages and site optimization — starting at $${minUsd}.`,

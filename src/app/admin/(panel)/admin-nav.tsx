@@ -118,7 +118,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
             </div>
             <div>
               <div className="text-sm font-black tracking-tight text-stone-900">
-                Nukhba Studio
+                Nokhba Studio
               </div>
               <div className="text-[11px] font-medium text-stone-500">
                 Panneau d’administration
@@ -235,7 +235,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
           <span className="h-7 w-7 rounded-lg bg-stone-900 text-[#E5CA87] grid place-items-center text-sm">
             ن
           </span>
-          <span>Nukhba Admin</span>
+          <span>Nokhba Admin</span>
         </Link>
         <div className="flex items-center gap-2">
           {newLeads > 0 && (

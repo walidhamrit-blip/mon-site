@@ -93,9 +93,9 @@ function checkPage(entry, html) {
     if (title.length > 60) {
       record(page, "error", `title trop long (${title.length} car., max 60) : ${title}`);
     }
-    // Marque citée deux fois (« … — Nukhba | Nukhba نخبة ») : gaspillage de
+    // Marque citée deux fois (« … — Nokhba | Nokhba نخبة ») : gaspillage de
     // la largeur d'affichage et signal de duplication.
-    const brandHits = (title.match(/nukhba|نخبة/gi) || []).length;
+    const brandHits = (title.match(/nokhba|nukhba|نخبة/gi) || []).length;
     if (brandHits > 1) {
       record(page, "error", `marque répétée ${brandHits}× dans le title : ${title}`);
     }

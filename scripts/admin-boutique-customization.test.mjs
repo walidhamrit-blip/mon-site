@@ -195,7 +195,7 @@ test("les surcharges admin modifient tous les champs et masquent les coûts inte
     ],
     seo: {
       seoTitleAr: "بطاقة بلايستيشن أمريكي | نخبة",
-      seoTitleEn: "PSN US Card | Nukhba",
+      seoTitleEn: "PSN US Card | Nokhba",
       seoDescriptionAr: "اشترِ بطاقة PSN أمريكي بعملة USDT.",
       seoDescriptionEn: "Buy PSN US gift card with USDT.",
       h1Ar: "بطاقة PlayStation أمريكي",
@@ -247,7 +247,7 @@ test("les surcharges admin modifient tous les champs et masquent les coûts inte
   // Les helpers SEO consomment bien tous les champs personnalisés.
   assert.equal(digitalSeo.productSeoName(pub, "ar"), "بطاقة PlayStation أمريكي");
   assert.equal(digitalSeo.productSeoName(pub, "en"), "PlayStation US Gift Card");
-  assert.equal(digitalSeo.productSeoTitle(pub, "en"), "PSN US Card | Nukhba");
+  assert.equal(digitalSeo.productSeoTitle(pub, "en"), "PSN US Card | Nokhba");
   assert.equal(digitalSeo.productSeoDescription(pub, "en"), "Buy PSN US gift card with USDT.");
   assert.equal(digitalSeo.productImageAlt(pub, "en"), "PlayStation US gift card visual");
   assert.equal(digitalSeo.productGeoSummary(pub, "en"), "English GEO summary");

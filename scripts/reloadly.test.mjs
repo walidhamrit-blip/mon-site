@@ -598,7 +598,7 @@ test("contrat Reloadly : OAuth, solde, achat idempotent et récupération des co
           quantity: 2,
           unitPrice: 50,
           customIdentifier: "DGC-A1B2C3",
-          senderName: "Nukhba",
+          senderName: "Nokhba",
           recipientEmail: "client@example.com",
         });
         assert.equal(purchase.kind, "success");
@@ -654,7 +654,7 @@ test("contrat Reloadly : refus 400 remonté avec son motif et son code", async (
             quantity: 1,
             unitPrice: 50,
             customIdentifier: "DGC-DEJA-VU",
-            senderName: "Nukhba",
+            senderName: "Nokhba",
           });
         } catch (error) {
           caught = error;

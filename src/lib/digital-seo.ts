@@ -333,7 +333,7 @@ export function productSeoTitle(product: DigitalProduct, locale: Locale): string
   if (ar) {
     return `${label}${name}${from != null ? ` — من ${from.toFixed(2)} دولار` : ""} | نخبة`;
   }
-  return `${label}${name}${from != null ? ` — from $${from.toFixed(2)}` : ""} | Nukhba`;
+  return `${label}${name}${from != null ? ` — from $${from.toFixed(2)}` : ""} | Nokhba`;
 }
 
 /**

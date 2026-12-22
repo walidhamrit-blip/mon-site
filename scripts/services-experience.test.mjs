@@ -63,7 +63,7 @@ test("aucun prix ni délai n'est écrit en dur dans les textes de la page", () =
 });
 
 test("experienceText remplit les jetons connus et laisse les autres visibles", () => {
-  assert.equal(experience.experienceText("navWhy", "en", { brand: "Nukhba" }), "Why Nukhba");
+  assert.equal(experience.experienceText("navWhy", "en", { brand: "Nokhba" }), "Why Nokhba");
   assert.equal(experience.experienceText("contactSelected", "ar"), "عدد الخدمات المختارة: {count}");
   assert.match(experience.experienceText("askService", "en", { brand: "N", service: "A & $1" }), /A & \$1/);
 });

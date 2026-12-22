@@ -826,7 +826,7 @@ test("classification des erreurs de caisse et vue d'erreur avec bouton WhatsApp"
   assert.ok(errView.keyboard.flat().some((b) => b.url?.includes("/codes/amazon-ae")));
 
   const alertHtml = formatShopCheckoutFailureAlert({
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     reason: "supplier_balance_insufficient",
     title: "Amazon <AE>",
     label: "1 AED",

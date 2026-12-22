@@ -18,7 +18,7 @@ import {
 
 const site = {
   siteUrl: "https://nokhba.net.ly",
-  siteName: "Nukhba",
+  siteName: "Nokhba",
   siteNameAr: "نخبة",
   supportEmail: "contact@nokhba.net.ly",
   supportWhatsapp: "218913442640",

@@ -628,7 +628,7 @@ export function FullscreenLiveViewer({
                 <Link href="/pricing">الباقات والأسعار — Pricing Plans</Link>
               </li>
               <li>
-                <Link href="/contact">تواصل معنا — Contact Nukhba</Link>
+                <Link href="/contact">تواصل معنا — Contact Nokhba</Link>
               </li>
             </ul>
           </nav>

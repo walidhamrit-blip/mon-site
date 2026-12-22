@@ -26,7 +26,7 @@ export function StoreUnavailableNotice({
 }) {
   const message = ar
     ? "مرحبا نخبة 👋\nالمتجر في صيانة تقنية مؤقتة — أريد إتمام طلب."
-    : "Hello Nukhba 👋\nThe store is under short maintenance — I would like to complete an order.";
+    : "Hello Nokhba 👋\nThe store is under short maintenance — I would like to complete an order.";
 
   return (
     <div
@@ -99,7 +99,7 @@ export function StoreUnavailableProduct({
 }) {
   const message = ar
     ? "مرحبا نخبة 👋\nأريد منتجاً من المتجر، لكن الرابط لا يعمل."
-    : "Hello Nukhba 👋\nI want a product from the store, but the link does not work.";
+    : "Hello Nokhba 👋\nI want a product from the store, but the link does not work.";
 
   return (
     <div className="site-container px-4 py-16 sm:px-6 lg:px-8">

@@ -406,7 +406,7 @@ export const testimonials = [
     role: "صاحب مطعم السرايا",
     roleEn: "Owner, Saraya Restaurant",
     text: "طلبات الواتساب زادت 3 أضعاف في أول شهر. التصميم يجعل الزبون يثق فوراً. فريق نخبة محترف بمعنى الكلمة.",
-    textEn: "WhatsApp orders tripled in first month. Design builds instant trust. Nukhba team is truly pro.",
+    textEn: "WhatsApp orders tripled in first month. Design builds instant trust. Nokhba team is truly pro.",
     image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80&auto=format&fit=crop&crop=face",
     rating: 5,
     beforeAfter: { before: "صفحة فيسبوك فقط", after: "موقع + حجوزات + طلبات" },
@@ -523,7 +523,7 @@ export const defaultProcess: ProcessStep[] = processSteps.map((step) => ({ ...st
 export const defaultSectionHeadings: SectionHeadings = {
   why: {
     titleAr: "لماذا نخبة؟",
-    titleEn: "Why Nukhba?",
+    titleEn: "Why Nokhba?",
     subtitleAr: "لسنا مجرد مصممين — نحن شريك نموك الرقمي",
     subtitleEn: "Not just designers — your digital growth partner",
   },
@@ -629,7 +629,7 @@ export const defaultVisuals: SiteVisuals = {
   webBanner: {
     src: "/previews/al-manhaj-company-desktop.webp",
     altAr: "نموذج تصميم موقع إلكتروني من إنجاز نخبة",
-    altEn: "Website design example created by Nukhba",
+    altEn: "Website design example created by Nokhba",
   },
   storeBanner: {
     src: "/visuals/futuristic-gaming-hero.webp",
@@ -681,7 +681,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "صحة وعيادات",
       categoryEn: "Clinics & Health",
       titleAr: "نخبة كلينك — تطبيق حجز المواعيد والعيادات",
-      titleEn: "Nukhba Clinic — Patient & Booking App",
+      titleEn: "Nokhba Clinic — Patient & Booking App",
       descriptionAr:
         "تطبيق جوال للعيادات والمراكز الطبية يتيح للمرضى حجز المواعيد في ثوانٍ، استلام تذكيرات تلقائية عبر الإشعارات وواتساب، ومتابعة الوصفات والزيارات.",
       descriptionEn:
@@ -715,7 +715,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "تجارة إلكترونية",
       categoryEn: "E-Commerce",
       titleAr: "نخبة شوب — تطبيق المتجر والتوصيل السريع",
-      titleEn: "Nukhba Shop — Native Store & Delivery App",
+      titleEn: "Nokhba Shop — Native Store & Delivery App",
       descriptionAr:
         "تطبيق متجر إلكتروني بهويتك الخاصة على App Store وGoogle Play: تصفح فائق السرعة، إشعارات عروض وتخفيضات، دفع عند الاستلام وتتبع حالة المندوب مباشرة.",
       descriptionEn:
@@ -749,7 +749,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "مطاعم ومقاهي",
       categoryEn: "Restaurants & Cafés",
       titleAr: "نخبة فود — تطبيق الطلب والمنيو التفاعلي",
-      titleEn: "Nukhba Food — Ordering, Loyalty & QR App",
+      titleEn: "Nokhba Food — Ordering, Loyalty & QR App",
       descriptionAr:
         "منظومة طلب متكاملة للمطاعم والمقاهي تجمع تطبيق العميل للطلب والتوصيل، قائمة الطاولة عبر QR، وبرنامج نقاط الولاء لعملائك الدائمين.",
       descriptionEn:
@@ -783,7 +783,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "إدارة الأعمال",
       categoryEn: "Business Control",
       titleAr: "نخبة بايلوت — لوحة قيادة مشروعك في جيبك",
-      titleEn: "Nukhba Pilot — Owner Dashboard in Your Pocket",
+      titleEn: "Nokhba Pilot — Owner Dashboard in Your Pocket",
       descriptionAr:
         "تطبيق مخصّص لأصحاب المشاريع لمتابعة مبيعات اليوم، الطلبات الجديدة، تنبيهات المخزون ورسائل العملاء لحظة بلحظة من الهاتف أينما كنت.",
       descriptionEn:
@@ -814,7 +814,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
 /** Page « Nos produits numériques & logiciels » (prochainement). */
 export const defaultProductsPage: ShowcasePageConfig = {
   statusBadgeAr: "قريباً • منتجات وبرامج نخبة",
-  statusBadgeEn: "Coming Soon • Nukhba Software Suite",
+  statusBadgeEn: "Coming Soon • Nokhba Software Suite",
   titleAr: "منتجاتنا الرقمية وبرامجنا",
   titleEn: "Digital Products & Software",
   highlightAr: "قريباً للشركات والروّاد",
@@ -839,7 +839,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "نقاط بيع ومخزون",
       categoryEn: "POS & Inventory",
       titleAr: "نخبة POS السحابي — نظام المبيعات والمخزون والفوترة",
-      titleEn: "Nukhba Cloud POS — Billing, Barcode & Multi-Store Stock",
+      titleEn: "Nokhba Cloud POS — Billing, Barcode & Multi-Store Stock",
       descriptionAr:
         "برنامج كاشير ومخازن سريع يعمل على الحاسوب والتابلت مع دعم قارئ الباركود، تعدد العملات ($ / USDT)، جرد الفروع، وتقارير الأرباح اليومية بضغطة زر.",
       descriptionEn:
@@ -873,7 +873,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "إدارة عملاء CRM",
       categoryEn: "CRM & Automation",
       titleAr: "نخبة CRM — نظام إدارة العملاء ومبيعات واتساب",
-      titleEn: "Nukhba CRM — Lead Pipeline & WhatsApp Sales Desk",
+      titleEn: "Nokhba CRM — Lead Pipeline & WhatsApp Sales Desk",
       descriptionAr:
         "نظّم كل رسائل العملاء وعروض الأسعار في لوحة واحدة: تصنيف تلقائي للعملاء المحتملين، قوالب ردود جاهزة، تذكير بالمتابعة، وقياس أداء المبيعات.",
       descriptionEn:
@@ -907,7 +907,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "برامج طبية وإدارية",
       categoryEn: "Medical & Clinic Software",
       titleAr: "نخبة ميد سويت — برنامج إدارة العيادات والمصحات",
-      titleEn: "Nukhba MedSuite — Complete Clinic & Polyclinic Software",
+      titleEn: "Nokhba MedSuite — Complete Clinic & Polyclinic Software",
       descriptionAr:
         "برنامج متكامل لإدارة الاستقبال، طابور الانتظار، السجلات الطبية، الوصفات المطبوعة، وحسابات الأطباء والخزينة اليومية بخصوصية وأمان عالٍ.",
       descriptionEn:
@@ -941,7 +941,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "منتجات وقوالب رقمية",
       categoryEn: "Digital Kits & Templates",
       titleAr: "حزم نخبة الرقمية — قوالب أعمال وهوية جاهزة للانطلاق",
-      titleEn: "Nukhba Digital Kits — Ready-to-Use Business & Brand Packs",
+      titleEn: "Nokhba Digital Kits — Ready-to-Use Business & Brand Packs",
       descriptionAr:
         "منتجات رقمية فورية التحميل لأصحاب المشاريع: عروض تقديمية تفاعلية، قوائم أسعار رقمية، حزم محتوى سوشيال ميديا، وجداول إدارة مالية احترافية.",
       descriptionEn:

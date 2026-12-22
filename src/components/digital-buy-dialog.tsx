@@ -366,7 +366,7 @@ export function DigitalBuyDialog({ product, denominationId, region = "all", onCl
   }, [isFazercards]);
 
   // Suivi automatique en arrière-plan dès qu'une session Carte Bancaire est ouverte :
-  // dès que le callback PayGate.to confirme le paiement, l'onglet Nukhba bascule
+  // dès que le callback PayGate.to confirme le paiement, l'onglet Nokhba bascule
   // tout seul vers la page de livraison des codes !
   useEffect(() => {
     if (!cardReady) return;

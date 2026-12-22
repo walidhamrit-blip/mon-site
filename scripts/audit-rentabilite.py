@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Audit rentabilité boutique produits numériques — Nukhba
+Audit rentabilité boutique produits numériques — Nokhba
 Génère un classeur Excel détaillé (.xlsx) + export JSON pour Google Sheets.
 
 Sources (traçabilité) :
@@ -315,7 +315,7 @@ def autofit(ws, widths):
 
 # ---- 0 Couverture ----
 ws = wb.active; ws.title = "0_Couverture"; ws.sheet_properties.tabColor = GOLD
-ws.merge_cells("A1:H1"); ws["A1"] = "AUDIT DE RENTABILITÉ — BOUTIQUE PRODUITS NUMÉRIQUES (Nukhba)"; ws["A1"].font = TITLE_FONT
+ws.merge_cells("A1:H1"); ws["A1"] = "AUDIT DE RENTABILITÉ — BOUTIQUE PRODUITS NUMÉRIQUES (Nokhba)"; ws["A1"].font = TITLE_FONT
 ws.merge_cells("A2:H2"); ws["A2"] = "Date : 4 décembre 2026  •  Périmètre : boutique /codes (cartes cadeaux, top-ups, clés, abonnements)  •  Devise : USD / USDT (1:1)"; ws["A2"].font = SUB_FONT
 ws.merge_cells("A3:H3"); ws["A3"] = "Lecture : les cellules JAUNES sont des données d'entrée modifiables ; les cellules BLEUES sont calculées par formules. Changez un coût ou un prix et toute la marge se recalcule."; ws["A3"].font = Font(name="Calibri", italic=True, size=10, color="555555")
 couv = [
@@ -474,7 +474,7 @@ autofit(ws3, [16, 12, 14, 11, 16, 15, 20, 62])
 
 # ---- 4 Marché ----
 ws4 = wb.create_sheet("4_Marche_vs_Nukhba"); ws4.sheet_properties.tabColor = GOLD
-ws4.append(["Famille", "Montant", "Nukhba (prix seed $)", "Marché ($)", "Canal", "Écart Nukhba vs marché (%)", "Position", "Lecture"])
+ws4.append(["Famille", "Montant", "Nokhba (prix seed $)", "Marché ($)", "Canal", "Écart Nokhba vs marché (%)", "Position", "Lecture"])
 style_header(ws4, 1, 8); ws4.freeze_panes = "A2"
 for i, e in enumerate(ENRICHED, 2):
     if e["bench"] is None:

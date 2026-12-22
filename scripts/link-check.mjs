@@ -37,7 +37,7 @@ const TIMEOUT_MS = 25_000;
 const RETRIES = 2;
 const RETRY_DELAYS_MS = [2_000, 5_000];
 
-const USER_AGENT = "Nukhba-LinkCheck/1.1 (+https://nokhba.net.ly)";
+const USER_AGENT = "Nokhba-LinkCheck/1.1 (+https://nokhba.net.ly)";
 const results = [];
 const checked = new Set();
 

@@ -47,7 +47,7 @@ export function ModelPurchaseButton({
   if (breakdown.totalPriceUsd == null) {
     const message = ar
       ? `مرحبا نخبة، أريد عرض سعر نهائي لموقع «${title}». سعر النموذج ${format(breakdown.modelPriceUsd ?? 0)}، وأحتاج معرفة تكلفة التخصيص قبل الدفع.`
-      : `Hello Nukhba, please send me a final written quote for “${title}”. The model is ${format(breakdown.modelPriceUsd ?? 0)}; I would like the customization fee confirmed before payment.`;
+      : `Hello Nokhba, please send me a final written quote for “${title}”. The model is ${format(breakdown.modelPriceUsd ?? 0)}; I would like the customization fee confirmed before payment.`;
     return (
       <a
         href={whatsappLink(config.whatsapp, message)}

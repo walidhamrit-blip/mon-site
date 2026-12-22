@@ -186,7 +186,7 @@ test("5. les autres comparaisons et les prix concurrents sont inchangés", () =>
     assert.equal(a.themPriceLabel, b.themPriceLabel, `${id}: prix concurrent bougé`);
     assert.equal(a.themPriceEn, b.themPriceEn, `${id}: prix concurrent EN bougé`);
     assert.deepEqual(a.themPoints, b.themPoints, `${id}: points concurrents bougés`);
-    assert.equal(a.usPriceLabelEn, b.usPriceLabelEn, `${id}: libellé Nukhba bougé`);
+    assert.equal(a.usPriceLabelEn, b.usPriceLabelEn, `${id}: libellé Nokhba bougé`);
   }
 
   // Les autres comparaisons sont indépendantes de ces deux prix et ne

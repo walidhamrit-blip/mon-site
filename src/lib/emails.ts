@@ -220,7 +220,7 @@ export function buildLeadNotification(
   const html = shell({
     locale: "en",
     preheader: `Nouvelle demande ${data.business} (${data.name}) — réf. ${reference}`,
-    brandLine: `${ctx.siteName} — Nukhba`,
+    brandLine: `${ctx.siteName} — Nokhba`,
     brandSub: "Agence Web Premium · Tripoli",
     body: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td style="padding:26px 28px 0;">
@@ -328,7 +328,7 @@ export function buildLeadReceipt(
       }
     : {
         preheader: `Request ${reference} — we reply during opening hours`,
-        brandLine: `${ctx.siteName} — Nukhba`,
+        brandLine: `${ctx.siteName} — Nokhba`,
         brandSub: "Premium Web Agency · Tripoli",
         title: "Thanks for reaching out",
         intro: `Hello ${data.name}, we received your request about “${data.business}” and will get back to you during opening hours.`,

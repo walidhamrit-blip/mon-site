@@ -128,7 +128,7 @@ export default async function ComparisonPage({
             name: ar ? resolved.h1Ar : resolved.h1En,
             description: ar ? resolved.answerAr : resolved.answerEn,
             speakable: ["h1", "#compare-answer"],
-            about: ar ? `${resolved.competitorAr} — مقارنة نخبة` : `${resolved.competitorEn} — Nukhba comparison`,
+            about: ar ? `${resolved.competitorAr} — مقارنة نخبة` : `${resolved.competitorEn} — Nokhba comparison`,
           }),
           comparisonServiceJsonLd(config, comparison, sitePriceUsd, locale),
           comparisonCriteriaJsonLd(config, comparison, locale),

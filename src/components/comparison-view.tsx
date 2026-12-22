@@ -56,7 +56,7 @@ export function ComparisonView({
     whatsapp,
     ar
       ? `مرحبا نخبة 👋 قرأت مقارنة «${comparison.h1Ar}» وأريد عرض سعر لموقعي.`
-      : `Hello Nukhba 👋 I read the "${comparison.h1En}" comparison and would like a quote for my website.`,
+      : `Hello Nokhba 👋 I read the "${comparison.h1En}" comparison and would like a quote for my website.`,
   );
 
   // Les montants sont insérés via une fonction : le « $ » ne doit pas être
@@ -224,7 +224,7 @@ export function ComparisonView({
           <p className="mt-1 text-sm opacity-60">
             {ar
               ? `${competitorName} مقابل نخبة — ${pick(c.criteriaSubAr, c.criteriaSubEn)}`
-              : `${comparison.competitorEn} vs Nukhba — ${pick(c.criteriaSubAr, c.criteriaSubEn)}`}
+              : `${comparison.competitorEn} vs Nokhba — ${pick(c.criteriaSubAr, c.criteriaSubEn)}`}
           </p>
 
           <div className="mt-6 overflow-x-auto rounded-[var(--radius-lg)] border border-[var(--border)]">

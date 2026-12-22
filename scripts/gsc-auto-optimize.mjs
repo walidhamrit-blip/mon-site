@@ -149,7 +149,7 @@ export function validateGeneratedOverride(override) {
     ["titleAr", override.titleAr],
     ["titleEn", override.titleEn],
   ]) {
-    const hits = (String(title ?? "").match(/nukhba|نخبة/gi) || []).length;
+    const hits = (String(title ?? "").match(/nokhba|nukhba|نخبة/gi) || []).length;
     if (hits > 1) errors.push(`${name}_duplicate_brand`);
   }
 
@@ -174,7 +174,7 @@ function humanizeSlug(slug, maxLen = 22) {
 function cleanQueryLabel(query, wantArabic) {
   const q = String(query ?? "").trim();
   if (!q || q.startsWith("(") || q.length < 4 || q.length > 22) return null;
-  if (/nukhba|نخبة|http|\.ly|\.com/i.test(q)) return null;
+  if (/nokhba|nukhba|نخبة|http|\.ly|\.com/i.test(q)) return null;
   const hasArabic = /[\u0600-\u06FF]/.test(q);
   if (wantArabic && !hasArabic) return null;
   if (!wantArabic && hasArabic) return null;
@@ -327,7 +327,7 @@ async function maybeRefineWithOpenAi(candidate, fallback) {
   const timer = setTimeout(() => controller.abort(), 15_000);
   try {
     const prompt = [
-      "Generate high-CTR bilingual SERP metadata for a Nukhba web agency / digital codes page.",
+      "Generate high-CTR bilingual SERP metadata for a Nokhba web agency / digital codes page.",
       `Path: ${candidate.path}`,
       `Search Console Query: ${candidate.query}`,
       `Position: ${candidate.position}, Impressions: ${candidate.impressions}, CTR: ${(candidate.ctr * 100).toFixed(1)}%`,

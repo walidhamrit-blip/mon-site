@@ -1,11 +1,11 @@
 /* Deux univers, une marque mère (voir src/lib/universes.ts et
    docs/architecture-deux-univers.md).
 
-   - [data-universe="store"]  : Nukhba Store — identité gaming inchangée,
+   - [data-universe="store"]  : Nokhba Store — identité gaming inchangée,
      palette choisie par le visiteur (7 palettes, src/lib/themes.ts).
-   - [data-universe="studio"] : Nukhba Studio — identité sobre et FIXE
+   - [data-universe="studio"] : Nokhba Studio — identité sobre et FIXE
      (encre + or), indépendante de la palette gaming du visiteur.
-   - [data-universe="hub"]    : la marque Nukhba (accueil, contact, légal) —
+   - [data-universe="hub"]    : la marque Nokhba (accueil, contact, légal) —
      même identité sobre que le studio ; les « portes » de l'accueil
      prévisualisent chaque univers via [data-universe-preview].
 
@@ -145,7 +145,7 @@ html.dark .public-shell [data-universe-preview="studio"] {
 ) { box-shadow: none; }
 .dark .public-shell:not([data-universe="store"]) .gaming-brand { box-shadow: inset 0 -3px 0 #0C0D1040; }
 
-/* 6. Barre de marque : « un service Nukhba », avec une pastille par univers. */
+/* 6. Barre de marque : « un service Nokhba », avec une pastille par univers. */
 .public-shell .universe-bar { scrollbar-width: none; }
 .public-shell .universe-bar::-webkit-scrollbar { display: none; }
 .public-shell .universe-bar-link { position: relative; gap: .45rem; }

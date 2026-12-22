@@ -26,7 +26,7 @@ export const servicesHubLabels = {
   answerAr:
     "نخبة تقدم {count} خدمات رقمية جاهزة للتنفيذ عن بُعد حول العالم — إعادة تصميم موقع ({restyle})، إضافة قسم جديد ({addSection})، عروض تقديمية ({slides})، هوية بصرية ({branding})، صفحة هبوط ({landing})، وإصلاح وتحسين ({fix}). الفوترة بالدولار؛ الدفع بالكريبتو بنفس المبلغ بـ USDT. جدول الدفعات والوسائل المتاحة تؤكد قبل العمل.",
   answerEn:
-    "Nukhba delivers {count} ready-to-run digital services remotely, worldwide — site restyle ({restyle}), new section ({addSection}), presentation decks ({slides}), visual identity ({branding}), landing page ({landing}), and fix & optimise ({fix}). Billing is in USD; crypto is payable 1:1 in USDT. Payment schedule and available methods are confirmed before work starts.",
+    "Nokhba delivers {count} ready-to-run digital services remotely, worldwide — site restyle ({restyle}), new section ({addSection}), presentation decks ({slides}), visual identity ({branding}), landing page ({landing}), and fix & optimise ({fix}). Billing is in USD; crypto is payable 1:1 in USDT. Payment schedule and available methods are confirmed before work starts.",
   ctaQuoteAr: "اطلب عرض سعر مجاني",
   ctaQuoteEn: "Get a free quote",
   ctaPricingAr: "شاهد عرض الموقع الأساسي والخيارات",
