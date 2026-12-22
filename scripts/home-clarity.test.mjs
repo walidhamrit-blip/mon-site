@@ -4,41 +4,60 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(path, "utf8");
 
-test("homepage explains the offer before the visual banner with a visible H1 and two clear CTAs", () => {
-  const sections = read("src/components/sections/home-sections.tsx");
-  const intro = read("src/components/sections/home-intro.tsx");
-  const hero = read("src/components/sections/hero.tsx");
-  const gateway = read("src/components/sections/home-gateway.tsx");
-  const shell = read("src/components/sections/hero-marquee-shell.tsx");
+test("l'accueil porte l'identité du Studio, quatre familles d'offres et la boutique", () => {
   const page = read("src/app/(site)/page.tsx");
-  const motion = read("src/components/sections/home-motion.tsx");
-  const introIndex = page.indexOf("<HomeIntro");
-  const heroIndex = sections.indexOf("<Hero locale={locale} visuals={visuals}");
-  assert.ok(introIndex > 0 && heroIndex > 0);
-  assert.match(sections, /\{homeIntro\}/);
-  assert.doesNotMatch(sections, /<HomeIntro\s*\/>/);
-  assert.match(intro, /<h1/);
-  assert.doesNotMatch(intro, /sr-only/);
-  // Refonte 2026-12-21 : le hero oriente vers les deux catégories de
-  // création ; la boutique n'y figure plus (lien en tout dernier).
-  assert.match(intro, /href="\/creation-sites"/);
-  assert.match(intro, /href="\/services"/);
-  // Direction visuelle premium : hero en deux colonnes avec collage et
-  // compteurs réels ; l'animation vit dans une feuille cliente dédiée,
-  // les sections restent rendues côté serveur.
-  assert.match(intro, /home-hero-grid/);
-  assert.match(intro, /Counter/);
-  assert.match(motion, /^"use client";/);
-  assert.match(motion, /useReducedMotion/);
-  assert.match(gateway, /Reveal/);
-  assert.doesNotMatch(intro, /href="\/codes"/);
-  assert.match(sections, /href="\/codes"/);
-  assert.match(sections, /Nos produits numériques/);
-  assert.doesNotMatch(hero, /<h1/);
-  assert.doesNotMatch(sections, /^"use client";/);
-  assert.doesNotMatch(gateway, /^"use client";/);
-  assert.doesNotMatch(hero, /^"use client";/);
-  assert.match(shell, /^"use client";/);
+  const experience = read("src/components/services-experience/services-experience.tsx");
+  const loader = read("src/lib/services-experience-page.ts");
+  const tabs = read("src/components/services-experience/service-tabs.tsx");
+  const shop = read("src/components/services-experience/shop-block.tsx");
+  const offers = read("src/lib/services-experience.ts");
+
+  // Une seule expérience partagée : l'accueil et /services lisent les mêmes
+  // données via `loadStudioExperience`, plus de duplication de sections.
+  assert.match(page, /<ServicesExperience \{\.\.\.experience\} variant="home" \/>/);
+  assert.match(page, /loadStudioExperience\(locale\)/);
+  assert.match(loader, /export async function loadStudioExperience/);
+  assert.match(experience, /variant\?: "home" \| "services"/);
+  assert.match(experience, /const isHome = variant === "home"/);
+  assert.doesNotMatch(page, /<HomeSections/);
+
+  // Identité : le h1 vient du titre d'ouverture, visible et unique.
+  const ui = read("src/components/services-experience/ui.tsx");
+  assert.match(ui, /<h1 className="svx-title">/);
+  assert.match(experience, /<HeroTitle\s/);
+  assert.equal((experience.match(/<h1/g) || []).length, 0, "le h1 reste dans ui.tsx");
+
+  // Les quatre familles d'offres et leur source de données.
+  for (const id of ["sites-apps", "quick", "maintenance", "sectors"]) {
+    assert.ok(offers.includes(`id: "${id}"`), `famille ${id}`);
+  }
+  assert.match(offers, /services\.map\(\(service\) => \(\{/);
+  assert.match(offers, /\/services\/\$\{service\.id\}/);
+
+  // Onglets accessibles : tablist, aria-selected, panneaux reliés, clavier, RTL.
+  assert.match(tabs, /^"use client";/);
+  assert.match(tabs, /role="tablist"/);
+  assert.match(tabs, /role="tab"/);
+  assert.match(tabs, /role="tabpanel"/);
+  assert.match(tabs, /aria-selected=\{selected\}/);
+  assert.match(tabs, /aria-controls=\{panelId\}/);
+  assert.match(tabs, /tabIndex=\{selected \? 0 : -1\}/);
+  assert.match(tabs, /case "ArrowRight"/);
+  assert.match(tabs, /case "Home"/);
+  assert.match(tabs, /const ar = locale === "ar"/);
+  assert.match(tabs, /hidden=\{index !== active\}/);
+
+  // Le CTA d'exploration pointe sur une section qui existe réellement :
+  // `#offers` sur l'accueil, `#services` sur /services. Verrou anti-régression.
+  assert.match(experience, /const servicesAnchor = isHome \? "#offers" : "#services";/);
+  assert.match(experience, /<Pill href=\{servicesAnchor\}/);
+  assert.doesNotMatch(experience, /href="#services"/);
+  assert.match(experience, /<section id="offers"/);
+
+  // Bloc boutique : attractif, deux accès directs, aucune donnée commerciale.
+  assert.match(shop, /href="\/codes"/);
+  assert.match(shop, /href="\/codes\/category\/gift_card"/);
+  assert.doesNotMatch(shop, /price|products\.map/);
 });
 
 test("homepage banner is shorter so the offer and gateway appear sooner", () => {

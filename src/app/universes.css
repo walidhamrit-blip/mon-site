@@ -40,7 +40,8 @@ body {
 
 /* 2. Identité sobre du studio et de la marque (jour). Contrastes vérifiés
       par scripts/universes.test.mjs (≥ 4.5:1 pour textes et boutons). */
-.public-shell:not([data-universe="store"]),
+html:not([data-theme]) .public-shell:not([data-universe="store"]),
+html[data-theme="cyber-violet"] .public-shell:not([data-universe="store"]),
 .public-shell [data-universe-preview="studio"] {
   --background: #FFFFFF;
   --foreground: #16181D;
@@ -65,7 +66,8 @@ body {
 }
 
 /* 3. Identité sobre (nuit) : or chaud sur noir, sans néon. */
-html.dark .public-shell:not([data-universe="store"]),
+html.dark:not([data-theme]) .public-shell:not([data-universe="store"]),
+html.dark[data-theme="cyber-violet"] .public-shell:not([data-universe="store"]),
 html.dark .public-shell [data-universe-preview="studio"] {
   --background: #000000;
   --foreground: #F4F2EC;
@@ -87,6 +89,34 @@ html.dark .public-shell [data-universe-preview="studio"] {
   --ring: #E9C77B;
   --chart-1: #E9C77B;
   --brand-gold: #E9C77B;
+}
+
+/* 3 bis. Toute autre palette pilote réellement la coque du Studio (accueil,
+      pages de prestations, formulaires, menus). Les surfaces, textes, bordures
+      et accents viennent des variables `--theme-*` publiées par `themes.ts`,
+      que les identités d'univers ne redéfinissent jamais. La palette signature
+      garde, elle, l'identité papier/encre ci-dessus. */
+html[data-theme]:not([data-theme="cyber-violet"]) .public-shell:not([data-universe="store"]) {
+  --background: var(--theme-background);
+  --foreground: var(--theme-foreground);
+  --card: var(--theme-card);
+  --card-foreground: var(--theme-card-foreground);
+  --popover: var(--theme-popover);
+  --popover-foreground: var(--theme-popover-foreground);
+  --primary: var(--theme-primary);
+  --primary-foreground: var(--theme-primary-foreground);
+  --secondary: var(--theme-secondary);
+  --secondary-foreground: var(--theme-secondary-foreground);
+  --muted: var(--theme-muted);
+  --muted-foreground: var(--theme-muted-foreground);
+  --accent: var(--theme-accent);
+  --accent-foreground: var(--theme-accent-foreground);
+  --accent-hover: var(--theme-accent-hover);
+  --border: var(--theme-border);
+  --input: var(--theme-input);
+  --ring: var(--theme-ring);
+  --chart-1: var(--theme-chart-1);
+  --brand-gold: var(--theme-accent);
 }
 
 /* 4. Aperçu « boutique » (portes de l'accueil, bloc catalogue) : on

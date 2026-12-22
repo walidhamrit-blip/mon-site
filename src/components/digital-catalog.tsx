@@ -1051,7 +1051,7 @@ function RailButton({
           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${
             active
               ? "bg-[var(--accent-foreground)]/20 text-[var(--accent-foreground)]"
-              : "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-[var(--accent)]"
+              : "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-[color-mix(in_srgb,var(--accent)_72%,var(--foreground))]"
           }`}
         >
           {hint}

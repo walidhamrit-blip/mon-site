@@ -16,6 +16,7 @@
 import { resolveServiceLanding, type ServiceLike } from "@/lib/services";
 import type { Locale } from "@/lib/locale";
 import type { Demo } from "@/lib/site-types";
+import { formatServicePrice } from "@/lib/service-pricing";
 
 /* ── Textes ─────────────────────────────────────────────────────────────── */
 
@@ -34,6 +35,10 @@ export const servicesExperienceCopy = {
   navProcessAr: "الخطوات",
   navProcessEn: "Process",
   navFaqAr: "الأسئلة",
+  navOffersAr: "الخيارات",
+  navOffersEn: "Offers",
+  navShopAr: "المتجر",
+  navShopEn: "Shop",
   navFaqEn: "FAQ",
   navContactAr: "تواصل",
   navContactEn: "Contact",
@@ -323,6 +328,28 @@ export const servicesExperienceCopy = {
   footerSiblingEn: "Also by {brand}:",
   footerTopAr: "عودة إلى الأعلى",
   footerTopEn: "Back to top",
+  offersEyebrowAr: "خيارات الاستوديو",
+  offersEyebrowEn: "Studio offers",
+  offersTitleAr: "أربع عائلات، بلا تكرار",
+  offersTitleEn: "Four families, no repetition",
+  shopEyebrowAr: "متجر رقمي مستقل",
+  shopEyebrowEn: "An independent digital store",
+  shopTitleAr: "المتجر الرقمي",
+  shopTitleEn: "Digital shop",
+  shopLeadAr:
+    "بطاقات هدايا، مفاتيح ألعاب وبرامج، شحن ومحفظة: كتالوج منفصل عن خدمات الاستوديو، بمخزون وأسعار تُدار في لوحة التحكم.",
+  shopLeadEn:
+    "Gift cards, game and software keys, top-ups and subscriptions: a catalogue separate from the Studio services, with stock and prices managed in the admin panel.",
+  shopCtaAr: "استكشف المتجر",
+  shopCtaEn: "Explore the shop",
+  shopGiftAr: "بطاقات الهدايا",
+  shopGiftEn: "Gift cards",
+  shopPoint1Ar: "بحث وتصنيفات ومخزون محدَّث",
+  shopPoint1En: "Search, categories and live stock",
+  shopPoint2Ar: "دفع بالعملات الرقمية أو بطاقة رصيد",
+  shopPoint2En: "Crypto or phone-credit payment",
+  shopPoint3Ar: "تسليم ومتابعة الطلب في نفس الصفحة",
+  shopPoint3En: "Delivery and order tracking on the same page",
 };
 
 type CopyKey<K> = K extends `${infer Base}Ar` ? Base : never;
@@ -488,4 +515,116 @@ export function showcaseDemos<T extends Pick<Demo, "slug">>(demos: ReadonlyArray
 /** « Maison Tripoli — Luxury Furniture » → « Maison Tripoli ». */
 export function demoName(title: string): string {
   return title.split(/\s+[—–]\s+/)[0].trim();
+}
+
+/* ── Onglets d'offres du Studio ──────────────────────────────────────────── */
+
+export interface OfferItem {
+  title: string;
+  text: string;
+  href: string;
+  /** Étiquette courte : prix réel, ou mention « bientôt ». */
+  meta?: string;
+}
+
+export interface OfferGroup {
+  id: string;
+  label: string;
+  hint: string;
+  items: OfferItem[];
+}
+
+/**
+ * Les quatre familles d'offres du Studio, dans la langue de la page.
+ *
+ * Source unique : l'accueil affiche ces onglets et /services renvoie vers eux.
+ * Aucun prix n'est écrit ici : les prestations rapides arrivent de la
+ * configuration (`services`), et les familles sans prix publié n'en affichent
+ * pas — mieux vaut une phrase honnête qu'un chiffre inventé.
+ */
+export function studioOfferGroups(
+  locale: "ar" | "en",
+  services: ReadonlyArray<{ id: string; titleAr: string; titleEn: string; priceFromUsd?: number }>,
+  sectors: ReadonlyArray<{ id: string; labelAr: string; labelEn: string }>,
+): OfferGroup[] {
+  const ar = locale === "ar";
+  return [
+    {
+      id: "sites-apps",
+      label: ar ? "مواقع وتطبيقات" : "Sites & applications",
+      hint: ar ? "مشروع كامل، من الفكرة إلى الإطلاق" : "A complete project, from idea to launch",
+      items: [
+        {
+          title: ar ? "إنشاء مواقع مهنية" : "Professional website creation",
+          text: ar
+            ? "موقع تعريفي بمقاس نشاطك، بنطاق واضح وأسعار معلنة ومتابعة بعد التسليم."
+            : "A showcase site sized to your business, with a clear scope, published prices and follow-up after delivery.",
+          href: "/creation-sites",
+        },
+        {
+          title: ar ? "متاجر إلكترونية" : "Online stores",
+          text: ar
+            ? "كتالوج، سلة، دفع، متابعة الطلبات: متجر يعمل من اليوم الأول."
+            : "Catalogue, cart, payment, order tracking: a store that works from day one.",
+          href: "/creation-sites",
+        },
+        {
+          title: ar ? "نماذج وأعمال" : "Examples & work",
+          text: ar ? "مواقع حقيقية نشرناها، بالصور والصفحات." : "Real sites we published, with screenshots and pages.",
+          href: "/demos",
+        },
+        {
+          title: ar ? "تطبيقات" : "Applications",
+          text: ar ? "تطبيقات الويب والجوال: نطاق يُدرَس لكل مشروع." : "Web and mobile apps: scope studied for each project.",
+          href: "/apps",
+          meta: ar ? "قريباً" : "Soon",
+        },
+      ],
+    },
+    {
+      id: "quick",
+      label: ar ? "خدمات سريعة" : "Quick services",
+      hint: ar ? "مهمة محددة، سعر معلن، تسليم سريع" : "A fixed task, a published price, fast delivery",
+      items: services.map((service) => ({
+        title: ar ? service.titleAr : service.titleEn,
+        text: ar ? "مهمة محددة بسعر معلن وتسليم واضح." : "A scoped task with a published price and a clear delivery.",
+        href: `/services/${service.id}`,
+        // Prix vivant de la configuration : jamais de valeur en dur ici.
+        meta: service.priceFromUsd
+          ? ar
+            ? `من ${formatServicePrice(service.priceFromUsd, "ar")}`
+            : `from ${formatServicePrice(service.priceFromUsd, "en")}`
+          : undefined,
+      })),
+    },
+    {
+      id: "maintenance",
+      label: ar ? "الصيانة والاشتراكات" : "Maintenance & subscriptions",
+      hint: ar ? "موقع يبقى سليماً وسريعاً بعد الإطلاق" : "A site that stays healthy and fast after launch",
+      items: [
+        {
+          title: ar ? "صيانة شهرية" : "Monthly maintenance",
+          text: ar
+            ? "تحديثات، نسخ احتياطية، مراقبة الأخطاء ووقت استجابة محدد."
+            : "Updates, backups, error monitoring and a defined response time.",
+          href: "/abonnements",
+        },
+        {
+          title: ar ? "إصلاح وتحسين" : "Fix & optimize",
+          text: ar ? "أخطاء، سرعة، فهرسة: إصلاح بند واحد بسعر معلن." : "Bugs, speed, indexing: one item fixed at a published price.",
+          href: "/services/fix-optimize",
+        },
+      ],
+    },
+    {
+      id: "sectors",
+      label: ar ? "حلول حسب القطاع" : "Solutions by sector",
+      hint: ar ? "صفحة لكل قطاع، بأمثلة وأسئلة خاصة به" : "One page per sector, with its own examples and questions",
+      items: sectors.slice(0, 6).map((sector) => ({
+        title: ar ? sector.labelAr : sector.labelEn,
+        text: ar ? "موقع وأمثلة وأسئلة خاصة بهذا القطاع." : "A site, examples and questions specific to this sector.",
+        href: `/sectors/${sector.id}`,
+      })),
+    },
+  ];
 }

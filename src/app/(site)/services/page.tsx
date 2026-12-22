@@ -13,13 +13,9 @@ import {
 import { JsonLd } from "@/components/json-ld";
 import { ServicesExperience } from "@/components/services-experience/services-experience";
 import "@/app/services-experience.css";
-import { comparisonIds, getComparison, resolveComparisonTokens } from "@/lib/comparisons";
-import { publicManualPaymentOptions } from "@/lib/manual-payment-public";
-import { marketLabels, resolveMarket } from "@/lib/market";
-import { demoName, showcaseDemos } from "@/lib/services-experience";
 import { formatMainPrice } from "@/lib/installments";
 import { lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
-import { getDemoPreview } from "@/lib/preview-manifest";
+import { loadStudioExperience } from "@/lib/services-experience-page";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
   const { config } = await getSiteDataCached();
@@ -63,60 +59,10 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function ServicesPage({ searchParams }: LocalePageProps) {
-  const { config, content } = await getSiteDataCached();
+  const { config } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
-  const services: ReadonlyArray<ServiceLike> = config.standaloneServices;
   const ar = locale === "ar";
-  const pick = (arabic: string, english: string) => (ar ? arabic : english);
-
-  // Tout est résolu ici, dans la langue de l'URL : la page n'envoie au
-  // navigateur que les textes qu'elle affiche.
-  const comparisons = comparisonIds
-    .map((id) => getComparison(id))
-    .filter((item): item is NonNullable<typeof item> => Boolean(item))
-    .map((item) => resolveComparisonTokens(item, config.market, config.standaloneServices))
-    .map((item) => ({
-      id: item.id,
-      rival: pick(item.competitorAr, item.competitorEn),
-      rivalPrice: item.themPriceLabel,
-      rivalNote: pick(item.themPriceAr, item.themPriceEn),
-      ownPrice: pick(item.usPriceLabelAr, item.usPriceLabelEn),
-      ownNote: pick(item.usPriceNoteAr, item.usPriceNoteEn),
-    }));
-
-  // Réalisations : uniquement des démos publiées qui ont une capture locale.
-  const demos = showcaseDemos(content.demos.filter((demo) => getDemoPreview(demo, "desktop").local)).map((demo) => {
-    const name = demoName(pick(demo.title, demo.titleEn));
-    const sector = pick(demo.sectorAr, demo.sectorEn);
-    return {
-      slug: demo.slug,
-      name,
-      sector,
-      features: (ar ? demo.features : demo.featuresEn).slice(0, 3).join(" · "),
-      alt: (ar ? demo.imageAltAr : demo.imageAltEn) || `${name} — ${sector}`,
-      src: getDemoPreview(demo, "desktop").src,
-    };
-  });
-
-  const { city, country } = marketLabels(resolveMarket(config.market), locale);
-  const telegram = (process.env.TELEGRAM_BOT_USERNAME ?? "").trim().replace(/^@/, "");
-  const contact = {
-    brand: pick(config.nameAr, config.name),
-    place: [city, country].filter(Boolean).join(ar ? "، " : ", "),
-    whatsapp: config.whatsapp,
-    email: config.email,
-    phone: config.phone,
-    hours: pick(config.hours, config.hoursEn),
-    address: pick(config.address, config.addressEn),
-    socials: [
-      { label: "Instagram", href: config.social.instagram },
-      { label: "Facebook", href: config.social.facebook },
-      { label: "TikTok", href: config.social.tiktok },
-    ].filter((social) => Boolean(social.href)),
-    // Même contrôle que le pied de page du site : un @username public, rien d'autre.
-    telegramUrl: /^[A-Za-z0-9_]{4,32}$/.test(telegram) ? `https://t.me/${telegram}` : "",
-  };
-
+  const services: ReadonlyArray<ServiceLike> = config.standaloneServices;
   const minUsd = lowestServicePrice(services, 19);
   const webPage = webPageJsonLd(config, {
     path: "/services",
@@ -131,15 +77,15 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
     about: ar ? "خدمات تصميم وتطوير الويب في طرابلس، ليبيا" : "Web design and digital services in Tripoli, Libya",
   });
 
-  // Polices visibles à l'ouverture, dans la langue de la page : demandées en même
-  // temps que la feuille de style, elles sont prêtes au premier affichage et le
-  // texte ne se recompose pas.
+  // Polices visibles à l'ouverture, dans la langue de la page.
   const fonts = ar
     ? ["noto-kufi-arabic-700", "noto-naskh-arabic-600", "plex-ar-400-core"]
     : ["inter-tight-latin-var", "instrument-serif-latin-400-italic"];
   for (const font of fonts) {
     preload(`/fonts/${font}.woff2`, { as: "font", type: "font/woff2", crossOrigin: "anonymous" });
   }
+
+  const experience = await loadStudioExperience(locale);
 
   return (
     <>
@@ -154,25 +100,8 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
           faqJsonLd(servicesHubFaqs, config.market, locale),
         ]}
       />
-
-      {/* Premier affichage : la page elle-même, et non l'écran « جارٍ التحميل »
-          suivi 300 ms plus tard du contenu (délai imposé par React entre les
-          deux). Le navigateur attend d'avoir lu `#services-ready`, placé à la
-          fin de la page. Ignoré sans dommage par les navigateurs qui ne
-          connaissent pas `rel="expect"`. */}
       <link rel="expect" href="#services-ready" blocking="render" />
-      <ServicesExperience
-        locale={locale}
-        services={services}
-        faqs={servicesHubFaqs}
-        demos={demos}
-        demoCount={content.demos.length}
-        comparisons={comparisons}
-        contact={contact}
-        year={new Date().getFullYear()}
-        manualMethods={publicManualPaymentOptions(config.manualPayments).map(({ method }) => method)}
-        phoneCardEnabled={config.fazercards.phoneCardPaymentsEnabled}
-      />
+      <ServicesExperience {...experience} variant="services" />
       <span id="services-ready" hidden />
     </>
   );

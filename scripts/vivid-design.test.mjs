@@ -6,8 +6,10 @@ import { build } from "esbuild";
 const { outputFiles } = await build({ entryPoints: ["src/lib/themes.ts"], bundle: true, write: false, platform: "node", format: "esm" });
 const themes = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString("base64")}`);
 
-test("all palettes share a white/black neutral canvas", () => {
-  for (const theme of themes.THEMES) {
+test("all gaming palettes share a white/black neutral canvas", () => {
+  // « Noir & Blanc » est la seule palette éditoriale : ses surfaces, bordures et
+  // textes secondaires sont neutres par construction (test dédié plus bas).
+  for (const theme of themes.THEMES.filter((theme) => theme.id !== "black-white")) {
     assert.equal(theme.light.background, "#FFFFFF");
     assert.equal(theme.dark.background, "#000000");
     assert.equal(theme.light.card, "#FFFFFF");
@@ -50,7 +52,7 @@ function luminance(hex) {
   const channels = hex.replace("#", "").match(/.{2}/g).map((v) => parseInt(v, 16) / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
-function contrast(a, b) {
+function wcagContrast(a, b) {
   const values = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
@@ -59,7 +61,7 @@ test("all day and night palettes have readable action and body color pairs", () 
   for (const theme of themes.THEMES) for (const mode of ["light", "dark"]) {
     const p = theme[mode];
     for (const [foreground, background] of [["foreground", "background"], ["card-foreground", "card"], ["muted-foreground", "background"], ["muted-foreground", "secondary"], ["accent-foreground", "accent"], ["accent-foreground", "accent-hover"], ["accent", "background"], ["accent", "secondary"]]) {
-      assert.ok(contrast(p[foreground], p[background]) >= 4.5, `${theme.id}/${mode} ${foreground} on ${background}: ${contrast(p[foreground], p[background]).toFixed(2)}`);
+      assert.ok(wcagContrast(p[foreground], p[background]) >= 4.5, `${theme.id}/${mode} ${foreground} on ${background}: ${wcagContrast(p[foreground], p[background]).toFixed(2)}`);
     }
   }
 });
@@ -75,7 +77,7 @@ test("gaming system scopes public pages and includes day-aware footer and form s
 
 
 test("new gaming palettes replace the old catalog and migrate saved IDs", () => {
-  assert.deepEqual(themes.THEMES.map((theme) => theme.id), ["cyber-violet", "electric-blue", "neon-lime", "plasma-rose", "solar-orange", "arctic-cyan", "royal-gold"]);
+  assert.deepEqual(themes.THEMES.map((theme) => theme.id), ["cyber-violet", "electric-blue", "neon-lime", "plasma-rose", "solar-orange", "arctic-cyan", "royal-gold", "black-white"]);
   assert.equal(themes.DEFAULT_THEME_ID, "cyber-violet");
   for (const old of ["nukhba", "royal", "graphite", "emerald", "violet", "teal", "burgundy", "copper"]) {
     const resolved = themes.resolveThemeId(old);
@@ -119,12 +121,12 @@ test("gold lighting is limited to dark Royal Gold and keeps gradient stops reada
   assert.ok(css.includes('.vivid-button:not(.is-secondary)'));
   const gold = themes.getTheme("royal-gold");
   for (const stop of ["#DDB958", "#F0CE78", "#FFE8AD", "#E5BE60"]) {
-    assert.ok(contrast(gold.dark["accent-foreground"], stop) >= 4.5);
+    assert.ok(wcagContrast(gold.dark["accent-foreground"], stop) >= 4.5);
   }
 });
 
 test("WhatsApp actions use a green dark enough for white text and icons", () => {
-  assert.ok(contrast("#FFFFFF", "#0B6B3A") >= 4.5);
+  assert.ok(wcagContrast("#FFFFFF", "#0B6B3A") >= 4.5);
   const publicSources = [
     "src/components/whatsapp-float.tsx",
     "src/components/navbar.tsx",
@@ -152,4 +154,33 @@ test("mobile catalog cards keep prices readable and touch targets large", () => 
   assert.match(source, /min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-full bg-\[var\(--primary\)\]/);
   // Les badges catégorie/populaire sont en flux et passent à la ligne au lieu de se superposer.
   assert.match(source, /absolute inset-x-2 top-2 flex flex-wrap items-start gap-1/);
+});
+
+test("Black & White is a real editorial palette, readable in both modes", () => {
+  const bw = themes.getTheme("black-white");
+  assert.equal(bw.id, "black-white");
+  assert.equal(bw.light.background, "#FFFFFF");
+  assert.equal(bw.light.foreground, "#0A0A0A");
+  assert.equal(bw.light.primary, "#0A0A0A");
+  assert.equal(bw.light["primary-foreground"], "#FFFFFF");
+  assert.equal(bw.dark.background, "#000000");
+  assert.equal(bw.dark.foreground, "#FAFAFA");
+  // Aucun doré ni ambre : les canaux restent neutres (r = g = b) sur les surfaces
+  // et les accents ; les images, elles, ne passent pas par ces variables.
+  for (const mode of ["light", "dark"]) {
+    const palette = bw[mode];
+    for (const key of ["background", "foreground", "card", "secondary", "muted", "accent", "border", "ring"]) {
+      const value = palette[key].replace("#", "");
+      assert.equal(value.slice(0, 2), value.slice(2, 4), `${key} ${palette[key]} non neutre`);
+      assert.equal(value.slice(2, 4), value.slice(4, 6), `${key} ${palette[key]} non neutre`);
+    }
+    assert.ok(wcagContrast(palette.foreground, palette.background) >= 4.5, `${mode} texte sur fond`);
+    assert.ok(wcagContrast(palette["muted-foreground"], palette.background) >= 4.5, `${mode} texte secondaire`);
+    assert.ok(wcagContrast(palette["primary-foreground"], palette.primary) >= 4.5, `${mode} bouton principal`);
+    assert.ok(wcagContrast(palette["secondary-foreground"], palette.secondary) >= 4.5, `${mode} bouton secondaire`);
+    assert.ok(wcagContrast(palette["accent"], palette.background) >= 4.5, `${mode} onglet actif`);
+  }
+  assert.ok(themes.themeCss().includes('html[data-theme="black-white"]'));
+  assert.ok(themes.themeCss().includes('html.dark[data-theme="black-white"]'));
+  assert.equal(themes.DEFAULT_THEME_ID, "cyber-violet", "le thème par défaut ne change pas");
 });

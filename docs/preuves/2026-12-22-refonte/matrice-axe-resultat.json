@@ -1,0 +1,67 @@
+{
+  "total": 384,
+  "failed": 0,
+  "combos": 384,
+  "pages": {
+    "accueil": {
+      "runs": 96,
+      "failed": 0,
+      "widths": [
+        1440,
+        390,
+        768
+      ],
+      "langs": [
+        "ar",
+        "en"
+      ]
+    },
+    "prestations": {
+      "runs": 96,
+      "failed": 0,
+      "widths": [
+        1440,
+        390,
+        768
+      ],
+      "langs": [
+        "ar",
+        "en"
+      ]
+    },
+    "studio": {
+      "runs": 96,
+      "failed": 0,
+      "widths": [
+        1440,
+        390,
+        768
+      ],
+      "langs": [
+        "ar",
+        "en"
+      ]
+    },
+    "boutique": {
+      "runs": 96,
+      "failed": 0,
+      "widths": [
+        1440,
+        390,
+        768
+      ],
+      "langs": [
+        "ar",
+        "en"
+      ]
+    }
+  },
+  "setup": {
+    "palettes": 8,
+    "modes": 2,
+    "pages": 4,
+    "widths": 3,
+    "langs": 2,
+    "product": 384
+  }
+}
