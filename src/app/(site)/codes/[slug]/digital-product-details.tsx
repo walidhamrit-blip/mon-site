@@ -140,18 +140,35 @@ export function DigitalProductDetails({
           <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
             <div>
               {visual && (
-                <div className="relative mb-6 aspect-[16/9] max-h-[380px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                /* Visuel en 2:3, comme la jaquette : le cadre suit le ratio
+                   réel des images du catalogue. En 16:9, un `object-cover`
+                   tronquait le bas du visuel (« DIGITAL CO… » au lieu de
+                   « DIGITAL CODE ») et le mot de marque disparaissait.
+                   Le visuel est donc montré ENTIER (`object-contain`) sur une
+                   copie floue du même fichier, qui remplit le cadre sans le
+                   rogner — aucun recadrage, aucun agrandissement flou. */
+                <div className="relative mb-6 mx-auto aspect-[2/3] w-full max-w-[380px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                  <Image
+                    src={visual}
+                    alt=""
+                    aria-hidden="true"
+                    width={600}
+                    height={900}
+                    sizes="(max-width: 1024px) 100vw, 380px"
+                    quality={40}
+                    className="absolute inset-0 h-full w-full scale-110 object-cover blur-xl opacity-45"
+                  />
                   <Image
                     src={visual}
                     alt={imageAlt}
-                    width={1200}
-                    height={675}
-                    sizes="(max-width: 1024px) 100vw, 48vw"
-                    quality={75}
+                    width={900}
+                    height={1350}
+                    sizes="(max-width: 1024px) 100vw, 380px"
+                    quality={80}
                     preload
                     loading="eager"
                     fetchPriority="high"
-                    className="h-full w-full object-cover"
+                    className="absolute inset-0 h-full w-full object-contain"
                   />
                   <div
                     aria-hidden="true"

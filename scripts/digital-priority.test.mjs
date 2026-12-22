@@ -297,7 +297,9 @@ test("les familles sont présentées dans l'ordre de la demande", () => {
 test("la grille affiche tout le catalogue sans faire exploser le rendu", () => {
   // Choix produit : aucune pagination. Le coût est contenu autrement.
   assert.match(catalogComponent, /contentVisibility: "auto"/);
-  assert.match(catalogComponent, /containIntrinsicSize: "auto 460px"/);
+  // Estimation alignée sur la carte réellement mesurée (build de production,
+  // 1440 px) : 519 px après compaction des espaces, 553 px avant.
+  assert.match(catalogComponent, /containIntrinsicSize: "auto 430px"/);
   // L'animation d'apparition est bornée aux premières cartes (un observateur
   // par carte sinon, sur 399 fiches).
   assert.match(catalogComponent, /const REVEAL_LIMIT = 16;/);
