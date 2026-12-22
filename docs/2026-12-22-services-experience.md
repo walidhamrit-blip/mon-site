@@ -134,7 +134,7 @@ padding-inline-start: 8px`). Le `::after` a disparu.
 
 **Mesures après reconstruction** (Chromium) : 44 × 44 px en arabe et en anglais,
 `scrollWidth === clientWidth`, aucun pixel hors de la colonne, aucun débordement d'écran
-(captures `shots/final2/contact-copy-en.png`). Le balayage 320 → 2560 px ne voit plus de
+. Le balayage 320 → 2560 px ne voit plus de
 troncature.
 
 ### B. Les bulles du site recouvraient les puces sur mobile
@@ -156,7 +156,9 @@ bouton « retour en haut ».
   bouton flottant.
 
 **Mesures.** Recouvrement de texte : 0 position sur 360, 375, 390, 414 et 430 px, dans les
-deux langues (contre une soixantaine de positions avant). Bascule exacte : à 899 px les
+deux langues (contre une soixantaine de positions avant). Pied de page en bas de page, sans
+bulle, avec le lien de retour en haut : [arabe](assets/services-2026-12-22/passe2-mobile-bas-ar.webp),
+[anglais](assets/services-2026-12-22/passe2-mobile-bas-en.webp). Bascule exacte : à 899 px les
 bulles sont masquées et le lien est visible ; à 900 px les bulles reviennent et le lien
 disparaît. Le bureau ne change pas. Le lien ramène bien en haut de page (défilement mesuré
 6 000 → 0 px).
@@ -175,11 +177,11 @@ préfixés par `html:has(.svx)` : la règle ne peut pas s'appliquer ailleurs, et
 s'applique que lorsque les scripts sont réellement coupés.
 
 **Mesures.** Sans JavaScript : arabe 390 px → 17 574 px de page, titre principal visible,
-écran d'attente masqué ; anglais 1440 px → 13 534 px, textes, prix et liens présents
-(captures `shots/noscript/valide-ar-390.png`, `valide-en-1440.png`). Avec JavaScript, rien
-ne change : 47 interactions sur 47.
+écran d'attente masqué ([capture arabe 390 px](assets/services-2026-12-22/passe2-sans-js-ar-390.webp)) ;
+anglais 1440 px → 13 534 px, textes, prix et liens présents. Avec JavaScript, rien ne change :
+47 interactions sur 47.
 
-### D. Les deux puces pâles de `shots/interact/quote.png`
+### D. Les deux puces pâles de la capture `quote.png`
 
 **Analyse.** La capture est prise juste après le clic : les deux puces cochées apparaissent
 délavées. Ce n'est pas un défaut de couleur mais une transition : le fond et la couleur de
@@ -200,7 +202,7 @@ et les bordures sont communs.
 Quatorze combinaisons (sept palettes × clair/sombre) ont été mesurées sur `/services` :
 `data-theme` appliqué, accent conforme aux valeurs du module, aucune erreur de console,
 aucune violation de contraste, aucun débordement, retour en haut lisible dans les deux
-modes (captures `shots/themes/`).
+modes .
 
 **Décision documentée.** `/services` porte sa propre identité — papier `#f3f0e8`, encre
 `#0d0d0b`, signal ambre `#ffb800` — et sa propre variante sombre (`html.dark .svx`). Elle ne
