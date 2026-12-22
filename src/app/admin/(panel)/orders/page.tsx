@@ -13,6 +13,7 @@ import {
 } from "@/lib/site-types";
 import { OrdersTable } from "./orders-table";
 import { isManualPaymentMethod } from "@/lib/manual-payment-core";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ interface Props {
 }
 
 export default async function AdminOrdersPage({ searchParams }: Props) {
+  await requireAdmin();
   const params = await searchParams;
   const activeStatus =
     params.status && (ORDER_STATUSES as readonly string[]).includes(params.status)

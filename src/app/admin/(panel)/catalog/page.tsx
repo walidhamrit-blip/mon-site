@@ -1,7 +1,9 @@
 import { getSiteData } from "@/lib/store";
 import { CatalogEditor } from "./catalog-editor";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function AdminCatalogPage() {
+  await requireAdmin();
   const { content } = await getSiteData();
 
   return (

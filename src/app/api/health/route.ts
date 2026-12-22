@@ -13,6 +13,7 @@ import {
   fazercardsConfigured,
 } from "@/lib/fazercards";
 import { fazercardsCatalogStatusLive } from "@/lib/fazercards-catalog";
+import { readStoredFazercardsCatalogStatus } from "@/lib/fazercards-catalog-store";
 import { databaseConfigured } from "@/lib/digital-store";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { resolveLivePayGateConfig } from "@/lib/paygate";
@@ -274,6 +275,11 @@ export async function GET(req: Request) {
     // Hydraté depuis la copie partagée : une instance neuve n'a pas de
     // cache mémoire, et un `products: 0` mensonger fausse tout diagnostic.
     catalog: await fazercardsCatalogStatusLive(),
+    // Copie persistée en base : c'est elle qui permet à une instance froide
+    // de servir le catalogue sans resynchroniser. `missing`/`error` ici +
+    // `catalog.products: 0` sur une autre route = exactement le scénario du
+    // 05/12/2026 (vitrine rendant les fiches de démonstration).
+    storedCatalog: await readStoredFazercardsCatalogStatus(),
     error: fazercardsCheck.error,
   };
 
@@ -308,6 +314,13 @@ export async function GET(req: Request) {
   if (catalog.degraded) {
     warnings.push(
       "Catalogue public en mode dégradé (repli) : les fiches du sitemap sont retirées tant que la base ne répond pas.",
+    );
+  }
+  if (fazercardsCheck.configured && fazercards.storedCatalog.status !== "ok") {
+    warnings.push(
+      fazercards.storedCatalog.status === "missing"
+        ? "Copie du catalogue fournisseur introuvable en base : chaque instance froide doit resynchroniser (rattrapage automatique, sinon la vitrine retombe sur les fiches de démonstration). Lancez /api/fazercards/catalog?refresh=1 pour la réécrire."
+        : `Copie du catalogue fournisseur illisible (base) : ${fazercards.storedCatalog.message ?? "erreur inconnue"}`,
     );
   }
   if (!diagnostics.configured) {

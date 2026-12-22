@@ -17,6 +17,7 @@ import {
   Globe,
   AppWindow,
   FileText,
+  Fingerprint,
   Camera,
   Gift,
   ShoppingBag,
@@ -73,6 +74,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
     { title: "Vue d’ensemble", items: [
       { href: "/admin", label: "Tableau de bord", sublabel: "Parcours publics & activité", icon: LayoutDashboard, exact: true },
       { href: "/admin/controle", label: "Contrôle & supervision", sublabel: "Santé services & indicateurs", icon: Activity },
+      { href: "/admin/acces", label: "Accès & trafic", sublabel: "Connexions admin & audience mesurée", icon: Fingerprint },
     ] },
     { title: "Boutique digitale", items: [
       { href: "/admin/digital", label: "Catalogue & fournisseurs", sublabel: "FazerCards, solde & disponibilité", icon: Gift },

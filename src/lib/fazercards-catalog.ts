@@ -42,6 +42,7 @@ import { invalidateCatalogCaches } from "@/lib/cache-invalidate";
 import { persistFazercardsCatalogAndInvalidate } from "@/lib/fazercards-catalog-invalidation";
 import {
   readStoredFazercardsCatalog,
+  readStoredFazercardsCatalogStatus,
   writeStoredFazercardsCatalog,
 } from "@/lib/fazercards-catalog-store";
 // Sélection des catégories à synchroniser : module pur, testé directement
@@ -58,6 +59,10 @@ import {
   regionFromCategoryName,
   healStoredTopupRegion,
 } from "@/lib/fazercards-catalog-select";
+import {
+  coldStartResyncBudget,
+  shouldAttemptColdStartResync,
+} from "@/lib/fazercards-catalog-rescue";
 
 export { brandPriority, normalizeBrandText, PRIORITY_BRANDS, regionFromCategoryName, selectCategories };
 import {
@@ -805,15 +810,31 @@ export function mergeFazercardsCatalog(
     options.maxAgeMs ?? Math.round(catalogMaxProductAgeDays() * 24 * 60 * 60 * 1000);
   const maxProducts = options.maxProducts ?? catalogMaxProducts();
 
+  // Clé = identifiant fournisseur, pas slug : une synchro partielle peut ne
+  // contenir qu'une région d'un jeu. Son slug provisoire est alors celui d'une
+  // AUTRE région déjà publiée, et fusionner par slug remplacerait celle-ci.
   const merged = new Map<string, FazercardsProduct>();
 
   for (const product of previous) {
     const refreshedAt = product.refreshedAt ?? previousFetchedAt;
     if (maxAgeMs > 0 && now - refreshedAt > maxAgeMs) continue;
-    merged.set(product.slug, { ...product, refreshedAt });
+    // Doublon hérité de l'ancienne fusion par slug : on garde la plus fraîche.
+    const known = merged.get(product.id);
+    if (known && (known.refreshedAt ?? 0) >= refreshedAt) continue;
+    merged.set(product.id, { ...product, refreshedAt });
   }
+  // Un slug publié est stable : les liens indexés et les commandes le citent.
+  const usedSlugs = new Set([...merged.values()].map((product) => product.slug));
   for (const product of fresh) {
-    merged.set(product.slug, { ...product, refreshedAt: now });
+    const known = merged.get(product.id);
+    let slug = known?.slug ?? product.slug;
+    if (!known && usedSlugs.has(slug)) {
+      const base = `${slug}-${toSlug(product.countryCode || product.regions[0] || "intl")}`;
+      slug = base;
+      for (let suffix = 2; usedSlugs.has(slug); suffix += 1) slug = `${base}-${suffix}`;
+    }
+    usedSlugs.add(slug);
+    merged.set(product.id, { ...product, slug, refreshedAt: now });
   }
 
   const all = [...merged.values()].sort((a, b) => (b.refreshedAt ?? 0) - (a.refreshedAt ?? 0));
@@ -1070,6 +1091,13 @@ function refreshFazercardsCatalog(
     // 1. Reprendre le catalogue persisté : il porte la rotation de synchro
     //    (fenêtre glissante) et les fiches déjà connues.
     const stored = await readStoredFazercardsCatalog();
+    // `null` est ambigu : copie absente, ou base muette. Dans le second cas la
+    // copie complète existe peut-être encore ; l'écraser avec la seule tranche
+    // du jour ferait disparaître des centaines de fiches. On ne persiste donc
+    // que si l'absence de copie est CONFIRMÉE.
+    const canPersist =
+      stored !== null || (await readStoredFazercardsCatalogStatus()).status === "missing";
+    const previous = stored ?? catalogCache;
 
     // 2. Synchroniser la tranche du jour (marques prioritaires d'abord).
     const fresh = await syncFazercardsCatalog({
@@ -1079,8 +1107,8 @@ function refreshFazercardsCatalog(
 
     // 3. Fusionner : une fiche sortie de la fenêtre reste en ligne avec son
     //    dernier prix connu, et les fiches trop anciennes sont écartées.
-    const merged = mergeFazercardsCatalog(stored?.result.products ?? [], fresh.products, {
-      previousFetchedAt: stored?.fetchedAt,
+    const merged = mergeFazercardsCatalog(previous?.result.products ?? [], fresh.products, {
+      previousFetchedAt: previous?.fetchedAt,
     });
 
     const result: FazercardsSyncResult = {
@@ -1094,12 +1122,18 @@ function refreshFazercardsCatalog(
       catalogCache = { result, fetchedAt };
       // Copie partagée : les autres instances (et les rendus suivants)
       // lisent cette version en une requête, sans re-synchroniser.
-      await persistFazercardsCatalogAndInvalidate(
-        result,
-        () => writeStoredFazercardsCatalog(result, fetchedAt, result.rotation),
-        invalidateCatalogCaches,
-        revalidateCatalogPages,
-      );
+      if (canPersist) {
+        await persistFazercardsCatalogAndInvalidate(
+          result,
+          () => writeStoredFazercardsCatalog(result, fetchedAt, result.rotation),
+          invalidateCatalogCaches,
+          revalidateCatalogPages,
+        );
+      } else {
+        console.warn(
+          "[fazercards][catalogue] copie partagée illisible : synchronisation gardée en mémoire, non enregistrée.",
+        );
+      }
     }
     return result;
   })().finally(() => {
@@ -1140,6 +1174,38 @@ function scheduleBackgroundRefresh(ttlMs: number): void {
     });
   } catch {
     // Hors requête Next : le cron quotidien prendra le relais.
+  }
+}
+
+/**
+ * Rattrapage SYNCHRONE d'une instance froide (dernier recours du chemin
+ * `noSync` sans aucune copie) : une resynchronisation courte — dossiers
+ * prioritaires d'abord, même fusion avec la copie persistée que le cron —
+ * pour que l'instance puisse servir le vrai catalogue au lieu des fiches de
+ * démonstration. Le budget est borné (`coldStartResyncBudget`) et le
+ * déclenchement throttlé (`shouldAttemptColdStartResync`) par l'appelant ;
+ * `catalogInflight` dédoublonne les rendus concurrents.
+ */
+async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
+  if (catalogInflight) {
+    try {
+      await catalogInflight;
+      return catalogCache !== null;
+    } catch {
+      return false;
+    }
+  }
+  // Marquer avant l'appel réseau : même un échec doit être throttlé.
+  lastRefreshAttempt = Date.now();
+  try {
+    await refreshFazercardsCatalog(coldStartResyncBudget(timeBudgetMs));
+    return catalogCache !== null;
+  } catch (error) {
+    console.warn(
+      "[fazercards][catalogue] rattrapage d'instance froide impossible :",
+      error instanceof Error ? error.message : error,
+    );
+    return false;
   }
 }
 
@@ -1261,9 +1327,32 @@ export async function getFazercardsCatalog(
     }
   }
 
-  // Aucune copie disponible : sans synchronisation autorisée, l'appelant
-  // doit se rabattre sur le catalogue historique.
+  // Aucune copie disponible : instance froide sans copie en mémoire ET sans
+  // copie lisible en base. Sans rattrapage, la vitrine rend les fiches de
+  // démonstration pendant que les instances déjà hydratées servent le vrai
+  // catalogue (constat de production du 05/12/2026). Dernier recours : UNE
+  // resynchronisation courte et throttlée pour auto-hydrater l'instance ;
+  // si elle échoue, l'appelant applique son repli historique (qui est alors
+  // marqué dégradé par `digital-store`, jamais présenté comme un catalogue
+  // sain).
   if (options.noSync) {
+    if (
+      shouldAttemptColdStartResync({
+        inflight: catalogInflight !== null,
+        lastRefreshAttempt,
+        now: Date.now(),
+        ttlMs,
+      }) &&
+      // Base muette : ni masquages ni prix saisis dans l'administration ne
+      // sont lisibles. Le repli déclaré « dégradé » est alors plus sûr qu'un
+      // catalogue partiel sans ces réglages.
+      (await readStoredFazercardsCatalogStatus()).status === "missing"
+    ) {
+      const rescued = await resyncColdInstance(options.timeBudgetMs);
+      if (rescued && catalogCache) {
+        return snapshot(catalogCache, { cached: false, stale: false });
+      }
+    }
     throw new Error("Catalogue FazerCards indisponible (aucune copie en cache).");
   }
 

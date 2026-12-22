@@ -35,8 +35,8 @@ export const primaryNavigation: readonly NavigationItem[] = [
   { href: "/services", ar: "خدمات الإنشاء", en: "Creation services" },
   {
     href: "/codes",
-    ar: "منتجاتنا الرقمية",
-    en: "Our digital products",
+    ar: "المتجر الرقمي",
+    en: "Digital shop",
     children: [
       { href: "/codes/category/gift_card", ar: "بطاقات هدايا", en: "Gift cards" },
       { href: "/codes/category/software_key", ar: "مفاتيح ألعاب وبرامج", en: "Game & software keys" },

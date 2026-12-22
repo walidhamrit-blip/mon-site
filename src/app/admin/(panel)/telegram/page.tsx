@@ -22,6 +22,7 @@ import {
 import { listTelegramSupportRequests } from "@/lib/telegram-support";
 import { SupportInbox } from "./support-inbox";
 import { TelegramPanel } from "./telegram-panel";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Bot Telegram — Administration",
@@ -41,6 +42,7 @@ const DEFAULTS = {
 };
 
 export default async function AdminTelegramPage() {
+  await requireAdmin();
   const cfg = telegramConfig();
 
   const [webhook, audience, subscribers, campaigns, identity, shopEvents] = await Promise.all([

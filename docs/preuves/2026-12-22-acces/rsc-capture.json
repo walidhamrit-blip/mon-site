@@ -1,0 +1,516 @@
+[
+  {
+    "path": "/admin/controle?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/acces?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital/products?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital/orders?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/soldes?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/leads?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/sites?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/orders?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/paiements-manuels?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/blocages-paiement?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/settings?tab=manual-payments&_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/controle?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/acces?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital/products?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/digital/orders?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/soldes?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/leads?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/sites?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/orders?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/paiements-manuels?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/blocages-paiement?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/settings?tab=manual-payments&_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/?_rsc=we3ubxF55xroP6U0",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/settings?_rsc=xFVjKFL12UrVWmwy",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/leads?_rsc=l83939q0Nr_pqcqK",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22leads%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin"
+    },
+    "from": "/admin"
+  },
+  {
+    "path": "/admin/leads?status=new&_rsc=QXP6fhdg2y0rL2gE",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/leads"
+    },
+    "from": "/admin/leads"
+  },
+  {
+    "path": "/admin/leads?status=in_progress&_rsc=QXP6fhdg2y0rL2gE",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/leads"
+    },
+    "from": "/admin/leads"
+  },
+  {
+    "path": "/admin/leads?status=done&_rsc=QXP6fhdg2y0rL2gE",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/leads"
+    },
+    "from": "/admin/leads"
+  },
+  {
+    "path": "/admin/leads?status=archived&_rsc=QXP6fhdg2y0rL2gE",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/leads"
+    },
+    "from": "/admin/leads"
+  },
+  {
+    "path": "/admin/acces?_rsc=rnOOWKaivqOAcMYU",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22acces%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin/leads"
+    },
+    "from": "/admin/leads"
+  },
+  {
+    "path": "/admin/login?_rsc=eH8GsG8wp--KBWnk",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin/acces"
+    },
+    "from": "/admin/acces"
+  },
+  {
+    "path": "/admin/search-console?_rsc=eH8GsG8wp--KBWnk",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin/acces"
+    },
+    "from": "/admin/acces"
+  },
+  {
+    "path": "/admin/login?_rsc=aSWN38VV4qRtloUV",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/acces"
+    },
+    "from": "/admin/acces"
+  },
+  {
+    "path": "/admin/search-console?_rsc=aSWN38VV4qRtloUV",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/acces"
+    },
+    "from": "/admin/acces"
+  },
+  {
+    "path": "/admin/orders?_rsc=SY6_FhImxVx-k4-e",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22orders%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin/acces"
+    },
+    "from": "/admin/acces"
+  },
+  {
+    "path": "/admin/orders?status=pending&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?status=paid&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?status=failed&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?status=expired&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?kind=plan&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?kind=reservation&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?kind=flex&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?kind=subscription&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/orders?kind=digital&_rsc=ccTeUseC6bXeWQ-J",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/digital/orders?_rsc=eyUZlhIwgoOVJQKw",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22digital%22%2C%7B%22children%22%3A%5B%22orders%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin/orders"
+    },
+    "from": "/admin/orders"
+  },
+  {
+    "path": "/admin/soldes?_rsc=2S-Tb-n1o7MkOAGs",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22soldes%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin/digital/orders"
+    },
+    "from": "/admin/digital/orders"
+  },
+  {
+    "path": "/admin/controle?_rsc=ffO5udvFlvKX080y",
+    "headers": {
+      "rsc": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%22children%22%3A%5B%22admin%22%2C%7B%22children%22%3A%5B%22(panel)%22%2C%7B%22children%22%3A%5B%22controle%22%2C%7B%22children%22%3A%5B%22__PAGE__%22%2C%7B%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2C%22refetch%22%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C0%5D%7D%2Cnull%2Cnull%2C20%5D",
+      "next-url": "/admin/soldes"
+    },
+    "from": "/admin/soldes"
+  },
+  {
+    "path": "/admin/livraisons?_rsc=qBopiKIypnUzV_6y",
+    "headers": {
+      "rsc": "1",
+      "next-router-segment-prefetch": "/_tree",
+      "next-router-prefetch": "1",
+      "next-url": "/admin/controle"
+    },
+    "from": "/admin/controle"
+  },
+  {
+    "path": "/admin/livraisons?_rsc=KJPKFRovD49jD7Yx",
+    "headers": {
+      "rsc": "1",
+      "next-router-prefetch": "1",
+      "next-router-state-tree": "%5B%22%22%2C%7B%7D%2Cnull%2C%22metadata-only%22%5D",
+      "next-url": "/admin/controle"
+    },
+    "from": "/admin/controle"
+  }
+]

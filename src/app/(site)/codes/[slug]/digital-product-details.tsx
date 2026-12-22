@@ -140,18 +140,31 @@ export function DigitalProductDetails({
           <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
             <div>
               {visual && (
-                <div className="relative mb-6 aspect-[16/9] max-h-[380px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                <div className="relative mb-6 aspect-[4/3] max-h-[380px] w-full overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                  {/* Les jaquettes sont au format 2:3 : le visuel est montré
+                      entier, sur une copie floue qui remplit le cadre. */}
+                  <Image
+                    src={visual}
+                    alt=""
+                    aria-hidden="true"
+                    width={600}
+                    height={900}
+                    sizes="96px"
+                    quality={75}
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
+                  />
                   <Image
                     src={visual}
                     alt={imageAlt}
-                    width={1200}
-                    height={675}
-                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    width={600}
+                    height={900}
+                    sizes="(max-width: 1024px) 60vw, 320px"
                     quality={75}
                     preload
                     loading="eager"
                     fetchPriority="high"
-                    className="h-full w-full object-cover"
+                    className="relative h-full w-full object-contain"
                   />
                   <div
                     aria-hidden="true"

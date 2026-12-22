@@ -16,6 +16,7 @@
 import { resolveServiceLanding, type ServiceLike } from "@/lib/services";
 import type { Locale } from "@/lib/locale";
 import type { Demo } from "@/lib/site-types";
+import { formatServicePrice } from "@/lib/service-pricing";
 
 /* ── Textes ─────────────────────────────────────────────────────────────── */
 
@@ -34,6 +35,10 @@ export const servicesExperienceCopy = {
   navProcessAr: "الخطوات",
   navProcessEn: "Process",
   navFaqAr: "الأسئلة",
+  navOffersAr: "الخيارات",
+  navOffersEn: "Offers",
+  navShopAr: "المتجر",
+  navShopEn: "Shop",
   navFaqEn: "FAQ",
   navContactAr: "تواصل",
   navContactEn: "Contact",
@@ -60,39 +65,47 @@ export const servicesExperienceCopy = {
   currencyAr: "عملة عرض الأسعار",
   currencyEn: "Price display currency",
 
-  // Ouverture
+  // Ouverture de l'accueil : positionnement seulement, le catalogue est plus bas
+  homeEyebrowAr: "استوديو رقمي",
+  homeEyebrowEn: "Digital studio",
+  homeTitleAr: "نصمّم ونبني موقعك الإلكتروني — {place}",
+  homeTitleEn: "We design and build your website — {place}",
+  homeAccentAr: "موقعك الإلكتروني",
+  homeAccentEn: "your website",
+  homeTextAr: "{brand} عنوان واحد لإطلاق موقع جديد، أو تحسين موقعك الحالي، أو إبقائه يعمل كما يجب.",
+  homeTextEn: "{brand} is one place to launch a new site, improve the one you have, or keep it running well.",
+  discoverStudioAr: "اكتشف الاستوديو",
+  discoverStudioEn: "Discover the studio",
+
+  // Ouverture de /services
   heroEyebrowAr: "خدمات مفتوحة · {place}",
   heroEyebrowEn: "Open services · {place}",
   heroAccentAr: "بأسعار معلنة",
   heroAccentEn: "at published prices",
   scrollAr: "مرّر للأسفل",
   scrollEn: "Scroll",
-  exploreServicesAr: "استعرض {theServices}",
-  exploreServicesEn: "Explore {theServices}",
+  exploreServicesAr: "شاهد الخدمات والأسعار",
+  exploreServicesEn: "See services and prices",
   factServicesAr: "خدمات بنطاق ثابت",
   factServicesEn: "fixed-scope services",
   factPriceAr: "أقل سعر يبدأ منه",
   factPriceEn: "lowest starting price",
   factDeliveryAr: "أسرع مدة تسليم",
   factDeliveryEn: "fastest delivery window",
-  factWrittenAr: "مكتوب",
-  factWrittenEn: "Written",
-  factWrittenLabelAr: "سعر ثابت قبل بدء العمل",
-  factWrittenLabelEn: "price fixed before work starts",
 
   // Présentation du studio
   studioEyebrowAr: "الاستوديو",
   studioEyebrowEn: "The studio",
   studioStatementAr:
-    "{brand} استوديو رقمي في {place}. نصمّم المواقع ونبنيها — وللحظات التي بينها نقدّم {services} بنطاق ثابت: وجه جديد لموقع قديم، قسم ناقص، عرض يُقنع، هوية، صفحة هبوط، أو إصلاح تقني. نطاق واضح. سعر مكتوب. تسليم عن بُعد.",
+    "التصميم والبرمجة عندنا عمل واحد. نستمع أولاً، ثم نرسم ونبني ونعدّل معك، ليخرج موقع واضح لمن يستعمله.",
   studioStatementEn:
-    "{brand} is a digital studio in {place}. We design and engineer websites — and for the moments in between, we offer {services} with a fixed scope: a fresh face for an old site, a missing section, a deck that persuades, an identity, a landing page, a technical fix. Clear scope. Written price. Remote delivery.",
+    "We treat design and code as one job. We listen first, then sketch, build and adjust with you — so what goes online is clear to the people who use it.",
   pillar1KeyAr: "التصميم",
   pillar1KeyEn: "Design",
   pillar1TitleAr: "على هويتك دائماً",
   pillar1TitleEn: "On-brand by default",
-  pillar1TextAr: "واجهات وعروض وإنفوغرافيك وهويات تُبنى حول علامتك — لا قالب جاهز يوضع فوقها.",
-  pillar1TextEn: "Interfaces, decks, infographics and identities built around your brand — not a template dropped over it.",
+  pillar1TextAr: "ألوانك وخطوطك ونبرتك: التصميم يُبنى حول علامتك، ولا يوضع فوقها.",
+  pillar1TextEn: "Your colours, your type, your tone: the design is built around your brand, not dropped over it.",
   pillar2KeyAr: "الهندسة",
   pillar2KeyEn: "Engineering",
   pillar2TitleAr: "سريع، متجاوب، ظاهر",
@@ -101,12 +114,12 @@ export const servicesExperienceCopy = {
   pillar2TextEn: "Speed, responsiveness, technical SEO and security are part of the work, not an afterthought.",
   pillar3KeyAr: "التسليم",
   pillar3KeyEn: "Delivery",
-  pillar3TitleAr: "نطاق مكتوب",
-  pillar3TitleEn: "Scoped in writing",
-  pillar3TextAr: "النطاق والمدة والسعر وجدول الدفعات تُحدَّد كتابياً في عرض السعر قبل الدفعة الأولى.",
-  pillar3TextEn: "Scope, timeline, price and payment schedule are agreed in a written quote before the first payment.",
-  marqueeAr: "شريط أسماء الخدمات",
-  marqueeEn: "Service names ticker",
+  pillar3TitleAr: "أونلاين، أينما كنت",
+  pillar3TitleEn: "Online, wherever you are",
+  pillar3TextAr:
+    "عملاء في كل ليبيا، وعن بُعد في الخليج وأوروبا. كل التواصل والتسليم أونلاين، مع اجتماعات فيديو عند الحاجة.",
+  pillar3TextEn:
+    "Clients across Libya, and remotely in the Gulf and Europe. Communication and delivery happen online, with video calls when needed.",
 
   // Services
   servicesTitle1Ar: "اختر المهمة.",
@@ -189,12 +202,8 @@ export const servicesExperienceCopy = {
   workTitle1En: "Live examples from",
   workTitle2Ar: "معرض أعمالنا",
   workTitle2En: "our portfolio",
-  workLeadAr:
-    "أمثلة لمواقع كاملة منشورة في معرض أعمال {brand}، وعددها {count}. تعكس عمل الاستوديو في المواقع — وليست أمثلة على {theServices} أعلاه.",
-  workLeadEn:
-    "Complete-website examples published in the {brand} portfolio ({count} in total). They show the studio’s website work — they are not examples of {theServices} above.",
-  workTagAr: "مثال من المعرض",
-  workTagEn: "Portfolio example",
+  workLeadAr: "مواقع كاملة يمكنك فتح معاينتها وتصفّحها.",
+  workLeadEn: "Complete websites you can open and browse.",
   workOpenAr: "افتح المعاينة",
   workOpenEn: "Open the preview",
   workAllAr: "شاهد كل الأمثلة ({count})",
@@ -203,39 +212,27 @@ export const servicesExperienceCopy = {
   workCaptionEn: "Screenshots taken from the published live examples.",
 
   // Arguments
-  whyTitle1Ar: "مهام صغيرة،",
-  whyTitle1En: "Small jobs,",
-  whyTitle2Ar: "بجدية كاملة.",
-  whyTitle2En: "handled seriously.",
-  why1TitleAr: "السعر مكتوب أولاً",
-  why1TitleEn: "Price written first",
-  why1TextAr: "السعر النهائي يُثبَّت في عرض مكتوب قبل أن نبدأ، ولا تتغير التكلفة بعد الاتفاق.",
-  why1TextEn: "The final price is fixed in a written quote before we start, and never changes after agreement.",
+  whyTitle1Ar: "ما يمكنك",
+  whyTitle1En: "What you can",
+  whyTitle2Ar: "الاعتماد عليه.",
+  whyTitle2En: "count on.",
+  why1TitleAr: "السعر المتفق عليه لا يتغيّر",
+  why1TitleEn: "The agreed price stays put",
+  why1TextAr: "بعد قبول العرض، لا تتغيّر التكلفة.",
+  why1TextEn: "Once you accept the quote, the cost does not change.",
   why2TitleAr: "رد خلال ساعتين عمل",
   why2TitleEn: "Reply in two business hours",
-  why2TextAr: "أرسل تفاصيلك عبر واتساب أو نموذج التواصل — نرد بعرض سعر واضح وموعد تسليم.",
-  why2TextEn: "Send your details by WhatsApp or the contact form — we answer with a clear quote and delivery date.",
-  why3TitleAr: "موعد لكل خدمة",
-  why3TitleEn: "A date per service",
-  why3TextAr: "مدة التسليم معلنة لكل خدمة — من {fast} إلى {slow} — وتُؤكَّد في عرض السعر.",
-  why3TextEn: "Delivery windows are published for each service — from {fast} to {slow} — and confirmed in the quote.",
-  why3FallbackAr: "مدة التسليم معلنة لكل خدمة، وتُؤكَّد في عرض السعر.",
-  why3FallbackEn: "Delivery windows are published for each service and confirmed in the quote.",
-  why4TitleAr: "عن بُعد بالتصميم",
-  why4TitleEn: "Remote by design",
+  why2TextAr: "في أوقات العمل، عبر واتساب أو نموذج التواصل.",
+  why2TextEn: "During opening hours, on WhatsApp or through the contact form.",
+  why3TitleAr: "ادفع بالدولار أو USDT",
+  why3TitleEn: "Pay in USD or USDT",
+  why3TextAr: "الفوترة بالدولار، والدفع بالكريبتو بنفس المبلغ بـ USDT.",
+  why3TextEn: "Billing is in USD; crypto checkout is the same amount in USDT.",
+  why4TitleAr: "حدود واضحة",
+  why4TitleEn: "Honest boundaries",
   why4TextAr:
-    "عملاء في كل ليبيا، وعن بُعد في الخليج وأوروبا. كل التواصل والتسليم أونلاين مع اجتماعات فيديو عند الحاجة.",
-  why4TextEn:
-    "Clients across Libya, and remotely in the Gulf and Europe. Communication and delivery happen online, with video calls when needed.",
-  why5TitleAr: "ادفع بالدولار أو USDT",
-  why5TitleEn: "Pay in USD or USDT",
-  why5TextAr: "الفوترة بالدولار، والدفع بالكريبتو بنفس المبلغ بـ USDT. جدول الدفعات يُحدَّد في الاتفاق.",
-  why5TextEn: "Billing is in USD; crypto checkout is the same amount in USDT. The payment schedule is defined in the agreement.",
-  why6TitleAr: "حدود واضحة",
-  why6TitleEn: "Honest boundaries",
-  why6TextAr:
     "عدد المراجعات وفترة المتابعة يُحدَّدان في كل عرض. الطلبات الإضافية والصيانة منفصلة — وتُذكر مسبقاً.",
-  why6TextEn:
+  why4TextEn:
     "Revisions and follow-up are set in each quote. Extra requests and maintenance are separate — and always stated up front.",
 
   // Comparaisons
@@ -265,10 +262,12 @@ export const servicesExperienceCopy = {
   contactTitle1En: "Tell us",
   contactTitle2Ar: "بما تحتاجه.",
   contactTitle2En: "what you need.",
-  contactLeadAr:
-    "اختر خدمة أو أكثر، أضف رابطاً أو نبذة قصيرة، وأرسلها عبر واتساب. نرد خلال ساعتين في أوقات العمل بعرض سعر واضح وموعد تسليم.",
-  contactLeadEn:
-    "Pick one or more services, add a link or a short brief, and send it on WhatsApp. We reply within two business hours with a clear quote and delivery date.",
+  contactLeadAr: "يتحوّل اختيارك إلى رسالة واتساب يمكنك تعديلها قبل الإرسال.",
+  contactLeadEn: "Your selection becomes a WhatsApp message you can edit before sending.",
+  homeContactLeadAr: "بضعة أسطر على واتساب تكفي للبداية.",
+  homeContactLeadEn: "A few lines on WhatsApp are enough to start.",
+  homeContactMessageAr: "مرحباً {brand}، أرغب بالحديث معكم عن مشروع.",
+  homeContactMessageEn: "Hello {brand}, I’d like to talk to you about a project.",
   contactPickAr: "1 — ماذا تحتاج؟",
   contactPickEn: "1 — What do you need?",
   contactBriefAr: "2 — رابط أو نبذة قصيرة (اختياري)",
@@ -323,6 +322,28 @@ export const servicesExperienceCopy = {
   footerSiblingEn: "Also by {brand}:",
   footerTopAr: "عودة إلى الأعلى",
   footerTopEn: "Back to top",
+  offersEyebrowAr: "العروض",
+  offersEyebrowEn: "Offers",
+  offersTitleAr: "ماذا نقدّم لك",
+  offersTitleEn: "What we can do for you",
+  shopEyebrowAr: "متجر رقمي مستقل",
+  shopEyebrowEn: "An independent digital store",
+  shopTitleAr: "المتجر الرقمي",
+  shopTitleEn: "Digital shop",
+  shopLeadAr:
+    "بطاقات هدايا، مفاتيح ألعاب وبرامج، شحن ومحفظة: كتالوج منفصل عن خدمات الاستوديو.",
+  shopLeadEn:
+    "Gift cards, game and software keys, top-ups and subscriptions: a catalogue separate from the Studio services.",
+  shopCtaAr: "استكشف المتجر",
+  shopCtaEn: "Explore the shop",
+  shopGiftAr: "بطاقات الهدايا",
+  shopGiftEn: "Gift cards",
+  shopPoint1Ar: "بحث وتصنيفات ومخزون محدَّث",
+  shopPoint1En: "Search, categories and live stock",
+  shopPoint2Ar: "دفع بالعملات الرقمية أو بطاقة رصيد",
+  shopPoint2En: "Crypto or phone-credit payment",
+  shopPoint3Ar: "تسليم ومتابعة الطلب في نفس الصفحة",
+  shopPoint3En: "Delivery and order tracking on the same page",
 };
 
 type CopyKey<K> = K extends `${infer Base}Ar` ? Base : never;
@@ -339,25 +360,6 @@ export function experienceText(
   return template.replace(/\{(\w+)\}/g, (token, name: string) =>
     Object.hasOwn(values, name) ? String(values[name]) : token,
   );
-}
-
-/* ── Nombre de services ─────────────────────────────────────────────────── */
-
-const AR_COUNT = ["", "", "", "ثلاث", "أربع", "خمس", "ست", "سبع", "ثماني", "تسع", "عشر"];
-const EN_COUNT = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"];
-
-/** « ست خدمات » / « six services », accordé avec le nombre réel de services. */
-export function countedServices(count: number, locale: Locale): string {
-  if (locale === "en") return `${EN_COUNT[count] || count} ${count === 1 ? "service" : "services"}`;
-  if (count === 1) return "خدمة واحدة";
-  if (count === 2) return "خدمتين";
-  return AR_COUNT[count] ? `${AR_COUNT[count]} خدمات` : `${count} خدمة`;
-}
-
-/** « الخدمات الست » / « the six services » ; sans nombre au-delà de dix. */
-export function theServices(count: number, locale: Locale): string {
-  if (locale === "en") return count > 1 && EN_COUNT[count] ? `the ${EN_COUNT[count]} services` : "all services";
-  return AR_COUNT[count] ? `الخدمات ال${AR_COUNT[count]}` : "كل الخدمات";
 }
 
 /* ── Délais ─────────────────────────────────────────────────────────────── */
@@ -488,4 +490,138 @@ export function showcaseDemos<T extends Pick<Demo, "slug">>(demos: ReadonlyArray
 /** « Maison Tripoli — Luxury Furniture » → « Maison Tripoli ». */
 export function demoName(title: string): string {
   return title.split(/\s+[—–]\s+/)[0].trim();
+}
+
+/* ── Onglets d'offres du Studio ──────────────────────────────────────────── */
+
+export interface OfferItem {
+  title: string;
+  /** Propre à la carte : une phrase identique d'une carte à l'autre va dans `hint`. */
+  text?: string;
+  href: string;
+  /** Étiquette courte : prix réel, ou mention « bientôt ». */
+  meta?: string;
+}
+
+export interface OfferGroup {
+  id: string;
+  label: string;
+  hint: string;
+  items: OfferItem[];
+}
+
+/**
+ * Les quatre familles d'offres du Studio, dans la langue de la page.
+ *
+ * Emplacement principal des prestations sur l'accueil : aucune autre section ne
+ * les énumère, et aucune prestation n'apparaît dans deux onglets.
+ * Aucun prix n'est écrit ici : les prestations rapides arrivent de la
+ * configuration (`services`), et les familles sans prix publié n'en affichent
+ * pas — mieux vaut une phrase honnête qu'un chiffre inventé.
+ */
+export function studioOfferGroups(
+  locale: "ar" | "en",
+  services: ReadonlyArray<Pick<ServiceLike, "id" | "titleAr" | "titleEn" | "descAr" | "descEn"> & { priceFromUsd?: number }>,
+  sectors: ReadonlyArray<{ id: string; labelAr: string; labelEn: string }>,
+): OfferGroup[] {
+  const ar = locale === "ar";
+  return [
+    {
+      id: "sites-apps",
+      label: ar ? "مواقع وتطبيقات" : "Sites & applications",
+      hint: ar ? "مشروع كامل، من الفكرة إلى الإطلاق" : "A complete project, from idea to launch",
+      items: [
+        {
+          title: ar ? "إنشاء مواقع مهنية" : "Professional website creation",
+          text: ar
+            ? "موقع تعريفي بمقاس نشاطك، بنطاق واضح وأسعار معلنة ومتابعة بعد التسليم."
+            : "A showcase site sized to your business, with a clear scope, published prices and follow-up after delivery.",
+          href: "/creation-sites",
+        },
+        {
+          title: ar ? "متاجر إلكترونية" : "Online stores",
+          text: ar
+            ? "كتالوج، سلة، دفع، متابعة الطلبات: متجر يعمل من اليوم الأول."
+            : "Catalogue, cart, payment, order tracking: a store that works from day one.",
+          href: "/creation-sites",
+        },
+        {
+          title: ar ? "تطبيقات" : "Applications",
+          text: ar ? "تطبيقات الويب والجوال: نطاق يُدرَس لكل مشروع." : "Web and mobile apps: scope studied for each project.",
+          href: "/apps",
+          meta: ar ? "قريباً" : "Soon",
+        },
+      ],
+    },
+    {
+      id: "quick",
+      label: ar ? "خدمات سريعة" : "Quick services",
+      hint: ar ? "مهمة محددة، سعر معلن، تسليم سريع" : "A fixed task, a published price, fast delivery",
+      items: services.map((service) => ({
+        title: ar ? service.titleAr : service.titleEn,
+        text: ar ? service.descAr : service.descEn,
+        href: `/services/${service.id}`,
+        // Prix vivant de la configuration : jamais de valeur en dur ici.
+        meta: service.priceFromUsd
+          ? ar
+            ? `من ${formatServicePrice(service.priceFromUsd, "ar")}`
+            : `from ${formatServicePrice(service.priceFromUsd, "en")}`
+          : undefined,
+      })),
+    },
+    {
+      id: "maintenance",
+      label: ar ? "الصيانة والاشتراكات" : "Maintenance & subscriptions",
+      hint: ar ? "موقع يبقى سليماً وسريعاً بعد الإطلاق" : "A site that stays healthy and fast after launch",
+      items: [
+        {
+          title: ar ? "صيانة الموقع" : "Site maintenance",
+          text: ar
+            ? "تحديثات، نسخ احتياطية، مراقبة الأخطاء ووقت استجابة محدد."
+            : "Updates, backups, error monitoring and a defined response time.",
+          href: "/abonnements",
+        },
+        {
+          title: ar ? "اشتراك شهري أو سنوي" : "Monthly or annual subscription",
+          text: ar
+            ? "تُجدّده بدفع فاتورة جديدة، بلا خصم تلقائي، ويمكنك إيقافه قبل موعد الاستحقاق."
+            : "You renew by paying a new invoice, with no automatic debit, and can stop before the renewal date.",
+          href: "/abonnements",
+        },
+      ],
+    },
+    {
+      id: "sectors",
+      label: ar ? "حلول حسب القطاع" : "Solutions by sector",
+      hint: ar ? "صفحة لكل قطاع، بأمثلة وأسئلة خاصة به" : "One page per sector, with its own examples and questions",
+      items: sectors.slice(0, 6).map((sector) => ({
+        title: ar ? sector.labelAr : sector.labelEn,
+        href: `/sectors/${sector.id}`,
+      })),
+    },
+  ];
+}
+
+/* ── Comparaisons de l'accueil ──────────────────────────────────────────── */
+
+/**
+ * Critère mis en avant pour chaque comparaison, désigné par son libellé anglais
+ * dans `src/lib/comparisons.ts`. Les cinq lignes affichaient toutes « Free to
+ * start » : chacune montre maintenant une différence propre à l'alternative,
+ * reprise telle quelle de la page /compare correspondante.
+ */
+export const COMPARISON_HIGHLIGHTS: Record<string, string> = {
+  "google-ads": "Visibility on Google",
+  "facebook-ads": "Message control",
+  wix: "Design",
+  freelancer: "File ownership",
+  "seo-agency": "Content ownership",
+};
+
+/** Critère à afficher ; à défaut, le premier où le Studio répond mieux. */
+export function comparisonHighlight<T extends { labelEn: string; winner: string }>(
+  id: string,
+  criteria: ReadonlyArray<T>,
+): T | undefined {
+  return criteria.find((item) => item.labelEn === COMPARISON_HIGHLIGHTS[id]) ?? criteria.find((item) => item.winner === "us");
 }

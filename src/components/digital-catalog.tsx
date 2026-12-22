@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import { matchesDigitalSearch } from "@/lib/search";
 import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { m } from "framer-motion";
 import {
   ArrowUpDown,
   Check,
@@ -746,7 +745,7 @@ export function DigitalCatalog({
               </div>
             ) : (
               <div className="gaming-product-grid grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 md:grid-cols-3 xl:grid-cols-4">
-                {filtered.map((product, index) => {
+                {filtered.map((product) => {
                   const visual = productVisual(product);
                   const visualFit = productVisualFit(product);
                   // ── Carte contextualisée à la région sélectionnée ──
@@ -771,7 +770,7 @@ export function DigitalCatalog({
                   ).slice(0, 4);
 
                   return (
-                    <CardShell key={product.slug} index={index}>
+                    <CardShell key={product.slug}>
                       {/* Jaquette */}
                       {/* Doublon du lien « Détails » : retiré du parcours clavier
                           et des lecteurs d'écran (un seul arrêt par carte). */}
@@ -793,7 +792,17 @@ export function DigitalCatalog({
                                   : `${displayName(product)} product visual`
                               }
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
-                              priority={index < 2}
+                              /*
+                                Aucune carte n'est préchargée. Mesuré le
+                                2026-12-08 : les deux premières cartes
+                                (index < 2) déclenchaient un <link rel=preload>
+                                qui entrait en concurrence avec l'image
+                                éditoriale — la seule vraie image LCP, située
+                                au-dessus d'elles. Les cartes, sous la ligne de
+                                flottaison, n'y gagnent rien : elles se chargent
+                                au défilement (18/18 vérifiées, CLS 0).
+                              */
+                              priority={false}
                             />
                           ) : (
                             <Image
@@ -807,8 +816,8 @@ export function DigitalCatalog({
                               height={900}
                               sizes="(max-width: 359px) 100vw, (max-width: 767px) 50vw, (max-width: 1023px) 33vw, 22vw"
                               quality={75}
-                              loading={index < 2 ? "eager" : "lazy"}
-                              fetchPriority={index === 0 ? "high" : "auto"}
+                              loading="lazy"
+                              fetchPriority="auto"
                               className="absolute inset-0 h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.045]"
                             />
                           )
@@ -971,12 +980,9 @@ export function DigitalCatalog({
  *    les cartes visibles, les autres coûtent une ligne de HTML. `auto` dans
  *    `contain-intrinsic-size` mémorise la hauteur réelle après le premier
  *    rendu, donc aucun saut de mise en page au défilement ;
- *  - **animation d'apparition limitée aux premières cartes** : `whileInView`
- *    installe un observateur par carte. Au-delà de la première ligne, une
- *    apparition au défilement n'apporte rien mais coûte cher.
+ *  - **aucune animation d'apparition** : un `opacity: 0` initial rendait les
+ *    premières cartes invisibles tant que le JavaScript n'était pas chargé.
  */
-const REVEAL_LIMIT = 16;
-
 const CARD_CLASS =
   "group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-[var(--border)] bg-[var(--card)] shadow-[var(--shadow-xs)] transition-[border-color,box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:border-[color-mix(in_srgb,var(--accent)_55%,var(--border))] hover:shadow-[var(--shadow-md)]";
 
@@ -986,30 +992,14 @@ const CARD_STYLE: React.CSSProperties = {
 };
 
 function CardShell({
-  index,
   children,
 }: {
-  index: number;
   children: React.ReactNode;
 }) {
-  if (index >= REVEAL_LIMIT) {
-    return (
-      <article className={CARD_CLASS} style={CARD_STYLE}>
-        {children}
-      </article>
-    );
-  }
   return (
-    <m.article
-      initial={{ opacity: 0, y: 14 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-30px" }}
-      transition={{ duration: 0.32, delay: Math.min(index * 0.035, 0.21) }}
-      className={CARD_CLASS}
-      style={CARD_STYLE}
-    >
+    <article className={CARD_CLASS} style={CARD_STYLE}>
       {children}
-    </m.article>
+    </article>
   );
 }
 
@@ -1051,7 +1041,7 @@ function RailButton({
           className={`shrink-0 rounded-full px-1.5 py-0.5 text-[9px] font-black uppercase tracking-wide ${
             active
               ? "bg-[var(--accent-foreground)]/20 text-[var(--accent-foreground)]"
-              : "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-[var(--accent)]"
+              : "bg-[color-mix(in_srgb,var(--accent)_16%,transparent)] text-[color-mix(in_srgb,var(--accent)_72%,var(--foreground))]"
           }`}
         >
           {hint}
@@ -1189,14 +1179,23 @@ function AdminCoverImage({
   const [offRatio, setOffRatio] = useState(false);
   return (
     <>
+      {/*
+        Fond décoratif : le même visuel, flouté (`blur-xl`), à 55 % d'opacité.
+        Il ne sert qu'à meubler les bandes laissées par une jaquette qui n'est
+        pas au format 2:3. À cette taille de flou, aucun détail n'est lisible :
+        demander un candidat de 384 px (comme avant) téléchargeait ~15 Ko
+        inutiles pour chaque carte, en plus du visuel net. `sizes="96px"`
+        sélectionne le plus petit candidat du srcset ; le rendu est identique.
+      */}
       <Image
         src={src}
         alt=""
         aria-hidden="true"
         width={600}
         height={900}
-        sizes={sizes}
+        sizes="96px"
         quality={75}
+        loading="lazy"
         className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
       />
       <div aria-hidden="true" className="absolute inset-0 bg-black/25" />

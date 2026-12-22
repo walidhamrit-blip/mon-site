@@ -10,6 +10,7 @@ import {
 import { SUBSCRIPTION_GRACE_DAYS } from "@/lib/subscription-plans";
 import { SyncPlansButton } from "./sync-plans-button";
 import { TrackingLinkButton } from "../tracking-link-button";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,7 @@ function frDate(value: Date | null): string {
 }
 
 export default async function AdminSubscriptionsPage() {
+  await requireAdmin();
   await ensureSchema();
   const rows = await db
     .select({ sub: subscriptions, plan: subscriptionPlans })
