@@ -16,6 +16,7 @@ import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
+import { consumeTotp, totpStatus } from "@/lib/totp";
 import { isAdminLoginBlocked, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
@@ -141,6 +142,16 @@ export async function login(
   if (result !== "ok") {
     await recordAdminSecurityEvent("login_failed", h, "Mot de passe invalide");
     return { ok: false, error: "Mot de passe incorrect." };
+  }
+
+  // Second facteur : les échecs comptent dans le même blocage persistant.
+  const totp = totpStatus();
+  if (totp === "misconfigured") {
+    return { ok: false, error: "ADMIN_TOTP_SECRET est invalide : corrigez ou supprimez cette variable." };
+  }
+  if (totp === "enabled" && !consumeTotp(String(formData.get("code") ?? ""))) {
+    await recordAdminSecurityEvent("login_failed", h, "Code de double authentification invalide");
+    return { ok: false, error: "Code à 6 chiffres incorrect ou déjà utilisé." };
   }
 
   await recordAdminSecurityEvent("login_success", h, "Connexion admin réussie");
