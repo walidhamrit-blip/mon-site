@@ -47,6 +47,13 @@ test("l'accueil porte l'identité du Studio, quatre familles d'offres et la bout
   assert.match(tabs, /const ar = locale === "ar"/);
   assert.match(tabs, /hidden=\{index !== active\}/);
 
+  // Le CTA d'exploration pointe sur une section qui existe réellement :
+  // `#offers` sur l'accueil, `#services` sur /services. Verrou anti-régression.
+  assert.match(experience, /const servicesAnchor = isHome \? "#offers" : "#services";/);
+  assert.match(experience, /<Pill href=\{servicesAnchor\}/);
+  assert.doesNotMatch(experience, /href="#services"/);
+  assert.match(experience, /<section id="offers"/);
+
   // Bloc boutique : attractif, deux accès directs, aucune donnée commerciale.
   assert.match(shop, /href="\/codes"/);
   assert.match(shop, /href="\/codes\/category\/gift_card"/);

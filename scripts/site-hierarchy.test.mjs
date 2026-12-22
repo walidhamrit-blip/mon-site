@@ -58,18 +58,23 @@ test("only supported supplier kinds are exposed as store facets", () => {
   assert.match(read("src/lib/catalog-filters.ts"), /DIGITAL_KINDS/);
 });
 
-test("home FAQ has one source for visible text and structured data", () => {
+test("la FAQ balisée correspond à une FAQ réellement affichée", () => {
   const page = read("src/app/(site)/page.tsx");
-  const view = read("src/components/sections/home-sections.tsx");
-  assert.match(page, /homeFaqs\.map/);
-  assert.match(view, /homeFaqs\.map/);
-  assert.doesNotMatch(page, /howToJsonLd/);
-  // Refonte 2026-12-21 : plus de vitrine boutique sur l'accueil (lien
-  // « Nos produits numériques » en tout dernier), donc plus de lecture du
-  // catalogue vivant dans la page d'accueil.
+  const services = read("src/app/(site)/services/page.tsx");
+  const experience = read("src/components/services-experience/services-experience.tsx");
+  // L'accueil n'affiche aucune FAQ : il ne doit donc porter aucun `FAQPage`
+  // (un balisage sans contenu visible est un faux signal pour les moteurs).
+  assert.doesNotMatch(page, /FAQPage/);
+  assert.doesNotMatch(page, /homeFaqs/);
+  assert.doesNotMatch(page, /faqJsonLd/);
+  // /services affiche la FAQ et la balise depuis la même source.
+  assert.match(services, /variant="services"/);
+  assert.match(services, /faqJsonLd\(servicesHubFaqs/);
+  assert.match(experience, /<section id="faq"/);
+  assert.match(experience, /\{!isHome \? \(/);
+  // Refonte 2026-12-21 : plus de vitrine boutique sur l'accueil.
   assert.doesNotMatch(page, /DigitalShowcase/);
   assert.doesNotMatch(page, /getPublicCatalogCached/);
-  assert.match(view, /Nos produits numériques/);
   for (const faq of hierarchy.homeFaqs) for (const key of ["qAr", "qEn", "aAr", "aEn"]) assert.ok(faq[key]);
 });
 

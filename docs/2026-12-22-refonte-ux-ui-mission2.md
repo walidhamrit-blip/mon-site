@@ -70,7 +70,16 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 - bouton « copier » : plus d'accent en couleur de texte (illisible sur les
   palettes rose / or).
 
-## 5. Vérifications exécutées
+## 5. Contenus balisés alignés sur le visible
+
+- Le bouton du héros pointe vers une section qui existe : `#offers` sur
+  l'accueil, `#services` sur `/services` (`servicesAnchor`), verrouillé par un
+  test.
+- L'accueil n'affiche aucune FAQ : plus aucun `FAQPage` déclaratif n'y est
+  publié. La FAQ visible de `/services` garde son balisage, issu de la même
+  source (`servicesHubFaqs`).
+
+## 5 bis. Vérifications exécutées
 
 | Contrôle | Résultat |
 | --- | --- |
@@ -78,18 +87,51 @@ Contrastes corrigés au passage (mesurés, pas déclarés) :
 | `npx tsc --noEmit` | 0 erreur |
 | `npm run lint` | 0 erreur, 1 avertissement préexistant (`src/components/sections/cta-form.tsx`) |
 | `next build` | OK |
-| axe (contraste, noms de boutons/liens, ARIA, ids) : **8 palettes × 2 modes × 4 pages × 3 largeurs**, AR et EN | **256 exécutions, 0 violation** |
+| axe (contraste, noms de boutons/liens, ARIA, ids) : 8 palettes × 2 modes × 4 pages × 3 largeurs × 2 langues | **384 combinaisons = 384 exécutions, 0 violation** |
 | `sweep` 320 → 2560 px, clair et sombre | aucun débordement |
 | `links` (ar / en) | 29 liens internes par langue, aucun 404 (seul faux positif connu : `?lang=en`) |
 | Clavier sur les onglets | flèches, `Home`, `End`, RTL vérifiés au clavier réel |
 
-## 6. Points non terminés / non vérifiés
+## 6. Commandes et couverture de la matrice
 
-- La matrice ci-dessus est un audit **automatisé** (axe) par page et par
-  palette : elle ne remplace pas une revue visuelle de chacune des
-  combinaisons. Les captures couvrent l'accueil (N&B clair/sombre, desktop et
-  mobile, AR et EN, plus cyber-violet, royal-gold et solar-orange), les
-  onglets, le bloc boutique, `/services` et `/codes`.
+```bash
+# tests, types, lint, build
+DATABASE_URL="" npm test
+npx tsc --noEmit
+npm run lint
+npx next build
+
+# débordements, liens, contrastes (serveur de prévisualisation sur :3100)
+node tools/sweep.mjs
+node tools/links.mjs
+node docs/preuves/2026-12-22-refonte/matrice-axe.mjs   # matrice complète
+```
+
+La matrice complète fait **8 palettes × 2 modes × 4 pages × 3 largeurs ×
+2 langues = 384 combinaisons**, et **384 exécutions axe** ont été lancées, une
+par combinaison (`docs/preuves/2026-12-22-refonte/matrice-axe-resultat.json`) :
+
+| Page | Route | Exécutions | Échecs |
+| --- | --- | --- | --- |
+| Accueil | `/` | 96 | 0 |
+| Prestations | `/services` | 96 | 0 |
+| Offres Studio | `/creation-sites` | 96 | 0 |
+| Boutique | `/codes` | 96 | 0 |
+| **Total** | | **384** | **0** |
+
+Chaque page est parcourue sur les 8 palettes (`cyber-violet`, `electric-blue`,
+`neon-lime`, `plasma-rose`, `solar-orange`, `arctic-cyan`, `royal-gold`,
+`black-white`), en clair et en sombre, à 390 / 768 / 1440 px, en arabe et en
+anglais. Règles axe activées : `color-contrast`, `button-name`, `link-name`,
+`aria-valid-attr-value`, `duplicate-id`.
+
+Ce que cet audit **ne** couvre pas : la revue œil par œil des 384 rendus. Les
+captures de `docs/preuves/2026-12-22-refonte/` couvrent l'accueil, les onglets,
+le bloc boutique, le menu mobile, `/services` et `/codes` en N&B (clair et
+sombre) et quelques palettes.
+
+## 7. Points non terminés / non vérifiés
+
 - `src/components/sections/*` (ancienne accueil) n'est plus monté par `/` :
   les fichiers restent en place, à supprimer dans une passe dédiée une fois
   les derniers consommateurs vérifiés.

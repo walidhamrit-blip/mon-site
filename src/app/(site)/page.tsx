@@ -6,9 +6,7 @@ import { loadStudioExperience } from "@/lib/services-experience-page";
 import "@/app/services-experience.css";
 import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
-import { JsonLd } from "@/components/json-ld";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
-import { homeFaqs } from "@/lib/site-hierarchy";
 
 /**
  * Accueil orienté services (refonte 2026-12-21) : la page présente les deux
@@ -56,19 +54,13 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 export default async function HomePage({ searchParams }: LocalePageProps) {
   const { config } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
-  const ar = locale === "ar";
-  const schemas = [{
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    inLanguage: locale,
-    mainEntity: homeFaqs.map((faq) => ({ "@type": "Question", name: ar ? faq.qAr : faq.qEn, acceptedAnswer: { "@type": "Answer", text: ar ? faq.aAr : faq.aEn } })),
-  }];
+  // Aucune FAQ n'est affichée sur l'accueil : pas de balisage FAQ déclaratif
+  // ici. Les questions visibles vivent sur /services, avec leur propre balisage.
 
   const experience = await loadStudioExperience(locale);
 
   return (
     <>
-      {schemas.length > 0 && <JsonLd data={schemas} />}
       <ServicesExperience {...experience} variant="home" />
       <div className="svx-wrap flex justify-center py-8">
         <TrustpilotBadge config={config} locale={locale} />

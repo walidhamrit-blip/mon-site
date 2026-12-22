@@ -190,6 +190,9 @@ export function ServicesExperience({
     Object.values(sectorSeo).map((sector) => ({ id: sector.id, labelAr: sector.labelAr, labelEn: sector.labelEn })),
   );
   const isHome = variant === "home";
+  // Le bouton « explorer » doit pointer sur une section réellement présente :
+  // l'accueil expose ses offres (`#offers`), /services son détail (`#services`).
+  const servicesAnchor = isHome ? "#offers" : "#services";
 
   const reasons = (["why1", "why2", "why3", "why4", "why5", "why6"] as const).map((key) => ({
     key,
@@ -261,7 +264,7 @@ export function ServicesExperience({
                 <Pill href="#contact" magnetic>
                   {label(labels.ctaQuoteAr, labels.ctaQuoteEn)}
                 </Pill>
-                <Pill href="#services" tone="ghost">
+                <Pill href={servicesAnchor} tone="ghost">
                   {text("exploreServices")}
                 </Pill>
               </div>

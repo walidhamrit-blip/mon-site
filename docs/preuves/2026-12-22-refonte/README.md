@@ -15,5 +15,7 @@ Captures réelles, non retouchées, prises sur la prévisualisation locale
 | `services2-black-white-dark-ar.png` | `/services`, N&B sombre, AR |
 | `boutique-page-*.png` | `/codes` dans les palettes auditées |
 
-Les combinaisons non capturées restent couvertes par l'audit axe
-(8 palettes × 2 modes × 4 pages × 3 largeurs, 256 exécutions, 0 violation).
+Les combinaisons non capturées restent couvertes par l'audit axe :
+**8 palettes × 2 modes × 4 pages × 3 largeurs × 2 langues = 384 combinaisons,
+384 exécutions, 0 violation** (`matrice-axe.mjs`, résultat agrégé dans
+`matrice-axe-resultat.json`).
