@@ -67,7 +67,7 @@ export function HomeIntro({
         <div className="home-hero-copy">
           <p className="home-hero-badge">
             <span className="home-pulse-dot" aria-hidden="true" />
-            {ar ? "نخبة — استوديو إنشاء المواقع والتطبيقات" : "Nukhba Studio — Websites & apps creation"}
+            {ar ? "نخبة — استوديو إنشاء المواقع والتطبيقات" : "Nokhba Studio — Websites & apps creation"}
           </p>
           <h1 className="home-hero-title">
             {ar ? (
@@ -98,7 +98,7 @@ export function HomeIntro({
               {ar ? "خدمات الإنشاء حسب الطلب" : "À la carte creation services"}
             </Link>
           </div>
-          <dl className="home-hero-stats" aria-label={ar ? "نخبة بالأرقام" : "Nukhba in numbers"}>
+          <dl className="home-hero-stats" aria-label={ar ? "نخبة بالأرقام" : "Nokhba in numbers"}>
             {stats.map((stat) => (
               <div key={stat.label} className="home-hero-stat">
                 <dt className="home-hero-stat-label">{stat.label}</dt>
@@ -145,7 +145,7 @@ export function HomeIntro({
                 {...imageOptimizationProps(visuals.gatewayWebsites.src)}
               />
               <div className="home-hero-caption">
-                <span>{ar ? "استوديو نخبة" : "Nukhba Studio"}</span>
+                <span>{ar ? "استوديو نخبة" : "Nokhba Studio"}</span>
                 <strong>{ar ? "مواقع ومتاجر إلكترونية لنشاطك" : "Websites & online stores for your business"}</strong>
               </div>
             </div>

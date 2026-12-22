@@ -31,6 +31,9 @@ marque de confiance ; chaque univers a sa propre identité et affiche
 - **Pied de page** : contenu propre à chaque univers ; la boutique ne pousse
   pas la création de sites (et inversement). Seule la dernière ligne rappelle
   l'autre service (« أيضاً من نخبة »).
+- **Exception `/services`** : cette page porte son propre en-tête et pied de page.
+  `src/components/site-chrome.tsx` ne rend pas les éléments communs sur cette seule
+  adresse (voir `2026-12-22-services-experience.md`).
 - **Style** : `src/app/universes.css`, chargé globalement après `gaming.css`.
   Le cloisonnement se fait **par sélecteur**, jamais par lieu d'import : Next.js
   ne décharge pas une feuille de style lors d'une navigation client.

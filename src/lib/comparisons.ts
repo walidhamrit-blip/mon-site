@@ -150,7 +150,7 @@ export const comparisons: Record<string, ComparisonSeo> = {
     descriptionAr:
       "مقارنة صريحة بين إعلانات جوجل وبناء موقع من نخبة: التكلفة الشهرية، ملكية الزوار، سرعة أول عميل، وأيهما يناسب نشاطك في {city} فعلياً.",
     descriptionEn:
-      "Google Ads vs a Nukhba website: monthly cost, who owns the visitors, speed to the first customer, and which one really fits a {cityEn} business.",
+      "Google Ads vs a Nokhba website: monthly cost, who owns the visitors, speed to the first customer, and which one really fits a {cityEn} business.",
     h1Ar: "إعلانات جوجل أم موقع إلكتروني؟",
     h1En: "Google Ads or a website?",
     subtitleAr:
@@ -301,7 +301,7 @@ export const comparisons: Record<string, ComparisonSeo> = {
     descriptionAr:
       "إعلانات فيسبوك أم موقع من نخبة؟ قارن التكلفة، ثبات الوصول، ملكية العملاء وسرعة ظهورك في البحث — بصفحة تشرح عرضك، لا مجرد زيارات.",
     descriptionEn:
-      "Facebook ads or a Nukhba website? Compare cost, reach stability, customer ownership and how fast you appear in search — with a page that sells, not just visits.",
+      "Facebook ads or a Nokhba website? Compare cost, reach stability, customer ownership and how fast you appear in search — with a page that sells, not just visits.",
     h1Ar: "إعلانات فيسبوك وإنستغرام أم موقع؟",
     h1En: "Facebook & Instagram ads or a website?",
     subtitleAr:
@@ -566,7 +566,7 @@ export const comparisons: Record<string, ComparisonSeo> = {
       },
       {
         qAr: "هل أستطيع نقل موقع ووكس إلى نخبة لاحقاً؟",
-        qEn: "Can I move a Wix site to Nukhba later?",
+        qEn: "Can I move a Wix site to Nokhba later?",
         aAr: "نعم. ننقل المحتوى والصور والروابط، ونضع تحويلات 301 لكل رابط قديم حتى لا تفقد ترتيبك في جوجل. نفضّل دائماً العمل على موقع قائم إن كان لديك واحد — إعادة البناء من الصفر ليست ضرورية.",
         aEn: "Yes. We migrate the content, images and URLs, and add 301 redirects for every legacy link so you keep your rankings. If you already have a site, working on it is always better — a rebuild from scratch is rarely necessary.",
       },
@@ -601,13 +601,13 @@ export const comparisons: Record<string, ComparisonSeo> = {
     usPriceNoteAr: "استشارة مجانية، ثم عرض سعر مكتوب",
     usPriceNoteEn: "Free consultation, then a written quote",
     titleAr: "مستقل على الإنترنت أم وكالة نخبة؟ مقارنة قبل التوظيف",
-    titleEn: "Hire a freelancer or Nukhba: the comparison before you hire",
+    titleEn: "Hire a freelancer or Nokhba: the comparison before you hire",
     descriptionAr:
       "مستقل بالساعة أم وكالة بعرض سعر مكتوب؟ قارن التسليم، الدعم بعد التسليم، المراجعات، ملكية الملفات و SEO قبل أن تدفع لأحد.",
     descriptionEn:
       "An hourly freelancer or an agency with a written quote? Compare delivery, post-launch support, revisions, file ownership and SEO before you pay anyone.",
     h1Ar: "مستقل على الإنترنت أم وكالة نخبة؟",
-    h1En: "A freelancer or Nukhba?",
+    h1En: "A freelancer or Nokhba?",
     subtitleAr:
       "الفرق ليس في السعر فقط: الفرق في الموعد المضمون، والدعم بعد التسليم، ومن يملك الملفات حين تنتهي الحكاية.",
     subtitleEn:
@@ -1134,11 +1134,11 @@ export function comparisonsCollectionJsonLd(
     "@id": `${url}#collection`,
     name:
       locale === "en"
-        ? "Honest Comparisons: Nukhba vs the Alternatives"
-        : "مقارنات صريحة — نخبة Nukhba",
+        ? "Honest Comparisons: Nokhba vs the Alternatives"
+        : "مقارنات صريحة — نخبة Nokhba",
     description:
       locale === "en"
-        ? "Honest side-by-side comparisons between Nukhba, paid ads, website builders, freelancers and SEO retainers: cost, speed, ownership and long-term value."
+        ? "Honest side-by-side comparisons between Nokhba, paid ads, website builders, freelancers and SEO retainers: cost, speed, ownership and long-term value."
         : "مقارنات صريحة بين نخبة والإعلانات المدفوعة ومنشئات المواقع والمستقلين واشتراكات SEO: التكلفة، السرعة، الملكية والأثر بعد المشروع.",
     url,
     inLanguage: locale ?? ["en", "ar"],
@@ -1169,7 +1169,7 @@ export const comparisonsHubFaqs: Faq[] = [
     qAr: "هل المقارنات مبنية على أرقام حقيقية؟",
     qEn: "Are these comparisons based on real numbers?",
     aAr: "الأرقام الخاصة بنخبة مأخوذة من أسعارنا المنشورة (الخدمات والمواقع على صفحات الخدمات والباقات). أرقام البدائل معروضة كـ «نمط تسعير شائع» لأنها تختلف حسب السوق والمنافسة والإعدادات — ونحن نذكر ذلك في كل صفحة.",
-    aEn: "Nukhba's own numbers come from our published prices (services and websites on their respective pages). Competitor figures are presented as “typical pricing patterns” because they vary by market, competition and settings — and each page states that explicitly.",
+    aEn: "Nokhba's own numbers come from our published prices (services and websites on their respective pages). Competitor figures are presented as “typical pricing patterns” because they vary by market, competition and settings — and each page states that explicitly.",
   },
   {
     qAr: "هل يمكن أن تكون المقارنة في صالح البديل؟",

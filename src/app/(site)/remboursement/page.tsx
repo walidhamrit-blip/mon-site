@@ -15,12 +15,12 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "سياسة الاسترداد والإلغاء والضمان — نخبة"
-        : "Refund, Cancellation & Replacement Policy — Nukhba",
+        : "Refund, Cancellation & Replacement Policy — Nokhba",
     description:
       locale === "ar"
         ? "قواعد الاسترداد والإلغاء: العربون، إلغاء الاشتراكات، استبدال الأكواد الرقمية التالفة خلال 48 ساعة، وطريقة تقديم الطلب بالبريد أو واتساب."
         : "Clear rules on deposits, subscription cancellations, 48-hour replacement for faulty digital codes, and how to submit a request by email or WhatsApp.",
-    keywords: ["سياسة الاسترداد", "refund policy", "Nukhba"],
+    keywords: ["سياسة الاسترداد", "refund policy", "Nokhba"],
   });
 }
 

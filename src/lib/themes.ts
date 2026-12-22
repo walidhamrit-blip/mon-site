@@ -48,7 +48,7 @@ function palette(mode: "light" | "dark", accent: string, hover: string): ThemePa
 }
 
 const definitions = [
-  { id: "cyber-violet", ar: "سايبر بنفسجي", en: "Cyber Violet", day: "#7036D3", hover: "#5424A8", night: "#BE9AFF", descAr: "بنفسجي تقني، وهوية نخبة الجديدة", descEn: "Electric violet, the new Nukhba signature", usesAr: "تقنية · ألعاب · عوالم رقمية", usesEn: "Tech · gaming · digital worlds" },
+  { id: "cyber-violet", ar: "سايبر بنفسجي", en: "Cyber Violet", day: "#7036D3", hover: "#5424A8", night: "#BE9AFF", descAr: "بنفسجي تقني، وهوية نخبة الجديدة", descEn: "Electric violet, the new Nokhba signature", usesAr: "تقنية · ألعاب · عوالم رقمية", usesEn: "Tech · gaming · digital worlds" },
   { id: "electric-blue", ar: "أزرق كهربائي", en: "Electric Blue", day: "#1D52D6", hover: "#153DAA", night: "#86ADFF", descAr: "أزرق واضح نهاراً ومضيء ليلاً", descEn: "Precision blue by day, luminous blue by night", usesAr: "حاسوب · تطوير · أداء", usesEn: "Computing · development · performance" },
   { id: "neon-lime", ar: "ليموني نيون", en: "Neon Lime", day: "#3C6B12", hover: "#2D510C", night: "#B5F65C", descAr: "أخضر قوي في الوضع الفاتح وليموني نيون في الداكن", descEn: "Rich green in light mode, neon lime in dark mode", usesAr: "ألعاب · منافسة · طاقة", usesEn: "Gaming · competition · energy" },
   { id: "plasma-rose", ar: "بلازما وردي", en: "Plasma Rose", day: "#B51E69", hover: "#901653", night: "#FF8CC7", descAr: "وردي بلازما لهوية جريئة ومبدعة", descEn: "Plasma pink for a bold, creative identity", usesAr: "إبداع · بث · مجتمعات", usesEn: "Creativity · streaming · community" },

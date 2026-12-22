@@ -117,7 +117,7 @@ test("le HTML dynamique est échappé, jamais interprété", () => {
       locale: "fr",
       utm: "utm_source=instagram",
     },
-    "Nukhba",
+    "Nokhba",
   );
   assert.doesNotMatch(alert, /<script>/);
   assert.match(alert, /&lt;script&gt;/);
@@ -137,7 +137,7 @@ test("le HTML dynamique est échappé, jamais interprété", () => {
       groupRef: "NKH-ABC",
       clientName: "Client <x>",
     },
-    "Nukhba",
+    "Nokhba",
     "https://nokhba.net.ly",
   );
   assert.match(payment, /Paiement confirmé/);
@@ -155,7 +155,7 @@ test("le HTML dynamique est échappé, jamais interprété", () => {
         planName: "Plan",
         amountUsd: "100",
       },
-      "Nukhba",
+      "Nokhba",
       "https://nokhba.net.ly",
       "failed",
     ),
@@ -176,7 +176,7 @@ test("l'alerte d'échec de livraison dit quoi faire et où cliquer", () => {
       reason: "ETIMEDOUT après 20 s",
       kind: "transient",
     },
-    "Nukhba",
+    "Nokhba",
     "https://nokhba.net.ly",
   );
   assert.match(transient, /retry programmé/i);
@@ -200,7 +200,7 @@ test("l'alerte d'échec de livraison dit quoi faire et où cliquer", () => {
       reason: "Achat refusé : out of stock",
       kind: "exhausted",
     },
-    "Nukhba",
+    "Nokhba",
     "https://nokhba.net.ly",
   );
   assert.match(escalated, /à traiter à la main/i);
@@ -220,7 +220,7 @@ test("l'alerte d'échec de livraison dit quoi faire et où cliquer", () => {
       reason: "z".repeat(2000),
       kind: "permanent",
     },
-    "Nukhba",
+    "Nokhba",
     "https://nokhba.net.ly",
   );
   assert.ok(long.length < 1200);
@@ -238,7 +238,7 @@ test("la fiche de suivi ne divulgue ni code ni donnée personnelle", () => {
       trackingUrl: "https://nokhba.net.ly/codes/commande?ref=DGC-1A2B3C4D5E6F",
     },
     "fr",
-    "Nukhba",
+    "Nokhba",
   );
   assert.match(summary, /DGC-1A2B3C4D5E6F/);
   assert.match(summary, /Carte PSN 25\$/);
@@ -258,7 +258,7 @@ test("la fiche de suivi ne divulgue ni code ni donnée personnelle", () => {
       trackingUrl: "https://nokhba.net.ly/pay/success?ref=NKH-ABCDEF123456",
     },
     "ar",
-    "Nukhba",
+    "Nokhba",
   );
   assert.match(arabic, /بانتظار الدفع/);
 });
@@ -281,7 +281,7 @@ test("les textes tronqués respectent la limite Telegram", () => {
   assert.equal(telegramClamp("a".repeat(5000)).length, 3900);
   assert.match(telegramClamp("a".repeat(5000)), /…$/);
   assert.equal(telegramClamp(" court "), "court");
-  assert.equal(fillTemplate("Salut {site}, {inconnu}", { site: "Nukhba" }), "Salut Nukhba, {inconnu}");
+  assert.equal(fillTemplate("Salut {site}, {inconnu}", { site: "Nokhba" }), "Salut Nokhba, {inconnu}");
 });
 
 /* --------------------------------- Claviers ------------------------------- */
@@ -322,12 +322,12 @@ test("les boutons restent cohérents dans les trois langues", () => {
 test("une campagne porte un lien UTM et un plafond de longueur", () => {
   const text = composeBroadcast({
     body: "  🎁 -20 % sur les cartes cadeaux  ",
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteUrl: "https://nokhba.net.ly/",
     slug: "Black Friday 2026",
   });
   assert.match(text, /^🎁 -20 % sur les cartes cadeaux/);
-  assert.match(text, /— Nukhba/);
+  assert.match(text, /— Nokhba/);
   assert.match(
     text,
     /https:\/\/nokhba\.net\.ly\/codes\?utm_source=telegram&utm_medium=bot&utm_campaign=black-friday-2026/,

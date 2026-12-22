@@ -4,7 +4,7 @@ import { OG_SIZE, buildServiceOgImage } from "@/lib/og-image";
 import { findService, resolveServiceLanding } from "@/lib/services";
 
 export const runtime = "nodejs";
-export const alt = "خدمة رقمية سريعة من نخبة — Nukhba open service";
+export const alt = "خدمة رقمية سريعة من نخبة — Nokhba open service";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

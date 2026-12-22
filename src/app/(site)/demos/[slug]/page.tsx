@@ -52,7 +52,7 @@ export async function generateMetadata({
     keywords:
       locale === "ar"
         ? [demo.sectorAr, demo.sectorEn, "تصميم مواقع {city}", "نخبة"]
-        : [demo.sectorEn, demo.sectorAr, "web design {cityEn}", "Nukhba"],
+        : [demo.sectorEn, demo.sectorAr, "web design {cityEn}", "Nokhba"],
   });
 }
 

@@ -217,8 +217,8 @@ test("Page-1 CTR optimization: /pricing, /contact and pizzeria-forno-tripoli sta
   const contactEn = offer.pageMetadata(offer.siteConfig, {
     locale: "en",
     path: "/contact",
-    title: "Contact Nukhba ({cityEn}) — Free Quote & WhatsApp",
-    description: "Message Nukhba in {cityEn} on WhatsApp, phone or email: get a free quote for your $35 website or online store and fast support for digital code orders.",
+    title: "Contact Nokhba ({cityEn}) — Free Quote & WhatsApp",
+    description: "Message Nokhba in {cityEn} on WhatsApp, phone or email: get a free quote for your $35 website or online store and fast support for digital code orders.",
   });
 
   const pizzeria = offer.demos.find((d) => d.slug === "pizzeria-forno-tripoli");

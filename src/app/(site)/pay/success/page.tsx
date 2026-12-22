@@ -11,10 +11,10 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
   return pageMetadata(config, {
     path: "/pay/success",
     locale,
-    title: locale === "ar" ? "تأكيد الدفع — نخبة" : "Payment Confirmation — Nukhba",
+    title: locale === "ar" ? "تأكيد الدفع — نخبة" : "Payment Confirmation — Nokhba",
     description: locale === "ar"
       ? "تابع حالة دفعك لدى نخبة. يتم تأكيد الدفع عند إشعار الشبكة."
-      : "Track your Nukhba payment status. Payment is confirmed when the network notification arrives.",
+      : "Track your Nokhba payment status. Payment is confirmed when the network notification arrives.",
     noindex: true,
   });
 }

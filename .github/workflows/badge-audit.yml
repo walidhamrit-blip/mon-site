@@ -1,7 +1,7 @@
 name: Client badge audit
 
 # Vérifie chaque semaine que les sites clients livrés portent bien le badge
-# « Website by Nukhba » (crédit facultatif vers le domaine de l'agence dans le
+# « Website by Nokhba » (crédit facultatif vers le domaine de l'agence dans le
 # pied de page). L'URL du site vient de la variable de dépôt `SITE_URL`.
 #
 # - mesure : `verified` / `nofollow` / `missing` / `down` par client ;
@@ -181,7 +181,7 @@ jobs:
           commit-message: "chore(badge): statut des badges clients"
           title: "chore(badge): statut des badges clients"
           body: |
-            Statut du badge « Website by Nukhba » sur chaque site client, mis à
+            Statut du badge « Website by Nokhba » sur chaque site client, mis à
             jour par `npm run badge:audit` (audit automatique du HTML).
 
             ${{ steps.summary.outputs.body }}
@@ -208,7 +208,7 @@ jobs:
           script: |
             const title = "Badge client : sites à corriger (netlinking)";
             const body = [
-              "Audit hebdomadaire du badge « Website by Nukhba ».",
+              "Audit hebdomadaire du badge « Website by Nokhba ».",
               "",
               process.env.REPORT_BODY,
             ].join("\n");
@@ -228,7 +228,7 @@ jobs:
                 repo: context.repo.repo,
                 name: LABEL,
                 color: "C6A664",
-                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+                description: "Site client sans badge « Website by Nokhba » (netlinking)",
               });
             }
             const { data: issues } = await github.rest.issues.listForRepo({
@@ -276,7 +276,7 @@ jobs:
                 repo: context.repo.repo,
                 name: LABEL,
                 color: "C6A664",
-                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+                description: "Site client sans badge « Website by Nokhba » (netlinking)",
               });
             }
             const { data: issues } = await github.rest.issues.listForRepo({

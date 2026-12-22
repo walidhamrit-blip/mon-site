@@ -183,7 +183,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
     "@id": `${localizedAbsoluteUrl(config.url, "/codes", locale, siteLocale(config))}#collection`,
     name: ar
       ? "بطاقات الهدايا وأكواد الألعاب والبرامج — نخبة"
-      : "Gift cards, game keys and software codes — Nukhba",
+      : "Gift cards, game keys and software codes — Nokhba",
     url: localizedAbsoluteUrl(config.url, "/codes", locale, siteLocale(config)),
     inLanguage: ar ? market.locale : "en",
     isPartOf: { "@id": absoluteUrl(config, "#website") },

@@ -23,7 +23,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "اشتراكات صيانة مواقع اختيارية — نخبة"
-        : "Optional Website Maintenance Subscriptions — Nukhba",
+        : "Optional Website Maintenance Subscriptions — Nokhba",
     description: locale === "ar"
       ? "اشتراكات صيانة اختيارية لموقع موجود. إنشاء الموقع والوظائف الإضافية منفصلة. يتطلب التجديد دفع الفاتورة؛ لا يوجد خصم تلقائي من محفظتك."
       : "Optional maintenance for an existing website. Website creation and new modules are separate. Renewal requires paying the invoice; no automatic wallet debit.",

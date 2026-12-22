@@ -101,7 +101,7 @@ const {
 // ── Helpers ────────────────────────────────────────────────────────────────
 const DEMO = {
   title: "مطعم النخبة",
-  titleEn: "Nukhba Restaurant",
+  titleEn: "Nokhba Restaurant",
   description: "موقع حجز طاولات لمطعم راقٍ في طرابلس.",
   descriptionEn: "Table booking website for a fine restaurant in Tripoli.",
   sectorAr: "مطاعم",
@@ -183,10 +183,10 @@ test("endpoint OK → engine llm, valeurs du modèle appliquées", async () => {
   const generated = {
     metaTitle: "مطعم النخبة — حجز طاولات في طرابلس",
     metaDescription: "احجز طاولتك في مطعم النخبة بطرابلس.",
-    metaTitleEn: "Nukhba Restaurant — Table booking in Tripoli",
-    metaDescriptionEn: "Book a table at Nukhba Restaurant in Tripoli.",
+    metaTitleEn: "Nokhba Restaurant — Table booking in Tripoli",
+    metaDescriptionEn: "Book a table at Nokhba Restaurant in Tripoli.",
     imageAltAr: "مطعم النخبة — واجهة موقع الحجز",
-    imageAltEn: "Nukhba Restaurant — booking website preview",
+    imageAltEn: "Nokhba Restaurant — booking website preview",
   };
   mockFetch(llmPayload(generated));
   const result = await generateSeoCopy(DEMO);
@@ -652,7 +652,7 @@ test("A08 : pageMetadata émet une canonique par langue et un cluster hreflang r
 test("A08 : si l'admin choisit EN par défaut, la canonique propre est EN et AR porte ?lang=ar", () => {
   const config = { ...siteConfig, appearance: { ...siteConfig.appearance, primaryLocale: "en" } };
   const base = config.url.replace(/\/+$/, "");
-  const en = pageMetadata(config, { path: "/contact", title: "Contact Nukhba", description: "Contact the Nukhba team.", locale: "en" });
+  const en = pageMetadata(config, { path: "/contact", title: "Contact Nokhba", description: "Contact the Nokhba team.", locale: "en" });
   const ar = pageMetadata(config, { path: "/contact", title: "تواصل مع نخبة", description: "تواصل مع فريق نخبة.", locale: "ar" });
   assert.equal(en.alternates.canonical, `${base}/contact`);
   assert.equal(ar.alternates.canonical, `${base}/contact?lang=ar`);

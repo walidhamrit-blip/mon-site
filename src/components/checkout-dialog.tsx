@@ -156,7 +156,7 @@ export function CheckoutDialog({
   const flexAmount = Math.round((Number(flex?.amountUsd) || 0) * 100) / 100;
 
   // Compte à rebours avant redirection vers NOWPayments / page de suivi manuelle.
-  // Pour PayGate (qui n'a pas de success_url auto-retour), on laisse l'onglet Nukhba
+  // Pour PayGate (qui n'a pas de success_url auto-retour), on laisse l'onglet Nokhba
   // ouvert et on sonde le statut en arrière-plan pendant que le client paie dans un nouvel onglet.
   useEffect(() => {
     if (step !== "ready" || !payment?.paymentUrl || cardMode) return;

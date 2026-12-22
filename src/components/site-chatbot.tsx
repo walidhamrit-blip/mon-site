@@ -108,7 +108,7 @@ function ChatShell({ initialOpen }: { initialOpen: boolean }) {
         text:
           locale === "ar"
             ? "مرحبًا 👋 أنا مساعد نخبة. اسألني أي شيء عن الموقع: الأسعار، الدفع، الاشتراكات، الخدمات، متجر الأكواد، بطاقات الهدايا، مفاتيح الألعاب والبرامج، معرض الأعمال، الشروط… أو اختر سؤالًا."
-            : "Hi 👋 I'm the Nukhba assistant. Ask me anything about the site: pricing, payment, subscriptions, services, the codes store, gift cards, game & software keys, portfolio, terms… or pick a question.",
+            : "Hi 👋 I'm the Nokhba assistant. Ask me anything about the site: pricing, payment, subscriptions, services, the codes store, gift cards, game & software keys, portfolio, terms… or pick a question.",
     },
   ]);
   const [online, setOnline] = useState(true);
@@ -132,7 +132,7 @@ function ChatShell({ initialOpen }: { initialOpen: boolean }) {
           siteConfig.whatsapp,
           ar
             ? "مرحبا نخبة 👋 لدي سؤال حول موقع لنشاطي."
-            : "Hello Nukhba 👋 I have a question about a website for my business.",
+            : "Hello Nokhba 👋 I have a question about a website for my business.",
         ),
         reservationUsd: siteConfig.reservation?.depositUsd ?? 1,
         hours: ar ? siteConfig.hours : siteConfig.hoursEn,
@@ -323,7 +323,7 @@ function ChatShell({ initialOpen }: { initialOpen: boolean }) {
             exit={{ opacity: 0, y: 12, scale: 0.97 }}
             transition={{ duration: 0.18 }}
             role="dialog"
-            aria-label={ar ? "مساعد نخبة" : "Nukhba assistant"}
+            aria-label={ar ? "مساعد نخبة" : "Nokhba assistant"}
             dir={ar ? "rtl" : "ltr"}
             className="mb-1 flex max-h-[calc(100dvh-var(--public-header-height,68px)-1.25rem-env(safe-area-inset-bottom))] w-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--card)] shadow-[0_18px_45px_rgba(0,0,0,0.18)] sm:max-h-[min(560px,calc(100dvh-10rem))] sm:w-[calc(100vw-2rem)] sm:max-w-[360px]"
           >
@@ -332,7 +332,7 @@ function ChatShell({ initialOpen }: { initialOpen: boolean }) {
               <EinsteinAvatar className="h-9 w-9 shrink-0 ring-2 ring-[var(--accent)]" />
               <div className="min-w-0 flex-1 leading-tight">
                 <div className="text-[13px] font-black">
-                  {ar ? "مساعد نخبة" : "Nukhba assistant"}
+                  {ar ? "مساعد نخبة" : "Nokhba assistant"}
                 </div>
                 <div className="flex items-center gap-1 text-[12px] opacity-80">
                   <span className={`h-1.5 w-1.5 rounded-full ${online ? "bg-emerald-400" : "bg-amber-400"}`} />
@@ -540,7 +540,7 @@ function ChatShell({ initialOpen }: { initialOpen: boolean }) {
             setBubble(false);
           }}
           aria-expanded={open}
-          aria-label={ar ? "افتح مساعد نخبة" : "Open the Nukhba assistant"}
+          aria-label={ar ? "افتح مساعد نخبة" : "Open the Nokhba assistant"}
           className="group relative block h-14 w-14 cursor-pointer overflow-hidden rounded-full bg-[var(--secondary)] shadow-[0_8px_24px_rgba(0,0,0,0.25)] ring-2 ring-[var(--accent)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
         >
           <EinsteinAvatar

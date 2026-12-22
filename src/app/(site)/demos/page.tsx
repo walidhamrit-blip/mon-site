@@ -21,7 +21,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "أعمال حية — مواقع صمّمتها نخبة في {city}"
-        : "Live Portfolio — Websites Built by Nukhba",
+        : "Live Portfolio — Websites Built by Nokhba",
     description:
       locale === "ar"
         ? "تصفّح مواقع حقيقية قيد التشغيل: متاجر إلكترونية، مطاعم، عيادات، شركات عقارية وتقنية في {city} و{country} — جرّب كل موقع مباشرة وخصّصه على هويتك."
@@ -47,7 +47,7 @@ export default async function DemosPage({ searchParams }: LocalePageProps) {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "@id": `${localizedAbsoluteUrl(config.url, "/demos", locale, siteLocale(config))}#collection`,
-    name: ar ? "معارض الأعمال الحية — نخبة" : "Live Portfolio — Websites Built by Nukhba",
+    name: ar ? "معارض الأعمال الحية — نخبة" : "Live Portfolio — Websites Built by Nokhba",
     url: localizedAbsoluteUrl(config.url, "/demos", locale, siteLocale(config)),
     inLanguage: locale,
     isPartOf: { "@id": absoluteUrl(config, "#website") },

@@ -100,10 +100,10 @@ test("Resend configuré : expéditeur par défaut sur le domaine du site", async
 
 test("EMAIL_FROM explicite : c'est lui qui expédie, et la sonde le signale", async () => {
   await withEnv(
-    { RESEND_API_KEY: "re_test", EMAIL_FROM: "Nukhba <codes@nokhba.net.ly>" },
+    { RESEND_API_KEY: "re_test", EMAIL_FROM: "Nokhba <codes@nokhba.net.ly>" },
     () => {
       const diagnostics = mailer.mailDiagnostics();
-      assert.equal(diagnostics.from, "Nukhba <codes@nokhba.net.ly>");
+      assert.equal(diagnostics.from, "Nokhba <codes@nokhba.net.ly>");
       assert.equal(diagnostics.fromExplicit, true);
     },
   );

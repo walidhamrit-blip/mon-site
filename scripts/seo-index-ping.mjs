@@ -145,7 +145,7 @@ async function warmProductionUrls(urls) {
   for (const url of urls.slice(0, 24)) {
     try {
       const res = await fetch(url, {
-        headers: { "User-Agent": "Nukhba-SEO-Autopilot/1.0", "Cache-Control": "no-cache" },
+        headers: { "User-Agent": "Nokhba-SEO-Autopilot/1.0", "Cache-Control": "no-cache" },
       });
       if (res.ok) okCount += 1;
     } catch {

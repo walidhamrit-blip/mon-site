@@ -43,7 +43,7 @@ export const sectorSeo: Record<string, SectorSeo> = {
     descriptionAr:
       "وكالة نخبة تصمم مواقع عيادات ومراكز صحية في طرابلس: حجز مواعيد حسب التاريخ، عرض الأطباء والخدمات، تقييمات مرضى معروضة، وتواصل واتساب مباشر — الموعد حسب النطاق والحجز الآلي خيار إضافي.",
     descriptionEn:
-      "Nukhba builds clinic & healthcare sites in Tripoli: appointment booking, doctor showcase, displayed patient reviews and WhatsApp contact — scope-confirmed delivery; automated booking is an extra option.",
+      "Nokhba builds clinic & healthcare sites in Tripoli: appointment booking, doctor showcase, displayed patient reviews and WhatsApp contact — scope-confirmed delivery; automated booking is an extra option.",
     h1Ar: "تصميم مواقع عيادات ومراكز صحية في طرابلس",
     h1En: "Clinic & Healthcare Websites in Tripoli",
     heroSubtitleAr:

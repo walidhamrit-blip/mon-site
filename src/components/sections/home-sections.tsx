@@ -80,7 +80,7 @@ export function HomeSections({
         <div className="site-container px-4 sm:px-6 lg:px-8">
           <Reveal>
             <div className="home-final-cta-panel">
-              <p className="section-eyebrow is-centered justify-center">{ar ? "استوديو نخبة" : "Nukhba Studio"}</p>
+              <p className="section-eyebrow is-centered justify-center">{ar ? "استوديو نخبة" : "Nokhba Studio"}</p>
               <h2 id="home-cta-title" className="section-title">{ar ? "لنبنِ موقعك أو تطبيقك القادم." : "Let's build your next website or app."}</h2>
               <p className="section-lead mx-auto">{ar ? `خدمات إنشاء المواقع في ${place.place} وعن بُعد. اطلب عرض سعر مجانياً، نراجع النطاق والتكلفة معك قبل البدء.` : `Website creation in ${place.place} and remotely. Request a free quote — we review the scope and cost with you before starting.`}</p>
               {trustBadge ? <div className="mt-5 flex justify-center">{trustBadge}</div> : null}

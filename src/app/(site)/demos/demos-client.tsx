@@ -113,7 +113,7 @@ export function DemosClient() {
               <p className="mt-2.5 text-sm sm:text-base opacity-60 max-w-[58ch]">
                 {ar
                   ? "أعمال حية ومواقع صمّمتها نخبة: كل النماذج بنفس السعر الأساسي مع تخصيص المحتوى المقدم عند التسليم الأول. أضف الوظائف حسب حاجتك."
-                  : "Live portfolio of websites built by Nukhba: every model has the same base price, with initial personalization of your supplied content included. Add functions as needed."}
+                  : "Live portfolio of websites built by Nokhba: every model has the same base price, with initial personalization of your supplied content included. Add functions as needed."}
               </p>
               <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#0B6B3A]/35 bg-[#0B6B3A]/10 px-4 py-1.5 text-xs font-bold text-[#0B6B3A]">
                 {ar

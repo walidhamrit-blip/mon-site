@@ -22,7 +22,7 @@ export interface PhoneCardRateSnapshot {
   source: PhoneCardQuoteSource;
   /** Date de mise à jour du taux chez la source, si elle est connue. */
   rateUpdatedAt: string | null;
-  /** Date de récupération du taux par le serveur Nukhba. */
+  /** Date de récupération du taux par le serveur Nokhba. */
   fetchedAt: string;
   /** true = dernier taux automatique connu après un échec de rafraîchissement. */
   stale: boolean;

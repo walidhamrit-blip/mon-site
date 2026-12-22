@@ -74,7 +74,7 @@ export function LegalNoticeClient({ rows, supportEmail }: Props) {
           <li>
             {ar
               ? "محتوى هذا الموقع (النصوص، الصور، الأكواد) ملك لنخبة، ولا يجوز نسخه دون إذن كتابي."
-              : "The content of this site (text, visuals, code) belongs to Nukhba and may not be reproduced without written permission."}
+              : "The content of this site (text, visuals, code) belongs to Nokhba and may not be reproduced without written permission."}
           </li>
           <li>
             {ar

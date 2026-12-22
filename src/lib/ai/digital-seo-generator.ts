@@ -49,9 +49,30 @@ function clampWords(raw: string, max: number): string {
   return `${cut.replace(/[\s—–\-|,،.:;]+$/, "")}…`;
 }
 
+const BRAND_TAILS = ["nokhba", "nukhba", "نخبة"];
+
+/**
+ * Retire un suffixe de marque déjà présent (« Titre | Nokhba »).
+ * Écrit avec des opérations de chaîne et non une expression régulière : le titre
+ * peut venir de l'utilisateur, et CodeQL signale un risque de lenteur sur
+ * `\s*\|\s*(?:…).*$`.
+ */
+function stripBrandTail(value: string): string {
+  const text = value ?? "";
+  const lower = text.toLowerCase();
+  let from = 0;
+  for (;;) {
+    const bar = text.indexOf("|", from);
+    if (bar < 0) return text;
+    const tail = lower.slice(bar + 1).trimStart();
+    if (BRAND_TAILS.some((brand) => tail.startsWith(brand))) return text.slice(0, bar);
+    from = bar + 1;
+  }
+}
+
 function fitBrandTitle(base: string, locale: "ar" | "en"): string {
-  const suffix = locale === "ar" ? " | نخبة" : " | Nukhba";
-  const clean = base.replace(/\s*\|\s*(?:nukhba|نخبة).*$/i, "").trim();
+  const suffix = locale === "ar" ? " | نخبة" : " | Nokhba";
+  const clean = stripBrandTail(base).trim();
   if (clean.length + suffix.length <= DIGITAL_SEO_LIMITS.seoTitle) {
     return `${clean}${suffix}`;
   }
@@ -258,7 +279,7 @@ export function templateDigitalSeoGeo(
     DIGITAL_SEO_LIMITS.imageAlt,
   );
   const imageAltEn = clampWords(
-    `${editorialTitleEn} — Nukhba digital codes & gift cards store`,
+    `${editorialTitleEn} — Nokhba digital codes & gift cards store`,
     DIGITAL_SEO_LIMITS.imageAlt,
   );
 
@@ -453,7 +474,7 @@ export async function optimizeDigitalProductSeoGeo(
           {
             role: "system",
             content:
-              "You are an e-commerce SEO + GEO (Generative Engine Optimization) specialist for Nukhba (نخبة), a bilingual Arabic/English digital gift cards, game top-ups, and software keys store. " +
+              "You are an e-commerce SEO + GEO (Generative Engine Optimization) specialist for Nokhba (نخبة), a bilingual Arabic/English digital gift cards, game top-ups, and software keys store. " +
               "Return STRICT JSON with keys: titleAr, titleEn, descriptionAr, descriptionEn, seoTitleAr, seoTitleEn, seoDescriptionAr, seoDescriptionEn, h1Ar, h1En, imageAltAr, imageAltEn, geoSummaryAr, geoSummaryEn, keywordsAr (string[]), keywordsEn (string[]). " +
               "Rules: 1) Respect exact delivery rule provided. 2) Include account region in titles/H1 if region-locked. 3) Mention USD pricing and 1 USD = 1 USDT payment where natural. 4) NEVER invent ratings, review counts, or 24/7 support claims. 5) seoTitle <= 60 chars, seoDescription <= 155 chars, imageAlt <= 125 chars.",
           },
@@ -586,7 +607,7 @@ export function optimizeUpcomingCatalogItemSeoGeo(
     section === "appsPage" ? "turnkey mobile & web application" : "cloud software product";
 
   const descriptionAr = `${titleAr} — ${kindAr} من نخبة مصمّم للشركات والمتاجر الحديثة (${platforms})${priceAr}. يدعم العربية الكاملة (RTL) والإنجليزية مع سرعة فائقة وتهيئة لمحركات البحث والذكاء الاصطناعي (SEO + GEO).`;
-  const descriptionEn = `${titleEn} — ${kindEn} by Nukhba built for modern businesses (${platforms})${priceEn}. Features full Arabic (RTL) and English support, fast performance, and built-in SEO + GEO readiness.`;
+  const descriptionEn = `${titleEn} — ${kindEn} by Nokhba built for modern businesses (${platforms})${priceEn}. Features full Arabic (RTL) and English support, fast performance, and built-in SEO + GEO readiness.`;
 
   const featuresAr =
     item.featuresAr.filter(Boolean).length >= 3

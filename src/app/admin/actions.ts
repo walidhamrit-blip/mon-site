@@ -586,7 +586,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
     // Contenu de la fiche
     const business = lead.business?.trim() || lead.name?.trim() || "Projet livré";
     const title = `${business} — موقع من إنجاز نخبة`;
-    const titleEn = `${business} — website by Nukhba`;
+    const titleEn = `${business} — website by Nokhba`;
     const needLabelAr =
       lead.need === "vitrine"
         ? "موقع واجهة"
@@ -601,7 +601,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
     const description =
       `موقع ${business} في طرابلس — ${needLabelAr} أنجزته وكالة نخبة لصالح ${lead.name} (${lead.business}). القطاع: ${lead.sector}، الميزانية: ${budgetLabel}، المدة: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
     const descriptionEn =
-      `${business} website in Tripoli — ${lead.need} delivered by Nukhba for ${lead.name} (${lead.business}). Sector: ${lead.sector}, Budget: ${budgetLabel}, Deadline: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
+      `${business} website in Tripoli — ${lead.need} delivered by Nokhba for ${lead.name} (${lead.business}). Sector: ${lead.sector}, Budget: ${budgetLabel}, Deadline: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
 
     const image = SECTOR_IMAGES[demoSectorId] ?? SECTOR_IMAGES.other;
     const color = sectorInfo ? (existingDemos.find((d) => d.sector === demoSectorId)?.color ?? "#C6A664") : "#C6A664";
@@ -649,7 +649,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
       `هل تمنحنا دقيقة لتقييم تجربتك على خرائط Google؟ رأيك يساعدنا كثيرًا ويثبت جودة عملنا لعملاء جدد في طرابلس 🙏\n` +
       `⭐ اترك رأيك هنا: ${googleReviewUrl}\n\n` +
       `سننشر أيضًا شهادتك (بموافقتك) على موقعنا مع before/after. شكرًا مقدمًا!\n` +
-      `— فريق نخبة | Nukhba Premium Web Agency`;
+      `— فريق نخبة | Nokhba Premium Web Agency`;
 
     const phoneDigits = lead.phone.replace(/[^0-9]/g, "");
     const whatsappUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(whatsappMessage)}`;

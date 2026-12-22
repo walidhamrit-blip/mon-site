@@ -189,7 +189,7 @@ test("recherche EN : chaque domaine du site est retrouvé", () => {
   expectTop("Where can I buy a gift card?", "digital-gift-cards");
   expectTop("I want a game activation key", "digital-game-keys");
   expectTop("Show me examples of clinic websites", "sector-medical");
-  expectTop("Nukhba vs Wix", "compare-wix");
+  expectTop("Nokhba vs Wix", "compare-wix");
   expectTop("How to get cited by ChatGPT", "blog-get-cited-by-chatgpt-google-ai");
   expectTop("Do you have a mobile app for clinics?", "apps-nukhba-clinic-app");
   expectTop("Cloud POS software", "products-nukhba-cloud-pos");
@@ -237,7 +237,7 @@ test("les produits digitaux sont retrouvés par plateforme / slug", () => {
 
 test("answerLocally : salutations, remerciements, inconnu", () => {
   const hello = assistant.answerLocally(knowledge, "Bonjour", "fr");
-  assert.match(hello.text, /assistant Nukhba/);
+  assert.match(hello.text, /assistant Nokhba/);
   assert.equal(hello.suggestions.length, 9);
   const thanks = assistant.answerLocally(knowledge, "شكراً", "ar");
   assert.match(thanks.text, /الرحب/);

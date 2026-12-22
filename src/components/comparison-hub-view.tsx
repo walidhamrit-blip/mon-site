@@ -107,7 +107,7 @@ export function ComparisonHubView({
                     <p dir="ltr" className="mt-1 text-xs opacity-55">
                       {ar
                         ? `${comparison.competitorEn} مقابل نخبة`
-                        : `${comparison.competitorEn} vs Nukhba`}
+                        : `${comparison.competitorEn} vs Nokhba`}
                     </p>
                   </div>
                   <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[var(--border)] text-[var(--accent)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-foreground)]">

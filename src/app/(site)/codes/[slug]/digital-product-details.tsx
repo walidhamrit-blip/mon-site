@@ -123,7 +123,7 @@ export function DigitalProductDetails({
 
   const waitlistMessage = ar
     ? `مرحبا نخبة 👋 أرغب في «${displayName}» (${product.platform}). أرجو إشعارني عند فتح البيع أو إرسال طلب مخصص.`
-    : `Hello Nukhba 👋 I'd like "${displayName}" (${product.platform}). Please notify me when sales open, or prepare a custom order.`;
+    : `Hello Nokhba 👋 I'd like "${displayName}" (${product.platform}). Please notify me when sales open, or prepare a custom order.`;
 
   return (
     <div className="pt-6">

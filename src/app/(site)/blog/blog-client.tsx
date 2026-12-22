@@ -23,7 +23,7 @@ export interface BlogCardLite {
 const HUB_FAQS = [
   {
     qAr: "ما الذي تنشره مدونة نخبة؟",
-    qEn: "What does the Nukhba blog publish?",
+    qEn: "What does the Nokhba blog publish?",
     aAr: "أدلة عملية بالإنجليزية والعربية لأصحاب الأعمال حول العالم — أولها دليل الدفع بـ USDT بالصور، ثم تكلفة المواقع بالدولار، اختيار الوكالة، إطلاق متجر إلكتروني، والظهور في محركات الذكاء الاصطناعي.",
     aEn: "Practical English and Arabic guides for business owners worldwide — starting with the USDT photo payment guide, then website costs in USD, choosing an agency, launching an online store, and AI search visibility.",
   },
@@ -31,7 +31,7 @@ const HUB_FAQS = [
     qAr: "هل المحتوى مجاني بالكامل؟",
     qEn: "Is the content completely free?",
     aAr: "نعم، دون تسجيل أو بريد إلكتروني. الأسعار المذكورة هي أسعار نخبة المعلنة بالدولار، وتُحدَّث عند تغيّرها.",
-    aEn: "Yes, with no sign-up or email required. Quoted prices are Nukhba's published USD rates and are updated when they change.",
+    aEn: "Yes, with no sign-up or email required. Quoted prices are Nokhba's published USD rates and are updated when they change.",
   },
   {
     qAr: "هل يمكن إعادة نشر المقالات؟",
@@ -65,7 +65,7 @@ export function BlogClient({ articles }: { articles: BlogCardLite[] }) {
               {ar ? "← الرئيسية" : "← Home"}
             </Link>
             <span className="px-3 py-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)]">
-              {ar ? "مدونة نخبة · Nukhba guides" : "Nukhba guides"}
+              {ar ? "مدونة نخبة · Nokhba guides" : "Nokhba guides"}
             </span>
           </div>
 

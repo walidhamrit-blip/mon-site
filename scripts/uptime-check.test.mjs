@@ -34,7 +34,7 @@ test("santé : 503 et JSON illisible échouent", () => {
 
 test("page : marqueur présent ou absent", () => {
   assert.equal(
-    evaluatePage(200, "<html>نخبة</html>", ["نخبة", "NUKHBA"]).status,
+    evaluatePage(200, "<html>نخبة</html>", ["نخبة", "NOKHBA"]).status,
     "ok",
   );
   assert.equal(

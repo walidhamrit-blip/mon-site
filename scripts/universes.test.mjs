@@ -98,7 +98,7 @@ test("header and footer adapt to the universe and keep the endorsement visible",
   const footer = read("src/components/footer.tsx");
   assert.match(footer, /useUniverse\(\)/);
   assert.match(footer, /إحدى خدمات نخبة/);
-  assert.match(footer, /Also by Nukhba:/);
+  assert.match(footer, /Also by Nokhba:/);
   const gateway = read("src/components/sections/home-gateway.tsx");
   // Refonte 2026-12-21 : les deux catégories sont des services du studio —
   // plus aucun aperçu « store » sur l'accueil.

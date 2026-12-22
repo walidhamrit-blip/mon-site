@@ -3,7 +3,7 @@
 // `WEBHOOK_URL` (variable d'environnement) peut pointer vers une URL
 // arbitraire configurée par l'opérateur du site. Sans validation, un
 // attaquant ayant accès aux variables d'env pourrait transformer le
-// serveur Nukhba en relais SSRF (lire des métadonnées cloud, sonder un
+// serveur Nokhba en relais SSRF (lire des métadonnées cloud, sonder un
 // réseau interne, etc.). On refuse :
 //  - les schémas non-HTTP(S) (`file://`, `gopher://`, …) ;
 //  - les cibles sur localhost / loopback / RFC1918 / link-local ;

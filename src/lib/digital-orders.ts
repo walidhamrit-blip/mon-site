@@ -823,7 +823,7 @@ export async function deliverPaidDigitalOrder(
         quantity: order.quantity,
         unitPrice,
         customIdentifier: order.ref,
-        senderName: order.recipientName?.trim() || "Nukhba",
+        senderName: order.recipientName?.trim() || "Nokhba",
         recipientEmail: order.recipientEmail || undefined,
       });
 

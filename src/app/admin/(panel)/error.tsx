@@ -35,7 +35,7 @@ export default function AdminError({
     <div className="min-h-[60vh] grid place-items-center px-6 py-16">
       <main className="w-full max-w-[560px] rounded-2xl border border-stone-200 bg-white p-8 text-center shadow-sm">
         <p className="text-xs font-black tracking-[0.12em] text-stone-500">
-          NUKHBA · ADMIN
+          NOKHBA · ADMIN
         </p>
         <h1 className="mt-4 text-xl font-black text-stone-900">
           Cette section n&apos;a pas pu s&apos;afficher

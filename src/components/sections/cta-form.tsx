@@ -96,7 +96,7 @@ export function CTAForm() {
 
   const whatsappMsg = locale === "ar"
     ? `مرحبا نخبة 👋\nأريد عرض سعر لموقع.\nالنشاط: ${watch("business") || "—"}\nالقطاع: ${watch("sector")}\nالباقة: ${watch("need")}\nالميزانية: ${watch("budget")}\nالهاتف: ${watch("phone") || "—"}`
-    : `Hello Nukhba 👋 I want a quote.\nBusiness: ${watch("business") || "—"}\nSector: ${watch("sector")}\nNeed: ${watch("need")}\nBudget: ${watch("budget")}\nPhone: ${watch("phone") || "—"}`;
+    : `Hello Nokhba 👋 I want a quote.\nBusiness: ${watch("business") || "—"}\nSector: ${watch("sector")}\nNeed: ${watch("need")}\nBudget: ${watch("budget")}\nPhone: ${watch("phone") || "—"}`;
 
   return (
     <section id="lead-form" className="section">
@@ -300,7 +300,7 @@ export function CTAForm() {
                 </div>
                 <h3 className="mt-4 text-xl font-black">{locale === "ar" ? "تم الإرسال بنجاح!" : "Sent successfully!"}</h3>
                 <p className="mt-2 text-sm text-[var(--muted-foreground)] max-w-[32ch] mx-auto">
-                  {locale === "ar" ? "سنرد عليك عبر واتساب خلال أوقات العمل. شكراً لثقتك بنخبة." : "We'll reply on WhatsApp during opening hours. Thanks for trusting Nukhba."}
+                  {locale === "ar" ? "سنرد عليك عبر واتساب خلال أوقات العمل. شكراً لثقتك بنخبة." : "We'll reply on WhatsApp during opening hours. Thanks for trusting Nokhba."}
                 </p>
                 <a href={whatsappLink(siteConfig.whatsapp, whatsappMsg)} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex h-11 px-5 rounded-full bg-[#0B6B3A] text-white font-bold items-center gap-2">
                   {locale === "ar" ? "متابعة على واتساب" : "Continue on WhatsApp"}

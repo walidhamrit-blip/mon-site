@@ -55,7 +55,7 @@ export function HomeGateway({
       num: "01",
       icon: Code2,
       href: "/creation-sites",
-      badge: ar ? "استوديو نخبة" : "Nukhba Studio",
+      badge: ar ? "استوديو نخبة" : "Nokhba Studio",
       title: ar ? "إنشاء مواقع وتطبيقات لنشاطك" : "Websites & apps creation for your business",
       text: ar
         ? "موقع تعريفي أو متجر إلكتروني أو تطبيق: من الفكرة إلى الإطلاق، بنطاق واضح وأسعار معلنة ومتابعة بعد التسليم."

@@ -12,10 +12,10 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
   return pageMetadata(config, {
     path: "/pay/cancel",
     locale,
-    title: locale === "ar" ? "الدفع غير مكتمل — نخبة" : "Payment Not Completed — Nukhba",
+    title: locale === "ar" ? "الدفع غير مكتمل — نخبة" : "Payment Not Completed — Nokhba",
     description: locale === "ar"
       ? "لم يكتمل الدفع. يمكنك استئناف طلبك أو التواصل مع نخبة."
-      : "Your payment was not completed. Resume your order or contact Nukhba.",
+      : "Your payment was not completed. Resume your order or contact Nokhba.",
     noindex: true,
   });
 }

@@ -32,7 +32,7 @@ export async function generateMetadata({
   return pageMetadata(config, {
     path: `/pay/card/${encodeURIComponent(ref)}`,
     locale,
-    title: locale === "ar" ? "الدفع بالبطاقة — نخبة" : "Card Checkout — Nukhba",
+    title: locale === "ar" ? "الدفع بالبطاقة — نخبة" : "Card Checkout — Nokhba",
     description:
       locale === "ar"
         ? "إتمام الدفع الآمن بالبطاقة البنكية أو Apple Pay أو Google Pay."

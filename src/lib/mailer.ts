@@ -44,7 +44,7 @@ export function mailFromAddress(): string {
   const domain = (
     process.env.EMAIL_DOMAIN?.trim() || domainFromOrigin(resolveSiteOrigin())
   ).replace(/^https?:\/\//, "");
-  return `Nukhba <no-reply@${domain}>`;
+  return `Nokhba <no-reply@${domain}>`;
 }
 
 /**
@@ -238,7 +238,7 @@ export async function sendTestEmail(to: string): Promise<MailResult> {
   ].join("\n");
   return sendEmail({
     to: address,
-    subject: "Test d'envoi — Nukhba codes & cartes cadeaux",
+    subject: "Test d'envoi — Nokhba codes & cartes cadeaux",
     text,
     html: `<p>Test d'envoi — boutique des codes &amp; cartes cadeaux.</p>
 <ul>

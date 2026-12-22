@@ -4,7 +4,7 @@ import { DEFAULT_PAYGATE_CONFIG, type PayGateConfigData } from "@/lib/paygate-co
 import type { LegalConfigData, TrustConfigData } from "@/lib/site-types";
 
 export const siteConfig = {
-  name: "Nukhba",
+  name: "Nokhba",
   nameAr: "نخبة",
   tagline: "Premium Web Agency — Worldwide",
   // Domaine canonique : la source de vérité est `src/lib/site-identity.ts`.

@@ -71,7 +71,7 @@ export interface ServiceLandingContent {
 export const servicesHubFaqs: Faq[] = [
   {
     qAr: "كيف أطلب خدمة من نخبة؟",
-    qEn: "How do I order a service from Nukhba?",
+    qEn: "How do I order a service from Nokhba?",
     aAr: "أرسل تفاصيل مشروعك عبر واتساب أو نموذج التواصل. نرد خلال ساعتين في أوقات العمل بعرض سعر واضح ومدة تسليم محددة، ثم نبدأ بعد تأكيد الدفعة الأولى.",
     aEn: "Send your project details via WhatsApp or the contact form. We reply within 2 business hours with a clear quote and delivery date, then start after the first payment is confirmed.",
   },
@@ -112,7 +112,7 @@ const serviceLandingDefaults: Record<string, ServiceLandingContent> = {
     answerAr:
       "إعادة تصميم موقع قديم هي تحديث الواجهة والبنية التقنية لموقع قائم مع الحفاظ على روابطه ومحتواه وترتيبه في محركات البحث. في نخبة تبدأ الخدمة من {price} وتُسلّم خلال 48 إلى 72 ساعة، وتشمل تصميماً جديداً على هويتك، تحسين السرعة وSEO التقني، ونقل المحتوى مجاناً — دون أي توقف للموقع.",
     answerEn:
-      "A website redesign modernises the interface and technical build of an existing site while preserving its URLs, content and search rankings. At Nukhba it starts at {price} and is delivered in 48–72 hours: a new on-brand design, speed and technical SEO improvements, and free content migration — with zero downtime.",
+      "A website redesign modernises the interface and technical build of an existing site while preserving its URLs, content and search rankings. At Nokhba it starts at {price} and is delivered in 48–72 hours: a new on-brand design, speed and technical SEO improvements, and free content migration — with zero downtime.",
     keywordsAr: [
       "إعادة تصميم موقع قديم",
       "تجديد موقع طرابلس",
@@ -581,10 +581,10 @@ const serviceLandingDefaults: Record<string, ServiceLandingContent> = {
 /** Repli générique pour un service ajouté dans /admin sans contenu éditorial. */
 function genericLanding(service: ServiceLike): ServiceLandingContent {
   return {
-    titleAr: `${service.titleAr} في طرابلس — نخبة Nukhba`,
-    titleEn: `${service.titleEn} in Tripoli — Nukhba`,
+    titleAr: `${service.titleAr} في طرابلس — نخبة Nokhba`,
+    titleEn: `${service.titleEn} in Tripoli — Nokhba`,
     descriptionAr: `${service.descAr} تبدأ من ${service.priceFromUsd} دولار مع تسليم سريع ودعم واتساب — وكالة نخبة في طرابلس، ليبيا.`,
-    descriptionEn: `${service.descEn} Starting at $${service.priceFromUsd} with fast delivery and WhatsApp support — Nukhba agency, Tripoli, Libya.`,
+    descriptionEn: `${service.descEn} Starting at $${service.priceFromUsd} with fast delivery and WhatsApp support — Nokhba agency, Tripoli, Libya.`,
     h1Ar: service.titleAr,
     h1En: service.titleEn,
     subtitleAr: service.descAr,
@@ -725,7 +725,7 @@ export function servicesCollectionJsonLd(
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "@id": `${url}#collection`,
-    name: "خدمات نخبة الرقمية السريعة — Nukhba open services",
+    name: "خدمات نخبة الرقمية السريعة — Nokhba open services",
     description:
       "خدمات رقمية سريعة في طرابلس: إعادة تصميم موقع، إضافة قسم، عروض تقديمية، هوية بصرية، صفحة هبوط، وإصلاح وتحسين — بأسعار معلنة وتسليم سريع.",
     url,

@@ -1,0 +1,194 @@
+#!/usr/bin/env node
+/**
+ * Page /services — `node:test`.
+ *
+ * Verrouille ce qui se casse sans bruit : textes bilingues complets, aucun prix
+ * ni délai recopié, titre de référence inchangé, styles limités à la page,
+ * polices présentes, un seul en-tête et un seul pied de page.
+ */
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { build } from "esbuild";
+
+const root = fileURLToPath(new URL("..", import.meta.url));
+const read = (path) => readFileSync(join(root, path), "utf8");
+const outDir = mkdtempSync(join(tmpdir(), "services-experience-"));
+test.after(() => rmSync(outDir, { recursive: true, force: true }));
+
+async function load(entry, name) {
+  const outfile = join(outDir, `${name}.mjs`);
+  await build({
+    entryPoints: [join(root, entry)],
+    outfile,
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    alias: { "@": join(root, "src") },
+    logLevel: "silent",
+  });
+  return import(pathToFileURL(outfile).href);
+}
+
+const experience = await load("src/lib/services-experience.ts", "experience");
+const { servicesHubLabels } = await load("src/lib/services-hub-labels.ts", "labels");
+const { siteConfig } = await load("src/lib/config.ts", "config");
+const { demos } = await load("src/lib/content.ts", "content");
+
+const ARABIC = /[\u0600-\u06FF]/;
+const page = read("src/app/(site)/services/page.tsx");
+const css = read("src/app/services-experience.css").replace(/\/\*[\s\S]*?\*\//g, "");
+
+test("chaque libellé existe en arabe et en anglais, dans la bonne langue", () => {
+  const copy = experience.servicesExperienceCopy;
+  for (const [key, value] of Object.entries(copy)) {
+    const base = key.slice(0, -2);
+    assert.ok(/(Ar|En)$/.test(key), `${key} se termine par Ar ou En`);
+    assert.ok(`${base}Ar` in copy && `${base}En` in copy, `${base} existe dans les deux langues`);
+    assert.ok(value.trim().length > 0, `${key} n'est pas vide`);
+    assert.equal(ARABIC.test(value), key.endsWith("Ar"), `${key} est dans sa langue`);
+    const tokens = (text) => (text.match(/\{\w+\}/g) ?? []).sort().join();
+    assert.equal(tokens(copy[`${base}Ar`]), tokens(copy[`${base}En`]), `${base} : mêmes jetons dans les deux langues`);
+  }
+});
+
+test("aucun prix ni délai n'est écrit en dur dans les textes de la page", () => {
+  for (const [key, value] of Object.entries(experience.servicesExperienceCopy)) {
+    const text = value.replace(/1 (دولار|USD) = 1 USDT/g, ""); // parité, pas un prix
+    assert.doesNotMatch(text, /\$\s?\d|\d+\s*(USDT|USD|دولار|ساعة|أيام|hours?|days?)/, key);
+  }
+});
+
+test("experienceText remplit les jetons connus et laisse les autres visibles", () => {
+  assert.equal(experience.experienceText("navWhy", "en", { brand: "Nokhba" }), "Why Nokhba");
+  assert.equal(experience.experienceText("contactSelected", "ar"), "عدد الخدمات المختارة: {count}");
+  assert.match(experience.experienceText("askService", "en", { brand: "N", service: "A & $1" }), /A & \$1/);
+});
+
+test("le nombre de services s'accorde dans les deux langues", () => {
+  const { countedServices, theServices } = experience;
+  assert.deepEqual([1, 2, 3, 6, 10, 12].map((n) => countedServices(n, "ar")), [
+    "خدمة واحدة", "خدمتين", "ثلاث خدمات", "ست خدمات", "عشر خدمات", "12 خدمة",
+  ]);
+  assert.deepEqual([1, 6, 12].map((n) => countedServices(n, "en")), ["one service", "six services", "12 services"]);
+  assert.equal(theServices(6, "ar"), "الخدمات الست");
+  assert.equal(theServices(6, "en"), "the six services");
+  assert.equal(theServices(12, "ar"), "كل الخدمات");
+  assert.equal(theServices(1, "en"), "all services");
+});
+
+test("les délais affichés viennent des services publiés", () => {
+  const { parseDeliveryWindow, deliveryRange, formatDuration } = experience;
+  assert.deepEqual(parseDeliveryWindow("48 – 72 hours after receiving content"), { minHours: 48, maxHours: 72 });
+  assert.deepEqual(parseDeliveryWindow("3 – 5 days"), { minHours: 72, maxHours: 120 });
+  assert.equal(parseDeliveryWindow("On request"), null);
+  assert.deepEqual(deliveryRange(siteConfig.standaloneServices), { minHours: 24, maxHours: 120 });
+  const slides = siteConfig.standaloneServices.filter((service) => service.id === "slides");
+  assert.deepEqual(deliveryRange(slides), { minHours: 48, maxHours: 96 });
+  assert.equal(deliveryRange([]), null);
+  assert.deepEqual([24, 48, 120].map((h) => formatDuration(h, "en")), ["24 hours", "48 hours", "5 days"]);
+  assert.deepEqual([24, 48, 120].map((h) => formatDuration(h, "ar")), ["24 ساعة", "48 ساعة", "5 أيام"]);
+});
+
+test("le titre est composé en lignes sans changer un mot", () => {
+  for (const [title, accent] of [
+    [servicesHubLabels.heroTitleAr, experience.servicesExperienceCopy.heroAccentAr],
+    [servicesHubLabels.heroTitleEn, experience.servicesExperienceCopy.heroAccentEn],
+  ]) {
+    const lines = experience.titleLines(title, accent);
+    assert.equal(lines.map((line) => line.text).join(" "), title);
+    assert.equal(lines.filter((line) => line.accent).length, 1);
+  }
+  assert.deepEqual(experience.titleLines("Autre titre", "absent"), [{ text: "Autre titre" }]);
+});
+
+test("le nom arabe s'étire sans casser les liaisons", () => {
+  assert.equal(experience.stretchArabicName("نخبة"), "نخــــبــــة");
+  assert.equal(experience.stretchArabicName("نخبة").replaceAll("ـ", ""), "نخبة");
+  assert.equal(experience.stretchArabicName("دار"), "دار");
+  assert.equal(experience.stretchArabicName("استوديو نخبة"), "استوديو نخبة");
+});
+
+test("les réalisations sont des démos publiées, sans doublon", () => {
+  const picked = experience.showcaseDemos(demos).map((demo) => demo.slug);
+  assert.equal(picked.length, 6);
+  assert.equal(new Set(picked).size, 6);
+  const without = experience.showcaseDemos(demos.filter((demo) => demo.slug !== picked[0])).map((demo) => demo.slug);
+  assert.equal(without.length, 6);
+  assert.ok(!without.includes(picked[0]));
+  assert.equal(experience.demoName("Maison Tripoli — Luxury Furniture"), "Maison Tripoli");
+  assert.equal(experience.demoName("HALA Perfumes"), "HALA Perfumes");
+});
+
+test("chaque service a une teinte, même ajouté depuis /admin", () => {
+  for (const [index, service] of [...siteConfig.standaloneServices, { id: "nouveau" }].entries()) {
+    assert.match(experience.serviceTint(service.id, index), /^#[0-9a-f]{6}$/);
+  }
+});
+
+test("la feuille de style reste limitée à la page", () => {
+  const body = css
+    .replace(/@font-face\s*\{[^}]*\}/g, "")
+    .replace(/@property[^{]+\{[^}]*\}/g, "")
+    .replace(/@keyframes[^{]+\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, "")
+    .replace(/@(media|supports)[^{]+\{/g, "");
+  const selectors = [...body.matchAll(/([^{}]+)\{[^{}]*\}/g)].map((match) => match[1].trim()).filter(Boolean);
+  assert.ok(selectors.length > 200, `${selectors.length} règles lues`);
+  for (const selector of selectors) assert.match(selector, /svx/, `sélecteur hors page : ${selector}`);
+  assert.doesNotMatch(css, /body:has|\.public-(header|footer)|\.whatsapp-float|\.site-chatbot/, "aucun élément du site masqué en CSS");
+  assert.match(css, /prefers-reduced-motion: reduce/);
+});
+
+test("les bulles du site ne recouvrent pas la page sur petit écran", () => {
+  // Les widgets flottants appartiennent au site : c'est `globals.css` qui les
+  // masque, et seulement quand la page /services est affichée (`:has(.svx)`).
+  const globals = read("src/app/globals.css");
+  assert.match(globals, /@media \(max-width: 899px\) \{[\s\S]{0,300}html:has\(\.svx\) \.whatsapp-float/);
+  assert.match(globals, /html:has\(\.svx\) \.back-to-top/);
+  // Le pied de page fournit alors le retour en haut, sur 44 px de haut.
+  assert.match(css, /\.svx-footer-end \.svx-top-link \{[^}]*display: none/);
+  assert.match(css, /@media \(max-width: 899px\) \{\s*\.svx-footer-end \.svx-top-link \{[^}]*min-height: 44px/);
+  assert.match(read("src/components/services-experience/footer.tsx"), /data-top-link/);
+});
+
+test("sans JavaScript, le contenu reste accessible", () => {
+  assert.match(css, /@layer base \{\s*@media \(scripting: none\)/);
+  assert.match(css, /html:has\(\.svx\) div\[hidden\]\[id\^="S:"\] \{ display: block !important; \}/);
+  assert.match(css, /html:has\(\.svx\) \[role="status"\] \{ display: none !important; \}/);
+});
+
+test("les polices déclarées et préchargées existent, avec leur licence", () => {
+  const declared = [...css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((match) => match[1]);
+  const preloaded = [...page.matchAll(/"([a-z0-9-]+)"(?=[,\]])/g)]
+    .map((match) => `/fonts/${match[1]}.woff2`)
+    .filter((path) => /(kufi|naskh|plex|inter-tight|instrument)/.test(path));
+  assert.ok(declared.length >= 7 && preloaded.length === 5);
+  for (const path of [...declared, ...preloaded]) assert.ok(existsSync(join(root, "public", path)), path);
+  for (const path of preloaded) assert.ok(declared.includes(path), `${path} préchargée mais pas déclarée`);
+  for (const name of ["Inter-Tight", "Instrument-Serif", "JetBrains-Mono", "Noto-Kufi-Arabic", "Noto-Naskh-Arabic"]) {
+    assert.match(read(`public/fonts/OFL-${name}.txt`), /SIL Open Font License/i);
+  }
+});
+
+test("un seul en-tête et un seul pied de page sur /services", () => {
+  const chrome = read("src/components/site-chrome.tsx");
+  assert.match(chrome, /new Set\(\["\/services"\]\)/);
+  const layout = read("src/app/(site)/layout.tsx").replace(/\s+/g, " ");
+  assert.match(layout, /<SiteChrome> <Navbar [^>]*\/> <\/SiteChrome>/);
+  assert.match(layout, /<SiteChrome> <PaymentMethodsRibbon.*<Footer [^>]*\/> <\/SiteChrome>/);
+  const view = read("src/components/services-experience/services-experience.tsx");
+  assert.match(view, /<ExperienceHeader/);
+  assert.match(view, /<ExperienceFooter/);
+  assert.match(view, /id="services-answer"/, "réponse directe citée par le balisage speakable");
+});
+
+test("les liens du pied de page studio du site restent sur /services", () => {
+  const footer = read("src/components/services-experience/footer.tsx");
+  for (const path of ["/creation-sites", "/apps", "/demos", "/pricing", "/abonnements", "/sectors", "/blog", "/compare", "/products", "/badge", "/conditions", "/remboursement", "/avis", "/mentions-legales", "/contact", "/codes"]) {
+    assert.ok(footer.includes(`"${path}"`), path);
+  }
+  assert.match(footer, /<PaymentMethodsRibbon/);
+});

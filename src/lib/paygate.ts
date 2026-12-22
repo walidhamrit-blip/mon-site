@@ -237,7 +237,7 @@ export async function createPayGateCardSession(input: {
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "Nukhba-PayGate/1.0",
+        "User-Agent": "Nokhba-PayGate/1.0",
       },
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
@@ -383,7 +383,7 @@ export async function checkPayGatePaymentStatus(
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "Nukhba-PayGate/1.0",
+        "User-Agent": "Nokhba-PayGate/1.0",
       },
       redirect: "manual",
       signal: AbortSignal.timeout(12_000),
@@ -563,7 +563,7 @@ export async function fetchPayGateActiveProviders(
         method: "GET",
         headers: {
           Accept: "application/json",
-          "User-Agent": "Nukhba-PayGate/1.0",
+          "User-Agent": "Nokhba-PayGate/1.0",
         },
         redirect: "manual",
         signal: AbortSignal.timeout(4_500),

@@ -17,12 +17,12 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "تقييمات العملاء وسياسة التقييم — نخبة"
-        : "Customer reviews & review policy — Nukhba",
+        : "Customer reviews & review policy — Nokhba",
     description:
       locale === "ar"
         ? "أين تقرأ تقييمات العملاء وتكتب تجربتك على Trustpilot وGoogle وScamadviser، وكيف نتعامل مع كل تقييم: رد خلال 48 ساعة دون حذف ودون مقابل."
         : "Where to read and write verified client reviews on Trustpilot, Google and Scamadviser, and how every review is handled: reply within 48 hours, no deletion, no incentives.",
-    keywords: ["تقييمات", "avis clients", "Trustpilot", "Scamadviser", "Nukhba"],
+    keywords: ["تقييمات", "avis clients", "Trustpilot", "Scamadviser", "Nokhba"],
   });
 }
 

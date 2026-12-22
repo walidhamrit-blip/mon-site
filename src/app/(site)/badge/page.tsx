@@ -31,17 +31,17 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     path: "/badge",
     title:
       locale === "ar"
-        ? "شارة «Website by Nukhba» للمواقع المنجزة"
-        : "“Website by Nukhba” Client Badge",
+        ? "شارة «Website by Nokhba» للمواقع المنجزة"
+        : "“Website by Nokhba” Client Badge",
     description:
       locale === "ar"
-        ? `رمز HTML وReact لشارة «Website by Nukhba» — رابط موثّق نحو ${origin} في تذييل المواقع المنجزة. جاهز للنسخ بالعربية والإنجليزية.`
-        : `Copy-paste HTML and React snippets for the “Website by Nukhba” badge — a verified link to ${origin} in the footer of delivered client sites. Bilingual AR/EN.`,
+        ? `رمز HTML وReact لشارة «Website by Nokhba» — رابط موثّق نحو ${origin} في تذييل المواقع المنجزة. جاهز للنسخ بالعربية والإنجليزية.`
+        : `Copy-paste HTML and React snippets for the “Website by Nokhba” badge — a verified link to ${origin} in the footer of delivered client sites. Bilingual AR/EN.`,
     image: "/badge/nukhba-badge.svg",
     keywords: [
       "شارة نخبة",
-      "badge Nukhba",
-      "Website by Nukhba",
+      "badge Nokhba",
+      "Website by Nokhba",
       "netlinking {country}",
       "رابط تصميم موقع {city}",
     ],
@@ -62,11 +62,11 @@ export default async function BadgePage({ searchParams }: LocalePageProps) {
     "@context": "https://schema.org",
     "@type": "WebPage",
     "@id": `${localizedAbsoluteUrl(config.url, "/badge", locale, siteLocale(config))}#webpage`,
-    name: ar ? "شارة «Website by Nukhba» للمواقع المنجزة" : "“Website by Nukhba” Client Badge",
-    alternateName: ar ? "Nukhba Client Badge" : "شارة نخبة",
+    name: ar ? "شارة «Website by Nokhba» للمواقع المنجزة" : "“Website by Nokhba” Client Badge",
+    alternateName: ar ? "Nokhba Client Badge" : "شارة نخبة",
     description: ar
       ? "الصفحة الرسمية لشارة نخبة: أكواد HTML وReact جاهزة للنسخ وقائمة المواقع الموثقة."
-      : "Official Nukhba client badge page: copy-paste HTML and React snippets, bilingual anchors and verified client sites.",
+      : "Official Nokhba client badge page: copy-paste HTML and React snippets, bilingual anchors and verified client sites.",
     url: localizedAbsoluteUrl(config.url, "/badge", locale, siteLocale(config)),
     inLanguage: locale,
     isPartOf: { "@id": absoluteUrl(config, "#website") },
@@ -113,7 +113,7 @@ export default async function BadgePage({ searchParams }: LocalePageProps) {
               Netlinking · شارة نخبة
             </p>
             <h1 className="mt-3 text-[34px] lg:text-[46px] font-black tracking-tight leading-tight">
-              شارة « Website by Nukhba » للمواقع المنجزة
+              شارة « Website by Nokhba » للمواقع المنجزة
             </h1>
             <p className="mt-4 opacity-70 max-w-[68ch] leading-8">
               كل موقع نُنجزه يحمل في تذييله رابطاً حقيقياً إلى{" "}

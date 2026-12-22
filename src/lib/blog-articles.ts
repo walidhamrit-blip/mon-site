@@ -44,14 +44,14 @@ export const blogArticles: BlogArticle[] = [
     answerAr:
       "كل أسعار نخبة بالدولار الأمريكي، وتدفع نفس المبلغ تماماً بـ USDT لأن 1 دولار = 1 USDT. الدفع يتم في 4 خطوات: اختر الباقة وافتح نافذة الدفع، اختر USDT في صفحة فاتورة NOWPayments، أرسل المبلغ الدقيق من محفظتك إلى العنوان المعروض على نفس الشبكة (TRC20 عادةً الأرخص بنحو 1 USDT رسوم)، ثم انتظر تأكيد الشبكة — غالباً أقل من 10 دقائق. يمكنك الدفع دفعة واحدة أو على 2–3 أقساط.",
     answerEn:
-      "All Nukhba prices are in US dollars, and you pay the exact same amount in USDT because 1 USD = 1 USDT. Payment takes 4 steps: pick your plan and open checkout, choose USDT on the NOWPayments invoice page, send the exact amount from your wallet to the address shown on the same network (TRC20 is usually cheapest, about 1 USDT in fees), then wait for network confirmation — typically under 10 minutes. You can pay in full or in 2–3 installments.",
+      "All Nokhba prices are in US dollars, and you pay the exact same amount in USDT because 1 USD = 1 USDT. Payment takes 4 steps: pick your plan and open checkout, choose USDT on the NOWPayments invoice page, send the exact amount from your wallet to the address shown on the same network (TRC20 is usually cheapest, about 1 USDT in fees), then wait for network confirmation — typically under 10 minutes. You can pay in full or in 2–3 installments.",
     categoryAr: "الدفع بالكريبتو",
     categoryEn: "Crypto Payments",
     publishedAt: "2026-10-24",
     updatedAt: "2026-10-24",
     readingMinutes: 6,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "كيف ادفع USDT",
       "الدفع بالعملات الرقمية خطوة بخطوة",
@@ -268,7 +268,7 @@ export const blogArticles: BlogArticle[] = [
     updatedAt: "2026-11-23",
     readingMinutes: 7,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "كم تكلفة تصميم موقع في ليبيا",
       "أسعار تصميم المواقع طرابلس",
@@ -337,7 +337,7 @@ export const blogArticles: BlogArticle[] = [
     updatedAt: "2026-10-20",
     readingMinutes: 6,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "أفضل شركة تصميم مواقع طرابلس",
       "اختيار وكالة ويب ليبيا",
@@ -445,7 +445,7 @@ export const blogArticles: BlogArticle[] = [
         ],
         paragraphsEn: [
           "A website is not a one-off delivery. Ask: who answers if the form breaks on Friday? How many support days are included? Is there an annual update cost? An agency that disappears after delivery costs you several times what you saved.",
-          `At Nukhba initial personalization of supplied content is included. Self-service content management starts at an extra $${WEBSITE_CONTENT_FROM_USD} for an agreed scope; later maintenance is separate.`,
+          `At Nokhba initial personalization of supplied content is included. Self-service content management starts at an extra $${WEBSITE_CONTENT_FROM_USD} for an agreed scope; later maintenance is separate.`,
         ],
       },
     ],
@@ -496,7 +496,7 @@ export const blogArticles: BlogArticle[] = [
     updatedAt: "2026-11-23",
     readingMinutes: 8,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "إنشاء متجر إلكتروني ليبيا",
       "متجر أونلاين طرابلس",
@@ -653,7 +653,7 @@ export const blogArticles: BlogArticle[] = [
     updatedAt: "2026-10-20",
     readingMinutes: 7,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "الظهور في ChatGPT",
       "تحسين محركات البحث بالذكاء الاصطناعي",
@@ -804,7 +804,7 @@ export const blogArticles: BlogArticle[] = [
     updatedAt: "2026-11-23",
     readingMinutes: 6,
     authorAr: "فريق نخبة",
-    authorEn: "Nukhba team",
+    authorEn: "Nokhba team",
     keywordsAr: [
       "تصميم موقع عيادة طرابلس",
       "حجز مواعيد أونلاين للأطباء",

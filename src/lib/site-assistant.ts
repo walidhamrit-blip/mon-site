@@ -661,7 +661,7 @@ function comparisonDocs(config: AssistantConfig): KnowledgeDoc[] {
     title: { ar: "مقارنات صادقة", en: "Honest comparisons" },
     body: {
       ar: `مقارنات بين موقع نخبة والبدائل: ${list.map((c) => c.competitorAr).join("، ")} — مع متى يكون البديل أنسب لك.`,
-      en: `Comparisons between a Nukhba website and alternatives: ${list.map((c) => c.competitorEn).join(", ")} — including when the alternative is the better pick.`,
+      en: `Comparisons between a Nokhba website and alternatives: ${list.map((c) => c.competitorEn).join(", ")} — including when the alternative is the better pick.`,
     },
     keywords: kw("compare", "comparison", "comparatif", "vs", "versus", "مقارنة", "alternative", "بديل"),
   };
@@ -675,7 +675,7 @@ function comparisonDocs(config: AssistantConfig): KnowledgeDoc[] {
     },
     body: {
       ar: `${comparisonText(c.answerAr, config.market, "ar")}\nاختر ${c.competitorAr} إذا: ${c.chooseThemAr.join("؛ ")}.\nاختر نخبة إذا: ${c.chooseUsAr.join("؛ ")}.\n${joinFaqs(c.faqs, "ar")}`,
-      en: `${comparisonText(c.answerEn, config.market, "en")}\nChoose ${c.competitorEn} if: ${c.chooseThemEn.join("; ")}.\nChoose Nukhba if: ${c.chooseUsEn.join("; ")}.\n${joinFaqs(c.faqs, "en")}`,
+      en: `${comparisonText(c.answerEn, config.market, "en")}\nChoose ${c.competitorEn} if: ${c.chooseThemEn.join("; ")}.\nChoose Nokhba if: ${c.chooseUsEn.join("; ")}.\n${joinFaqs(c.faqs, "en")}`,
     },
     keywords: kw(c.id.replace(/-/g, " "), c.competitorAr, c.competitorEn, c.keywordsAr, c.keywordsEn),
   }));
@@ -759,9 +759,9 @@ function generalDocs(config: AssistantConfig, content: SiteContent): KnowledgeDo
       title: { ar: `من نحن — ${config.nameAr} ${config.name}`, en: `About — ${config.nameAr} ${config.name}` },
       body: {
         ar: `${config.nameAr} (${config.name}) وكالة مواقع فاخرة مقرها ${market.cityAr}، ${market.countryAr}، وتخدم عملاء من كل العالم عن بُعد. ${content.hero.subtitleAr}\nلماذا نخبة؟\n${content.whyUs.map((w) => `• ${w.titleAr}: ${w.descAr}`).join("\n")}\nالموقع الأساسي بلغة واحدة؛ اللغة الإضافية ${WEBSITE_LANGUAGE_PRICE_USD} دولارات بترجمة يقدمها العميل.`,
-        en: `${config.nameAr} (${config.name}) is a premium web agency based in ${market.cityEn}, ${market.countryEn}, serving clients worldwide remotely. ${content.hero.subtitleEn}\nWhy Nukhba?\n${content.whyUs.map((w) => `• ${w.titleEn}: ${w.descEn}`).join("\n")}\nThe base website includes one language. Each additional language costs $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation.`,
+        en: `${config.nameAr} (${config.name}) is a premium web agency based in ${market.cityEn}, ${market.countryEn}, serving clients worldwide remotely. ${content.hero.subtitleEn}\nWhy Nokhba?\n${content.whyUs.map((w) => `• ${w.titleEn}: ${w.descEn}`).join("\n")}\nThe base website includes one language. Each additional language costs $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation.`,
       },
-      keywords: kw("about", "who", "qui", "من انتم", "من أنتم", "نخبة", "nukhba", "agency", "agence", "وكالة", "why", "pourquoi", "لماذا", "website creation", "création de site", "إنشاء موقع", "تصميم موقع", "create", "créer", "build", "design", "language", "langue", "bilingual", "arabic", "english", "عربي", "انجليزي", "theme", "dark", "داكن", "ثيم", "responsive", "mobile"),
+      keywords: kw("about", "who", "qui", "من انتم", "من أنتم", "نخبة", "nokhba", "nukhba", "agency", "agence", "وكالة", "why", "pourquoi", "لماذا", "website creation", "création de site", "إنشاء موقع", "تصميم موقع", "create", "créer", "build", "design", "language", "langue", "bilingual", "arabic", "english", "عربي", "انجليزي", "theme", "dark", "داكن", "ثيم", "responsive", "mobile"),
       weight: 1.1,
     },
     {
@@ -804,7 +804,7 @@ function generalDocs(config: AssistantConfig, content: SiteContent): KnowledgeDo
       title: { ar: "الشروط والأحكام", en: "Terms & conditions of sale" },
       body: {
         ar: "الأسعار بالدولار وتُدفع بالكريبتو عبر NOWPayments (1 دولار = 1 USDT). يُؤكَّد الطلب عند استلام العربون أو أول دفعة اشتراك. العربون يُحتسب في فاتورة رصيد مؤكدة، وليس تلقائياً في الدفع المباشر، ولا يُسترد بعد بدء العمل إلا بخطأ واضح من نخبة. الاشتراك الشهري كل 30 يوماً والسنوي كل 365 يوماً، تذكير قبل 3 أيام، سماح 5 أيام كحد أقصى، إلغاء في أي وقت. ملكية الموقع تنتقل للعميل بعد سداد كامل المبلغ (قبل ذلك تحتفظ نخبة بالحقوق)، ويجوز لنخبة عرض المشروع في معرض أعمالها ما لم يُتفق كتابياً على خلاف ذلك. يُعتبر الموقع مقبولاً إذا لم يرسل العميل ملاحظات خلال 7 أيام من مشاركة النسخة التجريبية. المسؤولية محدودة بالمبلغ المدفوع. البيانات الشخصية تُستخدم للخدمة فقط ولا تُباع. القانون الليبي ومحاكم طرابلس هي المرجع.",
-        en: "Prices in USD, paid in crypto via NOWPayments (1 USD = 1 USDT). An order is confirmed once the deposit or first subscription payment is received. The deposit is credited on a confirmed balance invoice, not automatically in full-price checkout, and not refunded once work has started unless Nukhba is clearly at fault. Monthly subscriptions renew every 30 days, annual every 365 days, reminder 3 days before, grace period at most 5 days, cancel anytime. Website ownership passes to the client once all amounts are paid in full (until then Nukhba keeps the rights); Nukhba may show the project in its portfolio unless agreed otherwise in writing. The website is deemed accepted if no feedback is sent within 7 days of the test version. Liability is limited to the amount paid. Personal data is used only to provide the service and never sold. Libyan law applies, courts of Tripoli.",
+        en: "Prices in USD, paid in crypto via NOWPayments (1 USD = 1 USDT). An order is confirmed once the deposit or first subscription payment is received. The deposit is credited on a confirmed balance invoice, not automatically in full-price checkout, and not refunded once work has started unless Nokhba is clearly at fault. Monthly subscriptions renew every 30 days, annual every 365 days, reminder 3 days before, grace period at most 5 days, cancel anytime. Website ownership passes to the client once all amounts are paid in full (until then Nokhba keeps the rights); Nokhba may show the project in its portfolio unless agreed otherwise in writing. The website is deemed accepted if no feedback is sent within 7 days of the test version. Liability is limited to the amount paid. Personal data is used only to provide the service and never sold. Libyan law applies, courts of Tripoli.",
       },
       keywords: kw("terms", "conditions", "cgv", "شروط", "أحكام", "legal", "légal", "قانوني", "law", "loi", "قانون", "ownership", "owns", "own", "owner", "who owns", "qui est propriétaire", "من يملك", "ملكية الموقع", "propriété", "propriétaire", "ملكية", "مالك", "يملك", "intellectual", "copyright", "حقوق", "data", "données", "بيانات", "privacy", "خصوصية", "liability", "responsabilité", "مسؤولية", "acceptance", "قبول"),
     },
@@ -815,7 +815,7 @@ function generalDocs(config: AssistantConfig, content: SiteContent): KnowledgeDo
       title: { ar: "سياسة الاسترداد والضمان", en: "Refund policy & guarantee" },
       body: {
         ar: "• العربون يُخصم من السعر ولا يُسترد بعد بدء العمل إلا بخطأ واضح من نخبة.\n• الاشتراكات: الإلغاء في أي وقت من صفحة المتابعة؛ يبقى الوصول حتى نهاية الفترة المدفوعة ولا تُسترد الفترة الحالية.\n• ضمان الاسترداد الكامل: إذا لم يُسلَّم الموقع وفق المواصفات المتفق عليها كتابياً، يُطبَّق ضمان الاسترداد الكامل المعلن.\n• الأكواد الرقمية: لا تُسترد بعد التسليم؛ استبدال خلال 48 ساعة إذا كان الكود غير صالح (مع لقطة شاشة).\n• لطلب الاسترداد: راسلنا بالبريد أو واتساب مع مرجع الطلب والبريد وتاريخ الدفع والمبلغ ومرجع المعاملة والسبب. لا ترسل أبداً كلمات مرور أو مفاتيح خاصة.",
-        en: "• The deposit is deducted from the price and not refunded once work has started, unless Nukhba is clearly at fault.\n• Subscriptions: cancel anytime from the tracking page; access stays until the end of the paid period, the current period is not refunded.\n• Full-refund guarantee: if the website is not delivered to the agreed written specifications, the advertised full-refund guarantee applies.\n• Digital codes: non-refundable once delivered; replacement within 48 hours if the code is invalid (with a screenshot).\n• To request a refund: email or WhatsApp us with the order reference, purchase email, payment date, amount, transaction reference and reason. Never send passwords or private keys.",
+        en: "• The deposit is deducted from the price and not refunded once work has started, unless Nokhba is clearly at fault.\n• Subscriptions: cancel anytime from the tracking page; access stays until the end of the paid period, the current period is not refunded.\n• Full-refund guarantee: if the website is not delivered to the agreed written specifications, the advertised full-refund guarantee applies.\n• Digital codes: non-refundable once delivered; replacement within 48 hours if the code is invalid (with a screenshot).\n• To request a refund: email or WhatsApp us with the order reference, purchase email, payment date, amount, transaction reference and reason. Never send passwords or private keys.",
       },
       keywords: kw("refund", "remboursement", "rembourser", "استرداد", "استرجاع", "ارجاع", "إرجاع", "guarantee", "garantie", "ضمان", "money back", "cancel", "annuler", "إلغاء", "not satisfied", "pas satisfait", "لم يعجبني"),
       weight: 1.1,
@@ -824,10 +824,10 @@ function generalDocs(config: AssistantConfig, content: SiteContent): KnowledgeDo
       id: "badge",
       section: "legal",
       path: "/badge",
-      title: { ar: "شارة «موقع من تصميم نخبة»", en: "“Website by Nukhba” badge" },
+      title: { ar: "شارة «موقع من تصميم نخبة»", en: "“Website by Nokhba” badge" },
       body: {
         ar: "شارة صغيرة اختيارية في تذييل مواقع عملائنا تشير إلى أن الموقع من تصميم نخبة (رابط rel=\"sponsored nofollow\"). العميل حر في إزالتها في أي وقت دون أي تأثير على خدمته، وصفحة /badge تعرض المواقع التي تعرضها حالياً.",
-        en: "A small optional badge in the footer of client websites stating the site was built by Nukhba (link with rel=\"sponsored nofollow\"). Clients may remove it at any time with no impact on their service; the /badge page lists the websites currently displaying it.",
+        en: "A small optional badge in the footer of client websites stating the site was built by Nokhba (link with rel=\"sponsored nofollow\"). Clients may remove it at any time with no impact on their service; the /badge page lists the websites currently displaying it.",
       },
       keywords: kw("badge", "شارة", "footer", "تذييل", "credit", "crédit", "built by", "website by", "من تصميم", "backlink"),
       weight: 0.8,
@@ -867,7 +867,7 @@ function buildCore(input: KnowledgeInput, docs: KnowledgeDoc[], productCount: nu
     `PORTFOLIO (/demos/<slug>): ${demos.length} live demos — ${demos.map((d) => `${d.titleEn} (${d.slug}, ${d.sectorEn})`).join("; ")}.`,
     `SECTORS (/sectors/<id>): ${Object.values(sectorSeo).map((s) => `${s.labelEn} [${s.id}]`).join(", ")}. COMPARISONS (/compare/<id>): ${Object.values(comparisons).map((c) => `${c.competitorEn} [${c.id}]`).join(", ")}. BLOG (/blog/<slug>): ${blogArticles.map((a) => `${a.h1En} [${a.slug}]`).join("; ")}.`,
     `UPCOMING APPS (/apps): ${content.appsPage.items.map((i) => `${i.titleEn} (${i.badgeEn})`).join("; ")}. UPCOMING SOFTWARE (/products): ${content.productsPage.items.map((i) => `${i.titleEn} (${i.badgeEn})`).join("; ")}. No prices announced yet.`,
-    `LEGAL: /conditions (terms), /remboursement (refund policy: deposit non-refundable once work started unless Nukhba at fault; full-refund guarantee if agreed specs not delivered; site deemed accepted after 7 days without feedback; ownership transfers on full payment; Libyan law, Tripoli courts), /badge (optional removable footer badge), /contact.`,
+    `LEGAL: /conditions (terms), /remboursement (refund policy: deposit non-refundable once work started unless Nokhba at fault; full-refund guarantee if agreed specs not delivered; site deemed accepted after 7 days without feedback; ownership transfers on full payment; Libyan law, Tripoli courts), /badge (optional removable footer badge), /contact.`,
     `INDEX: ${docs.length} knowledge entries available; detailed entries relevant to the question follow.`,
   ].join("\n");
 }
@@ -965,7 +965,7 @@ const UI = {
     degraded: "ملاحظة: متجر الأكواد غير متاح مؤقتاً، لذا لا يمكنني تأكيد الأسعار أو التوفر الآن.",
   },
   en: {
-    greeting: "Hi 👋 I'm the Nukhba assistant. I can answer anything on this site: website design & pricing, crypto payment, subscriptions, open services, the digital codes store, gift cards, game & software keys, portfolio, sectors, comparisons, blog, terms and refunds. What would you like to know?",
+    greeting: "Hi 👋 I'm the Nokhba assistant. I can answer anything on this site: website design & pricing, crypto payment, subscriptions, open services, the digital codes store, gift cards, game & software keys, portfolio, sectors, comparisons, blog, terms and refunds. What would you like to know?",
     thanks: "You're welcome 🌟 I'm here if you need anything else, or message us on WhatsApp.",
     unknown: "I couldn't find a precise answer to that in the site content. Try rephrasing, pick one of the topics below, or talk directly to our team on WhatsApp.",
     more: "Related details",
@@ -974,7 +974,7 @@ const UI = {
     degraded: "Note: the codes store is temporarily unavailable, so I can't confirm prices or stock right now.",
   },
   fr: {
-    greeting: "Bonjour 👋 Je suis l'assistant Nukhba. Je réponds à tout ce qui concerne le site : création de sites et tarifs, paiement crypto, abonnements, services à la carte, boutique de codes digitaux, cartes cadeaux, clés de jeu et de logiciels, portfolio, secteurs, comparatifs, blog, conditions et remboursements. Que souhaitez-vous savoir ?",
+    greeting: "Bonjour 👋 Je suis l'assistant Nokhba. Je réponds à tout ce qui concerne le site : création de sites et tarifs, paiement crypto, abonnements, services à la carte, boutique de codes digitaux, cartes cadeaux, clés de jeu et de logiciels, portfolio, secteurs, comparatifs, blog, conditions et remboursements. Que souhaitez-vous savoir ?",
     thanks: "Avec plaisir 🌟 Je reste disponible, ou écrivez-nous sur WhatsApp.",
     unknown: "Je n'ai pas trouvé de réponse précise dans le contenu du site. Reformulez votre question, choisissez un sujet ci-dessous, ou parlez directement à notre équipe sur WhatsApp.",
     more: "Détails liés (contenu du site en anglais)",
