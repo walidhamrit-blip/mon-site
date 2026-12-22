@@ -70,11 +70,12 @@ offre de site complet, FAQ, coordonnées.
 
 ## Contrôles
 
-Relevés sur le code livré, synchronisé avec la PR #393 jusqu'à `4fdc302`.
+Relevés sur le code livré, synchronisé avec la PR #393 jusqu’à `05c7ae7`. Ce dernier commit ne
+touche que des tests et de la documentation : le site construit est identique.
 
 | Contrôle | Résultat |
 | --- | --- |
-| `DATABASE_URL="" npm test` | 1605 / 1605 |
+| `DATABASE_URL="" npm test` | 1617 / 1617 |
 | `npx tsc --noEmit`, `npx next build` | 0 erreur, réussi |
 | `npm run lint` | 0 erreur, 1 avertissement antérieur (`cta-form.tsx`) |
 | `npm run seo:check` | 155 pages, 0 erreur, 0 avertissement |
