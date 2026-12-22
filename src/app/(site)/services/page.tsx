@@ -10,10 +10,12 @@ import {
   type ServiceLike,
 } from "@/lib/services";
 import { JsonLd } from "@/components/json-ld";
-import { ServicesHubView } from "@/components/services-hub-view";
+import { ServicesExperience } from "@/components/services-experience/services-experience";
+import "@/app/services-experience.css";
 import { comparisonIds, getComparison, resolveComparisonTokens } from "@/lib/comparisons";
 import { formatMainPrice } from "@/lib/installments";
 import { lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
+import { getDemoPreview } from "@/lib/preview-manifest";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
   const { config } = await getSiteDataCached();
@@ -57,17 +59,30 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
 }
 
 export default async function ServicesPage({ searchParams }: LocalePageProps) {
-  const { config } = await getSiteDataCached();
+  const { config, content } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
   const services: ReadonlyArray<ServiceLike> = config.standaloneServices;
-  // Comparaisons affichées en haut de page (bandeau « pas sûr entre deux
-  // options ? ») : même source de données que les pages /compare.
+  // Comparaisons affichées dans la section services (bandeau « pas sûr
+  // entre deux options ? ») : même source de données que les pages /compare.
   const comparisons = comparisonIds
     .map((id) => getComparison(id))
     .filter((item): item is NonNullable<typeof item> => Boolean(item))
     .map((item) =>
       resolveComparisonTokens(item, config.market, config.standaloneServices),
     );
+
+  // Galerie de la page (section visuelle) : captures locales des démos
+  // publiées uniquement — préparées ici pour ne sérialiser vers le client
+  // que slug + titres + chemin d'image.
+  const galleryItems = content.demos
+    .filter((demo) => getDemoPreview(demo, "desktop").local)
+    .slice(0, 4)
+    .map((demo) => ({
+      slug: demo.slug,
+      titleAr: demo.title,
+      titleEn: demo.titleEn,
+      src: getDemoPreview(demo, "desktop").src,
+    }));
 
   const ar = locale === "ar";
   const minUsd = lowestServicePrice(services, 19);
@@ -98,10 +113,15 @@ export default async function ServicesPage({ searchParams }: LocalePageProps) {
         ]}
       />
 
-      <ServicesHubView
+      <ServicesExperience
         services={services}
         comparisons={comparisons}
         faqs={servicesHubFaqs}
+        galleryItems={galleryItems}
+        contactEmail={config.email}
+        contactPhone={config.phone}
+        whatsappUrl={config.social.whatsapp}
+        socials={config.social}
       />
     </>
   );
