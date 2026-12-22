@@ -20,10 +20,11 @@
 // Aucune donnée réelle : les canaris proviennent de `fixture-canari.sql`.
 
 import { writeFileSync } from "node:fs";
+import capture from "./rsc-capture.json" with { type: "json" };
 
 const BASE = (process.env.BASE_URL ?? "http://127.0.0.1:3200").replace(/\/$/, "");
-// Le script envoie un cookie administrateur et rejoue des requêtes lues dans un
-// fichier : il refuse toute cible autre que la machine locale.
+// Le script envoie un cookie administrateur et rejoue des requêtes
+// capturées : il refuse toute cible autre que la machine locale.
 if (!["127.0.0.1", "localhost", "[::1]"].includes(new URL(BASE).hostname)) {
   console.error(`Cible refusée : ${BASE} (serveur de test local uniquement).`);
   process.exit(2);
@@ -192,21 +193,14 @@ async function main() {
   // 4. Rejeu de vraies requêtes RSC capturées dans un navigateur
   //    (`rsc-capture.json`), cette fois sans cookie.
   let replayed = 0;
-  try {
-    const capture = JSON.parse(
-      (await import("node:fs")).readFileSync("docs/preuves/2026-12-22-acces/rsc-capture.json", "utf8"),
-    );
-    for (const request of capture) {
-      const { row } = await check("rsc-navigation-reelle", request.path, {
-        headers: { ...RSC_HEADERS, ...(request.headers ?? {}) },
-      });
-      replayed += 1;
-      if (row.status >= 500) {
-        console.error(`RSC rejoué en erreur ${row.status} : ${request.path}`);
-      }
+  for (const request of capture) {
+    const { row } = await check("rsc-navigation-reelle", request.path, {
+      headers: { ...RSC_HEADERS, ...(request.headers ?? {}) },
+    });
+    replayed += 1;
+    if (row.status >= 500) {
+      console.error(`RSC rejoué en erreur ${row.status} : ${request.path}`);
     }
-  } catch {
-    console.warn("Aucune capture RSC à rejouer (rsc-capture.json absent).");
   }
 
   // 5. Synthèse.
