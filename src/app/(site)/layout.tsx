@@ -9,6 +9,7 @@ import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
 import { FloatingWidgets } from "@/components/floating-widgets";
 import { PaymentMethodsRibbon } from "@/components/payment-methods";
+import { SiteChrome } from "@/components/site-chrome";
 import { SkipLink } from "@/components/skip-link";
 import { getSiteDataCachedShared } from "@/lib/catalog-cache";
 import { publicManualPaymentOptions } from "@/lib/manual-payment-public";
@@ -47,30 +48,38 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
 
   return (
     <>
-      <link
-        rel="preload"
-        href={locale === "ar" ? "/fonts/cairo-arabic-var.woff2" : "/fonts/cairo-latin-var.woff2"}
-        as="font"
-        type="font/woff2"
-        crossOrigin="anonymous"
-      />
+      {/* Pas sur /services, qui précharge ses propres polices. */}
+      <SiteChrome>
+        <link
+          rel="preload"
+          href={locale === "ar" ? "/fonts/cairo-arabic-var.woff2" : "/fonts/cairo-latin-var.woff2"}
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+      </SiteChrome>
       <OrderSupportProvider bot={process.env.TELEGRAM_BOT_USERNAME}>
       <UniverseShell className="public-shell" agencySchema={agencySchema}>
       <SkipLink />
-      <Navbar telegramBot={process.env.TELEGRAM_BOT_USERNAME} />
+      <SiteChrome>
+        <Navbar telegramBot={process.env.TELEGRAM_BOT_USERNAME} />
+      </SiteChrome>
       {/* tabIndex -1 : le lien d'évitement y place réellement le focus. */}
       <main id="main-content" tabIndex={-1} className="site-main min-h-screen focus:outline-none">
         {children}
       </main>
-      <PaymentMethodsRibbon
-        manualMethods={manualMethods}
-        phoneCardEnabled={config.fazercards.phoneCardPaymentsEnabled}
-      />
-      {/* @username du bot Telegram, lu côté serveur : aucun préfixe
-          NEXT_PUBLIC_ n'est nécessaire (et un jeton ne doit jamais y être). */}
-      {/* Année calculée côté serveur : le pied de page client hydrate alors
-          le même texte que le HTML mis en cache (pas de décalage au 1er janvier). */}
-      <Footer telegramBot={process.env.TELEGRAM_BOT_USERNAME} year={new Date().getFullYear()} />
+      {/* Absents de /services, qui porte son propre en-tête et pied de page. */}
+      <SiteChrome>
+        <PaymentMethodsRibbon
+          manualMethods={manualMethods}
+          phoneCardEnabled={config.fazercards.phoneCardPaymentsEnabled}
+        />
+        {/* @username du bot Telegram, lu côté serveur : aucun préfixe
+            NEXT_PUBLIC_ n'est nécessaire (et un jeton ne doit jamais y être). */}
+        {/* Année calculée côté serveur : le pied de page client hydrate alors
+            le même texte que le HTML mis en cache (pas de décalage au 1er janvier). */}
+        <Footer telegramBot={process.env.TELEGRAM_BOT_USERNAME} year={new Date().getFullYear()} />
+      </SiteChrome>
       </UniverseShell>
       <FloatingWidgets />
       </OrderSupportProvider>

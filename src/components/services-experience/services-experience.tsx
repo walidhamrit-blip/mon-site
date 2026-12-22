@@ -1,586 +1,724 @@
-"use client";
-
-import { useState } from "react";
 import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { ArrowUp, ArrowUpRight, Check, RefreshCcw, Tag, Timer } from "lucide-react";
-import { useI18n } from "@/lib/i18n";
-import { Price } from "@/components/price";
-import { formatMainPrice } from "@/lib/installments";
-import { formatServicePrice, lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
-import { renderTemplate } from "@/lib/text-template";
-import { resolveServiceLanding, servicePath, type ServiceLike } from "@/lib/services";
-import { ComparisonStrip } from "@/components/comparison-strip";
-import { Reveal } from "@/components/sections/home-motion";
 import { imageOptimizationProps } from "@/lib/image-source";
-import type { ComparisonSeo } from "@/lib/comparisons";
+import { compareLabels } from "@/lib/compare-labels";
+import type { Locale } from "@/lib/locale";
+import { servicesHubLabels } from "@/lib/services-hub-labels";
+import { resolveServiceLanding, servicePath, type ServiceLike } from "@/lib/services";
+import {
+  countedServices,
+  deliveryRange,
+  experienceText,
+  formatDuration,
+  serviceTint,
+  stretchArabicName,
+  theServices,
+  titleLines,
+  type ExperienceCopyKey,
+} from "@/lib/services-experience";
+import { formatServicePrice, lowestServicePrice, serviceStartingPrice } from "@/lib/service-pricing";
 import type { Faq } from "@/lib/site-types";
-import { ReferenceHeader } from "./reference-header";
-import { PixelEdge } from "./pixel-edge";
+import { fillTemplate, renderTemplate } from "@/lib/text-template";
+import { universeNavigation } from "@/lib/universes";
+import { whatsappLink } from "@/lib/utils";
+import { WEBSITE_BASE_PRICE_USD, WEBSITE_LANGUAGE_PRICE_USD } from "@/lib/website-offer";
+import { ExperienceFooter } from "./footer";
+import { DotWave, HalftoneWordmark } from "./halftone";
+import { ExperienceHeader } from "./header";
+import { CopyButton, FaqList, NamesMarquee, QuoteBuilder, WhatsAppPill } from "./interactions";
+import { PageMotion, ScrollWords } from "./motion";
+import { BillingNote, CurrencyField, PriceFigure } from "./price";
+import { ServicePicker } from "./service-picker";
+import { ServiceVisual } from "./service-visual";
+import { Arrow, delay, DisplayTitle, Eyebrow, HeroTitle, Pill } from "./ui";
 
-/** Aperçu de galerie préparé côté serveur (capture locale de la démo). */
-export interface ServicesGalleryItem {
+export interface ExperienceDemo {
   slug: string;
-  titleAr: string;
-  titleEn: string;
+  name: string;
+  sector: string;
+  features: string;
+  alt: string;
   src: string;
 }
 
-export interface ServicesSocials {
-  instagram?: string;
-  facebook?: string;
-  tiktok?: string;
-  whatsapp?: string;
+export interface ExperienceComparison {
+  id: string;
+  rival: string;
+  rivalPrice: string;
+  rivalNote: string;
+  ownPrice: string;
+  ownNote: string;
 }
 
+export interface ExperienceContact {
+  brand: string;
+  /** « Tripoli, Libya », depuis le marché configuré. */
+  place: string;
+  whatsapp: string;
+  email: string;
+  phone: string;
+  hours: string;
+  address: string;
+  socials: ReadonlyArray<{ label: string; href: string }>;
+  telegramUrl: string;
+}
+
+const ROOT_ID = "services-experience";
+const number = (index: number) => String(index + 1).padStart(2, "0");
+
 /**
- * Expérience autonome de la page /services (refonte 2026-12-21, §3 du cahier).
+ * Page /services : direction artistique du prototype « Claude Sonnet 5.5 High »
+ * portée sur les données, les liens, les deux langues et le thème du site.
  *
- * Reconstruite d'après la capture pleine page de cnsl404.com
- * (docs/2026-12-21-cnsl404-reference-analysis.md) : header fixe à capsule,
- * hero halftone + titre à italiques, skyline pixel, bande noire wordmark
- * embossé, grand vide, « Why » asymétrique, selected work sombre, services
- * en sélecteur radio, processus chronologique, FAQ éditoriale, pill géante
- * de contact et footer local. Tous les contenus, prix et délais restent
- * ceux du dictionnaire i18n et de la configuration vivante (props serveur) :
- * aucun montant n'est figé ici.
+ * Rendu serveur : textes, prix et liens sont dans le HTML initial. Seuls les
+ * gestes (en-tête, scène des services, FAQ, devis, trames) sont des composants
+ * client. Voir docs/2026-12-22-services-experience.md.
  */
 export function ServicesExperience({
+  locale,
   services,
-  comparisons,
   faqs,
-  galleryItems = [],
-  contactEmail,
-  contactPhone,
-  whatsappUrl,
-  socials,
+  demos,
+  demoCount,
+  comparisons,
+  contact,
+  year,
+  manualMethods,
+  phoneCardEnabled,
 }: {
+  locale: Locale;
   services: ReadonlyArray<ServiceLike>;
-  comparisons: ReadonlyArray<ComparisonSeo>;
   faqs: ReadonlyArray<Faq>;
-  galleryItems?: ReadonlyArray<ServicesGalleryItem>;
-  contactEmail?: string;
-  contactPhone?: string;
-  whatsappUrl?: string;
-  socials?: ServicesSocials;
+  demos: ReadonlyArray<ExperienceDemo>;
+  demoCount: number;
+  comparisons: ReadonlyArray<ExperienceComparison>;
+  contact: ExperienceContact;
+  year: number;
+  manualMethods: string[];
+  phoneCardEnabled: boolean;
 }) {
-  const { locale, t } = useI18n();
   const ar = locale === "ar";
-  const s = t.servicesHub;
-  const pick = <T,>(arValue: T, enValue: T): T => (ar ? arValue : enValue);
+  const labels = servicesHubLabels;
+  const label = <T,>(arabic: T, english: T): T => (ar ? arabic : english);
+  const tokens = {
+    brand: contact.brand,
+    place: contact.place,
+    services: countedServices(services.length, locale),
+    theServices: theServices(services.length, locale),
+    count: demoCount,
+  };
+  const text = (key: ExperienceCopyKey, values: Record<string, string | number> = {}) =>
+    experienceText(key, locale, { ...tokens, ...values });
 
-  const [selectedId, setSelectedId] = useState<string>(services[0]?.id ?? "");
-  const selected = services.find((service) => service.id === selectedId) ?? services[0];
-  const selectedLanding = selected ? resolveServiceLanding(selected) : null;
-  const [copied, setCopied] = useState(false);
-
-  // Prix d'entrée calculé depuis les données vivantes — jamais recopié.
-  const lowestPrice = lowestServicePrice(services, 19);
-  const fromLabel = formatServicePrice(lowestPrice, ar ? "ar" : "en");
-  const price = (id: string, fallback: number) =>
-    formatMainPrice(serviceStartingPrice(services, id, fallback), "$");
-  const fill = (template: string, values: Record<string, string | number>) =>
-    Object.entries(values).reduce(
-      (text, [key, value]) => text.replace(`{${key}}`, String(value)),
-      template,
-    );
-  const answer = fill(pick(s.answerAr, s.answerEn), {
+  // Prix et délais : toujours calculés depuis les services publiés.
+  const lowest = lowestServicePrice(services, 19);
+  const range = deliveryRange(services);
+  const fast = range ? formatDuration(range.minHours, locale) : "";
+  const slow = range ? formatDuration(range.maxHours, locale) : "";
+  const answerPrice = (id: string, fallback: number) =>
+    formatServicePrice(serviceStartingPrice(services, id, fallback), "en");
+  const answer = fillTemplate(label(labels.answerAr, labels.answerEn), {
     count: services.length,
-    restyle: price("restyle", 49),
-    addSection: price("add-section", 19),
-    slides: price("slides", 29),
-    branding: price("branding", 39),
-    landing: price("landing", 59),
-    fix: price("fix-optimize", 90),
+    restyle: answerPrice("restyle", 49),
+    addSection: answerPrice("add-section", 19),
+    slides: answerPrice("slides", 29),
+    branding: answerPrice("branding", 39),
+    landing: answerPrice("landing", 59),
+    fix: answerPrice("fix-optimize", 90),
   });
-  const disclaimer = pick(
-    "هذه خدمات مستقلة بنطاق خاص، وليست رسوماً إلزامية لتخصيص المحتوى الأولي المشمول في عرض الموقع الأساسي. إنشاء نصوص أو صفحات أو تصميم جديد يختلف عن إدخال محتواك في نموذج موجود.",
-    "These are separate scoped services, not mandatory fees for the initial content personalization included in the base website offer. Creating copy, pages or a new design is different from inserting your content into an existing model.",
-  );
 
-  const whyItems = [
-    { icon: Tag, title: pick(s.bulletPriceAr, s.bulletPriceEn), desc: pick(s.gridSubAr, s.gridSubEn) },
-    { icon: Timer, title: pick(s.bulletDeliveryAr, s.bulletDeliveryEn), desc: pick(s.step2DescAr, s.step2DescEn) },
-    { icon: RefreshCcw, title: pick(s.bulletRevisionsAr, s.bulletRevisionsEn), desc: pick(s.step3DescAr, s.step3DescEn) },
+  const generalMessage = text("contactGeneral");
+  const title = (first: ExperienceCopyKey, second: ExperienceCopyKey) => [
+    { text: text(first) },
+    { text: text(second), accent: true },
   ];
+
+  const sections = [
+    { id: "studio", label: text("navStudio") },
+    { id: "services", label: text("navServices") },
+    { id: "work", label: text("navWork") },
+    { id: "why", label: text("navWhy") },
+    { id: "compare", label: text("navCompare") },
+    { id: "process", label: text("navProcess") },
+    { id: "faq", label: text("navFaq") },
+    { id: "contact", label: text("navContact") },
+  ];
+  const siteLinks = [
+    { href: "/", label: text("home") },
+    ...universeNavigation.studio
+      .filter((link) => link.href !== "/services")
+      .map((link) => ({ href: link.href, label: label(link.ar, link.en) })),
+    { href: "/codes", label: text("navStore") },
+  ];
+
+  const pillars = (["pillar1", "pillar2", "pillar3"] as const).map((key) => ({
+    key,
+    kicker: text(`${key}Key`),
+    title: text(`${key}Title`),
+    text: text(`${key}Text`),
+  }));
+  const reasons = (["why1", "why2", "why3", "why4", "why5", "why6"] as const).map((key) => ({
+    key,
+    title: text(`${key}Title`),
+    text: key === "why3" ? (range ? text("why3Text", { fast, slow }) : text("why3Fallback")) : text(`${key}Text`),
+  }));
   const steps = [
-    { num: "01", title: pick(s.step1TitleAr, s.step1TitleEn), desc: pick(s.step1DescAr, s.step1DescEn) },
-    { num: "02", title: pick(s.step2TitleAr, s.step2TitleEn), desc: pick(s.step2DescAr, s.step2DescEn) },
-    { num: "03", title: pick(s.step3TitleAr, s.step3TitleEn), desc: pick(s.step3DescAr, s.step3DescEn) },
+    { title: label(labels.step1TitleAr, labels.step1TitleEn), text: label(labels.step1DescAr, labels.step1DescEn) },
+    { title: label(labels.step2TitleAr, labels.step2TitleEn), text: label(labels.step2DescAr, labels.step2DescEn) },
+    { title: label(labels.step3TitleAr, labels.step3TitleEn), text: label(labels.step3DescAr, labels.step3DescEn) },
   ];
-  const explore = [
-    { href: "/sectors", label: pick(s.linkSectorsAr, s.linkSectorsEn) },
-    { href: "/demos", label: pick(s.linkDemosAr, s.linkDemosEn) },
-    { href: "/pricing", label: pick(s.linkPricingAr, s.linkPricingEn) },
-    { href: "/apps", label: pick(s.linkAppsAr, s.linkAppsEn) },
-    { href: "/contact", label: pick(s.linkContactAr, s.linkContactEn) },
-  ];
-  const socialLinks = [
-    { label: "Instagram", href: socials?.instagram },
-    { label: "Facebook", href: socials?.facebook },
-    { label: "TikTok", href: socials?.tiktok },
-    { label: "WhatsApp", href: whatsappUrl ?? socials?.whatsapp },
-  ].filter((link): link is { label: string; href: string } => Boolean(link.href));
-
-  const selectService = (id: string) => setSelectedId(id);
-  const hoverSelect = (id: string) => {
-    if (window.matchMedia("(pointer: fine)").matches) setSelectedId(id);
-  };
-  const scrollTop = () => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
-  };
-  const copyEmail = async () => {
-    if (!contactEmail) return;
-    try {
-      await navigator.clipboard.writeText(contactEmail);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 2000);
-    } catch {
-      setCopied(false);
-    }
-  };
 
   return (
-    <div className="svc2-root" dir={ar ? "rtl" : "ltr"}>
-      <ReferenceHeader />
+    <div id={ROOT_ID} className="svx">
+      <PageMotion rootId={ROOT_ID} revision={locale} />
+      <ExperienceHeader
+        brand={contact.brand}
+        sections={sections}
+        siteLinks={siteLinks}
+        email={contact.email}
+        phone={contact.phone}
+        place={contact.place}
+        texts={{
+          sections: text("navSections"),
+          site: text("navSite"),
+          home: text("home"),
+          quote: text("quote"),
+          menuOpen: text("menuOpen"),
+          menuClose: text("menuClose"),
+          menuTitle: text("menuTitle"),
+          language: text("language"),
+          theme: text("theme"),
+          currency: text("currency"),
+        }}
+      />
 
-      {/* ── Hero : halftone, titre monumental, description à droite ── */}
-      <section className="svc2-hero">
-        <p className="svc2-halftone svc2-in" dir="ltr" aria-hidden="true" translate="no">
-          NOKHBA
-        </p>
-        <div className="svc2-hero-grid">
-          <h1 className="svc2-hero-title svc2-in svc2-in-1">
-            {ar ? (
-              <>
-                خدمات رقمية سريعة بأسعار <span className="svc2-accent">معلنة</span> — طرابلس،
-                ليبيا
-              </>
-            ) : (
-              <>
-                Fast digital services at <span className="svc2-accent">published prices</span> —
-                Tripoli, Libya
-              </>
-            )}
-          </h1>
-          <div className="svc2-in svc2-in-2">
-            <p className="svc2-hero-desc">
-              {renderTemplate(pick(s.heroTextAr, s.heroTextEn), {
-                from: fromLabel,
-                delivery: ar ? "24 ساعة" : "24 hours",
-              })}
+      {/* ── Ouverture ── */}
+      <div id="top" className="svx-sec svx-hero" data-tone="base">
+        <div className="svx-wrap">
+          <div className="svx-hero-top">
+            <Eyebrow>{text("heroEyebrow")}</Eyebrow>
+            <p className="svx-label svx-hero-scroll" aria-hidden="true">
+              <span />
+              {text("scroll")}
             </p>
-            {ar && (
-              <p className="svc2-hero-desc-en" dir="ltr">
-                {renderTemplate(s.heroSecondaryEn, {
-                  from: formatServicePrice(lowestPrice, "en"),
-                  delivery: "24 hours",
+          </div>
+          <div className="svx-wordmark" aria-hidden="true">
+            <HalftoneWordmark
+              key={locale}
+              text={ar ? stretchArabicName(contact.brand) : contact.brand.toUpperCase()}
+              fill={ar ? 0.82 : 0.9}
+            />
+          </div>
+          <div className="svx-hero-grid">
+            <HeroTitle
+              lines={titleLines(label(labels.heroTitleAr, labels.heroTitleEn), text("heroAccent"))}
+            />
+            <div className="svx-hero-side">
+              <p>
+                {renderTemplate(label(labels.heroTextAr, labels.heroTextEn), {
+                  from: <PriceFigure usd={lowest} />,
+                  delivery: fast,
                 })}
               </p>
-            )}
-            <div className="svc2-hero-actions">
-              <Link href="/contact" className="svc2-btn-dark">
-                {pick(s.ctaQuoteAr, s.ctaQuoteEn)}
-                <ArrowUpRight className="svc2-arrow h-4 w-4" aria-hidden="true" />
-              </Link>
-              <Link href="/pricing" className="svc2-text-link">
-                {pick(s.ctaPricingAr, s.ctaPricingEn)}
-              </Link>
-            </div>
-          </div>
-        </div>
-
-        <div id="services-answer" className="svc2-answer svc2-in svc2-in-3">
-          <p>
-            <strong>{pick(s.shortAr, s.shortEn)}</strong> {answer}
-          </p>
-        </div>
-        <PixelEdge className="svc2-pixel svc2-in svc2-in-4" />
-      </section>
-
-      {/* ── Bande noire : wordmark embossé, grand vide, bande pixel fine ── */}
-      <div className="svc2-band">
-        <p className="svc2-wordmark" dir="ltr" aria-hidden="true" translate="no">
-          NOKHBA
-        </p>
-      </div>
-      <div className="svc2-void" aria-hidden="true" />
-      <div className="svc2-thinband" aria-hidden="true">
-        <PixelEdge down className="svc2-pixel" />
-      </div>
-
-      {/* ── Why : titre à gauche, trois arguments à droite, boîtes stats ── */}
-      <section className="svc2-section" id="svc2-about" aria-labelledby="svc2-why-title">
-        <div className="svc2-why-grid">
-          <div className="svc2-why-left">
-            <Reveal>
-              <p className="svc2-eyebrow">
-                {pick(s.badgeAr, s.badgeEn)}
-              </p>
-              <h2 id="svc2-why-title" className="svc2-title">
-                {ar ? (
-                  <>
-                    لماذا العمل <span className="svc2-accent">معنا</span>
-                  </>
-                ) : (
-                  <>
-                    Why work with <span className="svc2-accent">us</span>
-                  </>
-                )}
-              </h2>
-              <p className="svc2-head-text">
-                {ar
-                  ? "مقرّنا طرابلس، ليبيا، ونعمل عن بُعد حول العالم: مهام رقمية بنطاق ثابت — إعادة تصميم، قسم جديد، عرض تقديمي، هوية بصرية، صفحة هبوط أو إصلاح — نتفق على السعر والنطاق كتابياً قبل البدء."
-                  : "Based in Tripoli, Libya and working remotely worldwide, we take on fixed-scope digital tasks — a restyle, a new section, a deck, an identity, a landing page, a fix — each agreed in writing with a fixed price before work starts."}
-              </p>
-            </Reveal>
-            <Reveal delay={0.1}>
-              <div className="svc2-stats">
-                <p className="svc2-stat">
-                  <span className="svc2-stat-value">{services.length}</span>
-                  <span className="svc2-stat-label">{pick("خدمات جاهزة للتنفيذ", "ready-to-run services")}</span>
-                </p>
-                <p className="svc2-stat">
-                  <span className="svc2-stat-value">{fromLabel}</span>
-                  <span className="svc2-stat-label">{pick("سعر البداية", "starting price")}</span>
-                </p>
+              <div className="svx-actions">
+                <Pill href="#contact" magnetic>
+                  {label(labels.ctaQuoteAr, labels.ctaQuoteEn)}
+                </Pill>
+                <Pill href="#services" tone="ghost">
+                  {text("exploreServices")}
+                </Pill>
               </div>
-            </Reveal>
-          </div>
-          <div className="svc2-why-right">
-            {whyItems.map((item, index) => (
-              <Reveal key={item.title} delay={index * 0.08}>
-                <div className="svc2-why-item">
-                  <item.icon aria-hidden="true" />
-                  <h3>{item.title}</h3>
-                  <p>{item.desc}</p>
-                </div>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-        <Reveal>
-          <div className="svc2-center-actions">
-            <a href="#svc2-work" className="svc2-btn-dark">
-              {pick("شاهد الأعمال المختارة", "See selected work")}
-            </a>
-            <Link href="/contact" className="svc2-btn-outline">
-              {pick(s.ctaQuoteAr, s.ctaQuoteEn)}
-            </Link>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ── Sombre continu : selected work, services, comparaison ── */}
-      <div className="svc2-dark">
-        {galleryItems.length > 0 && (
-          <section id="svc2-work" aria-labelledby="svc2-work-title">
-            <div className="svc2-work-head">
-              <Reveal>
-                <div className="svc2-work-head-row">
-                  <div>
-                    <p className="svc2-eyebrow svc2-eyebrow-onblack">
-                      {pick("أعمال مختارة", "Selected work")}
-                    </p>
-                    <h2 id="svc2-work-title" className="svc2-title">
-                      {ar ? (
-                        <>
-                          أعمال حقيقية، <span className="svc2-accent">لا وعود</span>
-                        </>
-                      ) : (
-                        <>
-                          Proof, <span className="svc2-accent">not promises.</span>
-                        </>
-                      )}
-                    </h2>
-                  </div>
-                  <p className="svc2-work-note">
-                    {pick(
-                      "لقطات من معرض أعمالنا الحية. افتح أي نموذج وتأمّل التفاصيل — يبدأ مشروعك من نموذج مشابه.",
-                      "Screenshots from our live examples gallery. Open one and look closely — your project starts from a model like these.",
-                    )}{" "}
-                    <Link href="/demos" className="svc2-text-link" style={{ color: "inherit" }}>
-                      {pick(s.linkDemosAr, s.linkDemosEn)}
-                    </Link>
-                  </p>
-                </div>
-              </Reveal>
             </div>
-            <div className="svc2-panels">
-              {galleryItems.slice(0, 3).map((item) => (
-                <Reveal key={item.slug} y={32}>
-                  <Link href={`/demos/${item.slug}`} className="svc2-panel">
-                    <span className="svc2-panel-media">
-                      <Image
-                        src={item.src}
-                        alt=""
-                        fill
-                        sizes="(max-width: 767px) 100vw, 34vw"
-                        loading="lazy"
-                        className="svc2-panel-img"
-                        {...imageOptimizationProps(item.src)}
-                      />
-                    </span>
-                    <span className="svc2-panel-caption">
-                      <span>{pick(item.titleAr, item.titleEn)}</span>
-                      <ArrowUpRight className="svc2-arrow" aria-hidden="true" />
-                    </span>
-                  </Link>
-                </Reveal>
-              ))}
-            </div>
-          </section>
-        )}
+          </div>
 
-        <section className="svc2-services" id="svc2-services" aria-labelledby="svc2-services-title">
-          <Reveal>
-            <p className="svc2-eyebrow svc2-eyebrow-onblack">{pick("خدماتنا", "Services")}</p>
-            <h2 id="svc2-services-title" className="svc2-title">
-              {fill(pick(s.gridTitleAr, s.gridTitleEn), { count: services.length })}
-            </h2>
-            <p className="svc2-head-text svc2-head-text-onblack">
-              {pick(s.gridSubAr, s.gridSubEn)}
-              {ar && <span> · {s.gridSubEn}</span>}
-            </p>
-          </Reveal>
-
-          <div className="svc2-picker">
+          <dl className="svx-facts">
             <div>
-              <p className="svc2-picker-label">{pick("اختر خدمة", "Choose a service")}</p>
-              <div role="group" aria-label={pick("اختر خدمة", "Choose a service")}>
-                {services.map((service) => {
-                  const active = service.id === selected?.id;
-                  return (
-                    <button
-                      key={service.id}
-                      type="button"
-                      className={`svc2-radio${active ? " is-active" : ""}`}
-                      aria-pressed={active}
-                      onClick={() => selectService(service.id)}
-                      onMouseEnter={() => hoverSelect(service.id)}
-                      onFocus={() => selectService(service.id)}
-                    >
-                      <span className="svc2-radio-dot" aria-hidden="true" />
-                      <span className="svc2-radio-title">{pick(service.titleAr, service.titleEn)}</span>
-                    </button>
-                  );
-                })}
+              <dt className="svx-label">{text("factServices")}</dt>
+              <dd className="svx-display svx-num">{services.length}</dd>
+            </div>
+            <div>
+              <dt className="svx-label">{text("factPrice")}</dt>
+              <dd className="svx-display">
+                <PriceFigure usd={lowest} />
+              </dd>
+            </div>
+            {range ? (
+              <div>
+                <dt className="svx-label">{text("factDelivery")}</dt>
+                <dd className="svx-display">{fast}</dd>
+              </div>
+            ) : null}
+            <div>
+              <dt className="svx-label">{text("factWrittenLabel")}</dt>
+              <dd className="svx-display">{text("factWritten")}</dd>
+            </div>
+          </dl>
+
+          {/* Réponse directe, citée par le balisage `speakable` de la page. */}
+          <div className="svx-answer">
+            <p className="svx-label">{label(labels.shortAr, labels.shortEn)}</p>
+            <p id="services-answer">{answer}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Présentation ── */}
+      <section id="studio" className="svx-sec svx-sheet svx-studio" data-tone="deep" aria-labelledby="studio-title">
+        <div className="svx-wrap">
+          <div className="svx-head">
+            <Eyebrow>{text("studioEyebrow")}</Eyebrow>
+            <h2 id="studio-title" className="sr-only">
+              {text("studioEyebrow")}
+            </h2>
+            <p className="svx-display svx-t-statement">
+              <ScrollWords key={locale} text={text("studioStatement")} />
+            </p>
+          </div>
+          <ul className="svx-pillars">
+            {pillars.map((pillar, index) => (
+              <li key={pillar.key} data-reveal="" style={delay(index * 110)}>
+                <span className="svx-label">
+                  <span className="svx-num">{number(index)}</span> / {pillar.kicker}
+                </span>
+                <h3>
+                  <span className="svx-display svx-t-card">{pillar.title}</span>
+                </h3>
+                <p>{pillar.text}</p>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <NamesMarquee names={services.map((service) => label(service.titleAr, service.titleEn))} label={text("marquee")} ar={ar} />
+      </section>
+
+      {/* ── Services ── */}
+      <section id="services" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="services-title">
+        <div className="svx-wrap">
+          <div className="svx-services-head">
+            <div>
+              <Eyebrow>{fillTemplate(label(labels.gridTitleAr, labels.gridTitleEn), { count: services.length })}</Eyebrow>
+              <DisplayTitle id="services-title" size="giant" lines={title("servicesTitle1", "servicesTitle2")} />
+            </div>
+            <div className="svx-services-note" data-reveal="">
+              <p>{text("servicesNote")}</p>
+              <CurrencyField label={text("currency")} />
+            </div>
+          </div>
+
+          <ServicePicker
+            fromLabel={text("from")}
+            hint={text("servicesHint")}
+            items={services.map((service, index) => {
+              const landing = resolveServiceLanding(service);
+              const name = label(service.titleAr, service.titleEn);
+              const badge = label(service.badgeAr, service.badgeEn);
+              return {
+                id: service.id,
+                title: name,
+                tint: serviceTint(service.id, index),
+                price: <PriceFigure usd={service.priceFromUsd} />,
+                panel: (
+                  <>
+                    <div className="svx-stage-top">
+                      <span className="svx-label svx-num">
+                        {number(index)} / {String(services.length).padStart(2, "0")}
+                      </span>
+                      {badge ? <span className="svx-label svx-stage-badge">{badge}</span> : null}
+                    </div>
+                    <div className="svx-stage-visual">
+                      <ServiceVisual id={service.id} locale={locale} />
+                    </div>
+                    <p className="svx-label svx-stage-caption">{text("illustration")}</p>
+                    <p className="svx-display svx-stage-name" aria-hidden="true">
+                      {name}
+                    </p>
+                    <p className="svx-stage-desc">{label(service.descAr, service.descEn)}</p>
+                    <div className="svx-stage-details">
+                      <div>
+                        <h4 className="svx-label">{text("included")}</h4>
+                        <ul>
+                          {label(service.featuresAr, service.featuresEn).map((feature) => (
+                            <li key={feature}>
+                              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none">
+                                <circle cx="7" cy="7" r="7" fill="#0d0d0b" />
+                                <path d="M4 7.2l2 2 4-4.2" stroke="#f3f0e8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+                              </svg>
+                              {feature}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                      <div>
+                        <h4 className="svx-label">{text("best")}</h4>
+                        <p>{label(landing.bestForAr, landing.bestForEn)}</p>
+                      </div>
+                    </div>
+                    <div className="svx-stage-offer">
+                      <div className="svx-stage-price">
+                        <p className="svx-label">{text("from")}</p>
+                        <p className="svx-display">
+                          <PriceFigure usd={service.priceFromUsd} />
+                        </p>
+                        <p className="svx-label">
+                          <BillingNote usd={service.priceFromUsd} parity={text("parity")} />
+                        </p>
+                      </div>
+                      <div className="svx-stage-delivery">
+                        <p className="svx-label">{text("delivery")}</p>
+                        <p>{label(landing.deliveryAr, landing.deliveryEn)}</p>
+                      </div>
+                      <div className="svx-actions">
+                        <WhatsAppPill
+                          small
+                          source={`services-${service.id}`}
+                          href={whatsappLink(contact.whatsapp, text("askService", { service: name }))}
+                          newTab={text("newTab")}
+                        >
+                          {text("request")}
+                        </WhatsAppPill>
+                        <Pill small tone="ghost" href={servicePath(service.id)}>
+                          {text("details")}
+                          <span className="sr-only"> : {name}</span>
+                        </Pill>
+                      </div>
+                    </div>
+                  </>
+                ),
+              };
+            })}
+          />
+
+          <aside className="svx-other" data-tone="deep" data-reveal="" aria-labelledby="other-offer-title">
+            <div>
+              <Eyebrow>{text("otherOffer")}</Eyebrow>
+              <h3 id="other-offer-title">
+                <span className="svx-display svx-t-offer">{text("otherOfferTitle")}</span>
+              </h3>
+              <dl className="svx-other-prices">
+                <div>
+                  <dt>{text("otherOfferFact")}</dt>
+                  <dd>
+                    <PriceFigure usd={WEBSITE_BASE_PRICE_USD} />
+                  </dd>
+                </div>
+                <div>
+                  <dt>{text("otherOfferLanguage")}</dt>
+                  <dd>
+                    <PriceFigure usd={WEBSITE_LANGUAGE_PRICE_USD} />
+                  </dd>
+                </div>
+              </dl>
+            </div>
+            <div>
+              <p>{text("separate")}</p>
+              <div className="svx-actions">
+                <Pill tone="paper" href="/pricing">
+                  {text("otherOfferCta")}
+                </Pill>
+                <Pill tone="ghost" href="/demos">
+                  {text("otherOfferDemos")}
+                </Pill>
               </div>
             </div>
+          </aside>
+        </div>
+      </section>
 
-            {selected && (
-              <div key={selected.id} className="svc2-panel-detail" aria-live="polite">
-                <h3 className="svc2-panel-title">
-                  <Link href={servicePath(selected.id)} className="svc2-panel-link">
-                    {pick(selected.titleAr, selected.titleEn)}
+      {/* ── Réalisations ── */}
+      <section id="work" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="work-title">
+        <div className="svx-wrap">
+          <div className="svx-head svx-head--end">
+            <Eyebrow>{text("workEyebrow")}</Eyebrow>
+            <DisplayTitle id="work-title" size="large" lines={title("workTitle1", "workTitle2")} />
+            <p className="svx-lead" data-reveal="">
+              {text("workLead")}
+            </p>
+          </div>
+          <ul className="svx-work">
+            {demos.map((demo, index) => (
+              <li key={demo.slug} className="svx-card" data-reveal="" style={delay((index % 3) * 120)}>
+                <div className="svx-shot">
+                  <div>
+                    <Image
+                      src={demo.src}
+                      alt={demo.alt}
+                      fill
+                      sizes="(min-width: 1024px) 42vw, (min-width: 640px) 48vw, 92vw"
+                      {...imageOptimizationProps(demo.src)}
+                    />
+                  </div>
+                  <span className="svx-shot-arrow">
+                    <Arrow size={18} />
+                  </span>
+                </div>
+                <div className="svx-work-line">
+                  <h3>
+                    {/* Le lien couvre toute la carte (`.svx-card-link::after`). */}
+                    <Link href={`/demos/${demo.slug}`} className="svx-card-link svx-display svx-t-card">
+                      {demo.name}
+                      <span className="sr-only"> — {text("workOpen")}</span>
+                    </Link>
+                  </h3>
+                  <span className="svx-label svx-num" aria-hidden="true">
+                    {number(index)}
+                  </span>
+                </div>
+                <p className="svx-label svx-work-sector">{demo.sector}</p>
+                <p className="svx-work-features">{demo.features}</p>
+                <p className="svx-label svx-work-tag">{text("workTag")}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="svx-work-foot">
+            <p className="svx-label">{text("workCaption")}</p>
+            <Pill tone="paper" href="/demos">
+              {text("workAll")}
+            </Pill>
+          </div>
+        </div>
+      </section>
+
+      {/* ── Arguments ── */}
+      <section id="why" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="why-title">
+        <div className="svx-wrap">
+          <div className="svx-head">
+            <Eyebrow>{text("navWhy")}</Eyebrow>
+            <DisplayTitle id="why-title" size="large" lines={title("whyTitle1", "whyTitle2")} />
+          </div>
+          <ul className="svx-why">
+            {reasons.map((reason, index) => (
+              <li key={reason.key} data-reveal="" style={delay((index % 3) * 90)}>
+                <span className="svx-label svx-num" aria-hidden="true">
+                  {number(index)}
+                </span>
+                <div>
+                  <h3>
+                    <span className="svx-display svx-t-reason">{reason.title}</span>
+                  </h3>
+                  <p>{reason.text}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* ── Comparaisons ── */}
+      <section id="compare" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="compare-title">
+        <div className="svx-wrap">
+          <div className="svx-head">
+            <Eyebrow>{label(compareLabels.badgeAr, compareLabels.badgeEn)}</Eyebrow>
+            <DisplayTitle
+              id="compare-title"
+              size="large"
+              lines={titleLines(label(compareLabels.stripTitleAr, compareLabels.stripTitleEn), text("compareAccent"))}
+            />
+            <p className="svx-lead" data-reveal="">
+              {label(compareLabels.stripSubtitleAr, compareLabels.stripSubtitleEn)}
+            </p>
+          </div>
+          <div className="svx-versus-legend svx-label" aria-hidden="true">
+            <span />
+            <span>{text("compareTheirs")}</span>
+            <span>{text("compareOurs")}</span>
+          </div>
+          <ul className="svx-versus">
+            {comparisons.map((item, index) => (
+              <li key={item.id} className="svx-card svx-versus-row" data-reveal="" style={delay(index * 60)}>
+                <span aria-hidden="true" className="svx-versus-fill" />
+                <h3 className="svx-versus-name">
+                  <Link href={`/compare/${item.id}`} className="svx-card-link">
+                    <span className="svx-display">{item.rival}</span>{" "}
+                    <span className="svx-versus-or">
+                      <span className="svx-accent">{text("compareVersus")}</span> {contact.brand}
+                    </span>
                   </Link>
                 </h3>
-                <p className="svc2-panel-desc">{pick(selected.descAr, selected.descEn)}</p>
-                {ar && (
-                  <p className="svc2-panel-desc-en" dir="ltr">
-                    {selected.descEn}
-                  </p>
-                )}
-                <ul className="svc2-features">
-                  {(ar ? selected.featuresAr : selected.featuresEn).map((feature) => (
-                    <li key={feature}>
-                      <Check aria-hidden="true" />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
+                <p className="svx-versus-cell">
+                  <span className="svx-versus-side">{text("compareTheirs")}</span>
+                  <strong dir="ltr">{item.rivalPrice}</strong>
+                  <span>{item.rivalNote}</span>
+                </p>
+                <p className="svx-versus-cell">
+                  <span className="svx-versus-side">{text("compareOurs")}</span>
+                  <strong>{item.ownPrice}</strong>
+                  <span>{item.ownNote}</span>
+                </p>
+                <span className="svx-versus-arrow">
+                  <Arrow size={18} />
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="svx-versus-foot">
+            <Pill tone="paper" href="/compare">
+              {label(compareLabels.stripCtaAr, compareLabels.stripCtaEn)}
+            </Pill>
+          </div>
+        </div>
+      </section>
 
-            {selected && selectedLanding && (
-              <div key={`price-${selected.id}`} className="svc2-panel-detail">
-                <p className="svc2-price-label">{pick(s.fromAr, s.fromEn)}</p>
-                <p className="svc2-price-value">
-                  <Price usd={selected.priceFromUsd} />
-                </p>
-                <p className="svc2-delivery">
-                  {fill(pick(s.deliveryAr, s.deliveryEn), {
-                    value: pick(selectedLanding.deliveryAr, selectedLanding.deliveryEn),
-                  })}
-                </p>
-                <div className="svc2-panel-actions">
-                  <Link href={servicePath(selected.id)} className="svc2-btn-light">
-                    {pick(s.detailsAr, s.detailsEn)}
-                    <ArrowUpRight className="svc2-arrow h-4 w-4" aria-hidden="true" />
-                  </Link>
-                  <Link href="/contact" className="svc2-btn-ghost-dark">
-                    {pick(s.ctaQuoteAr, s.ctaQuoteEn)}
-                  </Link>
+      {/* ── Étapes ── */}
+      <section id="process" className="svx-sec svx-sheet" data-tone="signal" aria-labelledby="process-title">
+        <div className="svx-wrap">
+          <div className="svx-head">
+            <Eyebrow>{text("processEyebrow")}</Eyebrow>
+            <DisplayTitle
+              id="process-title"
+              size="process"
+              lines={[{ text: label(labels.stepsTitleAr, labels.stepsTitleEn) }]}
+            />
+            <p className="svx-lead svx-process-lead" data-reveal="">
+              {label(labels.stepsSubAr, labels.stepsSubEn)}
+            </p>
+          </div>
+          <ol className="svx-steps">
+            {steps.map((step, index) => (
+              <li key={step.title} data-reveal="" style={delay(index * 140)}>
+                <span className="svx-steps-number" aria-hidden="true">
+                  <span className="svx-display svx-num">{number(index)}</span>
+                  <i />
+                </span>
+                <div>
+                  <h3>
+                    <span className="svx-display svx-t-step">{step.title}</span>
+                  </h3>
+                  <p>{step.text}</p>
                 </div>
-                <p className="svc2-disclaimer">{disclaimer}</p>
-              </div>
-            )}
-          </div>
-
-          <div className="svc2-compare-dark">
-            <ComparisonStrip items={comparisons} />
-          </div>
-        </section>
-      </div>
-
-      {/* ── Processus : chronologie en lignes ── */}
-      <section className="svc2-section" id="svc2-process" aria-labelledby="svc2-steps-title">
-        <Reveal>
-          <p className="svc2-eyebrow">{pick("كيف نعمل", "How it works")}</p>
-          <h2 id="svc2-steps-title" className="svc2-title">
-            {pick(s.stepsTitleAr, s.stepsTitleEn)}
-          </h2>
-          <p className="svc2-head-text">{pick(s.stepsSubAr, s.stepsSubEn)}</p>
-        </Reveal>
-        <Reveal>
-          <ol className="svc2-steps">
-            {steps.map((step) => (
-              <li key={step.num} className="svc2-step">
-                <span className="svc2-step-num" aria-hidden="true">{step.num}</span>
-                <h3 className="svc2-step-title">{step.title}</h3>
-                <p className="svc2-step-desc">{step.desc}</p>
               </li>
             ))}
           </ol>
-        </Reveal>
+        </div>
       </section>
 
-      {/* ── FAQ éditoriale ── */}
-      <section className="svc2-section" id="svc2-faq" aria-labelledby="svc2-faq-title" style={{ paddingTop: 0 }}>
-        <Reveal>
-          <p className="svc2-eyebrow">{pick(s.faqTitleAr, s.faqTitleEn)}</p>
-          <h2 id="svc2-faq-title" className="svc2-title">
-            {pick(s.faqTitleAr, s.faqTitleEn)}
-          </h2>
-          <p className="svc2-head-text">
-            {pick(s.faqSubAr, s.faqSubEn)}
-            {ar && <span> · {s.faqSubEn}</span>}
-          </p>
-        </Reveal>
-        <Reveal>
-          <div className="svc2-faq-list">
-            {faqs.map((faq) => (
-              <article key={faq.qAr} className="svc2-faq-item">
-                <h3>{pick(faq.qAr, faq.qEn)}</h3>
-                <p>{pick(faq.aAr, faq.aEn)}</p>
-              </article>
-            ))}
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ── Contact sombre : pill géante ── */}
-      <section className="svc2-contact" id="svc2-contact" aria-labelledby="svc2-contact-title">
-        <Reveal>
-          <p className="svc2-eyebrow svc2-eyebrow-onblack">{pick("تواصل معنا", "Get in touch")}</p>
-          <h2 id="svc2-contact-title" className="svc2-contact-title">
-            {ar ? (
-              <>
-                قل مرحباً — أخبرنا <span className="svc2-accent">بماذا تحتاج.</span>
-              </>
-            ) : (
-              <>
-                Say hello — tell us <span className="svc2-accent">what you need.</span>
-              </>
-            )}
-          </h2>
-          <p className="svc2-contact-lead">
-            {pick(
-              "أرسل رابط موقعك أو الملف المطلوب وما تريد الوصول إليه — نرد خلال أوقات العمل بعرض سعر ثابت مكتوب، بلا التزام.",
-              "Send your site link or file and what you want to achieve — we reply during opening hours with a written fixed-price quote, no commitment.",
-            )}
-          </p>
-          <Link href="/contact" className="svc2-giant-pill">
-            <span>{pick(s.ctaQuoteAr, s.ctaQuoteEn)}</span>
-            <span className="svc2-giant-circle" aria-hidden="true">
-              <ArrowUpRight className="svc2-arrow" />
-            </span>
-          </Link>
-          <div className="svc2-contact-actions">
-            {whatsappUrl && (
-              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="svc2-btn-ghost-dark">
-                WhatsApp
-                <ArrowUpRight className="svc2-arrow h-4 w-4" aria-hidden="true" />
-              </a>
-            )}
-            <Link href="/pricing" className="svc2-text-link" style={{ color: "inherit" }}>
-              {pick(s.ctaPricingAr, s.ctaPricingEn)}
-            </Link>
-          </div>
-          {(contactEmail || contactPhone) && (
-            <ul className="svc2-contact-list">
-              {contactEmail && (
-                <li>
-                  <span className="svc2-cl-label">{pick("البريد الإلكتروني", "Email")}</span>
-                  <a href={`mailto:${contactEmail}`} dir="ltr">{contactEmail}</a>
-                </li>
-              )}
-              {contactPhone && (
-                <li>
-                  <span className="svc2-cl-label">{pick("الهاتف", "Phone")}</span>
-                  <a href={`tel:${contactPhone.replace(/\s/g, "")}`} dir="ltr">{contactPhone}</a>
-                </li>
-              )}
-            </ul>
-          )}
-          <div className="svc2-explore">
-            <p className="svc2-explore-label">{pick(s.exploreAr, s.exploreEn)}</p>
-            <div className="svc2-explore-links">
-              {explore.map((link) => (
-                <Link key={link.href} href={link.href}>
-                  {link.label}
-                </Link>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-      </section>
-
-      {/* ── Footer local : statut / e-mail + copie / réseaux, dégradé ── */}
-      <footer className="svc2-footer">
-        <div className="svc2-footer-grid">
+      {/* ── Questions ── */}
+      <section id="faq" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="faq-title">
+        <div className="svx-wrap svx-faq-grid">
           <div>
-            <p className="svc2-footer-label">{pick("الحالة", "Status")}</p>
-            <p className="svc2-footer-value">
-              <span className="svc2-status-dot" aria-hidden="true" />
-              {pick(s.badgeAr, s.badgeEn)}
+            <Eyebrow>{label(labels.faqSubAr, labels.faqSubEn)}</Eyebrow>
+            <DisplayTitle id="faq-title" size="faq" lines={title("faqTitle1", "faqTitle2")} />
+          </div>
+          <FaqList items={faqs.map((faq) => ({ question: label(faq.qAr, faq.qEn), answer: label(faq.aAr, faq.aEn) }))} />
+        </div>
+      </section>
+
+      {/* ── Contact ── */}
+      <section id="contact" className="svx-sec svx-sheet svx-contact" data-tone="deep" aria-labelledby="contact-title">
+        <div className="svx-wrap">
+          <div className="svx-head">
+            <Eyebrow>{text("contactEyebrow")}</Eyebrow>
+            <DisplayTitle id="contact-title" size="contact" lines={title("contactTitle1", "contactTitle2")} />
+            <p className="svx-lead" data-reveal="">
+              {text("contactLead")}
             </p>
           </div>
-          {contactEmail && (
-            <div className="svc2-footer-center">
-              <p className="svc2-footer-label">{pick("البريد الإلكتروني", "Email")}</p>
-              <p className="svc2-footer-value">
-                <span dir="ltr">{contactEmail}</span>
-                <button type="button" className="svc2-copy-btn" onClick={copyEmail} aria-live="polite">
-                  {copied ? pick("تم النسخ", "Copied") : pick("نسخ", "Copy")}
-                </button>
-              </p>
-            </div>
-          )}
-          {socialLinks.length > 0 && (
-            <div className="svc2-footer-socials">
-              <span className="svc2-footer-label" style={{ margin: 0 }}>{pick("تابعنا", "Elsewhere")}</span>
-              {socialLinks.map((link) => (
-                <a key={link.label} href={link.href} target="_blank" rel="noopener noreferrer">
-                  {link.label}
-                  <ArrowUpRight className="svc2-arrow" aria-hidden="true" />
-                </a>
+        </div>
+        <div className="svx-wave">
+          <DotWave />
+          <WhatsAppPill
+            tone="paper"
+            magnetic
+            className="svx-wave-cta"
+            source="services-contact"
+            href={whatsappLink(contact.whatsapp, generalMessage)}
+            newTab={text("newTab")}
+          >
+            {label(labels.ctaQuoteAr, labels.ctaQuoteEn)}
+          </WhatsAppPill>
+        </div>
+        <div className="svx-wrap svx-contact-grid">
+          <QuoteBuilder
+            whatsapp={contact.whatsapp}
+            services={services.map((service, index) => ({
+              id: service.id,
+              title: label(service.titleAr, service.titleEn),
+              tint: serviceTint(service.id, index),
+              priceUsd: service.priceFromUsd,
+            }))}
+            texts={{
+              pick: text("contactPick"),
+              brief: text("contactBrief"),
+              placeholder: text("contactPlaceholder"),
+              send: text("contactSend"),
+              note: text("contactNote"),
+              privacy: text("contactPrivacy"),
+              // `{count}` et `{services}` sont remplis dans le navigateur, au fil des choix.
+              selected: experienceText("contactSelected", locale),
+              general: generalMessage,
+              greeting: experienceText("contactGreeting", locale, { brand: contact.brand }),
+              details: text("contactDetails"),
+              separator: ar ? "، " : ", ",
+              newTab: text("newTab"),
+            }}
+          />
+          <div className="svx-details">
+            <dl>
+              <div>
+                <dt className="svx-label">{text("contactWhatsapp")}</dt>
+                <dd>
+                  <a href={whatsappLink(contact.whatsapp)} target="_blank" rel="noopener noreferrer" className="svx-ulink svx-num" dir="ltr">
+                    {contact.phone}
+                    <span className="sr-only"> ({text("newTab")})</span>
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="svx-label">{text("contactEmail")}</dt>
+                <dd>
+                  <a href={`mailto:${contact.email}`} className="svx-ulink" dir="ltr">
+                    {contact.email}
+                  </a>
+                  <CopyButton value={contact.email} label={text("copy")} done={text("copied")} />
+                </dd>
+              </div>
+              <div>
+                <dt className="svx-label">{text("contactPhone")}</dt>
+                <dd>
+                  <a href={`tel:${contact.phone.replace(/\s/g, "")}`} className="svx-ulink svx-num" dir="ltr">
+                    {contact.phone}
+                  </a>
+                </dd>
+              </div>
+              <div>
+                <dt className="svx-label">{text("contactForm")}</dt>
+                <dd>
+                  <Link href="/contact" className="svx-ulink">
+                    {text("contactFormLink")}
+                  </Link>
+                </dd>
+              </div>
+              <div>
+                <dt className="svx-label">{text("contactHours")}</dt>
+                <dd>{contact.hours}</dd>
+              </div>
+              <div>
+                <dt className="svx-label">{text("contactAddress")}</dt>
+                <dd>{contact.address}</dd>
+              </div>
+            </dl>
+            <ul className="svx-socials">
+              {contact.socials.map((social) => (
+                <li key={social.label}>
+                  <a href={social.href} target="_blank" rel="noopener noreferrer">
+                    {social.label}
+                    <span className="sr-only"> ({text("newTab")})</span>
+                    <Arrow size={12} />
+                  </a>
+                </li>
               ))}
-            </div>
-          )}
+            </ul>
+          </div>
         </div>
-        <div className="svc2-footer-fade" aria-hidden="true" />
-        <div className="svc2-footer-final">
-          <p className="svc2-footer-brand" translate="no">
-            {pick("نخبة — طرابلس، ليبيا", "NUKHBA — TRIPOLI, LIBYA")}
-          </p>
-          <button type="button" className="svc2-top-btn" onClick={scrollTop}>
-            {pick("العودة إلى الأعلى", "Back to top")}
-            <ArrowUp aria-hidden="true" />
-          </button>
-        </div>
-      </footer>
+      </section>
+
+      <ExperienceFooter
+        locale={locale}
+        services={services}
+        contact={contact}
+        year={year}
+        manualMethods={manualMethods}
+        phoneCardEnabled={phoneCardEnabled}
+      />
     </div>
   );
 }
