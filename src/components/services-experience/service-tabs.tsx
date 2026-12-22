@@ -99,7 +99,7 @@ export function ServiceTabs({
               <li key={`${group.id}-${item.href}-${item.title}`} className="svx-tab-card">
                 <a href={item.href} className="svx-tab-link">
                   <span className="svx-tab-title svx-display">{item.title}</span>
-                  <span className="svx-tab-text">{item.text}</span>
+                  {item.text ? <span className="svx-tab-text">{item.text}</span> : null}
                   <span className="svx-tab-foot">
                     {item.meta ? <span className="svx-tab-meta">{item.meta}</span> : null}
                     <span className="svx-tab-arrow" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M7 17 17 7M9 7h8v8" /></svg></span>

@@ -68,18 +68,6 @@ test("experienceText remplit les jetons connus et laisse les autres visibles", (
   assert.match(experience.experienceText("askService", "en", { brand: "N", service: "A & $1" }), /A & \$1/);
 });
 
-test("le nombre de services s'accorde dans les deux langues", () => {
-  const { countedServices, theServices } = experience;
-  assert.deepEqual([1, 2, 3, 6, 10, 12].map((n) => countedServices(n, "ar")), [
-    "خدمة واحدة", "خدمتين", "ثلاث خدمات", "ست خدمات", "عشر خدمات", "12 خدمة",
-  ]);
-  assert.deepEqual([1, 6, 12].map((n) => countedServices(n, "en")), ["one service", "six services", "12 services"]);
-  assert.equal(theServices(6, "ar"), "الخدمات الست");
-  assert.equal(theServices(6, "en"), "the six services");
-  assert.equal(theServices(12, "ar"), "كل الخدمات");
-  assert.equal(theServices(1, "en"), "all services");
-});
-
 test("les délais affichés viennent des services publiés", () => {
   const { parseDeliveryWindow, deliveryRange, formatDuration } = experience;
   assert.deepEqual(parseDeliveryWindow("48 – 72 hours after receiving content"), { minHours: 48, maxHours: 72 });
@@ -97,6 +85,8 @@ test("le titre est composé en lignes sans changer un mot", () => {
   for (const [title, accent] of [
     [servicesHubLabels.heroTitleAr, experience.servicesExperienceCopy.heroAccentAr],
     [servicesHubLabels.heroTitleEn, experience.servicesExperienceCopy.heroAccentEn],
+    [experience.servicesExperienceCopy.homeTitleAr, experience.servicesExperienceCopy.homeAccentAr],
+    [experience.servicesExperienceCopy.homeTitleEn, experience.servicesExperienceCopy.homeAccentEn],
   ]) {
     const lines = experience.titleLines(title, accent);
     assert.equal(lines.map((line) => line.text).join(" "), title);
@@ -222,4 +212,76 @@ test("la trame du nom de marque balaie une lumière, sans mouvement imposé", ()
   // La boucle s'arrête hors écran et se libère au démontage.
   assert.match(halftone, /IntersectionObserver/);
   assert.match(halftone, /cancelAnimationFrame\(request\)/);
+});
+
+/* ── Une information, un emplacement (passe éditoriale du 22/12/2026) ────── */
+
+const view = read("src/components/services-experience/services-experience.tsx");
+const interactions = read("src/components/services-experience/interactions.tsx");
+const groupsIn = (locale) =>
+  experience.studioOfferGroups(locale, siteConfig.standaloneServices, [
+    { id: "medical", labelAr: "عيادات", labelEn: "Clinics" },
+    { id: "restaurant", labelAr: "مطاعم", labelEn: "Restaurants" },
+  ]);
+
+test("les prestations ne sont énumérées que dans le catalogue et les cartes", () => {
+  // Mots propres à chacune des six prestations : une phrase qui en réunit trois
+  // recopie le catalogue.
+  const words = {
+    En: [/restyle|redesign|refresh|fresh face/i, /section/i, /slides|decks?\b|presentation/i, /branding|identit/i, /landing/i, /\bfix|repair/i],
+    Ar: [/إعادة تصميم|تجديد|وجه جديد/, /قسم/, /عرض تقديمي|عروض تقديمية|عرض يُقنع|شرائح/, /هوية/, /هبوط/, /إصلاح/],
+  };
+  const hits = (key, value) => words[key.slice(-2)].filter((word) => word.test(value)).length;
+  for (const [key, value] of Object.entries({ ...experience.servicesExperienceCopy, ...servicesHubLabels })) {
+    assert.ok(hits(key, value) < 3, `${key} énumère les prestations : ${value}`);
+  }
+  // Le détecteur reconnaît bien les anciennes formulations.
+  assert.ok(hits("xEn", "a fresh face for an old site, a missing section, a deck that persuades, an identity") >= 3);
+  assert.ok(hits("xAr", "تجديد موقعك، إضافة قسم، عرض تقديمي، هوية بصرية") >= 3);
+  assert.doesNotMatch(view + interactions, /NamesMarquee/);
+  // Le sélecteur de prestations n'existe que sur /services, sans reprendre les prix.
+  assert.match(view, /\{!isHome \? \(\s*<QuoteBuilder/);
+  assert.doesNotMatch(interactions, /priceUsd|PriceFigure/);
+  // Chiffres et réponse directe : sur la page des tarifs seulement.
+  assert.match(view, /\{!isHome \? \(\s*<>\s*<dl className="svx-facts">[\s\S]*?id="services-answer"/);
+});
+
+test("aucune carte du catalogue ne répète une autre, dans un onglet ou entre deux", () => {
+  for (const locale of ["ar", "en"]) {
+    const groups = groupsIn(locale);
+    assert.deepEqual(groups.map((group) => group.id), ["sites-apps", "quick", "maintenance", "sectors"]);
+    const items = groups.flatMap((group) => group.items);
+    const texts = items.map((item) => item.text).filter(Boolean);
+    assert.equal(new Set(texts).size, texts.length, `${locale} : texte de carte répété`);
+    const titles = items.map((item) => item.title);
+    assert.equal(new Set(titles).size, titles.length, `${locale} : titre de carte répété`);
+    const services = items.filter((item) => item.href.startsWith("/services/")).map((item) => item.href);
+    assert.deepEqual(services, siteConfig.standaloneServices.map((service) => `/services/${service.id}`));
+    // Prix vivants : chaque montant affiché vient de la configuration.
+    for (const [index, item] of groups[1].items.entries()) {
+      assert.ok(item.meta.includes(String(siteConfig.standaloneServices[index].priceFromUsd)), item.title);
+    }
+  }
+});
+
+test("chaque comparaison de l'accueil montre une différence distincte, publiée sur /compare", async () => {
+  const { comparisonIds, getComparison } = await load("src/lib/comparisons.ts", "comparisons");
+  assert.deepEqual(Object.keys(experience.COMPARISON_HIGHLIGHTS).sort(), [...comparisonIds].sort());
+  const picked = comparisonIds.map((id) => {
+    const highlight = experience.comparisonHighlight(id, getComparison(id).criteria);
+    assert.equal(highlight?.labelEn, experience.COMPARISON_HIGHLIGHTS[id], `${id} : critère introuvable`);
+    return highlight;
+  });
+  for (const key of ["labelAr", "labelEn", "usAr", "usEn"]) {
+    assert.equal(new Set(picked.map((item) => item[key])).size, picked.length, `${key} répété`);
+  }
+  assert.equal(experience.comparisonHighlight("inconnu", [{ labelEn: "a", winner: "them" }, { labelEn: "b", winner: "us" }]).labelEn, "b");
+});
+
+test("les titres du catalogue et de la boutique ont une taille propre en arabe", () => {
+  // En RTL, `.svx-display` lit `--size-ar` : un simple `font-size` retombait à 16 px.
+  const css = read("src/app/services-experience.css");
+  for (const name of ["offers-title", "tab-title", "shop-title", "shop-word"]) {
+    assert.match(css, new RegExp(`\\n\\.svx-${name} \\{ --size: clamp\\([^)]*\\); --size-ar: clamp\\(`), name);
+  }
 });

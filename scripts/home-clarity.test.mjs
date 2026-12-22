@@ -48,10 +48,13 @@ test("l'accueil porte l'identité du Studio, quatre familles d'offres et la bout
   assert.match(tabs, /hidden=\{index !== active\}/);
 
   // Le CTA d'exploration pointe sur une section qui existe réellement :
-  // `#offers` sur l'accueil, `#services` sur /services. Verrou anti-régression.
-  assert.match(experience, /const servicesAnchor = isHome \? "#offers" : "#services";/);
-  assert.match(experience, /<Pill href=\{servicesAnchor\}/);
+  // `#studio` sur l'accueil, `#services` sur /services. Verrou anti-régression.
+  assert.match(experience, /exploreHref: "#studio"/);
+  assert.match(experience, /exploreHref: "#services"/);
+  assert.match(experience, /<Pill href=\{opening\.exploreHref\}/);
   assert.doesNotMatch(experience, /href="#services"/);
+  assert.match(experience, /<section id="studio"/);
+  assert.match(experience, /<section id="services"/);
   assert.match(experience, /<section id="offers"/);
 
   // Bloc boutique : attractif, deux accès directs, aucune donnée commerciale.

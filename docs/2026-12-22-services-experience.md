@@ -5,6 +5,12 @@ Direction artistique reprise du prototype « Claude Sonnet 5.5 High » (dossier 
 site. Elle remplace la version décrite dans
 [2026-12-21-cnsl404-reference-analysis.md](2026-12-21-cnsl404-reference-analysis.md).
 
+> **Mise à jour du même jour.** Le composant sert aussi l'accueil, et les textes répétés ont
+> été retirés des deux pages (bandeau défilant supprimé, sélecteur de devis sans prix et
+> réservé à `/services`). État actuel et captures avant/après :
+> [preuves/2026-12-22-passe-editoriale](preuves/2026-12-22-passe-editoriale/README.md).
+> Les captures ci-dessous montrent la première version.
+
 ## Captures de la version livrée
 
 | État | Ouverture | Page entière |
@@ -61,7 +67,7 @@ begin », remplacé par le titre existant de la page, composé de la même faço
 | `src/components/services-experience/services-experience.tsx` | Composition, rendue sur le serveur |
 | `…/header.tsx` | En-tête, menu, rideau de langue |
 | `…/service-picker.tsx`, `service-visual.tsx`, `before-after.tsx` | Index, scènes et illustrations |
-| `…/interactions.tsx` | Bandeau, FAQ, demande de devis, copie de l'adresse |
+| `…/interactions.tsx` | FAQ, demande de devis, copie de l'adresse |
 | `…/halftone.tsx`, `motion.tsx` | Trames et apparitions |
 | `…/price.tsx`, `ui.tsx`, `footer.tsx` | Prix et devise, briques communes, pied de page |
 | `src/lib/services-experience.ts` | Textes AR/EN et calculs (délais, accords, sélection des démos) |

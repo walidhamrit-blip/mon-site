@@ -1,0 +1,60 @@
+# Preuves — passe éditoriale de `/` et `/services` (2026-12-22)
+
+Règle appliquée : **une information, un emplacement principal**. Avant = `7f3be12`,
+après = version livrée, toutes deux construites en production locale sans base de données.
+
+| Page | Arabe | Anglais |
+| --- | --- | --- |
+| Accueil, 1440 px | [avant / après](accueil-ar-bureau.webp) | [avant / après](accueil-en-bureau.webp) |
+| Accueil, 390 px | [avant / après](accueil-ar-mobile.webp) | [avant / après](accueil-en-mobile.webp) |
+| `/services`, 1440 px | [avant / après](services-ar-bureau.webp) | [avant / après](services-en-bureau.webp) |
+| `/services`, 390 px | [avant / après](services-ar-mobile.webp) | [avant / après](services-en-mobile.webp) |
+
+Huit thèmes, clair puis sombre : [accueil](themes-accueil.webp) (ouverture, onglets,
+boutique) et [`/services`](themes-services.webp) (ouverture, fiche). Les langues alternent
+d'une colonne à l'autre.
+
+Les captures longues sont assemblées écran par écran ; les éléments fixes (en-tête, bulles)
+n'y figurent que sur le premier écran.
+
+## Longueur
+
+| Page | Mots AR | Mots EN | Hauteur AR 1440 / 390 | Hauteur EN 1440 / 390 |
+| --- | --- | --- | --- | --- |
+| `/` | 1056 → 705 | 1217 → 826 | 12231 → 10813 / 16202 → 13528 px | 12546 → 10877 / 16786 → 13956 px |
+| `/services` | 595 → 504 | 678 → 581 | 7016 → 6871 / 8428 → 8168 px | 6949 → 6783 / 8756 → 8468 px |
+
+Mots : texte affiché dans la page à 1440 px, onglet et question ouverts par défaut.
+
+## Répétitions supprimées, contenus conservés
+
+| Information | Avant | Emplacement conservé |
+| --- | --- | --- |
+| Liste des six prestations | hero, réponse courte, présentation du Studio, bandeau défilant, sélecteur de devis, onglets | Accueil : onglet « Services rapides ». `/services` : fiches ; le sélecteur sert à composer la demande |
+| Prix des prestations | réponse courte, onglets, sélecteur de devis, fiches | Onglet « Services rapides » et fiches, lus dans la configuration |
+| Prix d'appel, délai le plus court, nombre de services | hero, chiffres et arguments, sur les deux pages | Chiffres en tête de `/services` |
+| Prix écrit avant de commencer | six endroits | Étape 2 de la méthode (accueil), introduction des fiches (`/services`) |
+| Travail à distance | arguments, réponse courte, FAQ | Pilier 3 (accueil), réponse courte et FAQ (`/services`) |
+| Réponse en deux heures | arguments, contact, étapes, FAQ | Un argument (accueil), FAQ (`/services`) |
+| USD et USDT | arguments, réponse courte, contact, introduction, FAQ | Un argument (accueil), introduction des fiches et FAQ (`/services`) |
+| « Fix & Optimize » | onglets 2 et 3 | Onglet 2 ; l'onglet 3 présente l'abonnement |
+| Exemples de sites | onglet 1 et section Réalisations | Section Réalisations |
+| « Free to start » sur les cinq comparaisons | cinq lignes identiques | Cinq critères distincts, repris de `/compare` |
+| Phrase générique sur les six cartes rapides et les cartes secteurs | texte identique partout | Description propre à chaque service ; titre seul pour les secteurs |
+
+Conservés sans changement : quatre onglets, routes, bloc et liens de la boutique, étapes,
+offre de site complet, FAQ, coordonnées.
+
+## Défauts corrigés au passage
+
+- Titres arabes des onglets et de la boutique affichés à 16 px (la règle RTL ignorait leur
+  taille) : tailles arabes définies et couvertes par un test.
+- Boutons de la boutique collés au texte.
+- « managed in the admin panel » retiré du texte public de la boutique.
+- « Nos produits numériques » affiché dans le pied de page anglais : « Our digital products ».
+
+## Contrôles
+
+`controle-pages.mjs` rejoue débordements, liens et ancres, console, clavier des onglets,
+conservation du thème et concordance FAQ / données structurées. La matrice axe reste
+`../2026-12-22-refonte/matrice-axe.mjs`.
