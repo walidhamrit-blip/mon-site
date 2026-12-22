@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft, ShieldCheck } from "lucide-react";
 import { isAdminAuthenticated } from "@/lib/auth";
+import { totpStatus } from "@/lib/totp";
 import { LoginForm } from "./login-form";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,7 @@ export default async function AdminLoginPage() {
             </p>
           </div>
 
-          <LoginForm />
+          <LoginForm totpRequired={totpStatus() === "enabled"} />
         </div>
 
         <p className="mt-5 text-center text-xs text-stone-500">

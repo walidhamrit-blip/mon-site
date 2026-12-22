@@ -667,6 +667,7 @@ sourcée : voir [`docs/avis-clients-trustpilot-scamadviser-2026-11-05.md`](docs/
 ## Panneau d'administration
 - **URL** : `/admin` (connexion) — interface en français, accès protégé par session signée (7 jours)
 - **Variable obligatoire** : `ADMIN_PASSWORD` (Settings → Environment Variables sur Vercel). Optionnel : `SESSION_SECRET` (sinon la session est signée avec ADMIN_PASSWORD)
+- **Double authentification** (facultative) : ouvrez `/admin/securite`, scannez le QR code, puis ajoutez la clé affichée dans la variable `ADMIN_TOTP_SECRET`. Téléphone perdu : supprimez cette variable chez l'hébergeur pour revenir au mot de passe seul.
 - **Modules** :
   - **Tableau de bord** — statistiques (total, nouveaux, en cours, traités), activité 14 jours, dernières demandes
   - **Demandes** — les formulaires du site sont enregistrés en base (table `leads`, créée automatiquement) : filtres, recherche, statuts, notes internes, contact WhatsApp/email, export CSV
