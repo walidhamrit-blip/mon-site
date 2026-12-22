@@ -121,6 +121,11 @@ export function ExperienceFooter({
             {experienceText("navStore", locale)}
           </Link>
         </p>
+        {/* Sur petits écrans, les bulles flottantes sont masquées (elles recouvraient
+            le texte) : ce lien garde l'accès au haut de la page. */}
+        <a href="#main-content" className="svx-ulink svx-top-link" data-top-link="">
+          {experienceText("footerTop", locale)}
+        </a>
       </div>
     </footer>
   );

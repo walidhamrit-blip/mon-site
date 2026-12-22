@@ -861,7 +861,7 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
 .svx-quote fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .svx-quote legend, .svx-quote-brief > label { display: block; margin-bottom: 16px; color: var(--muted); }
 .svx-quote-options { display: flex; flex-wrap: wrap; gap: 10px; }
-.svx-quote-options button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding-inline: 18px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 16px; text-align: start; cursor: pointer; transition: background-color 0.4s, border-color 0.4s, color 0.4s; }
+.svx-quote-options button { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; padding-inline: 18px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 16px; text-align: start; cursor: pointer; transition: border-color 0.25s; }
 .svx-quote-options button[aria-pressed="true"] { border-color: transparent; background: var(--svx-tint); color: var(--svx-ink); }
 .svx-quote-options .svx-price { color: var(--muted); font-size: 13.5px; }
 .svx-quote-options .svx-price-unit { font-size: 0.86em; }
@@ -882,8 +882,11 @@ html[dir="rtl"] .svx-faq-item button > .svx-display { line-height: 1.55; letter-
 .svx-details dt { flex: none; color: var(--muted); }
 .svx-details dd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 6px 14px; min-width: 0; text-align: end; }
 .svx-details dd > a { overflow-wrap: anywhere; }
-.svx-copy { position: relative; color: var(--svx-signal); font-size: 14px; cursor: pointer; }
-.svx-copy::after { content: ""; position: absolute; inset: -11px -8px; }
+/* Zone tactile de 44 px portée par la boîte elle-même : un pseudo-élément en
+   inset négatif débordait de 8 px et faussait les contrôles de débordement.
+   Le rembourrage ne s'ajoute que côté texte, annulé par une marge négative :
+   le libellé ne bouge pas et la boîte ne dépasse pas de la colonne. */
+.svx-copy { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin-block: -10px; margin-inline-start: -8px; padding-block: 10px; padding-inline-start: 8px; border-radius: 8px; color: var(--svx-signal); font-size: 14px; cursor: pointer; }
 .svx-socials { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 .svx-socials a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 17px; border: 1px solid color-mix(in srgb, var(--fg) 34%, var(--bg)); border-radius: 999px; font-size: 14.5px; transition: background-color 0.3s, border-color 0.3s, color 0.3s; }
 @media (hover: hover) {
@@ -1007,4 +1010,32 @@ html[dir="rtl"] .svx-giant > span { font-size: min(23vw, 380px); line-height: 1.
 @media print {
   .svx-header, .svx-progress, .svx-menu, .svx-curtain { display: none; }
   .svx [data-reveal-state] { opacity: 1; transform: none; }
+}
+
+/* ── Retour en haut sur petits écrans ───────────────────────────────────────
+   Les bulles flottantes du site sont masquées ici à moins de 900 px par
+   `globals.css` (elles recouvraient les puces du formulaire et les chiffres du
+   héros). Ce lien discret du pied de page garde l'accès au haut de la page. */
+.svx-footer-end .svx-top-link { display: none; }
+@media (max-width: 899px) {
+  .svx-footer-end .svx-top-link { display: inline-flex; align-items: center; min-height: 44px; }
+}
+
+/* ── Sans JavaScript ────────────────────────────────────────────────────────
+   React installe le contenu streamé depuis un segment masqué ; sans script,
+   ce segment reste caché et le visiteur ne voit que l'écran d'attente. On
+   affiche le contenu tel qu'il a été rendu par le serveur, et on retire les
+   toiles décoratives que le JavaScript dessinerait (wordmark en points, vague
+   du contact) pour ne pas laisser de grands vides. Les règles sont dans
+   `@layer base` : le `[hidden] { display: none !important }` de Tailwind vit
+   dans cette même couche et, à importance égale, la dernière règle l'emporte.
+   Chaque sélecteur de site est préfixé par `html:has(.svx)` : la feuille peut
+   rester chargée après une navigation, elle ne doit rien changer ailleurs. */
+@layer base {
+  @media (scripting: none) {
+    html:has(.svx) [role="status"] { display: none !important; }
+    html:has(.svx) div[hidden][id^="S:"] { display: block !important; }
+    .svx-wordmark,
+    .svx-wave-canvas { display: none !important; }
+  }
 }

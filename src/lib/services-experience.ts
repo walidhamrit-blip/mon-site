@@ -321,6 +321,8 @@ export const servicesExperienceCopy = {
   footerResourcesEn: "Resources",
   footerSiblingAr: "أيضاً من {brand}:",
   footerSiblingEn: "Also by {brand}:",
+  footerTopAr: "عودة إلى الأعلى",
+  footerTopEn: "Back to top",
 };
 
 type CopyKey<K> = K extends `${infer Base}Ar` ? Base : never;

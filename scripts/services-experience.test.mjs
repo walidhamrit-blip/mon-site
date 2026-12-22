@@ -142,6 +142,24 @@ test("la feuille de style reste limitée à la page", () => {
   assert.match(css, /prefers-reduced-motion: reduce/);
 });
 
+test("les bulles du site ne recouvrent pas la page sur petit écran", () => {
+  // Les widgets flottants appartiennent au site : c'est `globals.css` qui les
+  // masque, et seulement quand la page /services est affichée (`:has(.svx)`).
+  const globals = read("src/app/globals.css");
+  assert.match(globals, /@media \(max-width: 899px\) \{[\s\S]{0,300}html:has\(\.svx\) \.whatsapp-float/);
+  assert.match(globals, /html:has\(\.svx\) \.back-to-top/);
+  // Le pied de page fournit alors le retour en haut, sur 44 px de haut.
+  assert.match(css, /\.svx-footer-end \.svx-top-link \{[^}]*display: none/);
+  assert.match(css, /@media \(max-width: 899px\) \{\s*\.svx-footer-end \.svx-top-link \{[^}]*min-height: 44px/);
+  assert.match(read("src/components/services-experience/footer.tsx"), /data-top-link/);
+});
+
+test("sans JavaScript, le contenu reste accessible", () => {
+  assert.match(css, /@layer base \{\s*@media \(scripting: none\)/);
+  assert.match(css, /html:has\(\.svx\) div\[hidden\]\[id\^="S:"\] \{ display: block !important; \}/);
+  assert.match(css, /html:has\(\.svx\) \[role="status"\] \{ display: none !important; \}/);
+});
+
 test("les polices déclarées et préchargées existent, avec leur licence", () => {
   const declared = [...css.matchAll(/url\("(\/fonts\/[^"]+)"\)/g)].map((match) => match[1]);
   const preloaded = [...page.matchAll(/"([a-z0-9-]+)"(?=[,\]])/g)]
