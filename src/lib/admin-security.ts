@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
@@ -7,6 +7,7 @@ import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
 import { getSiteData } from "@/lib/store";
 import { mailLeadRecipient, sendEmail } from "@/lib/mailer";
 import { sessionTokenIssuedAt } from "@/lib/session-token";
+import { ACCESS_COUNTER_LIMIT, ACCESS_EVENT_LIMIT, type AccessEventRow } from "@/lib/admin-access";
 
 function requestFingerprint(headers: Headers): string | null {
   const ua = headers.get("user-agent") ?? "";
@@ -110,6 +111,59 @@ export async function revokeAllAdminSessions(headers: Headers): Promise<void> {
   }
 }
 
+
+const ACCESS_EVENT_COLUMNS = {
+  id: adminSecurityEvents.id,
+  createdAt: adminSecurityEvents.createdAt,
+  eventType: adminSecurityEvents.eventType,
+  ip: adminSecurityEvents.ip,
+  fingerprint: adminSecurityEvents.fingerprint,
+  details: adminSecurityEvents.details,
+};
+
+/**
+ * Dernières lignes du journal, pour /admin/acces.
+ *
+ * Lecture seule : aucune écriture, aucune nouvelle donnée collectée. Les
+ * colonnes exposées sont celles déjà journalisées (jamais de mot de passe, de
+ * cookie ni de jeton).
+ */
+export async function listRecentAdminAccessEvents(
+  limit = ACCESS_EVENT_LIMIT,
+): Promise<AccessEventRow[]> {
+  await ensureSchema();
+  const rows = await db
+    .select(ACCESS_EVENT_COLUMNS)
+    .from(adminSecurityEvents)
+    .orderBy(desc(adminSecurityEvents.createdAt))
+    .limit(Math.max(1, Math.min(limit, ACCESS_COUNTER_LIMIT)));
+  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
+}
+
+/** Lignes de la fenêtre de comptage (7 jours par défaut), bornées. */
+export async function listAdminAccessEventsSince(days: number): Promise<AccessEventRow[]> {
+  await ensureSchema();
+  const since = new Date(Date.now() - Math.max(1, days) * 24 * 60 * 60 * 1000);
+  const rows = await db
+    .select(ACCESS_EVENT_COLUMNS)
+    .from(adminSecurityEvents)
+    .where(gte(adminSecurityEvents.createdAt, since))
+    .orderBy(desc(adminSecurityEvents.createdAt))
+    .limit(ACCESS_COUNTER_LIMIT);
+  return rows.map((row) => ({ ...row, createdAt: new Date(row.createdAt) }));
+}
+
+/** Date de la dernière révocation globale, ou `null` si elle n'a jamais eu lieu. */
+export async function adminSessionsRevokedAt(): Promise<Date | null> {
+  await ensureSchema();
+  const rows = await db
+    .select({ sessionsRevokedAt: adminSecurityState.sessionsRevokedAt })
+    .from(adminSecurityState)
+    .where(eq(adminSecurityState.id, 1))
+    .limit(1);
+  const value = rows[0]?.sessionsRevokedAt;
+  return value ? new Date(value) : null;
+}
 
 /** Alerte immédiate après chaque achat fournisseur qui débite le solde marchand. */
 export async function alertAdminSupplierSpend(input: {

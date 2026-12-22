@@ -25,6 +25,7 @@ import {
 } from "@/lib/phone-card-payments";
 import { describeDbError } from "@/lib/db-error";
 import { listDigitalOrderPaymentMethods } from "@/lib/manual-payments";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -41,6 +42,7 @@ export const metadata = {
  * fournisseur et relance en un clic.
  */
 export default async function AdminDigitalOrdersPage() {
+  await requireAdmin();
   let orders: AdminDigitalOrder[] = [];
   let phoneCardPayments: AdminPhoneCardPaymentRow[] = [];
   let paymentMethods: Record<string, string> = {};

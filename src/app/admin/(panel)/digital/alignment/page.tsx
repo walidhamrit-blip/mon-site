@@ -15,6 +15,7 @@ import {
   recordAlignmentSnapshot,
 } from "@/lib/competitor-alignment-log";
 import { AlignmentTable, type AlignmentRow } from "./alignment-table";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ const money = (value: number | null | undefined) =>
  * du coût fournisseur.
  */
 export default async function AdminAlignmentPage() {
+  await requireAdmin();
   const catalog = await getAdminBoutiqueCatalog();
   const options: AlignmentOptions = {
     ...siteConfig.pricingAlignment,
