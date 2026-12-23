@@ -2,7 +2,7 @@
 /** Tests du calcul modèle + personnalisation + total en USD (devise unique, = USDT). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -39,7 +39,7 @@ async function compileModule() {
   return import(pathToFileURL(outfile).href);
 }
 
-const { resolveDemoClassification, resolvePlanPriceBreakdown } = await compileModule();
+const { hasSamePrice, resolveDemoClassification, resolvePlanPriceBreakdown } = await compileModule();
 
 test.after(() => {
   rmSync(outDir, { recursive: true, force: true });
@@ -129,4 +129,24 @@ test("un tarif propre à une démo modifie le modèle, puis ajoute le frais de s
   assert.equal(result?.customizationPercent, 20);
   assert.equal(result?.customizationUsd, 200);
   assert.equal(result?.totalPriceUsd, 1200);
+});
+
+test("un modèle au prix commun est reconnu, un modèle au prix différent ne l'est pas", () => {
+  const plans = [{ id: "vitrine", name: "الواجهة", nameEn: "Vitrine", priceUsd: 300, customizationPercent: 25 }];
+  const common = resolvePlanPriceBreakdown(plans[0]);
+  assert.equal(hasSamePrice(resolveDemoClassification({}, plans), common), true);
+  assert.equal(hasSamePrice(resolveDemoClassification({ priceUsd: 450 }, plans), common), false);
+  // Personnalisation sur devis : même prix de modèle, mais total différent.
+  assert.equal(hasSamePrice(resolvePlanPriceBreakdown({ ...plans[0], customizationPercent: null }), common), false);
+});
+
+test("les modèles ont une seule présentation, sans répéter le prix commun", () => {
+  const source = (path) => readFileSync(join(srcRoot, path), "utf8");
+  assert.match(source("components/demo-card.tsx"), /classification && !hasSamePrice\(classification, commonPrice\) && \(/);
+  // Même carte et même grille sur /demos et /creation-sites.
+  for (const path of ["app/(site)/demos/demos-client.tsx", "components/sections/demos-gallery.tsx"]) {
+    assert.match(source(path), /<DemoCard/);
+    assert.match(source(path), /grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3/);
+    assert.doesNotMatch(source(path), /<article|ProjectPreview/);
+  }
 });
