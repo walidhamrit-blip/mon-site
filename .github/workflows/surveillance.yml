@@ -1,6 +1,6 @@
 name: Surveillance disponibilité
 
-# Contrôle indépendant de Vercel et de Better Stack : même si le tableau de
+# Contrôle indépendant de Railway et de Better Stack : même si le tableau de
 # bord du fournisseur est faux, GitHub voit la production depuis l'extérieur.
 #
 # - Toutes les 6 heures (GitHub peut décaler de quelques minutes).
