@@ -6,25 +6,18 @@ import { useSiteConfig, useSiteContent } from "@/components/site-provider";
 import { collectAllDemos } from "@/lib/site-types";
 import { useI18n } from "@/lib/i18n";
 import {
-  hasSamePrice,
   resolveDemoClassification,
   resolvePlanPriceBreakdown,
   type DemoClassification,
   type PlanPriceBreakdown,
 } from "@/lib/classification";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
-import { ModelPurchaseButton } from "@/components/model-purchase-button";
-import { ProjectPreview } from "@/components/project-preview";
+import { DemoCard } from "@/components/demo-card";
 import {
   ArrowUpRight,
-  ExternalLink,
   Search,
   X,
 } from "lucide-react";
-
-function isRealUrl(url?: string): boolean {
-  return Boolean(url && url !== "#" && /^https?:\/\//i.test(url.trim()));
-}
 
 interface Entry {
   demo: ReturnType<typeof collectAllDemos>[number];
@@ -181,103 +174,17 @@ export function DemosClient() {
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {group.entries.map(({ demo, classification }, entryIndex) => {
-                const live = isRealUrl(demo.previewUrl);
-                // Une catégorie peut ne contenir qu'un seul site : sur trois
-                // colonnes, la carte seule laissait les deux tiers de la ligne
-                // vides. Elle passe alors en carte large (image + texte côte à
-                // côte), ce qui remplit la ligne sans mentir sur le contenu.
-                const solo = group.entries.length === 1;
-                const plan = classification
-                  ? config.pricing.plans.find((candidate) => candidate.id === classification.planId)
-                  : null;
-                return (
-                  <article
-                    key={demo.slug}
-                    className={`card-surface card-interactive group flex overflow-hidden ${
-                      solo ? "flex-col lg:col-span-2 lg:flex-row" : "flex-col"
-                    }`}
-                  >
-                    <Link
-                      href={`/demos/${demo.slug}`}
-                      className={`relative block shrink-0 overflow-hidden bg-[var(--secondary)] ${
-                        solo ? "aspect-[16/10] lg:aspect-auto lg:w-[52%]" : "aspect-[16/10]"
-                      }`}
-                    >
-                      <ProjectPreview demo={demo} priority={index === 0 && entryIndex === 0} />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/45 via-transparent to-transparent" />
-                      <span className="absolute top-2.5 start-2.5 rounded-full bg-white px-2.5 py-1 text-[11px] font-bold text-black">
-                        {ar ? demo.sectorAr : demo.sectorEn}
-                      </span>
-                      {live && (
-                        <span className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-black text-white shadow">
-                          <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
-                          {ar ? "حي" : "LIVE"}
-                        </span>
-                      )}
-                    </Link>
-
-                    <div className="flex flex-1 flex-col p-4">
-                      <h3 className="text-[16px] font-black leading-snug">
-                        <Link href={`/demos/${demo.slug}`} className="hover:underline">
-                          {ar ? demo.title : demo.titleEn}
-                        </Link>
-                      </h3>
-
-                      {/* Le détail du prix commun est affiché une seule fois, en
-                          tête de groupe : la carte ne le reprend que si son
-                          propre prix est différent. */}
-                      {classification && !hasSamePrice(classification, group.breakdown) && (
-                        <div className="mt-2 rounded-xl bg-[var(--secondary)]/50 p-3">
-                          <ModelPriceBreakdown
-                            breakdown={classification}
-                            compact
-                          />
-                        </div>
-                      )}
-                      {!classification && (
-                        <p className="mt-2 text-sm font-bold opacity-70">
-                          {ar ? "السعر النهائي حسب الطلب" : "Final price on request"}
-                        </p>
-                      )}
-
-                      {/* `mt-auto` : boutons alignés sur une même ligne, que le
-                          titre tienne sur une ou deux lignes. */}
-                      <div className="mt-auto pt-3">
-                        {plan && (
-                          <ModelPurchaseButton
-                            plan={plan}
-                            demo={demo}
-                            className="inline-flex min-h-11 w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11.5px] font-black hover:bg-[var(--accent)]/20 transition-colors"
-                          />
-                        )}
-
-                        <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border)]/70">
-                          <Link
-                            href={`/demos/${demo.slug}`}
-                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
-                          >
-                            {ar ? "معاينة الموقع" : "View site"}
-                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                          </Link>
-                          {live && (
-                            <a
-                              href={demo.previewUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={ar ? "فتح الموقع الكامل" : "Open full site"}
-                              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-bold hover:border-[var(--accent)] transition-colors"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                              {ar ? "زيارة" : "Visit"}
-                            </a>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                );
-              })}
+              {group.entries.map(({ demo }, entryIndex) => (
+                // Une catégorie peut ne contenir qu'un seul site : la carte
+                // passe alors en format large pour remplir la ligne.
+                <DemoCard
+                  key={demo.slug}
+                  demo={demo}
+                  commonPrice={group.breakdown}
+                  priority={index === 0 && entryIndex === 0}
+                  solo={group.entries.length === 1}
+                />
+              ))}
             </div>
           </section>
         ))}

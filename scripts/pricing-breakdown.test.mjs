@@ -140,12 +140,13 @@ test("un modèle au prix commun est reconnu, un modèle au prix différent ne l'
   assert.equal(hasSamePrice(resolvePlanPriceBreakdown({ ...plans[0], customizationPercent: null }), common), false);
 });
 
-test("les cartes de modèles ne répètent le prix que s'il diffère du prix commun", () => {
-  const demos = readFileSync(join(srcRoot, "app/(site)/demos/demos-client.tsx"), "utf8");
-  assert.match(demos, /classification && !hasSamePrice\(classification, group\.breakdown\) && \(/);
-  const gallery = readFileSync(join(srcRoot, "components/sections/demos-gallery.tsx"), "utf8");
-  assert.match(gallery, /!hasSamePrice\(dClassification, baseBreakdown\)/);
-  assert.match(gallery, /\{ownPrice && \(/);
-  // Boutons non rétractables à côté du texte : ils écrasaient le titre et le prix.
-  assert.doesNotMatch(gallery, /xl:shrink-0/);
+test("les modèles ont une seule présentation, sans répéter le prix commun", () => {
+  const source = (path) => readFileSync(join(srcRoot, path), "utf8");
+  assert.match(source("components/demo-card.tsx"), /classification && !hasSamePrice\(classification, commonPrice\) && \(/);
+  // Même carte et même grille sur /demos et /creation-sites.
+  for (const path of ["app/(site)/demos/demos-client.tsx", "components/sections/demos-gallery.tsx"]) {
+    assert.match(source(path), /<DemoCard/);
+    assert.match(source(path), /grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3/);
+    assert.doesNotMatch(source(path), /<article|ProjectPreview/);
+  }
 });
