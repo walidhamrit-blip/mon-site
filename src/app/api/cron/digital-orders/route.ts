@@ -2,6 +2,7 @@ import { alertPendingDigitalPayments } from "@/lib/pending-payment-alerts";
 import { NextResponse } from "next/server";
 import { resumeStaleDigitalOrders } from "@/lib/digital-resume";
 import { deliveryQueueStats, runDeliveryQueue } from "@/lib/delivery-queue";
+import { runDeliveryWatchdog } from "@/lib/delivery-watchdog";
 import { hasCronSecret } from "@/lib/server-secret";
 
 export const runtime = "nodejs";
@@ -76,9 +77,19 @@ export async function GET(req: Request) {
       return null;
     });
 
+    // Watchdog de cohérence livraison/paiement (incident du 05/12/2026) :
+    // détecte une commande livrée sans paiement confirmé et alerte sur
+    // Telegram. Strictement en lecture sur les commandes ; une panne du
+    // watchdog ne doit jamais affecter la file de livraison.
+    const watchdog = await runDeliveryWatchdog({ dryRun }).catch((error) => {
+      console.warn("[delivery][watchdog] passage impossible :", error instanceof Error ? error.message : error);
+      return null;
+    });
+
     return NextResponse.json({
       ok: true,
       pendingAlerts,
+      watchdog,
       dryRun,
       ...report,
       queue,
