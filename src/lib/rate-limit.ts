@@ -10,13 +10,10 @@
 //    éviter une fuite mémoire sur les instances long-lived.
 //
 // Renforcements par rapport à la version initiale (par IP uniquement) :
-//  - clé composite IP + empreinte User-Agent → un même attaquant derrière
-//    un NAT partagé n'est pas bloqué par les autres utilisateurs ;
 //  - normalisation IPv6 (forme canonique + repli IP tronquée /64 sur
 //    les préfixes résidentiels) ;
-//  - heuristique anti-spoofing sur `x-forwarded-for` : on n'accepte la
-//    valeur que si elle est cohérente (au plus 5 hops, chaque hop parse
-//    comme une IP valide) ;
+//  - IP lue dans `X-Real-IP`, que le proxy Railway écrase, et non dans un
+//    en-tête que le visiteur peut écrire (voir `extractClientIp`) ;
 //  - délai minimum entre deux requêtes pour bloquer les rafales.
 
 interface BucketEntry {
@@ -73,22 +70,28 @@ function schedulePurge(): void {
 }
 schedulePurge();
 
-/** IPv4/IPv6 unique dans `x-forwarded-for` : retourne le client original. */
+/**
+ * IP du client, lue uniquement là où un visiteur ne peut pas l'écrire.
+ *
+ *  1. `X-Real-IP` : le seul en-tête d'IP documenté par Railway, dont le proxy
+ *     public remplace toute valeur envoyée par le client. S'il est présent, il
+ *     décide seul : illisible ou double, on renvoie `null` (compteur partagé)
+ *     plutôt que de se replier sur une valeur choisie par le client.
+ *  2. `X-Forwarded-For` : seulement SANS `X-Real-IP`, donc hors Railway (en
+ *     développement, Next y met l'adresse de la connexion). Sur Railway, son
+ *     traitement n'est pas documenté et les témoignages se contredisent.
+ *
+ * Jamais lus, car un client peut les inventer : `cf-connecting-ip` (Railway le
+ * transmet tel quel et Cloudflare n'est pas devant le site) et
+ * `x-vercel-forwarded-for`. Tout autre proxy placé devant l'application doit
+ * écraser `X-Real-IP` (voir `Caddyfile`).
+ * Preuve : scénarios 11 et 12 de `scripts/security-abuse-scenarios.test.mjs`.
+ */
 function extractClientIp(headers: Headers): string | null {
-  // `x-vercel-forwarded-for` n'est volontairement PAS lu : hors Vercel, aucun
-  // proxy ne l'écrase, donc un client pouvait l'inventer à chaque requête et
-  // obtenir un compteur neuf (contournement de toutes les limites).
-  const candidates = [
-    headers.get("x-forwarded-for"),
-    headers.get("cf-connecting-ip"),
-    headers.get("x-real-ip"),
-  ];
-  for (const raw of candidates) {
-    if (!raw) continue;
-    const first = raw.split(",")[0]?.trim();
-    if (first && isLikelyIp(first)) return first;
-  }
-  return null;
+  const realIp = headers.get("x-real-ip");
+  const candidate = realIp ?? headers.get("x-forwarded-for")?.split(",")[0] ?? "";
+  const ip = candidate.trim();
+  return isLikelyIp(ip) ? ip : null;
 }
 
 const IPV4_RE =

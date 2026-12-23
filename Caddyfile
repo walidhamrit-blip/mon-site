@@ -5,7 +5,11 @@
 
 nokhba.net.ly {
 	encode zstd gzip
-	reverse_proxy app:3000
+	# Le limiteur de débit fait confiance à X-Real-IP : Caddy doit l'écraser,
+	# sinon un visiteur pourrait choisir son adresse (src/lib/rate-limit.ts).
+	reverse_proxy app:3000 {
+		header_up X-Real-IP {remote_host}
+	}
 	log {
 		output stdout
 	}
