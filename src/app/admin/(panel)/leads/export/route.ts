@@ -4,18 +4,11 @@ import { db, ensureSchema } from "@/db";
 import { leads } from "@/db/schema";
 import { LEAD_STATUS_LABELS, type LeadStatus } from "@/lib/site-types";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { csvCell } from "@/lib/csv-cell";
 
 export const dynamic = "force-dynamic";
 
 const BOM = "\uFEFF";
-
-function cell(value: unknown): string {
-  // Échappement CSV conforme RFC 4180 : tout champ entouré de `"` voit
-  // ses guillemets doublés. Les retours à la ligne et le séparateur « ; »
-  // sont neutralisés par les guillemets englobants.
-  const s = value == null ? "" : String(value);
-  return `"${s.replace(/"/g, '""')}"`;
-}
 
 /* Limite la fréquence de téléchargement des données personnelles (PII :
  * nom, e-mail, téléphone). Bloque les tentatives d'exfiltration massive
@@ -91,11 +84,11 @@ export async function GET(request: Request) {
         r.utm,
         r.locale,
       ]
-        .map(cell)
+        .map(csvCell)
         .join(";");
     });
 
-    const csv = BOM + [header.map(cell).join(";"), ...lines].join("\r\n");
+    const csv = BOM + [header.map(csvCell).join(";"), ...lines].join("\r\n");
 
     return new Response(csv, {
       headers: {

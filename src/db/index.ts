@@ -1009,6 +1009,15 @@ export function ensureSchema(): Promise<void> {
         )
       `);
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS delivery_watchdog_alerts (
+          ref text PRIMARY KEY,
+          first_seen_at timestamptz NOT NULL DEFAULT now(),
+          last_alerted_at timestamptz NOT NULL DEFAULT now(),
+          alert_count integer NOT NULL DEFAULT 1,
+          last_reason text NOT NULL DEFAULT ''
+        )
+      `);
+      await pool.query(`
         INSERT INTO admin_security_state (id, sessions_revoked_at)
         VALUES (1, NULL) ON CONFLICT (id) DO NOTHING
       `);

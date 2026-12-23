@@ -1075,3 +1075,27 @@ export const adminSecurityState = pgTable("admin_security_state", {
   id: integer("id").primaryKey(),
   sessionsRevokedAt: timestamp("sessions_revoked_at", { withTimezone: true }),
 });
+
+/**
+ * État de déduplication du watchdog de cohérence livraison/paiement.
+ *
+ * Une ligne par anomalie EN COURS : première détection, dernière alerte
+ * envoyée, nombre d'alertes. La ligne est supprimée dès que l'anomalie se
+ * résout, pour qu'une réapparition déclenche une alerte fraîche.
+ */
+export const deliveryWatchdogAlerts = pgTable("delivery_watchdog_alerts", {
+  /** Référence de la commande digitale (DGC-…), une anomalie par référence. */
+  ref: text("ref").primaryKey(),
+  firstSeenAt: timestamp("first_seen_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  lastAlertedAt: timestamp("last_alerted_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  alertCount: integer("alert_count").notNull().default(1),
+  /** Dernier motif d'anomalie constaté (voir delivery-watchdog-core.ts). */
+  lastReason: text("last_reason").notNull().default(""),
+});
+
+export type DeliveryWatchdogAlert =
+  typeof deliveryWatchdogAlerts.$inferSelect;
