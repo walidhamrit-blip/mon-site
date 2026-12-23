@@ -69,8 +69,8 @@ export function hasServerSecret(req: Request): boolean {
  *
  * Contrairement à `hasServerSecret`, le paramètre `?key=` n'est PAS accepté :
  * une URL contenant le secret serait journalisée par les proxys, les
- * navigateurs et les outils de monitoring. Les routes cron de Vercel
- * envoient toujours l'en-tête.
+ * navigateurs et les outils de monitoring. Les planificateurs
+ * de crons doivent envoyer l'en-tête.
  *
  * Sans secret configuré, aucune route cron ne s'exécute (échec fermé).
  */

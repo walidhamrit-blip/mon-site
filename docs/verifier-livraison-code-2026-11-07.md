@@ -398,7 +398,7 @@ illisibles — d'où le `npm run codes:rotate` après tout changement de secret.
 | Chaque semaine | requêtes SQL 2 et 3 (commandes bloquées, e-mails en échec) | 5 min |
 | Après incident | vérifier la clé de chiffrement et rejouer l'audit sur 30 jours | 15 min |
 
-Le cron applicatif (`/api/cron/digital-orders`, `vercel.json`) relance les livraisons
+Le cron applicatif (`/api/cron/digital-orders`, toutes les 5 min) relance les livraisons
 payées ; **il ne remplace pas** ce contrôle humain : une commande peut être payée,
 relancée et rester bloquée pour une raison métier (solde, plafond, produit non relié).
 

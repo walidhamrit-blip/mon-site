@@ -3,7 +3,7 @@
 **Version :** 18/11/2026
 **Site :** https://nokhba.net.ly
 **Dépôt :** `walidhamrit-blip/mon-site`
-**Hébergement :** Vercel (projet `walid-website/mon-site`)
+**Hébergement :** Railway (service `mon-site`)
 **Base :** PostgreSQL (Neon)
 
 Ce document décrit **ce qui est surveillé, qui est alerté, et quoi faire**. Il est conçu pour être suivi par une personne non développeuse, avec l'agent IA pour les corrections de code.
@@ -22,7 +22,7 @@ Ce document décrit **ce qui est surveillé, qui est alerté, et quoi faire**. I
 | 4 | Page commerciale clé | `https://nokhba.net.ly/services/fix-optimize` | HTTP 200 | 15 min | Moyenne |
 | 5 | TLS + domaine | `nokhba.net.ly` | Expiration > 14 jours | 1×/jour | Élevée |
 | 6 | Erreurs navigateur | Sentry | Aucune nouvelle issue non triée | Temps réel | Variable |
-| 7 | Core Web Vitals | Vercel Speed Insights | p75 LCP < 2,5 s (mobile) | Hebdomadaire | Moyenne |
+| 7 | Core Web Vitals | PageSpeed Insights / Search Console (Speed Insights inactif sur Railway) | p75 LCP < 2,5 s (mobile) | Hebdomadaire | Moyenne |
 | 8 | SEO technique | Lighthouse CI planifié | SEO ≥ 90, performance ≥ 85 | 2×/jour | Moyenne |
 | 9 | Liens | `scripts/link-check.mjs` | Aucun 404/410/5xx | Hebdomadaire | Faible |
 | 10 | Métier | `/admin` (commandes, leads, livraisons) | Aucune file bloquée | Quotidien | Élevée |
@@ -62,7 +62,7 @@ La page d'accueil peut être servie depuis un cache ou un repli alors que la bas
 
 ### Vérification obligatoire après installation
 
-1. Dans Vercel, créer une **preview** avec une `DATABASE_URL` volontairement invalide.
+1. En local ou dans une session Arena, lancer le site avec une `DATABASE_URL` volontairement invalide (jamais en production).
 2. Pointer temporairement un moniteur sur l'URL de preview.
 3. Attendre 2 passages : l'alerte doit arriver en **moins de 5 minutes**.
 4. Remettre le moniteur sur la production.
@@ -99,7 +99,7 @@ En cas d'échec, il ouvre une issue GitHub étiquetée `surveillance` (ou commen
 celle déjà ouverte) ; au rétablissement, il la commente et la ferme.
 
 Ce contrôle **ne remplace pas Better Stack** : il n'envoie pas de Telegram et
-peut être décalé par GitHub. Il sert de second avis, indépendant de Vercel.
+peut être décalé par GitHub. Il sert de second avis, indépendant de Railway.
 Il ne démarre qu'après fusion sur `main` (les crons GitHub ne s'exécutent que
 sur la branche par défaut). Lancement manuel possible depuis l'onglet Actions.
 
@@ -113,7 +113,7 @@ sur la branche par défaut). Lancement manuel possible depuis l'onglet Actions.
 > variables d'environnement.
 
 1. Créer un projet **Next.js** sur `sentry.io` (plan gratuit).
-2. Récupérer le **DSN** et le stocker dans Vercel → Settings → Environment Variables (Production **et** Preview) :
+2. Récupérer le **DSN** et le stocker dans Railway → service `mon-site` → Variables :
    - `SENTRY_DSN` — événements serveur et tunnel ;
    - `NEXT_PUBLIC_SENTRY_DSN` — **le même DSN**, pour les erreurs navigateur (il est public par nature : il ne permet que d'écrire, pas de lire) ;
    - `SENTRY_AUTH_TOKEN` (scope `project:releases`, pour les source maps) ;
@@ -148,7 +148,7 @@ sur la branche par défaut). Lancement manuel possible depuis l'onglet Actions.
 | Jour | Contrôle | Où |
 |---|---|---|
 | Lundi | Issues Sentry non triées | Sentry |
-| Lundi | Core Web Vitals p75 mobile | Vercel → Speed Insights |
+| Lundi | Core Web Vitals p75 mobile | Search Console → Signaux Web essentiels |
 | Mardi | Leads et commandes de la semaine | `/admin/leads`, `/admin/orders` |
 | Mercredi | File de livraison bloquée | `/admin/livraisons` |
 | Jeudi | Solde fournisseur / plafond | `/admin/soldes`, `/admin/digital` |
@@ -199,7 +199,7 @@ défaut : le tester avec `gh workflow run liens.yml --ref main` après fusion.
 1. Ouvrir `https://nokhba.net.ly/api/health` dans un navigateur.
 2. Si **503** avec `database.connected: false` → passer à 5.2.
 3. Si **200** mais page en erreur → passer à 5.3.
-4. Si aucune réponse → vérifier le statut Vercel (incident plateforme) puis redéployer le dernier commit sain.
+4. Si aucune réponse → vérifier le statut Railway (status.railway.com) puis redéployer le dernier commit sain.
 5. Si l'incident dépasse 15 min : message court sur les canaux clients (sans détail technique), puis mise à jour toutes les 30 min.
 
 ### 5.2 Base de données indisponible (health 503)
@@ -212,8 +212,8 @@ défaut : le tester avec `gh workflow run liens.yml --ref main` après fusion.
 
 ### 5.3 Erreur applicative après déploiement
 
-1. Identifier le déploiement fautif dans Vercel (heure, commit).
-2. **Rollback immédiat** : Vercel → Deployments → déploiement précédent → *Instant Rollback*.
+1. Identifier le déploiement fautif dans Railway → Deployments (heure, commit).
+2. **Rollback immédiat** : Railway → Deployments → déploiement précédent → ⋯ → *Rollback*.
 3. Vérifier `/api/health` et une page commerciale.
 4. Ouvrir une issue avec l'erreur Sentry et le commit.
 5. Corriger sur une branche, preview, tests, nouvelle PR. Ne pas corriger directement sur `main`.
@@ -252,9 +252,9 @@ défaut : le tester avec `gh workflow run liens.yml --ref main` après fusion.
 
 | Situation | Action | Délai cible |
 |---|---|---|
-| Dernier déploiement fautif | Vercel → Instant Rollback | < 5 min |
+| Dernier déploiement fautif | Railway → Rollback | < 5 min |
 | Correctif déjà fusionné | `git revert <sha>` + PR + merge | < 30 min |
-| Variable d'environnement fautive | Corriger dans Vercel + Redeploy | < 15 min |
+| Variable d'environnement fautive | Corriger dans Railway → Variables + Deploy | < 15 min |
 | Données corrompues | Restauration Neon (branche) après sauvegarde | selon RPO |
 | Fonctionnalité isolée | Feature flag / kill-switch (ex. `AUDIT_DOCTOR_ENABLED=false`) | < 5 min |
 
@@ -307,7 +307,7 @@ défaut : le tester avec `gh workflow run liens.yml --ref main` après fusion.
 |---|---|---|---|
 | Propriétaire | | téléphone / e-mail | oui |
 | Agent IA (corrections) | Arena | conversation | non |
-| Hébergeur | Vercel | support | — |
+| Hébergeur | Railway | support | — |
 | Base | Neon | support | — |
 | Paiement | NOWPayments | support | — |
 

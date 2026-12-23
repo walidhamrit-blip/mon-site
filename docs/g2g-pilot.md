@@ -34,16 +34,16 @@ une paire de clés.
 
 - ❌ Jamais dans un chat, un e-mail, un ticket support, un log, un screenshot,
   un fichier du dépôt ou une URL.
-- ✅ Uniquement dans les **variables d'environnement Vercel** (Production +
-  Preview si nécessaire), puis **redéployer**.
+- ✅ Uniquement dans les **Variables Railway** du service `mon-site`,
+  puis **redéployer**.
 - ✅ En local : `.env.local` (ignoré par Git), jamais `.env` versionné.
-- Ne pas créer une variable Vercel avec une valeur vide : Vercel la refuse.
+- Ne pas créer de variable avec une valeur vide.
 
 ---
 
 ## Étape 1 — Renseigner les variables côté serveur
 
-Dans Vercel → projet `mon-site` → **Settings → Environment Variables** :
+Dans Railway → service `mon-site` → **Variables** :
 
 | Variable | Origine | Obligatoire en phase 1 |
 | --- | --- | --- |
@@ -70,10 +70,7 @@ clé existait déjà et que sa Secret Key n'était plus récupérable) :
   appels, sans autre indice que `401` / `invalid signature`.
 - La nouvelle Secret Key n'est affichée **qu'une fois** : la copier avant de
   fermer la fenêtre G2G.
-- Vérifier qu'il n'existe **qu'une seule ligne par nom** dans Vercel (un
-  doublon affiche un liseré rouge sur « Key » et n'est pas enregistré), et
-  qu'aucune ancienne valeur ne subsiste dans les environnements **Preview** ou
-  **Development** : elle donnerait des résultats différents selon l'URL testée.
+- Vérifier dans Railway → Variables qu'aucune ancienne valeur ne subsiste.
 - `G2G_USER_ID`, `G2G_WEBHOOK_SECRET_TOKEN` et `G2G_WEBHOOK_URL` sont
   **indépendants** de cette rotation : ils ne changent pas.
 - Comme pour toute modification de variable, un **redéploiement** est
@@ -223,7 +220,7 @@ Trois enseignements, tous contre-intuitifs :
 `Accept: application/json` est facultatif (`no_accept` passe en 200) ; on
 continue de l'envoyer par hygiène.
 
-Le panneau affiche aussi le **SHA du commit déployé** (`VERCEL_GIT_COMMIT_SHA`).
+Le panneau affiche aussi le **SHA du commit déployé** (`RAILWAY_GIT_COMMIT_SHA`).
 S'il ne correspond pas au dernier commit de la branche, le correctif n'est pas
 encore en production : **redéployez avant de conclure que ça ne marche pas**.
 
@@ -255,9 +252,8 @@ La fenêtre affichée par G2G contient deux champs vides, le lien
    l'API, elle n'est pas récupérable ensuite ; si elle est perdue, il suffit de
    cliquer de nouveau sur *Generate random secret token* pour en créer une
    nouvelle (cela n'invalide PAS la paire `G2G_API_KEY` / `G2G_SECRET_KEY`).
-4. La coller dans Vercel → `mon-site` → Settings → Environment Variables :
-   **Name** = `G2G_WEBHOOK_SECRET_TOKEN`, **Value** = la chaîne,
-   **Environment** = Production (+ Preview si utilisé), puis **Save** et
+4. La coller dans Railway → `mon-site` → Variables :
+   nom = `G2G_WEBHOOK_SECRET_TOKEN`, valeur = la chaîne, puis
    **redéployer**. En local : `.env.local` uniquement.
 5. Revenir sur G2G et cliquer sur **Save**. Le token reste alors masqué côté
    G2G : c'est la copie faite à l'étape 3 qui fait foi.
@@ -289,14 +285,14 @@ une alerte Telegram admin.
 
 ---
 
-## Étape 3bis — Faut-il redéployer sur Vercel ?
+## Étape 3bis — Faut-il redéployer sur Railway ?
 
-**Oui : toute modification d'une variable d'environnement Vercel ne prend
-effet qu'au déploiement suivant.** Un simple « Save » dans *Environment
-Variables* ne suffit pas. Mais **avant de cliquer sur Redeploy**, vérifie que
+**Oui : toute modification d'une variable Railway ne prend effet qu'au
+déploiement suivant.** Les changements restent en attente jusqu'au clic sur
+**Deploy**. Mais **avant de cliquer sur Deploy**, vérifie que
 les 5 variables obligatoires sont bien créées (sinon tu déploierais deux fois) :
 
-| Variable | Voyant attendu dans Vercel |
+| Variable | Voyant attendu dans Railway |
 | --- | --- |
 | `G2G_API_KEY` | présente |
 | `G2G_SECRET_KEY` | présente |
@@ -306,16 +302,14 @@ les 5 variables obligatoires sont bien créées (sinon tu déploierais deux fois
 
 Points de vigilance :
 
-- Chaque variable doit être attachée à l'environnement **Production** (et
-  **Preview** seulement si tu testes aussi sur une URL de preview). Une
-  variable créée uniquement en *Development* n'existe pas en production.
+- Chaque variable doit être posée sur le service `mon-site` de l'environnement
+  de production.
 - `G2G_API_BASE` est facultative (`https://open-api.g2g.com` par défaut).
-- Ne jamais créer une variable avec une valeur vide : Vercel la refuse.
+- Ne jamais créer une variable avec une valeur vide.
 - Ne rien committer : `.env.local` est ignoré par Git ; aucun secret ne doit
   apparaître dans le dépôt.
 
-Ensuite, dans Vercel → **Deployments** → derniers `…` → **Redeploy** (sur le
-déploiement de la branche courante), laisse le build se terminer.
+Ensuite, dans Railway, clique sur **Deploy** et laisse le build se terminer.
 
 En local, la checklist équivalente est :
 
@@ -336,7 +330,7 @@ doivent être verts et `GET /v2/store` doit afficher le compte vendeur.
 | Contrôle | Résultat attendu | Si ce n'est pas le cas |
 | --- | --- | --- |
 | `GET /api/health` | `{"ok":true,…}` | site ou base indisponible |
-| `GET /api/admin/g2g` **sans session admin** | `401 {"ok":false,"error":"unauthorized"}` | **`404` = le code G2G n'est pas déployé** ; les variables d'environnement seules ne suffisent pas, il faut que le commit soit sur la branche déployée par Vercel |
+| `GET /api/admin/g2g` **sans session admin** | `401 {"ok":false,"error":"unauthorized"}` | **`404` = le code G2G n'est pas déployé** ; les variables d'environnement seules ne suffisent pas, il faut que le commit soit sur la branche déployée par Railway (`main`) |
 | `POST /api/admin/g2g/webhook-test` (session admin) | `200` avec `verdict: "accepted"` | lire le `verdict` renvoyé — il nomme la cause exacte (voir ci-dessous) |
 | `POST /api/webhooks/g2g` signé | `200 {"ok":true,"dry_run":true,…}` | vérifier `G2G_WEBHOOK_SECRET_TOKEN`, `G2G_WEBHOOK_URL` et l'horloge |
 
@@ -365,7 +359,7 @@ repérable dans `webhook_events`.
 | --- | --- | --- |
 | `accepted` | chaîne complète validée | passer à la correspondance d'offre |
 | `duplicate` | déjà reçu | relancer pour un nouvel `delivery_id` |
-| `bad_signature` | token G2G ≠ `G2G_WEBHOOK_SECRET_TOKEN`, **ou** `G2G_WEBHOOK_URL` différente au caractère près | régénérer le token, le copier **avant** de sauvegarder, le mettre dans Vercel, redéployer |
+| `bad_signature` | token G2G ≠ `G2G_WEBHOOK_SECRET_TOKEN`, **ou** `G2G_WEBHOOK_URL` différente au caractère près | régénérer le token, le copier **avant** de sauvegarder, le mettre dans Railway, redéployer |
 | `not_configured` | variable absente du déploiement qui répond | ajouter la variable puis **redéployer** |
 | `wrong_target` | `G2G_WEBHOOK_URL` ne pointe pas sur `/api/webhooks/g2g` | corriger l'URL (ni slash final, ni paramètre) |
 | `db_error` | signature acceptée, base indisponible | vérifier `DATABASE_URL` puis relancer |
@@ -381,26 +375,19 @@ repérable dans `webhook_events`.
 > reste en *shadow mode* et toutes les offres G2G doivent garder
 > `api_qty = 0`.
 
-### Dépannage : contour rouge sur le champ « Key » dans Vercel
+### Dépannage : une variable ajoutée n'est pas prise en compte
 
-Dans le formulaire d'ajout d'une variable, un liseré rouge autour de **Key**
-signale un problème sur le **nom**, pas sur la valeur. Les points noirs dans
-**Value** sont normaux : Vercel masque les secrets (l'icône « œil » les révèle ;
-ne jamais partager cette vue). Causes fréquentes :
+Ne jamais partager une capture où la valeur est révélée. Causes fréquentes :
 
-1. **Doublon (le plus courant)** : `G2G_API_KEY` existe déjà pour le même
-   environnement — Vercel refuse de créer deux fois la même clé. C'est une
-   bonne nouvelle : fermer le formulaire, retrouver la ligne dans la liste des
-   variables et vérifier simplement qu'elle est bien attachée à **Production**.
-   Ne pas créer de doublon, ne pas cliquer sur l'icône poubelle.
+1. **Changement non déployé (le plus courant)** : Railway garde la variable en
+   attente tant que **Deploy** n'a pas été cliqué.
 2. **Caractère invisible** collé avec le nom (espace, guillemet, retour à la
    ligne) : effacer le champ et retaper `G2G_API_KEY` à la main, en majuscules,
    sans espace avant/après.
-3. **Mauvais environnement** : une variable créée uniquement en *Development*
-   n'existe pas en *Production* ; vérifier les cases d'environnement.
+3. **Mauvais service ou environnement** : vérifier qu'elle est posée sur le
+   service `mon-site` de l'environnement de production.
 
-Le libellé exact de l'erreur s'affiche sous le champ ou en bas du formulaire :
-le lire avant de réessayer. Aucun secret ne doit apparaître dans une capture
+Aucun secret ne doit apparaître dans une capture
 envoyée à un tiers.
 
 ---
@@ -517,7 +504,7 @@ traite à la main.
 
 ### Comment répéter sans risque
 
-1. Renseigner **`G2G_FEE_PERCENT`** dans Vercel (Environment Variables),
+1. Renseigner **`G2G_FEE_PERCENT`** dans Railway (Variables),
    puis redéployer. **Ne pas** renseigner `G2G_AUTO_DELIVERY`.
 2. `/admin/digital` → **« Envoyer un événement de test »**.
 3. Lire `decision` (ce qui se passe réellement) et
@@ -548,7 +535,7 @@ volontaire — pendant la répétition, on veut voir la vraie raison.
 | Achat JIT | ✅ déployé (PR #207) |
 | File de livraison | ✅ déployé (PR #209) |
 | Pilotage single-offer | ✅ déployé (PR #210) — attend activation (`api_qty = 1`, `G2G_AUTO_DELIVERY = 1`) |
-| Stock & prix (cron) | ✅ construit (brique 4) — attend activation du cron sur Vercel |
+| Stock & prix (cron) | ✅ construit (brique 4) — cron quotidien dans `cron-externe.yml` |
 | Garde-fous | 🟡 partiel (coupe-circuit, alertes, interdiction top-up en place) |
 
 ### Activation de l'automation (brique 3)
@@ -556,8 +543,8 @@ volontaire — pendant la répétition, on veut voir la vraie raison.
 Les deux briques techniques sont déployées. Pour passer en vente réelle sur **une seule offre** :
 
 1. Le mapping `G1793906316865GE` doit exister et être `enabled = true` dans `g2g_offer_mappings` (via `/admin/digital` → panneau G2G).
-2. `G2G_FEE_PERCENT` doit être renseigné dans les variables Vercel (déjà fait).
-3. `G2G_AUTO_DELIVERY` doit valoir exactement `"1"` dans les variables Vercel (c'est le coupe-circuit : sans lui, aucun achat n'est possible).
+2. `G2G_FEE_PERCENT` doit être renseigné dans les Variables Railway.
+3. `G2G_AUTO_DELIVERY` doit valoir exactement `"1"` dans les Variables Railway (c'est le coupe-circuit : sans lui, aucun achat n'est possible).
 4. `api_qty = 1` doit être posé sur l'offre chez G2G (via l'endpoint admin `PATCH /api/admin/g2g/offer-qty` ou directement sur g2g.com).
 
 Tant que cette validation single-offer n'est pas concluante, `api_qty` reste à **0** sur toutes les autres offres.

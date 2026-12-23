@@ -1085,7 +1085,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
 
           <div className="rounded-2xl border border-stone-200 bg-white p-5 text-sm leading-7">
             <h2 className="font-black">{`Offre unique : ${WEBSITE_BASE_PRICE_USD} $ — tous les modèles`}</h2>
-            <p>Code statique, une langue, personnalisation du contenu fourni à la livraison initiale et mise en ligne vercel.app selon l’éligibilité Vercel. Sans base de données ni administration.</p>
+            <p>Code statique, une langue, personnalisation du contenu fourni à la livraison initiale et mise en ligne sur un hébergement cloud professionnel, selon l’éligibilité de l’offre d’hébergement. Sans base de données ni administration.</p>
             <p>{`Langue supplémentaire : ${WEBSITE_LANGUAGE_PRICE_USD} $ (traduction fournie). Gestion du contenu : à partir de ${WEBSITE_CONTENT_FROM_USD} $, socle inclus. Réservations, boutique et paiement : sur devis. Aucun supplément automatique de 20 %.`}</p>
             <p className="text-stone-500">Ces tarifs sont centralisés dans src/lib/website-offer.ts. Les anciennes catégories et prix propres aux modèles ne s’appliquent plus aux nouvelles commandes. Les commandes et abonnements existants conservent leurs montants.</p>
           </div>
@@ -1314,7 +1314,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
             </p>
             <p className="mt-1">
               Vos clients paient en monnaie fiduciaire depuis leur navigateur habituel sans compte crypto, et les fonds arrivent automatiquement en{" "}
-              <strong>USDC sur le réseau Polygon</strong> dans votre portefeuille personnel non-custodial (<code className="font-mono">0x…</code>) — sans KYB, sans société requise et 100 % hébergé sur Vercel. Le callback (<code className="font-mono">/api/payments/paygate/callback</code>) est vérifié par signature asymétrique RSA-SHA256 + HMAC et déclenche la livraison automatique des codes.
+              <strong>USDC sur le réseau Polygon</strong> dans votre portefeuille personnel non-custodial (<code className="font-mono">0x…</code>) — sans KYB, sans société requise et sans serveur dédié. Le callback (<code className="font-mono">/api/payments/paygate/callback</code>) est vérifié par signature asymétrique RSA-SHA256 + HMAC et déclenche la livraison automatique des codes.
             </p>
           </div>
 

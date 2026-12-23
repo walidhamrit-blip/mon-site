@@ -49,7 +49,7 @@ variables exportées), donc `DATABASE_URL` doit pointer la base **réelle**.
 # 1. Générer le secret
 openssl rand -hex 32
 
-# 2. Vercel → Settings → Environment Variables (Production + Preview)
+# 2. Railway → service mon-site → Variables
 #    DIGITAL_CODES_SECRET=<valeur>       puis REDÉPLOYER
 #    (les variables sont lues au démarrage du serveur)
 
@@ -64,7 +64,7 @@ npm run codes:rotate -- --apply
 npm run codes:rotate
 
 # 6. Couper le repli historique
-#    Vercel → DIGITAL_CODES_DROP_LEGACY_FALLBACK=true, puis REDÉPLOYER
+#    Railway → DIGITAL_CODES_DROP_LEGACY_FALLBACK=true, puis REDÉPLOYER
 ```
 
 Pendant la migration, l'application peut rester en ligne : les lignes non encore

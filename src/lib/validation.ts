@@ -796,8 +796,8 @@ export const siteConfigSchema = z.object({
     registrationNumber: "",
     registrationAuthority: "",
     publisherName: "",
-    hostName: "Vercel Inc.",
-    hostWebsite: "https://vercel.com",
+    hostName: "Railway Corporation",
+    hostWebsite: "https://railway.com",
   }),
 });
 

@@ -263,7 +263,7 @@ const translations = {
       title: "استثمار يعود أضعافاً",
       subtitle: "أسعار واضحة بالدولار، بلا مفاجآت — وكل دولار محسوب ليجلب عملاء",
       compare: "قارن الباقات",
-      perMonthNote: "سعر أساسي مرة واحدة؛ وفق أهلية وحدود Vercel",
+      perMonthNote: "سعر أساسي مرة واحدة؛ وفق أهلية وحدود خطة الاستضافة",
       popular: "الأكثر اختياراً",
       contactUs: "تحدث معنا",
     },
@@ -379,9 +379,9 @@ const translations = {
       closeEn: "Close",
       diagTitleAr: "تفاصيل الفشل (تشخيص)",
       diagTitleEn: "Failure details (diagnostic)",
-      hintKeyAr: "مفتاح NOWPayments API غير موجود على الخادم — افتح /api/health وتحقق من NOWPAYMENTS_API_KEY على Vercel (بيئة Production) ثم أعد النشر.",
+      hintKeyAr: "مفتاح NOWPayments API غير موجود على الخادم — افتح /api/health وتحقق من NOWPAYMENTS_API_KEY على Railway (Variables) ثم أعد النشر.",
       hintKeyEn:
-        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Railway (Variables), then redeploy.",
       hintKeyRejectedAr: "وصل الخادم إلى NOWPayments لكن مفتاح API مرفوض (401/403) — انسخ المفتاح من Settings → API keys (وليس سرّ IPN)، وطابِق البيئة: مفتاح إنتاج مع NOWPAYMENTS_SANDBOX=false أو مفتاح اختبار مع =true، ثم أكّد apiKeyValid:true عبر /api/health.",
       hintKeyRejectedEn:
         "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",
@@ -602,7 +602,7 @@ const translations = {
       title: "Investment that pays back",
       subtitle: "Clear USD pricing, no surprises — every dollar calculated to bring clients",
       compare: "Compare plans",
-      perMonthNote: "One-time base price; Vercel eligibility and limits apply",
+      perMonthNote: "One-time base price; hosting-plan eligibility and limits apply",
       popular: "Most popular",
       contactUs: "Talk to us",
     },
@@ -718,9 +718,9 @@ const translations = {
       closeEn: "Close",
       diagTitleAr: "Failure details (diagnostic)",
       diagTitleEn: "Failure details (diagnostic)",
-      hintKeyAr: "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+      hintKeyAr: "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Railway (Variables), then redeploy.",
       hintKeyEn:
-        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Railway (Variables), then redeploy.",
       hintKeyRejectedAr: "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",
       hintKeyRejectedEn:
         "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",

@@ -11,7 +11,7 @@ import { measureTelegram } from "@/lib/telegram-performance";
  * fonctions de notification renvoient un résultat, elles ne lèvent pas.
  *
  * Mise en place (résumé — guide détaillé : `docs/telegram-bot.md`) :
- *   1. @BotFather → /newbot → coller `TELEGRAM_BOT_TOKEN` dans Vercel ;
+ *   1. @BotFather → /newbot → coller `TELEGRAM_BOT_TOKEN` dans Railway ;
  *   2. envoyer un message au bot, lire le chat id, coller
  *      `TELEGRAM_ADMIN_CHAT_ID` (alertes ventes & demandes) ;
  *   3. `/admin/telegram` → « Installer le webhook » (secret généré seul).

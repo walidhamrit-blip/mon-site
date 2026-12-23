@@ -1,27 +1,24 @@
-name: Crons externes (hors Vercel)
+name: Crons de production (Railway)
 
-# Remplace les Vercel Crons (vercel.json) quand le site est hébergé sur un
-# serveur classique (Docker/VPS/Railway…) : GitHub Actions appelle les mêmes
-# routes `/api/cron/*` avec l'en-tête `Authorization: Bearer $CRON_SECRET`
-# que Vercel envoyait — les routes ne changent pas d'un hébergeur à l'autre.
+# Source de vérité des planifications quotidiennes et horaires : GitHub Actions
+# appelle les routes `/api/cron/*` du site hébergé sur Railway avec l'en-tête
+# `Authorization: Bearer $CRON_SECRET`.
 #
 # Prérequis (une seule fois) :
 #   - Secret   : CRON_SECRET = même valeur que sur l'hébergeur (jamais en clair)
 #   - Variable (optionnelle) : SITE_URL = URL publique du site (voir le
 #     repli explicite dans `env:` ci-dessous)
 #
-# ⚠️ `/api/cron/digital-orders` (toutes les 5 min côté Vercel : 8 640
-# exécutions/mois) est VOLONTAIREMENT absent des planifications : GitHub
-# facturerait des milliers de minutes et les déclenchements y sont retardés.
-# En phase « boutique » (phase 2), planifiez-le avec un pingeur externe
-# gratuit (cron-job.org, UptimeRobot…) : URL `<domaine-du-site>/api/cron/
-# digital-orders` + en-tête `Authorization: Bearer <CRON_SECRET>`, toutes les
-# 5 minutes. Voir docs/hebergement-hors-vercel.md § Phase 2.
+# ⚠️ `/api/cron/digital-orders` (file de livraison + watchdog, toutes les
+# 5 minutes) est VOLONTAIREMENT absent des planifications : les déclenchements
+# GitHub ont souvent plusieurs heures de retard. Il est encore déclenché par le
+# cron Vercel (`vercel.json`) : ne supprimez ni ce fichier ni le projet Vercel
+# avant d'avoir suivi docs/hebergement-hors-vercel.md § Crons de production.
 # Il reste déclenchable manuellement ci-dessous (workflow_dispatch).
 
 on:
   schedule:
-    # Relances d'abonnement — quotidien 08:00 UTC (comme vercel.json)
+    # Relances d'abonnement — quotidien 08:00 UTC
     - cron: "0 8 * * *"
     # Synchro catalogue fournisseurs — quotidien 04:00 UTC
     - cron: "0 4 * * *"

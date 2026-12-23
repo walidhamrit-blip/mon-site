@@ -932,7 +932,7 @@ export async function POST(req: Request) {
       source: "config",
       status: null,
       message:
-        "NOWPAYMENTS_API_KEY absente du serveur (variable d'environnement non définie, ou non appliquée à l'environnement Production — après ajout sur Vercel, redéployer)",
+        "NOWPAYMENTS_API_KEY absente du serveur (variable d'environnement non définie, ou non déployée — après ajout sur Railway, redéployer)",
     });
   }
 

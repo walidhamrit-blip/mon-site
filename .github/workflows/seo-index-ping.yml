@@ -1,7 +1,7 @@
 name: SEO Auto-Index Ping
 
 # Après chaque push sur `main` (ou lancement manuel), attend que le déploiement
-# Vercel de production soit prêt puis préchauffe les pages modifiées et notifie
+# Railway de production soit prêt puis préchauffe les pages modifiées et notifie
 # automatiquement IndexNow + Google Search Console.
 
 on:
@@ -18,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  statuses: read
 
 jobs:
   ping:
@@ -35,15 +36,18 @@ jobs:
         with:
           node-version: 22
 
-      - name: Attente de la fin du déploiement Vercel sur main
+      - name: Attente de la fin du déploiement Railway sur main
         env:
+          # Statut publié par Railway pour le service qui sert la production
+          # (« <projet Railway> - <service> »). À ajuster si le projet est renommé.
+          RAILWAY_CONTEXT: "positive-insight - mon-site"
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
         run: |
           for i in $(seq 1 12); do
-            STATE=$(gh api "repos/${REPO}/commits/${COMMIT_SHA}/statuses" --jq '[.[] | select(.context == "Vercel")][0].state // "pending"' 2>/dev/null || echo "pending")
-            echo "Tentative ${i}/12 — Vercel=${STATE}"
+            STATE=$(gh api "repos/${REPO}/commits/${COMMIT_SHA}/statuses" --jq '[.[] | select(.context == env.RAILWAY_CONTEXT)][0].state // "pending"' 2>/dev/null || echo "pending")
+            echo "Tentative ${i}/12 — Railway=${STATE}"
             if [ "${STATE}" = "success" ]; then
               break
             fi

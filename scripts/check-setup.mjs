@@ -45,7 +45,7 @@ const databaseUrl = process.env.DATABASE_URL?.trim();
 if (!databaseUrl) {
   fail(
     "DATABASE_URL absente",
-    "Créez une base PostgreSQL (Neon, Supabase ou Vercel Postgres), puis ajoutez sa chaîne de connexion dans .env.local / les variables Vercel.",
+    "Créez une base PostgreSQL (Neon ou Supabase), puis ajoutez sa chaîne de connexion dans .env.local / les Variables Railway.",
   );
 } else {
   const client = new pg.Client({

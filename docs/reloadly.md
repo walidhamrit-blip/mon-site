@@ -14,7 +14,7 @@ puis livre le code au client.
 > pas le site avec l'e-mail/le mot de passe du compte. L'intégration utilise une
 > **paire d'identifiants API** (`client id` + `client secret`) créée dans
 > *Developers → API keys*, stockée **uniquement** côté serveur (variables
-> d'environnement Vercel). Aucun mot de passe de tableau de bord n'est demandé
+> d'environnement Railway). Aucun mot de passe de tableau de bord n'est demandé
 > ni stocké par le site.
 
 ---
@@ -86,8 +86,8 @@ fréquente (« Access denied » / 401) :
 1. Connectez-vous au [tableau de bord Reloadly](https://dashboard.reloadly.com).
 2. Basculez sur **TEST** (sandbox) pour commencer.
 3. *Developers* (ou *API keys*) → copiez **Client ID** et **Client Secret**.
-4. Ajoutez ces variables sur Vercel (*Settings → Environment Variables*,
-   environnement **Production**) puis **redéployez** :
+4. Ajoutez ces variables sur Railway (service `mon-site` → *Variables*)
+   puis **redéployez** :
 
 | Variable | Rôle | Défaut |
 | --- | --- | --- |
@@ -282,7 +282,7 @@ montants dont la valeur Reloadly est absente ne sont pas modifiés.
 
 1. Basculez le tableau de bord Reloadly sur **LIVE**, copiez les identifiants
    LIVE.
-2. Sur Vercel : remplacez `RELOADLY_CLIENT_ID` / `RELOADLY_CLIENT_SECRET`,
+2. Sur Railway : remplacez `RELOADLY_CLIENT_ID` / `RELOADLY_CLIENT_SECRET`,
    mettez `RELOADLY_SANDBOX=false`, redéployez.
 3. **Vérifiez le solde** du compte LIVE (admin → Commandes de codes) : chaque
    commande payée débite ce solde. Un solde insuffisant → achat refusé →

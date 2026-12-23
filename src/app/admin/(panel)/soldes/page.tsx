@@ -63,7 +63,7 @@ export default async function AdminClientCreditsPage() {
 
       {dbError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur Vercel.
+          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur Railway.
           <p className="mt-1 text-xs text-red-700">{dbError}</p>
         </div>
       ) : (

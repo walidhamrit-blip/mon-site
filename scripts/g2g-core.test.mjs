@@ -427,7 +427,7 @@ test("une panne de clés et une panne d'en-têtes ne sont jamais confondues", ()
 
 test("la route renvoie le SHA déployé pour distinguer « pas déployé » de « ne marche pas »", () => {
   const route = read("src/app/api/admin/g2g/route.ts");
-  assert.match(route, /VERCEL_GIT_COMMIT_SHA/);
+  assert.match(route, /RAILWAY_GIT_COMMIT_SHA/);
 });
 
 test("schéma et DDL créent la table de mapping désactivée par défaut", () => {

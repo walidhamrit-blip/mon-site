@@ -85,7 +85,7 @@ function dbIssue(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
   console.error("[admin]", msg);
   if (/DATABASE_URL|ECONNREFUSED|ENOTFOUND|connect|password|SASL/i.test(msg)) {
-    return "Base de données inaccessible — vérifiez DATABASE_URL sur Vercel.";
+    return "Base de données inaccessible — vérifiez DATABASE_URL sur Railway.";
   }
   return `Échec de l'enregistrement : ${msg.slice(0, 200)}`;
 }
@@ -136,7 +136,7 @@ export async function login(
   if (result === "unconfigured") {
     return {
       ok: false,
-      error: "ADMIN_PASSWORD n'est pas configuré sur Vercel (Settings → Environment Variables).",
+      error: "ADMIN_PASSWORD n'est pas configuré sur Railway (service mon-site → Variables).",
     };
   }
   if (result !== "ok") {
@@ -815,7 +815,7 @@ export async function sendTestEmailAction(to: string): Promise<MailTestResult> {
       provider: diagnostics.provider,
       from: diagnostics.from,
       error:
-        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) en Production sur Vercel, puis redéployez.",
+        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) dans les Variables Railway, puis redéployez.",
     };
   }
   if (!address) {

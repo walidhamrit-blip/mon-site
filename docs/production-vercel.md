@@ -1,4 +1,15 @@
-# Production Vercel — guide d'exploitation
+# Production — guide d'exploitation
+
+> **Hébergeur officiel depuis 12/2026 : Railway** (le nom du fichier est
+> conservé pour les liens existants). Les sections datées décrivent des audits
+> faits sur Vercel : elles restent comme historique. Dans tout le document :
+>
+> | Ancien geste Vercel | Équivalent Railway |
+> |---|---|
+> | Settings → Environment Variables | service `mon-site` → **Variables** |
+> | Redeploy | **Deploy** des changements en attente, ou Deployments → ⋯ → Redeploy |
+> | Instant Rollback | Deployments → ⋯ → **Rollback** |
+> | Runtime Logs | Deploy Logs / Network Logs |
 
 État de référence vérifié le **19/10/2026** (audit depuis l'agent Arena) :
 projet Vercel `walid-website/mon-site`, domaine `nokhba.net.ly`,
@@ -19,38 +30,33 @@ qui fait quoi, chaque variable d'environnement, et comment vérifier.
 
 ---
 
-## 1. La boucle de travail Arena → GitHub → Vercel
+## 1. La boucle de travail Arena → GitHub → Railway
 
 ```
 Agent Arena — code sur une branche arena/…
       ↓ Push + Pull Request GitHub
-Vercel Preview — URL temporaire *.vercel.app pour tester (mobile, client…)
-      ↓ Fusion de la PR sur main
-Vercel Production — nokhba.net.ly mis à jour automatiquement
+CI GitHub — lint, typecheck, tests, CodeQL, Dependency Review
+      ↓ Fusion de la PR sur main par le propriétaire
+Railway — nokhba.net.ly mis à jour automatiquement
 ```
 
 - **L'agent Arena peut** : modifier le code, ouvrir les PR, vérifier le
-  statut du déploiement Vercel via GitHub (`gh pr checks`), corriger une
+  statut des contrôles et du déploiement Railway via GitHub, corriger une
   erreur de build avant fusion, relire `/api/health` en production.
-- **Le propriétaire seul peut** (tableau de bord vercel.com) : saisir les
+- **Le propriétaire seul peut** (tableau de bord railway.com) : saisir les
   variables secrètes, gérer le domaine/DNS, cliquer « Redeploy », gérer
   les comptes Neon et NOWPayments.
-- 🔒 Ne jamais coller un secret (mot de passe, clé API, token Vercel) dans
+- 🔒 Ne jamais coller un secret (mot de passe, clé API, token) dans
   une conversation, un commit ou une issue. `.gitignore` bloque déjà
   `.env` / `.env.*` (sauf `.env.example`, sans valeur réelle).
-- 🔐 **Les Preview sont protégées** (Vercel Authentication, constaté le
-  19/10/2026) : l'URL `*.vercel.app` demande une connexion Vercel. Connecté
-  à votre compte, vous y accédez normalement. Pour montrer un aperçu à un
-  client : tableau de bord Vercel → le déploiement → **Share** (lien de
-  partage temporaire), ou régler Settings → Deployment Protection.
-  La production `nokhba.net.ly` n'est pas concernée : elle est publique.
+- Il n'y a plus d'URL d'aperçu par PR : l'aperçu se fait dans la session Arena
+  ou en local (`npm run dev`).
 
 ## 2. Variables d'environnement — une par une
 
-Où : **Vercel → projet `mon-site` → Settings → Environment Variables**,
-environnement **Production** coché.
-⚠️ Après tout ajout/modification : **Deployments → ⋯ → Redeploy** — un
-déploiement déjà en ligne ne relit jamais les nouvelles valeurs.
+Où : **Railway → service `mon-site` → Variables**.
+⚠️ Après tout ajout/modification : valider les changements en attente avec
+**Deploy** — un déploiement déjà en ligne ne relit jamais les nouvelles valeurs.
 
 ⚠️ **Ne recopiez pas les secrets de production dans Preview.** Le code lit
 les mêmes noms de variables dans chaque environnement : une Preview munie
@@ -64,7 +70,7 @@ le domaine configuré, donc potentiellement vers la production).
 
 | Variable | Où l'obtenir | Remarques |
 |---|---|---|
-| `DATABASE_URL` | Neon / Supabase / Vercel Postgres → chaîne de connexion `postgresql://…?sslmode=require` | Tables `leads`, `settings`, `orders` créées automatiquement au premier chargement |
+| `DATABASE_URL` | Neon / Supabase → chaîne de connexion `postgresql://…?sslmode=require` | Tables `leads`, `settings`, `orders` créées automatiquement au premier chargement |
 | `ADMIN_PASSWORD` | À inventer (gestionnaire de mots de passe) | ≥ 10 caractères. Sans elle, `/admin/login` affiche « Variable manquante » |
 | `NOWPAYMENTS_API_KEY` | nowpayments.io → Settings → API keys | ⚠️ Clé **production** (`account.nowpayments.io`) ≠ clé **sandbox** — non interchangeables. Ne pas confondre avec le secret IPN |
 | `NOWPAYMENTS_IPN_SECRET` | nowpayments.io → Settings → IPN | **Obligatoire en pratique** : secret distinct, utilisé pour signer les IPN. Déclarer aussi l'URL `https://nokhba.net.ly/api/payments/ipn` côté NOWPayments. Le repli du code sur la clé API ne suffit que si NOWPayments signe avec la même valeur |
@@ -118,7 +124,7 @@ fonctionne normalement.
 | `FAZERCARDS_CATALOG_MAX_PRODUCT_AGE_DAYS` | `7` | Âge maximal d'une fiche conservée par fusion (0 = illimité) |
 | `FAZERCARDS_CATALOG_MAX_PRODUCTS` | `2000` | Taille maximale du catalogue fusionné |
 | `FAZERCARDS_CATALOG_CONCURRENCY` | `6` | Requêtes simultanées vers l'API (1–12) |
-| `FAZERCARDS_WEBHOOK_SECRET` | **ne pas créer** | Vercel refuse une valeur vide. Cette variable n'est utile que le jour où un webhook de statut est déclaré dans le hub revendeur. Absente, elle n'a aucun effet |
+| `FAZERCARDS_WEBHOOK_SECRET` | **ne pas créer** | Laisser une valeur vide n'apporte rien. Cette variable n'est utile que le jour où un webhook de statut est déclaré dans le hub revendeur. Absente, elle n'a aucun effet |
 
 ### Taux parallèle USD/LYD — cartes téléphoniques
 
@@ -238,7 +244,7 @@ famille) et `rotation` (position de la fenêtre), puis
 
 1. **Fusionner la PR** qui contient l'intégration (sinon la clé ne sert à
    rien : le code déployé ne la lit pas).
-2. Vercel → projet `mon-site` → **Settings → Environment Variables** →
+2. Railway → service `mon-site` → **Variables** →
    environnement **Production** → ajouter `FAZERCARDS_API_KEY` (et, si
    besoin, le plafond et le TTL). Cliquer **Save**.
 3. **Deployments → ⋯ → Redeploy** du dernier déploiement de production.
@@ -603,6 +609,10 @@ effectuer le test de bout en bout du §4 sur la production.
 
 ## 8. Observabilité — Vercel Web Analytics & Speed Insights
 
+> ⚠️ **Inactif sur Railway** : ces scripts ne sont montés que si `VERCEL_ENV`
+> existe. Aucune mesure d'audience ni Core Web Vitals réels ne sont collectés
+> aujourd'hui. La suite de la section est historique.
+
 Les deux mesures sont montées dans `src/app/(site)/layout.tsx` uniquement :
 le panneau `/admin` (hors groupe `(site)`) n'envoie donc ni pages vues ni
 Web Vitals. Aucune variable d'environnement n'est nécessaire.
@@ -768,8 +778,8 @@ fournisseur en base à chaque commande. Détail, diagnostic et mesures :
 
 ## Reprise automatique des commandes bloquées
 
-`GET /api/cron/digital-orders` (planifié par `vercel.json`, protégé par
-`CRON_SECRET`) reprend les commandes restées en `pending` (webhook IPN perdu)
+`GET /api/cron/digital-orders` (toutes les 5 minutes, protégé par
+`CRON_SECRET` ; planificateur : `docs/hebergement-hors-vercel.md` § Crons de production) reprend les commandes restées en `pending` (webhook IPN perdu)
 ou `paid` (fournisseur muet) alors que le paiement est confirmé.
 
 Conditions (`src/lib/digital-resume-core.ts`) : paiement `paid`, statut
@@ -778,11 +788,8 @@ Au-delà, la commande passe en `manual` avec un motif explicite — jamais
 d'achat silencieux, jamais de double débit (Idempotency-Key par commande).
 
 Diagnostic sans achat : `GET /api/cron/digital-orders?dry=1` avec
-`Authorization: Bearer $CRON_SECRET`. Plan Pro de ce projet : `*/5 * * * *`
-(réglé), soit 5 jobs par passage — au plus 12 jobs/min tous passages
-confondus, largement sous le rythme d'une commande payée. Sur un plan Hobby,
-il faudrait revenir à `20 4 * * *` (une fois par jour), la latence des
-retries étant alors portée par l'IPN et le sondage client.
+`Authorization: Bearer $CRON_SECRET`. Fréquence : `*/5 * * * *`,
+soit 5 jobs au plus par passage.
 
 Cette route est aussi le **travailleur de la file de livraison**
 (`delivery_jobs`) : statuts granulaires (`pending_payment`,
@@ -798,10 +805,10 @@ Dans **Administration → Boutique digitale**, la règle de recharge est modifia
 sans redéploiement : seuil (30 USD par défaut) et solde cible (100 USD par défaut).
 Si le solde est strictement inférieur au seuil, le cron de solde peut
 envoyer une alerte et l'admin affiche la différence avec la cible. La base de
-données, `CRON_SECRET`, le cron Vercel et la messagerie doivent fonctionner.
+données, `CRON_SECRET`, le cron horaire et la messagerie doivent fonctionner.
 
-**Plan Vercel Pro (ce projet)** — cron solde : `0 * * * *`, une lecture par
-heure. Bien régler le seuil : la caisse peut vendre jusqu'au plafond
+Cron solde : `0 * * * *` dans `cron-externe.yml`. En pratique, GitHub l'a
+exécuté quelques fois par jour seulement (retards constatés le 23/12/2026). Bien régler le seuil : la caisse peut vendre jusqu'au plafond
 (`FAZERCARDS_MAX_ORDER_USD`), et une vente au plafond débite le **coût
 fournisseur** d'un coup. Exemple mesuré le 21/11/2026 : solde 116,91 $,
 plafond 110 $ → coût d'une vente au plafond 98,99 $, soit 17,92 $ restants,

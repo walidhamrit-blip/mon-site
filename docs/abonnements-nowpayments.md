@@ -63,7 +63,7 @@
   - 404 de la passerelle : traité comme annulé (déjà supprimé côté NOWPayments).
   - Succès : `canceled_at` posé, statut stocké inchangé, accès jusqu'à `current_period_end`, **sans grâce**, **sans remboursement**. Idempotent.
   - Bouton sur `/abonnements/suivi`, visible si l'abonnement est actif ou en grâce et non annulé.
-- **Relances** : `GET /api/cron/subscriptions`, en `Authorization: Bearer $CRON_SECRET`, planifié chaque jour à 08:00 UTC (`vercel.json`). Sans `CRON_SECRET` : 503. Mauvais secret : 401.
+- **Relances** : `GET /api/cron/subscriptions`, en `Authorization: Bearer $CRON_SECRET`, planifié chaque jour à 08:00 UTC (`.github/workflows/cron-externe.yml`). Sans `CRON_SECRET` : 503. Mauvais secret : 401.
   - Rappel à J-3 avant l'échéance (`reminder_for`) ;
   - avis « en retard » pendant la grâce (`overdue_notice_for`) ;
   - avis « suspendu » après la grâce (`expired_notice_for`).
@@ -235,7 +235,7 @@ Côté `orders` : ajouter `subscription_id` (nullable) pour rattacher chaque pai
 - J-3 avant l'échéance : rappel avec lien de paiement.
 - Échéance dépassée : e-mail « paiement en retard », puis suspension après la grâce.
 - Annulation : confirmation au client et notification à l'agence (`LEAD_NOTIFICATION_EMAIL`).
-- Le cron de relance s'appuie sur Vercel Cron (ou équivalent VPS).
+- Le cron de relance s'appuie sur GitHub Actions (`cron-externe.yml`).
 
 ### Étape 8 — Administration
 - Liste des abonnés avec filtres par statut.

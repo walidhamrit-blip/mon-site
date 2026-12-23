@@ -2,7 +2,7 @@
  * Scénarios d'abus demandés dans la mission d'audit — exécutés sur des
  * fonctions PURES ou par inspection du code, sans base ni réseau.
  *
- * Chaque test porte un numéro de scénario (1 à 10) afin que le rapport
+ * Chaque test porte un numéro de scénario (1 à 12) afin que le rapport
  * d'audit puisse y faire référence. Les scénarios qui exigent une base de
  * données (file de livraison, journal d'idempotence) sont couverts par les
  * assertions de code ci-dessous et par les tests existants de la file.
@@ -10,6 +10,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createServer, request as httpRequest } from "node:http";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
 
@@ -37,6 +38,7 @@ const { nextOrderStatus, validatePaidAmount, verifyIpnSignature } = await bundle
   "src/lib/nowpayments.ts",
 );
 const { verifyG2gWebhookSignature } = await bundle("src/lib/g2g-core.ts");
+const { checkRateLimit, clientIpKeyFromHeaders } = await bundle("src/lib/rate-limit.ts");
 const {
   parsePayGateCallbackQuery,
   validatePayGateSettlement,
@@ -231,4 +233,150 @@ test("scénario 6 : toutes les routes API administratives sont protégées", () 
       `${path} doit être protégé`,
     );
   }
+});
+
+/* 11 — en-tête d'hébergeur inventé par le client --------------------------- */
+
+test("scénario 11 : un en-tête Vercel inventé ne remet pas la limite de débit à zéro", () => {
+  // Le site tourne sur Railway : aucun proxy n'écrase `x-vercel-forwarded-for`,
+  // sa valeur vient donc toujours du client.
+  const limit = { prefix: "abus-en-tete", windowMs: 60_000, max: 3 };
+  const attempts = Array.from({ length: 6 }, (_, i) =>
+    checkRateLimit(
+      limit,
+      new Request("https://nokhba.net.ly/", {
+        headers: {
+          "x-forwarded-for": "198.51.100.7",
+          "x-vercel-forwarded-for": `203.0.113.${i + 1}`,
+        },
+      }),
+    ).allow,
+  );
+  assert.deepEqual(attempts, [true, true, true, false, false, false]);
+
+  // Même garantie pour les blocages durables (connexion admin, paiements).
+  assert.equal(
+    clientIpKeyFromHeaders(
+      new Headers({ "x-forwarded-for": "198.51.100.7", "x-vercel-forwarded-for": "203.0.113.9" }),
+    ),
+    "198.51.100.7",
+  );
+});
+
+/* 12 — adresse IP falsifiée à travers le proxy public de Railway ------------ */
+
+/**
+ * Trajet réel : client → proxy public Railway → serveur Next (HTTP).
+ *
+ * Certain (doc Railway + réponses de leur équipe) : `X-Real-IP` est REMPLACÉ
+ * par l'adresse de la connexion ; `CF-Connecting-IP` est transmis TEL QUEL.
+ * Incertain : Railway dit remplacer aussi `X-Forwarded-For`, mais une mesure
+ * publique du 27/11/2026 l'a vu passer inchangé. La limite doit donc tenir dans
+ * les trois cas ci-dessous.
+ */
+const XFF_BEHAVIOURS = {
+  "remplacé": (_sent, client) => client,
+  "complété": (sent, client) => (sent ? `${sent}, ${client}` : client),
+  "transmis tel quel": (sent, client) => sent ?? client,
+};
+
+const listen = (server) =>
+  new Promise((resolve) => server.listen(0, "127.0.0.1", () => resolve(server.address().port)));
+
+/** Serveur d'origine : complète `x-forwarded-for` comme Next, puis applique le vrai limiteur. */
+function startOrigin(limit) {
+  return createServer((req, res) => {
+    req.headers["x-forwarded-for"] ??= req.socket.remoteAddress;
+    const headers = new Headers(Object.entries(req.headers).map(([k, v]) => [k, String(v)]));
+    const { allow } = checkRateLimit(limit, new Request("http://origin/", { headers }));
+    res.writeHead(allow ? 200 : 429).end(String(clientIpKeyFromHeaders(headers)));
+  });
+}
+
+/** Proxy Railway pour un client dont la connexion TCP vient de `clientIp`. */
+function startRailwayEdge(originPort, clientIp, rewriteXff) {
+  return createServer((req, res) => {
+    const upstream = httpRequest(
+      {
+        host: "127.0.0.1",
+        port: originPort,
+        headers: {
+          ...req.headers,
+          "x-real-ip": clientIp,
+          "x-forwarded-for": rewriteXff(req.headers["x-forwarded-for"], clientIp),
+          "x-forwarded-proto": "https",
+          "x-forwarded-host": req.headers.host,
+        },
+      },
+      (answer) => answer.pipe(res.writeHead(answer.statusCode)),
+    );
+    upstream.end();
+  });
+}
+
+const send = (port, headers) =>
+  new Promise((resolve, reject) => {
+    httpRequest({ host: "127.0.0.1", port, headers, agent: false }, async (res) => {
+      let body = "";
+      for await (const chunk of res) body += chunk;
+      resolve({ status: res.statusCode, ip: body });
+    }).on("error", reject).end();
+  });
+
+for (const [behaviour, rewriteXff] of Object.entries(XFF_BEHAVIOURS)) {
+  test(`scénario 12 : IP falsifiée derrière Railway, X-Forwarded-For ${behaviour}`, async () => {
+    const ATTACKER = "198.51.100.7";
+    const VICTIM = "192.0.2.44";
+    const origin = startOrigin({ prefix: `railway-${behaviour}`, windowMs: 60_000, max: 3 });
+    const originPort = await listen(origin);
+    const attackerEdge = startRailwayEdge(originPort, ATTACKER, rewriteXff);
+    const victimEdge = startRailwayEdge(originPort, VICTIM, rewriteXff);
+    try {
+      const attackerPort = await listen(attackerEdge);
+      const attempts = [];
+      for (let i = 1; i <= 6; i++) {
+        // Une identité différente à chaque requête, dont celle de la victime.
+        const forged = i === 1 ? VICTIM : `203.0.113.${i}`;
+        attempts.push(
+          await send(attackerPort, {
+            "x-forwarded-for": forged,
+            "x-real-ip": forged,
+            "cf-connecting-ip": forged,
+            "true-client-ip": forged,
+            "x-vercel-forwarded-for": forged,
+            forwarded: `for=${forged}`,
+          }),
+        );
+      }
+      assert.deepEqual(attempts.map(({ status }) => status), [200, 200, 200, 429, 429, 429]);
+      // Clé des blocages durables (connexion admin, paiements) : l'IP réelle.
+      assert.deepEqual([...new Set(attempts.map(({ ip }) => ip))], [ATTACKER]);
+
+      // L'attaquant n'a pas consommé le quota de la victime, ni celui des autres.
+      const victimPort = await listen(victimEdge);
+      const victim = [];
+      for (let i = 0; i < 4; i++) victim.push((await send(victimPort, {})).status);
+      assert.deepEqual(victim, [200, 200, 200, 429]);
+    } finally {
+      for (const server of [attackerEdge, victimEdge, origin]) server.close();
+    }
+  });
+}
+
+test("scénario 12 : X-Real-IP illisible ou double → jamais de repli sur une valeur du client", () => {
+  for (const real of ["pas-une-ip", "", "203.0.113.1, 198.51.100.7"]) {
+    const headers = new Headers({
+      "x-real-ip": real,
+      "x-forwarded-for": "203.0.113.9",
+      "cf-connecting-ip": "203.0.113.10",
+    });
+    assert.equal(clientIpKeyFromHeaders(headers), null, JSON.stringify(real));
+  }
+  // Sans aucun proxy (développement) : adresse posée par Next, jamais Cloudflare.
+  assert.equal(clientIpKeyFromHeaders(new Headers({ "x-forwarded-for": "127.0.0.1" })), "127.0.0.1");
+  assert.equal(clientIpKeyFromHeaders(new Headers({ "cf-connecting-ip": "203.0.113.10" })), null);
+});
+
+test("scénario 12 : le proxy de secours (Caddy) écrase lui aussi X-Real-IP", () => {
+  assert.match(read("/Caddyfile"), /reverse_proxy app:3000 \{\s*header_up X-Real-IP \{remote_host\}\s*\}/);
 });

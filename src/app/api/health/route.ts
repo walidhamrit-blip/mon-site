@@ -112,8 +112,8 @@ function databaseHint(message: string): string {
  * Utilisée pour localiser la cause d'un échec de création de paiement :
  *  - `database.connected:false` → `DATABASE_URL` absente ou base injoignable ;
  *  - `nowpayments.apiKeyConfigured:false` → `NOWPAYMENTS_API_KEY` absente
- *    de l'environnement qui sert cette route (Vercel : vérifier
- *    l'environnement « Production » puis redéployer) ;
+ *    de l'environnement qui sert cette route (Railway : vérifier
+ *    les Variables du service puis redéployer) ;
  *  - `nowpayments.reachable:false` → sortie réseau vers NOWPayments bloquée ;
  *  - `nowpayments.apiKeyValid:false` → la clé est refusée par
  *    l'environnement visé (`apiKeyError` = corps exact du refus) : clé
@@ -345,7 +345,7 @@ export async function GET(req: Request) {
    */
   if (process.env.LEAD_NOTIFICATION_EMAIL?.trim() && !configuredLeadRecipient()) {
     warnings.push(
-      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable sur Vercel.`,
+      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable sur Railway.`,
     );
   }
   if (leadRecipient === siteConfig.email) {

@@ -85,6 +85,30 @@ test("live FAQ and hero replace retired commercial promises, preserving custom F
   assert.match(result.content.hero.subtitleEn, /\$35/);
 });
 
+test("stored copies of the former hosting wording are neutralised at read time, custom text is kept", () => {
+  const { headings } = offer.buildSiteData([{ key: "content_headings", value: { pricing: {
+    noteEn: "One-time base price; Vercel plan eligibility and limits apply",
+    noteAr: "نص مخصص يذكر Vercel",
+  } } }]).content;
+  assert.equal(headings.pricing.noteEn, "One-time base price; hosting-plan eligibility and limits apply");
+  assert.equal(headings.pricing.noteAr, "نص مخصص يذكر Vercel");
+});
+
+test("legal notice: a stored copy of the former default host never hides Railway, custom hosts are kept", () => {
+  const legalFor = (legal) => offer.buildSiteData([{ key: "site_config", value: { legal } }]).config.legal;
+  const former = { companyName: "Nokhba SARL", hostName: "Vercel Inc.", hostWebsite: "https://vercel.com" };
+  assert.deepEqual(
+    (({ companyName, hostName, hostWebsite }) => ({ companyName, hostName, hostWebsite }))(legalFor(former)),
+    { companyName: "Nokhba SARL", hostName: "Railway Corporation", hostWebsite: "https://railway.com" },
+  );
+  assert.equal(former.hostName, "Vercel Inc.", "the stored row itself is never modified");
+  const custom = legalFor({ hostName: "Autre hébergeur", hostWebsite: "https://example.com" });
+  assert.equal(custom.hostName, "Autre hébergeur");
+  assert.equal(custom.hostWebsite, "https://example.com");
+  assert.equal(legalFor({ hostName: "" }).hostName, "", "an emptied field stays empty");
+  assert.doesNotThrow(() => offer.buildSiteData([{ key: "site_config", value: { legal: null } }]));
+});
+
 test("option prices and unknown prices remain distinct; no invented booking/store charge", () => {
   const options = Object.fromEntries(offer.websiteOptions.map(option => [option.id, option]));
   assert.equal(options.language.priceUsd, 10);
@@ -93,7 +117,7 @@ test("option prices and unknown prices remain distinct; no invented booking/stor
   assert.equal(options.content.from, true);
   for (const id of ["booking", "store", "payment"]) assert.equal(options[id].priceUsd, null);
   assert.match(offer.websiteOfferSummary("en"), /never charged twice/);
-  assert.match(offer.websiteOfferSummary("en"), /Vercel eligibility and limits/);
+  assert.match(offer.websiteOfferSummary("en"), /professional cloud hosting subject to hosting-plan eligibility and limits/);
 });
 
 test("demo structured data contains the unified offer, not the historical model price", () => {

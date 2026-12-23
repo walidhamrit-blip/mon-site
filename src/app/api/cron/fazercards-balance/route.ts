@@ -9,7 +9,8 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * Garde-fou de solde du fournisseur (cron Vercel).
+ * Garde-fou de solde du fournisseur (cron horaire, voir
+ * `.github/workflows/cron-externe.yml`).
  *
  * Pourquoi : la caisse encaisse le client PUIS achète le code. Si le solde
  * du compte fournisseur ne couvre pas le plafond de vente configuré, une

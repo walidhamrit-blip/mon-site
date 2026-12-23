@@ -91,7 +91,7 @@ export function buildWebsiteGuideMessage(input: Partial<WebsiteGuideSelection>, 
     ar ? "مرحباً، استخدمت دليل اختيار الموقع وأريد تأكيد النطاق والسعر." : "Hello, I used the website choice guide and would like to confirm the scope and price.",
     ...lines,
     `${label}: ${result.hasStartingPrice ? (ar ? "من " : "From ") : ""}$${result.knownSubtotalUsd} USD${result.hasUnpricedOptions ? (ar ? " + الخيارات غير المسعرة" : " + unpriced options") : ""}`,
-    ar ? "طلبات واتساب تعالج يدوياً؛ إدارة الحجوزات والطلبات الفعلية تحتاج وحداتها. النشر على vercel.app وفق أهلية وحدود Vercel. التكاليف الخارجية والمتكررة منفصلة. هذا ليس عرض سعر نهائياً ولا طلب دفع." : "WhatsApp requests are handled manually; actual booking and order management require their modules. vercel.app deployment is subject to Vercel eligibility and limits. External and recurring costs are separate. This is not a final quote or a payment request.",
+    ar ? "طلبات واتساب تعالج يدوياً؛ إدارة الحجوزات والطلبات الفعلية تحتاج وحداتها. النشر على استضافة سحابية احترافية وفق أهلية وحدود خطة الاستضافة. التكاليف الخارجية والمتكررة منفصلة. هذا ليس عرض سعر نهائياً ولا طلب دفع." : "WhatsApp requests are handled manually; actual booking and order management require their modules. Deployment on professional cloud hosting is subject to hosting-plan eligibility and limits. External and recurring costs are separate. This is not a final quote or a payment request.",
     ...(result.selection.note ? [ar ? `ملاحظاتي: ${result.selection.note}` : `My notes: ${result.selection.note}`] : []),
     ar ? "يرجى تأكيد السعر النهائي والمدة وأي رسوم متكررة قبل الدفع." : "Please confirm the final price, timing and any recurring fees before payment.",
   ].join("\n\n");

@@ -18,7 +18,7 @@ Sentry.init({
   dsn,
   enabled: Boolean(dsn),
   environment: process.env.VERCEL_ENV ?? process.env.NODE_ENV,
-  release: process.env.VERCEL_GIT_COMMIT_SHA,
+  release: process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA,
   // Sentry 11 collecte par défaut en-têtes, cookies, query string et corps de
   // requête. On coupe tout : ces données peuvent contenir un jeton de session,
   // une référence de paiement ou des coordonnées client.

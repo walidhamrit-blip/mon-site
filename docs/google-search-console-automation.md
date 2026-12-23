@@ -5,7 +5,7 @@
 - **Suivi quotidien intelligent (7j/7) :** `.github/workflows/gsc-monitor.yml` (`npm run seo:gsc-monitor`)
 - **Extraction CLI locale / CSV :** `npm run seo:gsc-quick-wins`
 
-> **Règle de sécurité absolue :** ne collez **jamais** le contenu de votre clé privée (`-----BEGIN PRIVATE KEY-----…`) dans un chat, un ticket public ou un fichier du dépôt. Les clés sont déposées **uniquement** dans **Vercel Environment Variables** et **GitHub Actions Secrets**.
+> **Règle de sécurité absolue :** ne collez **jamais** le contenu de votre clé privée (`-----BEGIN PRIVATE KEY-----…`) dans un chat, un ticket public ou un fichier du dépôt. Les clés sont déposées **uniquement** dans **Railway → Variables** et **GitHub Actions Secrets**.
 
 ---
 
@@ -25,7 +25,7 @@ Une fois les 3 variables configurées, votre site dispose de **4 automatismes co
    - **Verrou anti-yo-yo 18 jours** : toute page fraîchement optimisée est verrouillée pendant 18 jours dans `src/lib/seo-autopilot-data.ts` afin de laisser Google stabiliser sa position.
    - **Validation automatique avant commit** : `typecheck` + garde-fous SERP (`title ≤ 60`, `description 50..155`, zéro promesse interdite) tournent avant tout push automatique sur `main`.
 5. **Préchauffage & Notification automatique post-déploiement (`.github/workflows/seo-index-ping.yml` / `npm run seo:index-ping`)** :
-   - À chaque push sur `main`, le workflow attend la fin du déploiement Vercel, préchauffe les URLs impactées, notifie **IndexNow** (`AR` + `?lang=en` + `sitemap.xml` + `llms.txt`) et inspecte les URLs modifiées auprès de **Google Search Console**.
+   - À chaque push sur `main`, le workflow attend la fin du déploiement Railway, préchauffe les URLs impactées, notifie **IndexNow** (`AR` + `?lang=en` + `sitemap.xml` + `llms.txt`) et inspecte les URLs modifiées auprès de **Google Search Console**.
 
 ---
 
@@ -67,7 +67,7 @@ Si la propriété n’est pas encore validée, suivez d’abord `docs/guide-gsc-
 
 ---
 
-## Étape 4 — Enregistrer les 3 secrets dans Vercel et GitHub (~2 min)
+## Étape 4 — Enregistrer les 3 secrets dans Railway et GitHub (~2 min)
 
 Préparez ces 3 variables à partir de votre fichier JSON :
 
@@ -77,11 +77,11 @@ Préparez ces 3 variables à partir de votre fichier JSON :
 | `GOOGLE_INDEXING_PRIVATE_KEY` | Toute la chaîne `private_key` du JSON (`-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n`) |
 | `GOOGLE_INDEXING_SITE_URL` | `sc-domain:nokhba.net.ly` *(si propriété Domaine)* **ou** `https://nokhba.net.ly/` *(si propriété Préfixe)* |
 
-### A. Sur Vercel (pour `/admin/search-console` + soumission auto du sitemap)
+### A. Sur Railway (pour `/admin/search-console` + soumission auto du sitemap)
 
-1. Ouvrez votre projet sur **Vercel → Settings → Environment Variables**.
-2. Ajoutez les 3 variables ci-dessus pour l’environnement **Production**.
-3. Déclenchez un **Redeploy** du dernier déploiement de production.
+1. Ouvrez **Railway → service `mon-site` → Variables**.
+2. Ajoutez les 3 variables ci-dessus.
+3. Validez avec **Deploy**.
 4. Connectez-vous sur `https://nokhba.net.ly/admin/search-console` et cliquez sur **Charger les données GSC**.
 
 ### B. Sur GitHub (pour le contrôle automatique chaque lundi + pont Arena)
@@ -102,7 +102,7 @@ Si vous souhaitez conserver l’historique hebdomadaire dans une feuille Google 
 1. Créez une feuille Google Sheets vierge sur Google Drive.
 2. Cliquez sur **Partager** et donnez le rôle **Éditeur** à l’adresse `GOOGLE_INDEXING_CLIENT_EMAIL`.
 3. Relevez l’identifiant dans l’URL de la feuille : `https://docs.google.com/spreadsheets/d/<SPREADSHEET_ID>/edit`.
-4. Ajoutez `GOOGLE_SHEETS_GSC_SPREADSHEET_ID` dans GitHub Actions Secrets (et sur Vercel si souhaité).
+4. Ajoutez `GOOGLE_SHEETS_GSC_SPREADSHEET_ID` dans GitHub Actions Secrets (et sur Railway si souhaité).
 
 ---
 

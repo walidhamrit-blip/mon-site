@@ -377,7 +377,7 @@ test("gabarit HTML : données échappées", () => {
 test("l’offre statique ne promet pas un hébergement gratuit illimité ni un renouvellement obligatoire", () => {
   const page = readFileSync(join(srcRoot, "app/(site)/abonnements/page.tsx"), "utf8");
   assert.ok(!/no annual renewal|nothing to renew/i.test(page));
-  assert.match(page, /Vercel deployment depends on plan eligibility and limits/);
+  assert.match(page, /professional cloud hosting depends on plan eligibility and limits/);
   assert.match(page, /external recurring costs are separate/);
   assert.match(page, /Existing subscriptions retain their agreed terms/);
   assert.match(page, /وفق أهلية وحدود الخطة/);

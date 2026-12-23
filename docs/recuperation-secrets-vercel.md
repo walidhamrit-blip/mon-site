@@ -103,12 +103,22 @@ Free avec ce site :
    les 100 CU-heures durent ~400 heures — c'est le réglage qui avait tenu
    pendant l'incident d'octobre. Sans plafond, le calcul peut monter
    jusqu'à 2 CU et brûler le quota près de 8× plus vite.
-3. **Ne pas réactiver le cron `digital-orders` toutes les 5 minutes en
-   Free** : il réveillerait le calcul en permanence (0,25 CU × 744 h ≈
-   186 CU-heures/mois > 100). Il reste donc désactivé en phase 1 (voir
-   `docs/hebergement-hors-vercel.md` §9 pour la phase 2, à réévaluer avec le
-   trafic réel — ou repasser temporairement en Launch, sans minimum mensuel,
-   le temps d'une synchro).
+3. **Cron `digital-orders` toutes les 5 minutes : surveiller le quota.** Il est
+   de nouveau actif (constat du propriétaire, 23/12/2026). Chaque passage lit la
+   base, et Neon Free ne la met en veille qu'après 5 minutes sans requête : un
+   appel régulier toutes les 5 minutes l'empêche donc de s'endormir.
+
+   | Calcul (0,25 CU fixe, base jamais en veille) | CU-heures |
+   |---|---|
+   | par jour : 0,25 × 24 h | 6 |
+   | mois de 28 / 30 / 31 jours | 168 / 180 / 186 |
+   | inclus en Free, par projet et par mois | 100, soit 400 h : atteint vers le 17e jour |
+
+   **C'est un plafond calculé, pas une mesure** : 186 suppose un seul calcul actif
+   744 h sur 744. La valeur réelle se lit dans la console Neon (*Billing/Usage*) :
+   environ +6 CU-heures par jour confirme l'estimation, nettement moins l'infirme.
+   Changer de planificateur ne change pas cette consommation, à fréquence égale.
+   Sources : docs Neon « Plans » et « Scale to Zero », lues le 23/12/2026.
 4. **Sauvegarder tout de suite après reconnexion** :
    `DATABASE_URL='…' npm run backup:db` (dump local, ignoré par Git — voir
    `docs/runbook-sauvegardes.md`). Avec un historique de restauration de

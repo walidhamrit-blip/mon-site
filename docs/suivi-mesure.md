@@ -1,5 +1,9 @@
 # Suivi hebdomadaire de la mesure
 
+> ⚠️ **Mesure inactive depuis l'hébergement sur Railway** : Vercel Web Analytics
+> n'est monté que sur Vercel, donc aucun événement n'est collecté. Les
+> semaines sans mesure ne valent pas zéro visite.
+
 > Une ligne par lundi. Remplir depuis Vercel Analytics → Events.
 > Mode d'emploi : `docs/mesure-funnel.md`.
 > Aucune donnée personnelle ici : uniquement des compteurs.

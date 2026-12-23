@@ -123,21 +123,12 @@ l'identique, simplement sans notification.
 | --- | --- | --- |
 | IPN (`after()`) | juste après la réponse du webhook | secondes |
 | Sondage client (`/api/digital/orders/[ref]`, 15 s) | client sur la page de suivi | ≤ 15 s après l'échéance du retry |
-| Cron `/api/cron/digital-orders` | planifié par `vercel.json` | dépend du plan |
+| Cron `/api/cron/digital-orders` | toutes les 5 min, planificateur : `docs/hebergement-hors-vercel.md` § Crons de production | ≤ 5 min |
 | Bouton admin « Relancer » | action humaine | immédiate (hors file) |
 
-**Plan Vercel Pro (ce projet)** : le cron tourne toutes les 5 minutes, soit une
-reprise en minutes au lieu d'un filet quotidien :
-
-```json
-{ "path": "/api/cron/digital-orders", "schedule": "*/5 * * * *" }
-```
-
-Chaque passage réclame jusqu'à 5 jobs : au plus 12 jobs/min tous passages
-confondus, très en dessous du rythme d'une commande payée. Sur un plan
-**Hobby** (une exécution par jour maximum — le déploiement échoue sinon), il
-faudrait revenir à `20 4 * * *` : la latence réelle vient alors de l'IPN et
-du sondage client.
+Le cron tourne toutes les 5 minutes (`*/5 * * * *`) et réclame jusqu'à 5 jobs par
+passage. S'il s'arrête, seuls l'IPN et le sondage client font encore avancer la
+file, et le watchdog ne tourne plus.
 
 Diagnostic sans achat :
 
@@ -193,4 +184,4 @@ npm run test:digital                          # routage + livraison + reprise
 Le schéma s'auto-migre : `ensureSchema()` crée `delivery_jobs`,
 `webhook_events` et les nouvelles colonnes de `digital_orders`, puis
 rétro-remplit `fulfillment_status` et `idempotency_key`. Aucun
-`drizzle-kit push` n'est nécessaire sur Vercel.
+`drizzle-kit push` n'est nécessaire en production.

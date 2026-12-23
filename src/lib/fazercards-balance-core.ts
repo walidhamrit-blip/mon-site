@@ -70,7 +70,7 @@ export const BALANCE_UNKNOWN_LABELS: Record<BalanceUnknownCause, string> = {
  *
  * ⚠️ L'ordre des tests compte : une réponse `401` accompagnée de
  * « Invalid API key » contient les mots « api key » ; conclure « clé absente »
- * enverrait le propriétaire ajouter une variable dans Vercel alors qu'il faut
+ * enverrait le propriétaire ajouter une variable dans Railway alors qu'il faut
  * d'abord vérifier la clé dans le hub revendeur. Le statut HTTP passe donc
  * avant la recherche du mot « manquant ».
  */
@@ -109,15 +109,15 @@ export function diagnoseBalanceUnknown(error: string | null | undefined): Balanc
 export function balanceAction(cause: BalanceUnknownCause): string {
   switch (cause) {
     case "key_missing":
-      return "Ajouter FAZERCARDS_API_KEY dans Vercel (Settings → Environment Variables, environnement Production), puis Redeploy : un déploiement déjà en ligne ne relit jamais une variable ajoutée après coup.";
+      return "Ajouter FAZERCARDS_API_KEY dans Railway (service mon-site → Variables), puis Deploy : un déploiement déjà en ligne ne relit jamais une variable ajoutée après coup.";
     case "key_rejected":
-      return "La clé est refusée : la vérifier dans reseller.fazercards.com → Profile → API key, la régénérer si nécessaire, la recopier dans Vercel (Production uniquement), puis Redeploy. Vérifier aussi que l'abonnement revendeur est actif (Wallet / Subscription).";
+      return "La clé est refusée : la vérifier dans reseller.fazercards.com → Profile → API key, la régénérer si nécessaire, la recopier dans Railway (service mon-site → Variables), puis Deploy. Vérifier aussi que l'abonnement revendeur est actif (Wallet / Subscription).";
     case "unreachable":
       return "Fournisseur injoignable ou limité en débit (réseau, panne FazerCards) : réessayer plus tard. Aucune correction de configuration n'est nécessaire, la boutique reste ouverte.";
     case "unparsable":
       return "Réponse reçue mais illisible : vérifier FAZERCARDS_API_BASE (attendu https://api.fzr.cards/api/v2) et lire l'erreur exacte affichée sur /admin/digital.";
     default:
-      return "Lire l'erreur exacte dans le bandeau « Solde fournisseur » de /admin/digital, puis vérifier FAZERCARDS_API_KEY dans Vercel.";
+      return "Lire l'erreur exacte dans le bandeau « Solde fournisseur » de /admin/digital, puis vérifier FAZERCARDS_API_KEY dans Railway.";
   }
 }
 

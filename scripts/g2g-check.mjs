@@ -6,10 +6,10 @@
  *   npm run g2g:check -- --sign-only     → contrôle de la config, sans réseau
  *   npm run g2g:check -- --preflight     → les 6 variables sont-elles prêtes ?
  *
- * `--preflight` sert de checklist AVANT un déploiement Vercel : il indique
+ * `--preflight` sert de checklist AVANT un déploiement Railway : il indique
  * uniquement quelles variables manquent (jamais leur valeur) et sort en
  * erreur s'il en manque une. Il ne remplace pas la vérification dans
- * l'interface Vercel (les variables de Production y sont injectées au
+ * l'interface Railway (les variables y sont injectées au
  * prochain déploiement, pas dans .env.local).
  *
  * Les secrets sont lus dans .env.local puis .env (jamais affichés).
@@ -49,8 +49,8 @@ console.log(`Webhook token   : ${webhookToken ? "présent" : "ABSENT (étape 3)"
 console.log(`Webhook URL     : ${webhookUrl ? "présente" : "ABSENTE (étape 3)"}`);
 
 if (process.argv.includes("--preflight")) {
-  console.log("\nChecklist AVANT déploiement Vercel");
-  console.log("----------------------------------");
+  console.log("\nChecklist AVANT déploiement Railway");
+  console.log("-----------------------------------");
   for (const [name, value, hint] of checklist) {
     console.log(`${value ? "✅" : "❌"} ${name.padEnd(28)} ${value ? "prêt" : `manquant — ${hint}`}`);
   }
