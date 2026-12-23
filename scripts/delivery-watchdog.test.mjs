@@ -211,9 +211,11 @@ test("l'alerte échappe les caractères réservés au HTML de Telegram", () => {
     paymentStatus: "pending",
   });
   const text = buildWatchdogAlertText(anomaly, new Date());
-  assert.doesNotMatch(text, /<script>/);
-  assert.match(text, /&lt;script&gt;/);
-  assert.match(text, /1&amp;2/);
+  // `includes` plutôt qu'une regex : l'objet est de vérifier que la balise
+  // brute a bien été échappée, pas de filtrer du HTML.
+  assert.ok(!text.includes("<script>"), "la balise brute ne doit pas subsister");
+  assert.ok(text.includes("&lt;script&gt;"), "la balise doit être échappée");
+  assert.ok(text.includes("1&amp;2"), "l'esperluette doit être échappée");
 });
 
 test("chaque motif a un libellé lisible", () => {
