@@ -405,15 +405,15 @@ export const siteConfig = {
    * À compléter depuis `/admin → Réglages → Avis & mentions` avec les
    * informations réelles du registre de commerce : chaque champ vide est
    * omis de la page plutôt que rempli par une valeur inventée. L'hébergeur
-   * (Vercel) est le seul champ prérempli, parce qu'il est vérifiable.
+   * (Railway) est le seul champ prérempli, parce qu'il est vérifiable.
    */
   legal: {
     companyName: "",
     registrationNumber: "",
     registrationAuthority: "",
     publisherName: "",
-    hostName: "Vercel Inc.",
-    hostWebsite: "https://vercel.com",
+    hostName: "Railway Corporation",
+    hostWebsite: "https://railway.com",
   } as LegalConfigData,
 
   /**

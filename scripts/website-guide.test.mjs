@@ -74,8 +74,10 @@ test("summary is localized AR/EN, includes custom notes, caveats and final confi
   for (const text of [en, ar]) {
     assert.match(text, /\$45 USD/);
     assert.match(text, /size selector & filtering/);
-    assert.match(text, /Vercel/);
+    assert.doesNotMatch(text, /vercel/i);
   }
+  assert.match(en, /professional cloud hosting is subject to hosting-plan eligibility and limits/);
+  assert.match(ar, /استضافة سحابية احترافية وفق أهلية وحدود خطة الاستضافة/);
   assert.match(en, /not a final quote or a payment request/);
   assert.match(en, /External and recurring costs are separate/);
   assert.match(en, /Please confirm the final price/);

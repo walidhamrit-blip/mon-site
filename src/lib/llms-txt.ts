@@ -156,7 +156,7 @@ export function buildLlmsTxt({
     `- **Contact**: ${config.phone} · ${config.email} · WhatsApp ${whatsappLink(config.whatsapp)}`,
   );
   lines.push(
-    `- **Do not confuse**: ${config.name} is a design & development agency (services), also operates a digital product store; it is not a hosting provider. The base price is one-time; vercel.app deployment is subject to Vercel eligibility and limits. Custom domains and external recurring costs are separate.`,
+    `- **Do not confuse**: ${config.name} is a design & development agency (services), also operates a digital product store; it is not a hosting provider. The base price is one-time; deployment on professional cloud hosting is subject to hosting-plan eligibility and limits. Custom domains and external recurring costs are separate.`,
   );
   lines.push("");
   lines.push("## Main pages & AI resources");

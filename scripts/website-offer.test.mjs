@@ -85,6 +85,15 @@ test("live FAQ and hero replace retired commercial promises, preserving custom F
   assert.match(result.content.hero.subtitleEn, /\$35/);
 });
 
+test("stored copies of the former hosting wording are neutralised at read time, custom text is kept", () => {
+  const { headings } = offer.buildSiteData([{ key: "content_headings", value: { pricing: {
+    noteEn: "One-time base price; Vercel plan eligibility and limits apply",
+    noteAr: "نص مخصص يذكر Vercel",
+  } } }]).content;
+  assert.equal(headings.pricing.noteEn, "One-time base price; hosting-plan eligibility and limits apply");
+  assert.equal(headings.pricing.noteAr, "نص مخصص يذكر Vercel");
+});
+
 test("option prices and unknown prices remain distinct; no invented booking/store charge", () => {
   const options = Object.fromEntries(offer.websiteOptions.map(option => [option.id, option]));
   assert.equal(options.language.priceUsd, 10);
@@ -93,7 +102,7 @@ test("option prices and unknown prices remain distinct; no invented booking/stor
   assert.equal(options.content.from, true);
   for (const id of ["booking", "store", "payment"]) assert.equal(options[id].priceUsd, null);
   assert.match(offer.websiteOfferSummary("en"), /never charged twice/);
-  assert.match(offer.websiteOfferSummary("en"), /Vercel eligibility and limits/);
+  assert.match(offer.websiteOfferSummary("en"), /professional cloud hosting subject to hosting-plan eligibility and limits/);
 });
 
 test("demo structured data contains the unified offer, not the historical model price", () => {

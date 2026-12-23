@@ -25,7 +25,7 @@ export const websiteBasePlan: PricingPlanData = {
     "الكود المصدري للنموذج المختار",
     "لغة واحدة وتصميم متجاوب مع جميع الأجهزة",
     "تخصيص المحتوى عند التسليم الأول مجاناً: شعارك ونصوصك وصورك وبياناتك التي تقدمها، ضمن صفحات وأقسام النموذج",
-    "نشر على عنوان vercel.app مجاناً، وفق أهلية وحدود خطة Vercel المستخدمة",
+    "نشر مجاني على استضافة سحابية احترافية، وفق أهلية وحدود خطة الاستضافة المستخدمة",
     "روابط واتساب والهاتف والبريد والشبكات الاجتماعية",
     "بدون قاعدة بيانات أو لوحة إدارة؛ الطلبات والحجوزات عبر واتساب تعالج يدوياً",
   ],
@@ -33,7 +33,7 @@ export const websiteBasePlan: PricingPlanData = {
     "Source code of your chosen model",
     "One language and a responsive layout for all devices",
     "Free initial content personalization: your supplied logo, text, images and contact details within the model’s existing pages and sections",
-    "Free deployment to a vercel.app address, subject to the eligibility and limits of the Vercel plan used",
+    "Free deployment on professional cloud hosting, subject to the eligibility and limits of the hosting plan used",
     "WhatsApp, phone, email and social links",
     "No database or admin panel; WhatsApp orders and booking requests are handled manually",
   ],
@@ -59,8 +59,8 @@ export const websiteOptions = [
 
 export function websiteOfferSummary(locale: string): string {
   return locale === "ar"
-    ? `عرض موحد ${WEBSITE_BASE_PRICE_USD} $: كود موقع ثابت، لغة واحدة، تخصيص المحتوى المقدم عند التسليم الأول مجاناً، ونشر على vercel.app وفق أهلية وحدود Vercel. بدون قاعدة بيانات أو لوحة إدارة. لغة إضافية ${WEBSITE_LANGUAGE_PRICE_USD} $ بترجمة يقدمها العميل؛ إدارة المحتوى من ${WEBSITE_CONTENT_FROM_USD} $ مع قاعدة بيانات ولوحة إدارة. الحجوزات والمتجر والدفع الإلكتروني بعرض سعر. لوحة مشتركة دون احتساب البنية الأساسية مرتين. الدومين المخصص والتكاليف الخارجية المتكررة غير مشمولة وتوضح قبل الموافقة. المدة تؤكد حسب النطاق وتوفر المحتوى.`
-    : `One offer at $${WEBSITE_BASE_PRICE_USD}: static website source code, one language, free initial personalization with client-supplied content, and deployment to a vercel.app address subject to Vercel eligibility and limits. No database or admin panel. Additional language $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation; content management from $${WEBSITE_CONTENT_FROM_USD} including a database and admin panel. Booking, store and online payment are quoted. One shared admin foundation, never charged twice. Custom domains and external recurring fees are excluded and disclosed before approval. Timeline confirmed according to scope and content availability.`;
+    ? `عرض موحد ${WEBSITE_BASE_PRICE_USD} $: كود موقع ثابت، لغة واحدة، تخصيص المحتوى المقدم عند التسليم الأول مجاناً، ونشر على استضافة سحابية احترافية وفق أهلية وحدود خطة الاستضافة. بدون قاعدة بيانات أو لوحة إدارة. لغة إضافية ${WEBSITE_LANGUAGE_PRICE_USD} $ بترجمة يقدمها العميل؛ إدارة المحتوى من ${WEBSITE_CONTENT_FROM_USD} $ مع قاعدة بيانات ولوحة إدارة. الحجوزات والمتجر والدفع الإلكتروني بعرض سعر. لوحة مشتركة دون احتساب البنية الأساسية مرتين. الدومين المخصص والتكاليف الخارجية المتكررة غير مشمولة وتوضح قبل الموافقة. المدة تؤكد حسب النطاق وتوفر المحتوى.`
+    : `One offer at $${WEBSITE_BASE_PRICE_USD}: static website source code, one language, free initial personalization with client-supplied content, and deployment on professional cloud hosting subject to hosting-plan eligibility and limits. No database or admin panel. Additional language $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation; content management from $${WEBSITE_CONTENT_FROM_USD} including a database and admin panel. Booking, store and online payment are quoted. One shared admin foundation, never charged twice. Custom domains and external recurring fees are excluded and disclosed before approval. Timeline confirmed according to scope and content availability.`;
 }
 
 /** Shared qualifications used at purchase points, in guides and by the assistant. */

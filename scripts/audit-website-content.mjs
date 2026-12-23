@@ -33,7 +33,7 @@ async function worker() {
       if (["/pricing", "/creation-sites"].includes(path)) {
         assert.match(text, /35/, `${target}: base price`);
         assert.match(text, /10/, `${target}: optional modules`);
-        assert.match(text, /Vercel/, `${target}: deployment limits`);
+        assert.match(text, lang === "ar" ? /استضافة سحابية احترافية/ : /professional cloud hosting/, `${target}: deployment limits`);
       }
       if (path === "/abonnements" && lang === "en") {
         assert.match(text, /Optional maintenance/);

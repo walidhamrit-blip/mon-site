@@ -172,7 +172,7 @@ export const comparisons: Record<string, ComparisonSeo> = {
     usPoints: [
       { textAr: "يجدك من يبحث عن خدمتك بالاسم", textEn: "People who search for your service find you by name" },
       { textAr: "لغة واحدة مشمولة؛ اللغات الأخرى اختيارية", textEn: "One language included; extra languages are optional" },
-      { textAr: "عنوان vercel.app؛ الدومين الخاص منفصل", textEn: "vercel.app address; a custom domain is separate" },
+      { textAr: "عنوان يوفره مزود الاستضافة؛ الدومين الخاص منفصل", textEn: "Address supplied by the host; a custom domain is separate" },
       { textAr: "روابط تواصل؛ الحجز والطلبات الآلية تحتاج وحدات إضافية", textEn: "Contact links; automated booking and orders require modules" },
       { textAr: websiteTimelineNote("ar"), textEn: websiteTimelineNote("en") },
       { textAr: "سعر أساسي مرة واحدة مع نطاق مكتوب", textEn: "One-time base price and a written scope" },
@@ -475,7 +475,7 @@ export const comparisons: Record<string, ComparisonSeo> = {
       { textAr: "تصميم حصري على هويتك", textEn: "A design built only for your brand" },
       // A03 : ne jamais nier le renouvellement — l'hébergement n'est inclus
       // que la première année (voir la section tarifs), puis il se renouvelle.
-      { textAr: `موقع ثابت ${WEBSITE_BASE_PRICE_USD} $؛ نشر vercel.app وفق أهلية وحدود Vercel`, textEn: `Static site $${WEBSITE_BASE_PRICE_USD}; vercel.app deployment subject to Vercel eligibility and limits` },
+      { textAr: `موقع ثابت ${WEBSITE_BASE_PRICE_USD} $؛ نشر على استضافة سحابية احترافية وفق أهلية وحدود الخطة`, textEn: `Static site $${WEBSITE_BASE_PRICE_USD}; deployment on professional cloud hosting subject to plan eligibility and limits` },
       { textAr: "قياس الأداء حسب النطاق المتفق عليه", textEn: "Performance measured for the agreed scope" },
       { textAr: "SEO و بحث الذكاء الاصطناعي جاهز", textEn: "SEO and AI-search ready" },
       { textAr: `إدارة محتوى اختيارية من ${WEBSITE_CONTENT_FROM_USD} $ إضافية`, textEn: `Optional content management from an extra $${WEBSITE_CONTENT_FROM_USD}` },

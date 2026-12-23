@@ -5,8 +5,8 @@ import { WEBSITE_BASE_PRICE_USD, WEBSITE_CONTENT_FROM_USD } from "@/lib/website-
  */
 const LEGACY_TEXT: Readonly<Record<string, string>> = {
   "احجز استشارتك المجانية اليوم — نرد في أقل من ساعتين": "احجز استشارتك المجانية — نرد خلال أوقات العمل",
-  "نحوّل فكرتك إلى موقع فاخر، سريع، ويبيع — مصمم على هويتك، محسّن لجوجل، وجاهز ليستقبل عملاءك من أول يوم.": `موقعك الثابت المخصص من ${WEBSITE_BASE_PRICE_USD} دولاراً: الكود، لغة واحدة، ونشر vercel.app وفق أهلية Vercel. أضف وظائف الإدارة حسب حاجتك.`,
-  "We turn your idea into a luxurious, fast, selling machine — crafted on your brand, optimized for Google, ready from day one.": `Your personalized static website from $${WEBSITE_BASE_PRICE_USD}: source code, one language and vercel.app deployment subject to Vercel eligibility. Add management functions as needed.`,
+  "نحوّل فكرتك إلى موقع فاخر، سريع، ويبيع — مصمم على هويتك، محسّن لجوجل، وجاهز ليستقبل عملاءك من أول يوم.": `موقعك الثابت المخصص من ${WEBSITE_BASE_PRICE_USD} دولاراً: الكود، لغة واحدة، ونشر على استضافة سحابية احترافية وفق أهلية الخطة. أضف وظائف الإدارة حسب حاجتك.`,
+  "We turn your idea into a luxurious, fast, selling machine — crafted on your brand, optimized for Google, ready from day one.": `Your personalized static website from $${WEBSITE_BASE_PRICE_USD}: source code, one language and deployment on professional cloud hosting, subject to plan eligibility. Add management functions as needed.`,
   "✓ تسليم 7 أيام": `✓ كل التصاميم من ${WEBSITE_BASE_PRICE_USD} $`,
   "✓ بدون دفعة كبيرة": "✓ تخصيص أولي مشمول",
   "✓ دعم واتساب": "✓ لغة واحدة",
@@ -39,22 +39,22 @@ const LEGACY_TEXT: Readonly<Record<string, string>> = {
   "Two revision rounds included. We tweak until 100% satisfied.": "Review the agreed initial content personalization. Structural changes and extra pages require a separate quote.",
   "1-2 أيام": "حسب النطاق",
   "1-2 days": "By agreed scope",
-  "نرفع موقعك، نربط الدومين، وندرّبك على إدارة المحتوى بنفسك.": "ننشر على vercel.app وفق أهلية وحدود Vercel. تدريب الإدارة يخص وحدات الإدارة المشتراة فقط.",
-  "We deploy, connect domain & train you to manage content yourself.": "We deploy to vercel.app subject to Vercel eligibility and limits. Admin training applies only to purchased management modules.",
+  "نرفع موقعك، نربط الدومين، وندرّبك على إدارة المحتوى بنفسك.": "ننشر على استضافة سحابية احترافية وفق أهلية وحدود خطة الاستضافة. تدريب الإدارة يخص وحدات الإدارة المشتراة فقط.",
+  "We deploy, connect domain & train you to manage content yourself.": "We deploy on professional cloud hosting, subject to hosting-plan eligibility and limits. Admin training applies only to purchased management modules.",
   "رابط تسليم واحد يجمع موقعك ولوحة التحكم والكود وملفاتك، مع تدريب مسجّل. تعتمد الاستلام بنقرة، ويبدأ الضمان (30-90 يوماً حسب الباقة).": "تستلم الموقع والكود والملفات المتفق عليها. وصول الإدارة مشمول فقط مع وحدات الإدارة المشتراة؛ الصيانة منفصلة.",
   "One handover link with your site, admin panel, code and files, plus recorded training. Accept in one click and the warranty starts (30-90 days by plan).": "Receive the site, source code and agreed files. Admin access is included only with purchased management modules; maintenance is separate.",
   "إجمالي المدة: 7-14 يوم": "المدة تؤكد حسب نطاق الطلب",
   "Total: 7-14 days": "Timeline confirmed according to scope",
   "Clear pricing, no surprises — every dinar calculated to bring clients": "One base price for every design; add functions as needed",
-  "دفع مرة واحدة + استضافة سنة مجاناً": "سعر أساسي مرة واحدة؛ وفق أهلية وحدود خطة Vercel",
-  "One-time + 1 year hosting free": "One-time base price; Vercel plan eligibility and limits apply",
+  "دفع مرة واحدة + استضافة سنة مجاناً": "سعر أساسي مرة واحدة؛ وفق أهلية وحدود خطة الاستضافة",
+  "One-time + 1 year hosting free": "One-time base price; hosting-plan eligibility and limits apply",
   "Book your free consult today — we reply within 2 hours": "Book your free consult — replies during opening hours",
   "✓ رد خلال ساعتين  ✓ بدون التزام  ✓ استشارة مجانية": "✓ رد في أوقات العمل  ✓ بدون التزام  ✓ استشارة مجانية",
   "✓ Reply in 2h  ✓ No commitment  ✓ Free consult": "✓ Replies during opening hours  ✓ No commitment  ✓ Free consult",
   "من 7 إلى 21 يوماً حسب الباقة. الواجهة البسيطة 7 أيام، المتجر حتى 21 يوماً. نلتزم بجدول واضح وترى التقدم يومياً على واتساب.": "نؤكد الموعد قبل الطلب حسب النموذج والمحتوى المتوفر والوظائف الإضافية. لا توجد مدد مختلفة حسب فئة التصميم.",
   "7 to 21 days by plan. Simple Vitrine 7 days, Shop up to 21. Clear timeline with daily WhatsApp updates.": "We confirm the timeline before ordering, according to the model, content availability and extra functions. There are no design-based delivery tiers.",
-  "السعر يشمل سنة استضافة فائقة السرعة (Vercel) + ربط الدومين. الدومين نفسه (~12 $/سنة) تشتريه باسمك ونحن نربطه مجاناً.": "النشر على عنوان vercel.app مشمول وفق أهلية وحدود خطة Vercel المستخدمة، وليس ضمان استضافة مجانية مدى الحياة. الدومين المخصص غير مشمول. أي تكاليف خارجية أو متكررة توضّح قبل موافقتك.",
-  "Includes 1 year ultra-fast hosting (Vercel) + domain connect. Domain itself (~$12/year) you own, we connect free.": "Deployment to a vercel.app address is included, subject to Vercel plan eligibility and limits, not a lifetime free-hosting guarantee. A custom domain is not included. Any external or recurring costs are disclosed before approval.",
+  "السعر يشمل سنة استضافة فائقة السرعة (Vercel) + ربط الدومين. الدومين نفسه (~12 $/سنة) تشتريه باسمك ونحن نربطه مجاناً.": "النشر على استضافة سحابية احترافية مشمول وفق أهلية وحدود خطة الاستضافة المستخدمة، وليس ضمان استضافة مجانية مدى الحياة. الدومين المخصص غير مشمول. أي تكاليف خارجية أو متكررة توضّح قبل موافقتك.",
+  "Includes 1 year ultra-fast hosting (Vercel) + domain connect. Domain itself (~$12/year) you own, we connect free.": "Deployment on professional cloud hosting is included, subject to hosting-plan eligibility and limits, not a lifetime free-hosting guarantee. A custom domain is not included. Any external or recurring costs are disclosed before approval.",
   "نعم 100%. ندربك على لوحة سهلة لتغيير النصوص، الصور، الأسعار، وإضافة منتجات/مقالات بدون مبرمج.": `الموقع الأساسي ثابت ولا يضم إدارة. إدارة المحتوى خيار يبدأ من ${WEBSITE_CONTENT_FROM_USD} دولارات إضافية مع قاعدة البيانات ولوحة الإدارة اللازمة، ضمن نطاق محدد في عرض السعر. وحدات الحجز والمتجر تشمل إدارة وظائفها دون احتساب البنية الأساسية مرتين.`,
   "Yes 100%. We train you on easy dashboard to change texts, images, prices & add products/posts without dev.": `The base website is static with no admin panel. Content management starts at an extra $${WEBSITE_CONTENT_FROM_USD}, including the required database and admin panel, with scope defined in your quote. Booking and store modules include their own management tools, without charging for the foundation twice.`,
   "يمكنك أولاً حجز مكانك بعربون 1 $ (يُخصم من سعر المشروع). ثم تدفع الإجمالي بالدولار عبر العملات الرقمية — نفس المبلغ بـ USDT (1 دولار = 1 USDT) — دفعة واحدة أو على 2–3 أقساط عبر NOWPayments.": `الدفع المباشر يخص الموقع الأساسي بسعر ${WEBSITE_BASE_PRICE_USD} دولاراً، دفعة واحدة أو حسب خيارات التقسيط المتاحة. اللغات والوظائف الإضافية تؤكد قبل فوترتها منفصلة. سعر الدولار يساوي نفس المبلغ بـ USDT عند الدفع بالكريبتو.`,
@@ -64,7 +64,16 @@ const LEGACY_TEXT: Readonly<Record<string, string>> = {
   "نعم. نبني هيكلة SEO احترافية: عناوين، خرائط، بيانات منظمة، وسرعة 90+. موقعك جاهز ليتصدر نتائج سوقك أينما كنت.": "يتضمن النموذج أسسه التقنية، لكن الفهرسة والترتيب يقررهما محرك البحث ولا نضمن مركزاً محدداً. تحسين المحتوى وSEO المخصص خدمات منفصلة.",
   "Yes. Pro SEO structure: titles, sitemaps, structured data & 90+ speed. Ready to rank in your market, anywhere in the world.": "The model includes its technical foundations, but indexing and ranking are determined by search engines. No position is guaranteed. Dedicated content and SEO work are separate services.",
   "دعم مجاني 30-90 يوم حسب الباقة. بعدها صيانة اختيارية 19 $/شهر تشمل تحديثات، نسخ احتياطي، وحماية.": "التعديلات اللاحقة والصيانة خدمات اختيارية منفصلة. تصحيح عيب يخالف النطاق المتفق عليه يختلف عن طلب تغيير جديد. تكاليف الأدوات الخارجية توضح قبل الموافقة.",
-  "Free 30-90 days support by plan. Then optional $19/mo for updates, backups & security.": "Later changes and maintenance are separate optional services. Fixing a defect against the agreed scope is different from a new change request. External tool costs are disclosed before approval."
+  "Free 30-90 days support by plan. Then optional $19/mo for updates, backups & security.": "Later changes and maintenance are separate optional services. Fixing a defect against the agreed scope is different from a new change request. External tool costs are disclosed before approval.",
+  // Hosting wording published until 23/12/2026 (named the former provider).
+  "ننشر على vercel.app وفق أهلية وحدود Vercel. تدريب الإدارة يخص وحدات الإدارة المشتراة فقط.": "ننشر على استضافة سحابية احترافية وفق أهلية وحدود خطة الاستضافة. تدريب الإدارة يخص وحدات الإدارة المشتراة فقط.",
+  "We deploy to vercel.app subject to Vercel eligibility and limits. Admin training applies only to purchased management modules.": "We deploy on professional cloud hosting, subject to hosting-plan eligibility and limits. Admin training applies only to purchased management modules.",
+  "النشر على عنوان vercel.app مشمول وفق أهلية وحدود خطة Vercel المستخدمة، وليس ضمان استضافة مجانية مدى الحياة. الدومين المخصص غير مشمول. أي تكاليف خارجية أو متكررة توضّح قبل موافقتك.": "النشر على استضافة سحابية احترافية مشمول وفق أهلية وحدود خطة الاستضافة المستخدمة، وليس ضمان استضافة مجانية مدى الحياة. الدومين المخصص غير مشمول. أي تكاليف خارجية أو متكررة توضّح قبل موافقتك.",
+  "Deployment to a vercel.app address is included, subject to Vercel plan eligibility and limits, not a lifetime free-hosting guarantee. A custom domain is not included. Any external or recurring costs are disclosed before approval.": "Deployment on professional cloud hosting is included, subject to hosting-plan eligibility and limits, not a lifetime free-hosting guarantee. A custom domain is not included. Any external or recurring costs are disclosed before approval.",
+  "سعر أساسي مرة واحدة؛ وفق أهلية وحدود خطة Vercel": "سعر أساسي مرة واحدة؛ وفق أهلية وحدود خطة الاستضافة",
+  "One-time base price; Vercel plan eligibility and limits apply": "One-time base price; hosting-plan eligibility and limits apply",
+  [`موقعك الثابت المخصص من ${WEBSITE_BASE_PRICE_USD} دولاراً: الكود، لغة واحدة، ونشر vercel.app وفق أهلية Vercel. أضف وظائف الإدارة حسب حاجتك.`]: `موقعك الثابت المخصص من ${WEBSITE_BASE_PRICE_USD} دولاراً: الكود، لغة واحدة، ونشر على استضافة سحابية احترافية وفق أهلية الخطة. أضف وظائف الإدارة حسب حاجتك.`,
+  [`Your personalized static website from $${WEBSITE_BASE_PRICE_USD}: source code, one language and vercel.app deployment subject to Vercel eligibility. Add management functions as needed.`]: `Your personalized static website from $${WEBSITE_BASE_PRICE_USD}: source code, one language and deployment on professional cloud hosting, subject to plan eligibility. Add management functions as needed.`
 };
 
 export function normalizeLegacyWebsiteContent<T>(value: T): T {
