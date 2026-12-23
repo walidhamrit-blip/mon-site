@@ -26,8 +26,16 @@ dans son **dernier déploiement réussi**. Conséquences :
 - les planifications GitHub ont eu jusqu'à 7 h de retard le 23/12/2026 : elles
   conviennent aux tâches quotidiennes, pas à la file de livraison.
 
-`docs/watchdog-livraisons-non-payees-2026-12-23.md` cite cron-job.org comme
-appelant : vérifier au passage s'il existe deux planificateurs.
+**Un job cron-job.org existe-t-il déjà ?** Aucune preuve dans le dépôt (recherche
+du 23/12/2026 : fichiers, workflows, PR et issues). La seule affirmation est une
+phrase de `docs/watchdog-livraisons-non-payees-2026-12-23.md`, sans capture ni
+journal, alors que la PR #380 du 18/12 le présentait encore comme une étape à
+faire. Pour trancher : Railway → Network Logs, chemin `/api/cron/digital-orders`,
+colonne User-Agent (`vercel-cron/1.0` ou `cron-job.org`), et la liste des jobs du
+compte cron-job.org s'il existe.
+
+Consommation Neon de ce cron : `docs/recuperation-secrets-vercel.md` § Cas
+particulier (jusqu'à 186 CU-heures/mois calculées, 100 incluses, à mesurer).
 
 ### Remplacer le cron Vercel sans interruption
 
