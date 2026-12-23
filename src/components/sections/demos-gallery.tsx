@@ -26,9 +26,15 @@ import {
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ProjectPreview } from "@/components/project-preview";
 import { ReservationButton } from "@/components/reservation-dialog";
-import { demoImageAlt, resolveDemoClassification } from "@/lib/classification";
-import { formatMainPrice, formatUsd } from "@/lib/installments";
+import {
+  demoImageAlt,
+  hasSamePrice,
+  resolveDemoClassification,
+  resolvePlanPriceBreakdown,
+} from "@/lib/classification";
+import { formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
+import { Price } from "@/components/price";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
 
 function formatHost(url: string, fallbackSlug: string, domain: string): string {
@@ -40,6 +46,12 @@ function formatHost(url: string, fallbackSlug: string, domain: string): string {
     return url;
   }
 }
+
+/**
+ * La galerie de `/creation-sites` est un aperçu : le catalogue complet est sur
+ * `/demos`. Les filtres par secteur portent toujours sur tous les modèles.
+ */
+const GALLERY_LIMIT = 6;
 
 interface InteractiveShowcaseProps {
   sectionId: string;
@@ -79,6 +91,8 @@ function InteractiveShowcase({
     showSectorFilters && filter !== "all"
       ? items.filter((d) => d.sector === filter)
       : items;
+  // Limité seulement quand le lien vers le catalogue complet est présent.
+  const shown = showAllDemosButton ? filtered.slice(0, GALLERY_LIMIT) : filtered;
   const activeDemo: Demo =
     filtered.find((d) => d.slug === active) ||
     items.find((d) => d.slug === active) ||
@@ -95,6 +109,8 @@ function InteractiveShowcase({
   const activePlan = activeClassification
     ? siteConfig.pricing.plans.find((plan) => plan.id === activeClassification.planId)
     : null;
+  const basePlan = siteConfig.pricing.plans[0];
+  const baseBreakdown = basePlan ? resolvePlanPriceBreakdown(basePlan) : null;
   const depositUsd = siteConfig.reservation?.depositUsd ?? 1;
 
   const reloadIframe = () => {
@@ -462,8 +478,10 @@ function InteractiveShowcase({
             </div>
 
             {/* Stage Footer Actions */}
-            <div className="mt-4 flex flex-col xl:flex-row xl:items-start justify-between gap-4">
-              <div className="text-sm min-w-0 w-full xl:flex-1">
+            {/* Texte puis boutons, toujours empilés : côte à côte, les boutons
+                (non rétractables) réduisaient la colonne de texte à zéro. */}
+            <div className="mt-4 flex flex-col gap-4">
+              <div className="w-full min-w-0 text-sm">
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className="font-bold">
                     {locale === "ar" ? activeDemo.title : activeDemo.titleEn}
@@ -497,7 +515,7 @@ function InteractiveShowcase({
                 )}
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap w-full xl:w-auto xl:shrink-0 xl:justify-end">
+              <div className="flex w-full flex-wrap items-center gap-2">
                 {activePlan && (
                   <ModelPurchaseButton
                     plan={activePlan}
@@ -565,12 +583,18 @@ function InteractiveShowcase({
 
           {/* Grid */}
           <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:gap-4 auto-rows-max">
-            {filtered.map((d) => {
-              const dIsLive = isRealUrl(d.previewUrl);
+            {shown.map((d) => {
               const dClassification = resolveDemoClassification(
                 d,
                 siteConfig.pricing.plans,
               );
+              // Le prix commun est déjà détaillé dans la section tarifs : la
+              // vignette ne l'affiche que s'il est différent.
+              const ownPrice =
+                dClassification &&
+                (!baseBreakdown || !hasSamePrice(dClassification, baseBreakdown))
+                  ? dClassification
+                  : null;
               return (
                 <button
                   key={d.slug}
@@ -585,16 +609,9 @@ function InteractiveShowcase({
                 >
                   <div className="relative aspect-[16/10] overflow-hidden">
                     <ProjectPreview demo={d} />
-                    <div className="absolute bottom-2 start-2 end-2 flex items-center justify-between gap-1.5">
-                      <span className="truncate rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-bold text-black">
-                        {locale === "ar" ? d.sectorAr : d.sectorEn}
-                      </span>
-                      {dClassification && (
-                        <span className="shrink-0 rounded-full bg-[var(--accent)] px-2 py-0.5 text-[10px] font-black text-[var(--accent-foreground)]">
-                          {locale === "ar" ? "العرض الأساسي" : "Base offer"}
-                        </span>
-                      )}
-                    </div>
+                    <span className="absolute bottom-2 start-2 max-w-[calc(100%-1rem)] truncate rounded-full bg-white/95 px-2 py-0.5 text-[10.5px] font-bold text-black">
+                      {locale === "ar" ? d.sectorAr : d.sectorEn}
+                    </span>
                     {activeDemo.slug === d.slug && (
                       <span className="absolute end-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] shadow">
                         <Sparkles className="h-3 w-3" aria-hidden="true" />
@@ -608,22 +625,13 @@ function InteractiveShowcase({
                     <div className="line-clamp-2 text-[12.5px] font-bold leading-snug">
                       {locale === "ar" ? d.title : d.titleEn}
                     </div>
-                    {dClassification?.priceUsd != null && (
-                      <div className="mt-0.5 text-xs font-bold opacity-75" dir="ltr">
-                        {locale === "ar" ? "النموذج" : "Model"}: {formatMainPrice(
-                          dClassification.priceUsd,
-                          locale === "ar" ? siteConfig.pricing.currency : siteConfig.pricing.currencyEn,
-                        )}
+                    {ownPrice && (
+                      <div className="mt-0.5 text-xs font-bold text-[var(--accent)]">
+                        {ownPrice.totalPriceUsd != null
+                          ? <>{locale === "ar" ? "الإجمالي" : "Total"}: <Price usd={ownPrice.totalPriceUsd} /></>
+                          : (locale === "ar" ? "التخصيص: عرض سعر" : "Customization: quote")}
                       </div>
                     )}
-                    <div className="text-[11px] text-[var(--accent)] mt-0.5 line-clamp-1">
-                      {dClassification?.totalPriceUsd != null
-                        ? `${locale === "ar" ? "الإجمالي" : "Total"}: ${formatMainPrice(
-                            dClassification.totalPriceUsd,
-                            locale === "ar" ? siteConfig.pricing.currency : siteConfig.pricing.currencyEn,
-                          )}`
-                        : (locale === "ar" ? "التخصيص: عرض سعر" : "Customization: quote")}
-                    </div>
                   </div>
                 </button>
               );

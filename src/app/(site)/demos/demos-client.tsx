@@ -6,6 +6,7 @@ import { useSiteConfig, useSiteContent } from "@/components/site-provider";
 import { collectAllDemos } from "@/lib/site-types";
 import { useI18n } from "@/lib/i18n";
 import {
+  hasSamePrice,
   resolveDemoClassification,
   resolvePlanPriceBreakdown,
   type DemoClassification,
@@ -115,7 +116,7 @@ export function DemosClient() {
                   ? "أعمال حية ومواقع صمّمتها نخبة: كل النماذج بنفس السعر الأساسي مع تخصيص المحتوى المقدم عند التسليم الأول. أضف الوظائف حسب حاجتك."
                   : "Live portfolio of websites built by Nokhba: every model has the same base price, with initial personalization of your supplied content included. Add functions as needed."}
               </p>
-              <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#0B6B3A]/35 bg-[#0B6B3A]/10 px-4 py-1.5 text-xs font-bold text-[#0B6B3A]">
+              <p className="mt-2 inline-flex items-center gap-2 rounded-full border border-[#0B6B3A]/35 bg-[#0B6B3A]/10 px-4 py-1.5 text-xs font-bold text-[#0B6B3A] dark:text-emerald-400">
                 {ar
                   ? "لغة واحدة وبدون قاعدة بيانات. وظائف الحجز والمتجر في المعاينة تحتاج إلى تفعيل وحداتها الإضافية."
                   : "One language, no database. Booking and store functions shown in previews require their additional modules."}
@@ -146,7 +147,7 @@ export function DemosClient() {
             </div>
           </div>
 
-          <p className="mt-5 text-xs text-[var(--muted-foreground)]">{ar ? `${totalVisible} نموذج — نفس السعر الأساسي` : `${totalVisible} models — the same base price`}</p>
+          <p className="mt-5 text-xs text-[var(--muted-foreground)]">{ar ? `عدد النماذج: ${totalVisible}` : `${totalVisible} ${totalVisible === 1 ? "model" : "models"}`}</p>
         </div>
       </section>
 
@@ -159,26 +160,19 @@ export function DemosClient() {
             className={index === 0 ? "pt-8" : "pt-10"}
           >
             <div className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-[var(--border)] pb-4">
-              <div className="flex items-center gap-3">
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-[0.16em] opacity-45">
-                    {ar ? "كل التصاميم، نفس العرض" : "Every design, one offer"}
-                  </div>
-                  <h2
-                    id={`tier-${group.tier}`}
-                    className="text-xl sm:text-[26px] font-black tracking-tight leading-tight"
-                  >
-                    {ar ? group.name : group.nameEn}
-                  </h2>
-                </div>
-              </div>
+              <h2
+                id={`tier-${group.tier}`}
+                className="text-xl sm:text-[26px] font-black tracking-tight leading-tight"
+              >
+                {ar ? group.name : group.nameEn}
+              </h2>
 
               <div className="w-full rounded-xl border border-[var(--border)]/70 bg-[var(--card)]/70 p-3 sm:w-auto sm:min-w-[260px]">
                 <ModelPriceBreakdown
                   breakdown={group.breakdown}
                   compact
                 />
-                <p className="mt-1 text-[10px] opacity-50">
+                <p className="mt-1 text-[10px] text-[var(--muted-foreground)]">
                   {ar ? "الأسعار بالدولار — يحوّلها المتصفح إلى عملتك" : "Prices in USD — your browser converts them"}
                 </p>
                 {/* Remise du coupon : calculée sur le total affiché ci-dessus,
@@ -216,7 +210,7 @@ export function DemosClient() {
                         {ar ? demo.sectorAr : demo.sectorEn}
                       </span>
                       {live && (
-                        <span className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-500 px-2 py-1 text-[10px] font-black text-white shadow">
+                        <span className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-black text-white shadow">
                           <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse" />
                           {ar ? "حي" : "LIVE"}
                         </span>
@@ -230,47 +224,55 @@ export function DemosClient() {
                         </Link>
                       </h3>
 
-                      {classification ? (
+                      {/* Le détail du prix commun est affiché une seule fois, en
+                          tête de groupe : la carte ne le reprend que si son
+                          propre prix est différent. */}
+                      {classification && !hasSamePrice(classification, group.breakdown) && (
                         <div className="mt-2 rounded-xl bg-[var(--secondary)]/50 p-3">
                           <ModelPriceBreakdown
                             breakdown={classification}
                             compact
                           />
                         </div>
-                      ) : (
+                      )}
+                      {!classification && (
                         <p className="mt-2 text-sm font-bold opacity-70">
                           {ar ? "السعر النهائي حسب الطلب" : "Final price on request"}
                         </p>
                       )}
 
-                      {plan && (
-                        <ModelPurchaseButton
-                          plan={plan}
-                          demo={demo}
-                          className="mt-3 inline-flex min-h-11 w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11.5px] font-black hover:bg-[var(--accent)]/20 transition-colors"
-                        />
-                      )}
-
-                      <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border)]/70">
-                        <Link
-                          href={`/demos/${demo.slug}`}
-                          className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
-                        >
-                          {ar ? "معاينة الموقع" : "View site"}
-                          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                        </Link>
-                        {live && (
-                          <a
-                            href={demo.previewUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            title={ar ? "فتح الموقع الكامل" : "Open full site"}
-                            className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-bold hover:border-[var(--accent)] transition-colors"
-                          >
-                            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-                            {ar ? "زيارة" : "Visit"}
-                          </a>
+                      {/* `mt-auto` : boutons alignés sur une même ligne, que le
+                          titre tienne sur une ou deux lignes. */}
+                      <div className="mt-auto pt-3">
+                        {plan && (
+                          <ModelPurchaseButton
+                            plan={plan}
+                            demo={demo}
+                            className="inline-flex min-h-11 w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11.5px] font-black hover:bg-[var(--accent)]/20 transition-colors"
+                          />
                         )}
+
+                        <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border)]/70">
+                          <Link
+                            href={`/demos/${demo.slug}`}
+                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
+                          >
+                            {ar ? "معاينة الموقع" : "View site"}
+                            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                          {live && (
+                            <a
+                              href={demo.previewUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={ar ? "فتح الموقع الكامل" : "Open full site"}
+                              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-[var(--border)] px-3 text-xs font-bold hover:border-[var(--accent)] transition-colors"
+                            >
+                              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                              {ar ? "زيارة" : "Visit"}
+                            </a>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </article>

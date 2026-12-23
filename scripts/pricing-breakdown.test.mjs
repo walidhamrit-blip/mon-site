@@ -2,7 +2,7 @@
 /** Tests du calcul modèle + personnalisation + total en USD (devise unique, = USDT). */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, statSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, statSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -39,7 +39,7 @@ async function compileModule() {
   return import(pathToFileURL(outfile).href);
 }
 
-const { resolveDemoClassification, resolvePlanPriceBreakdown } = await compileModule();
+const { hasSamePrice, resolveDemoClassification, resolvePlanPriceBreakdown } = await compileModule();
 
 test.after(() => {
   rmSync(outDir, { recursive: true, force: true });
@@ -129,4 +129,23 @@ test("un tarif propre à une démo modifie le modèle, puis ajoute le frais de s
   assert.equal(result?.customizationPercent, 20);
   assert.equal(result?.customizationUsd, 200);
   assert.equal(result?.totalPriceUsd, 1200);
+});
+
+test("un modèle au prix commun est reconnu, un modèle au prix différent ne l'est pas", () => {
+  const plans = [{ id: "vitrine", name: "الواجهة", nameEn: "Vitrine", priceUsd: 300, customizationPercent: 25 }];
+  const common = resolvePlanPriceBreakdown(plans[0]);
+  assert.equal(hasSamePrice(resolveDemoClassification({}, plans), common), true);
+  assert.equal(hasSamePrice(resolveDemoClassification({ priceUsd: 450 }, plans), common), false);
+  // Personnalisation sur devis : même prix de modèle, mais total différent.
+  assert.equal(hasSamePrice(resolvePlanPriceBreakdown({ ...plans[0], customizationPercent: null }), common), false);
+});
+
+test("les cartes de modèles ne répètent le prix que s'il diffère du prix commun", () => {
+  const demos = readFileSync(join(srcRoot, "app/(site)/demos/demos-client.tsx"), "utf8");
+  assert.match(demos, /classification && !hasSamePrice\(classification, group\.breakdown\) && \(/);
+  const gallery = readFileSync(join(srcRoot, "components/sections/demos-gallery.tsx"), "utf8");
+  assert.match(gallery, /!hasSamePrice\(dClassification, baseBreakdown\)/);
+  assert.match(gallery, /\{ownPrice && \(/);
+  // Boutons non rétractables à côté du texte : ils écrasaient le titre et le prix.
+  assert.doesNotMatch(gallery, /xl:shrink-0/);
 });
