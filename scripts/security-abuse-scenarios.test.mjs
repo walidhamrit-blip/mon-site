@@ -37,6 +37,7 @@ const { nextOrderStatus, validatePaidAmount, verifyIpnSignature } = await bundle
   "src/lib/nowpayments.ts",
 );
 const { verifyG2gWebhookSignature } = await bundle("src/lib/g2g-core.ts");
+const { checkRateLimit, clientIpKeyFromHeaders } = await bundle("src/lib/rate-limit.ts");
 const {
   parsePayGateCallbackQuery,
   validatePayGateSettlement,
@@ -231,4 +232,32 @@ test("scénario 6 : toutes les routes API administratives sont protégées", () 
       `${path} doit être protégé`,
     );
   }
+});
+
+/* 11 — en-tête d'hébergeur inventé par le client --------------------------- */
+
+test("scénario 11 : un en-tête Vercel inventé ne remet pas la limite de débit à zéro", () => {
+  // Le site tourne sur Railway : aucun proxy n'écrase `x-vercel-forwarded-for`,
+  // sa valeur vient donc toujours du client.
+  const limit = { prefix: "abus-en-tete", windowMs: 60_000, max: 3 };
+  const attempts = Array.from({ length: 6 }, (_, i) =>
+    checkRateLimit(
+      limit,
+      new Request("https://nokhba.net.ly/", {
+        headers: {
+          "x-forwarded-for": "198.51.100.7",
+          "x-vercel-forwarded-for": `203.0.113.${i + 1}`,
+        },
+      }),
+    ).allow,
+  );
+  assert.deepEqual(attempts, [true, true, true, false, false, false]);
+
+  // Même garantie pour les blocages durables (connexion admin, paiements).
+  assert.equal(
+    clientIpKeyFromHeaders(
+      new Headers({ "x-forwarded-for": "198.51.100.7", "x-vercel-forwarded-for": "203.0.113.9" }),
+    ),
+    "198.51.100.7",
+  );
 });

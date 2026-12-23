@@ -1,9 +1,9 @@
 // Limiteur de débit partagé (in-memory) — côté serveur uniquement.
 //
 // Limites connues :
-//  - l'état est conservé en mémoire du processus Node : sur Vercel, chaque
-//    instance serverless a sa propre mémoire (donc la limite est *par
-//    instance* et non globale). C'est suffisant pour bloquer les abus
+//  - l'état est conservé en mémoire du processus Node : sur Railway (1 replica),
+//    la limite est donc globale au site, mais remise à zéro à chaque
+//    redéploiement et *par instance* si l'on ajoute des replicas. C'est suffisant pour bloquer les abus
 //    ponctuels (force brute login, spam formulaires) ; pour une limite
 //    globale, brancher un backend Redis/Upstash.
 //  - la table est purgée périodiquement (toutes les 5 minutes) pour
@@ -75,10 +75,10 @@ schedulePurge();
 
 /** IPv4/IPv6 unique dans `x-forwarded-for` : retourne le client original. */
 function extractClientIp(headers: Headers): string | null {
-  // Vercel ajoute `x-vercel-forwarded-for` non spoofable côté client, mais
-  // on garde `x-forwarded-for` en repli pour les autres hébergeurs.
+  // `x-vercel-forwarded-for` n'est volontairement PAS lu : hors Vercel, aucun
+  // proxy ne l'écrase, donc un client pouvait l'inventer à chaque requête et
+  // obtenir un compteur neuf (contournement de toutes les limites).
   const candidates = [
-    headers.get("x-vercel-forwarded-for"),
     headers.get("x-forwarded-for"),
     headers.get("cf-connecting-ip"),
     headers.get("x-real-ip"),
