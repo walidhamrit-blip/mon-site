@@ -171,7 +171,7 @@ function openAiCompatible(
     });
     if (!response.ok) {
       // Le détail (modèle inconnu, clé refusée, quota…) va dans les logs
-      // serveur pour diagnostiquer depuis Vercel → Runtime Logs.
+      // serveur pour diagnostiquer depuis Railway → Deploy Logs.
       const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       throw new Error(`${name} HTTP ${response.status}${detail ? ` — ${detail}` : ""}`);
     }

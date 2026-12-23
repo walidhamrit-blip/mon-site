@@ -496,7 +496,7 @@ export function buildMarkdownReport(report) {
 
   if (report.status === "skipped") {
     lines.push("");
-    lines.push("> ℹ️ **Identifiants Search Console non configurés.** Ajoutez `GOOGLE_INDEXING_CLIENT_EMAIL`, `GOOGLE_INDEXING_PRIVATE_KEY` et `GOOGLE_INDEXING_SITE_URL` dans GitHub Secrets & Vercel pour activer le suivi automatique.");
+    lines.push("> ℹ️ **Identifiants Search Console non configurés.** Ajoutez `GOOGLE_INDEXING_CLIENT_EMAIL`, `GOOGLE_INDEXING_PRIVATE_KEY` et `GOOGLE_INDEXING_SITE_URL` dans GitHub Secrets & Railway pour activer le suivi automatique.");
     return `${lines.join("\n")}\n`;
   }
 

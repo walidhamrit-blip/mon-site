@@ -2,7 +2,7 @@
 /**
  * Notification automatique post-déploiement des moteurs de recherche & IA :
  * - Détecte les pages publiques impactées par un commit sur `main`
- * - Préchauffe le cache Vercel de ces URLs
+ * - Préchauffe le cache du site pour ces URLs
  * - Notifie IndexNow (Bing, Yandex, Naver, Seznam, ChatGPT Search)
  * - Inspecte / signale les URLs modifiées + sitemap.xml auprès de Google Search Console
  */

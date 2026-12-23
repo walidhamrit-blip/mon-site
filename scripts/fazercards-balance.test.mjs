@@ -155,8 +155,8 @@ test("chaque cause mène à UNE action concrète", () => {
     assert.ok(action.length > 20, `action trop vague pour ${cause}`);
   }
   // Les causes actionnables nomment l'endroit exact où intervenir.
-  assert.match(balanceAction("key_missing"), /Vercel/);
-  assert.match(balanceAction("key_missing"), /Redeploy/);
+  assert.match(balanceAction("key_missing"), /Railway/);
+  assert.match(balanceAction("key_missing"), /Deploy/);
   assert.match(balanceAction("key_rejected"), /reseller\.fazercards\.com/);
   // Une panne fournisseur ne doit pas faire changer la configuration.
   assert.match(balanceAction("unreachable"), /Aucune correction de configuration/);

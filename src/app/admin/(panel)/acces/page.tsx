@@ -3,7 +3,6 @@ import Link from "next/link";
 import {
   Activity,
   ArrowRight,
-  ExternalLink,
   Fingerprint,
   KeyRound,
   LogIn,
@@ -249,8 +248,7 @@ export default async function AdminAccessPage() {
           <div>
             <h2 className="text-[14px] font-black text-stone-900">Trafic du site</h2>
             <p className="mt-0.5 text-[11.5px] text-stone-500">
-              Audience mesurée côté navigateur — aucun compteur de pages vues n&apos;est
-              stocké dans la base.
+              Aucun compteur de pages vues n&apos;est stocké dans la base.
             </p>
           </div>
           <Radar className="h-4 w-4 text-stone-400" />
@@ -258,24 +256,14 @@ export default async function AdminAccessPage() {
 
         <div className="space-y-3 px-4 py-4">
           <p className="text-[12.5px] leading-6 text-stone-700">
-            Le site n&apos;enregistre pas les visites en base : chaque événement part du
-            navigateur du visiteur vers <strong>Vercel Web Analytics</strong>
-            {" "}(<code className="rounded bg-stone-100 px-1 py-0.5 text-[11.5px]">@vercel/analytics</code>).
-            Les chiffres de fréquentation se lisent donc dans le tableau de bord Vercel, et
-            les clics issus de Google dans Search Console. Cette page ne les duplique pas et
-            ne les estime pas.
+            Le site n&apos;enregistre pas les visites en base. <strong>Aucun outil de mesure
+            d&apos;audience n&apos;est actif depuis l&apos;hébergement sur Railway</strong> : les
+            événements de parcours ci-dessous sont définis dans le code mais ne sont envoyés à
+            aucun service. Seuls les clics issus de Google restent lisibles, dans Search Console.
+            Cette page ne les duplique pas et ne les estime pas.
           </p>
 
           <div className="flex flex-wrap gap-2">
-            <a
-              href="https://vercel.com/dashboard"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-1.5 text-[11.5px] font-bold text-stone-800 hover:border-stone-400"
-            >
-              <ExternalLink className="h-3.5 w-3.5" />
-              Vercel — Web Analytics
-            </a>
             <Link
               href="/admin/search-console"
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-1.5 text-[11.5px] font-bold text-stone-800 hover:border-stone-400"
@@ -287,7 +275,7 @@ export default async function AdminAccessPage() {
 
           <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-stone-500">
-              Ce qui est réellement mesuré
+              Événements définis dans le code
             </p>
             <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {MEASURED_FUNNEL_EVENTS.map((event) => (

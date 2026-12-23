@@ -160,7 +160,7 @@ export async function GET(req: Request) {
      * si un correctif est déployé avant de conclure qu'il ne fonctionne pas.
      */
     deploy: {
-      sha: (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA ?? "").slice(0, 7),
+      sha: (process.env.RAILWAY_GIT_COMMIT_SHA ?? process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA ?? "").slice(0, 7),
       env: process.env.VERCEL_ENV ?? "",
       region: process.env.VERCEL_REGION ?? "",
     },

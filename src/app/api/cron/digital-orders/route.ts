@@ -12,13 +12,13 @@ export const maxDuration = 60;
 
 /**
  * Travailleur de la file de livraison + reprise des commandes bloquées
- * (cron Vercel).
+ * (cron de production, toutes les 5 minutes).
  *
  * Deux étages, dans cet ordre :
  *
  *  1. **File de livraison** (`delivery_jobs`) : jobs dont l'heure de retry
  *     est passée — échec transitoire fournisseur, bail expiré d'un worker
- *     tué par la limite serverless, ou `awaiting_codes` à relire. Chaque
+ *     tué en cours de route, ou `awaiting_codes` à relire. Chaque
  *     job porte sa propre politique de backoff (60 s → 30 min) et son
  *     compteur de tentatives ; l'épuisement déclenche la revue manuelle et
  *     l'alerte Telegram.
@@ -26,13 +26,11 @@ export const maxDuration = 60;
  *     sécurité pour les commandes payées dont le webhook s'est perdu
  *     avant même la création du job (grâce 15 min, 6 tentatives, 14 jours).
  *
- * Fréquence (plan Vercel **Pro** de ce projet) : toutes les 5 minutes.
- * Chaque passage réclame jusqu'à 5 jobs, soit ≤ 12 jobs/min tous passages
- * confondus — bien en dessous d'un achat par commande payée. Un plan Hobby
- * n'accepterait qu'une exécution par jour : il faudrait alors revenir à
- * `20 4 * * *`, la latence des retries restant portée par l'IPN (`after()`),
- * le sondage client (15 s) et `/api/digital/orders/[ref]`.
- * Voir docs/webhooks-resilience.md.
+ * Fréquence : toutes les 5 minutes, jusqu'à 5 jobs par passage. La route
+ * dépend d'un planificateur EXTERNE au processus : s'il s'arrête, la file et
+ * le watchdog s'arrêtent avec lui. Qui l'appelle, et comment en changer sans
+ * trou : docs/hebergement-hors-vercel.md § Crons de production.
+ * Voir aussi docs/webhooks-resilience.md.
  *
  * Protégée par `CRON_SECRET` : sans secret configuré, la route refuse de
  * tourner. `?dry=1` produit le diagnostic sans rien acheter.
