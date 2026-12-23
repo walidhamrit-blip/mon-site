@@ -51,10 +51,10 @@ jobs:
 
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Installation Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -137,7 +137,7 @@ jobs:
 
       - name: Publication du rapport
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: demo-previews-report
           path: reports/
@@ -145,7 +145,7 @@ jobs:
 
       - name: Alerte — démos hors ligne
         if: always() && steps.report.outputs.down_count != '0'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           # Le corps du rapport est multi-ligne : l'injecter dans une chaîne
           # JS produirait des retours à la ligne dans le source et une
@@ -231,7 +231,7 @@ jobs:
         id: pr
         continue-on-error: true
         if: always() && steps.report.outputs.down_count == '0' && steps.report.outputs.error_count == '0'
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: chore/demo-previews
           delete-branch: true
