@@ -42,10 +42,10 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
 ### Étape 1 — Préparer (sans impact)
 
 1. Acheter le nouveau domaine chez le registrar.
-2. Ajouter le domaine dans **Vercel → Settings → Domains** (Vercel gère le certificat).
+2. Ajouter le domaine dans **Railway → service `mon-site` → Settings → Networking → Public Networking** (Railway gère le certificat).
 3. Pointer les enregistrements DNS :
-   - `A` / `ALIAS` → IP Vercel ;
-   - `CNAME` `www` → `cname.vercel-dns.com` ;
+   - domaine racine : `ALIAS` ou CNAME aplati → cible affichée par Railway ;
+   - `CNAME` `www` → cible affichée par Railway, plus l'enregistrement `TXT` de vérification demandé ;
    - `MX` + SPF/DKIM/DMARC **si** l'envoi d'e-mails doit passer par le nouveau domaine.
 4. Créer la propriété Search Console sur le **nouveau** domaine et récupérer :
    - le **code de vérification** (méta-tag) → `GOOGLE_SITE_VERIFICATION` ;
@@ -60,7 +60,7 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
 5. `/admin` → Réglages :
    - « Domaine affiché » → `exemple.com` ;
    - « URL canonique » → `https://exemple.com`.
-6. Variables d'environnement (Vercel → Settings → Environment Variables) :
+6. Variables d'environnement (Railway → service `mon-site` → Variables) :
 
    | Variable | Nouvelle valeur |
    |---|---|
@@ -77,7 +77,7 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
 
 ### Étape 3 — Redirection permanente
 
-9. Chez le registrar (ou chez Vercel), rediriger **301** :
+9. Chez le registrar (ou chez le fournisseur DNS), rediriger **301** :
    `https://nokhba.net.ly/*` → `https://exemple.com/*`
    (redirection « permanente », pas « temporaire » : elle transmet l'autorité).
 10. Vérifier que `https://www.nokhba.net.ly/` suit bien la redirection.

@@ -320,7 +320,7 @@ vérifier la réception dans Zoho Mail (dossier « Spam » inclus).
 ### 6.3 Créer aussi `no-reply@`
 
 Même écran, 30 secondes : sans cette boîte, les réponses aux e-mails de
-commande continuent d'être rejetées. Une fois créée, définir sur Vercel :
+commande continuent d'être rejetées. Une fois créée, définir sur Railway (Variables) :
 
 - `EMAIL_REPLY_TO=contact@nokhba.net.ly` → les clients qui cliquent
   « Répondre » écrivent à une adresse qui existe ;

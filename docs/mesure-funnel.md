@@ -1,5 +1,9 @@
 # Mesurer le funnel — guide pas à pas
 
+> ⚠️ **Mesure inactive depuis l'hébergement sur Railway** : Vercel Web Analytics
+> n'est monté que sur Vercel, donc aucun événement n'est collecté. Ce guide
+> redeviendra utile quand un outil de mesure indépendant aura été choisi.
+
 > C-09 · Dernière mise à jour : 18 novembre 2026
 >
 > Objectif : savoir **où les visiteurs s'arrêtent** avant de modifier l'accueil

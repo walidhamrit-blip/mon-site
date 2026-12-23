@@ -4,7 +4,7 @@
 
 Cette passerelle permet aux clients d’acheter des codes (`/codes`) ou de régler les formules/services de l’agence par **Visa, Mastercard, Apple Pay, Google Pay ou virement SEPA** depuis n’importe quel navigateur standard, tandis que l’agence encaisse **instantanément et sans garde intermédiaire (non-custodial)** en **USDC sur le réseau Polygon** directement sur son portefeuille personnel (`0x…`).
 
-- **100 % Vercel Serverless** : aucun VPS, aucun démon Tor, aucun nœud Lightning à maintenir.
+- **Aucun serveur dédié** (tourne dans le site, sur Railway) : aucun VPS, aucun démon Tor, aucun nœud Lightning à maintenir.
 - **Zéro KYB / zéro société requise côté marchand** : aucune inscription ni clé API, seul un portefeuille EVM personnel (`0x…`) sur Polygon est requis.
 - **Livraison automatique de bout en bout** : dès la confirmation cryptographique du paiement, la commande passe à `paid`, l’alerte Telegram et l’e-mail de confirmation partent, et la file de livraison (`delivery_jobs`) achète et livre automatiquement le code FazerCards.
 
@@ -22,7 +22,7 @@ Cette passerelle permet aux clients d’acheter des codes (`/codes`) ou de régl
    - **Mode fournisseur** : laissez *Automatique multi-fournisseurs* (`pay.php`) pour afficher automatiquement les meilleurs processeurs selon le pays de l’acheteur.
 4. Cochez **« Activer le paiement par carte »** puis cliquez sur **Enregistrer**.
 
-*(Alternative par variables d’environnement sur Vercel : `PAYGATE_USDC_POLYGON_WALLET=0x...` et `PAYGATE_ENABLED=true`.)*
+*(Alternative par variables d’environnement sur Railway : `PAYGATE_USDC_POLYGON_WALLET=0x...` et `PAYGATE_ENABLED=true`.)*
 
 ---
 

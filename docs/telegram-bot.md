@@ -17,7 +17,7 @@ Bot Telegram*).
 |---|---|---|
 | **Jeton du bot** (`123456789:AA…`) | Telegram → `@BotFather` → `/newbot` | oui |
 | **Chat id des alertes** | `getUpdates` (voir §2.3) ou le script fourni | recommandé |
-| **URL publique du site** | `SITE_URL` sur Vercel (ex. `https://nokhba.net.ly`) | oui |
+| **URL publique du site** | `SITE_URL` sur Railway (ex. `https://nokhba.net.ly`) | oui |
 
 > ⚠️ Le jeton est un **mot de passe** : il donne le contrôle total du bot.
 > Il vit uniquement dans les variables d'environnement du serveur. Ne le
@@ -36,10 +36,10 @@ Bot Telegram*).
 3. BotFather répond avec le **jeton**. Copiez-le.
 4. Facultatif mais utile : `/setdescription`, `/setabouttext`, `/setuserpic`.
 
-### 2.2 Coller le jeton sur Vercel
+### 2.2 Coller le jeton sur Railway
 
-1. Vercel → votre projet → **Settings → Environment Variables**.
-2. Ajoutez, pour l'environnement **Production** (et *Preview* si vous testez) :
+1. Railway → service `mon-site` → **Variables**.
+2. Ajoutez :
 
    ```
    TELEGRAM_BOT_TOKEN       = 123456789:AA...
@@ -85,7 +85,7 @@ Ce bouton :
 npm run telegram:check -- --webhook https://nokhba.net.ly
 ```
 
-(Le script affiche le `TELEGRAM_WEBHOOK_SECRET` à recopier dans Vercel si
+(Le script affiche le `TELEGRAM_WEBHOOK_SECRET` à recopier dans Railway si
 vous préférez gérer le secret par variable d'environnement.)
 
 ### 2.5 Vérifier
@@ -241,8 +241,8 @@ Le paramètre `start` est enregistré comme **source d'acquisition** :
 `site`, `instagram-bio`, `carte-visite`… vous saurez d'où viennent les
 abonnés. Le pied de page du site affiche automatiquement « Telegram ↗ » dès
 que `TELEGRAM_BOT_USERNAME` est défini (lu côté serveur, sans préfixe
-`NEXT_PUBLIC_` : Vercel avertit — à raison — dès qu'une variable publique
-pourrait exposer un secret).
+`NEXT_PUBLIC_` : une variable publique finit dans
+le code envoyé au navigateur).
 
 ### « Continuer sur Telegram » depuis le site (un lien par rayon)
 
@@ -260,7 +260,7 @@ Dès que `TELEGRAM_BOT_USERNAME` est défini, le site affiche un raccourci vers 
 - emplacements : sous-menu « المنتجات الرقمية » (icône par rayon + bouton),
   bouton Telegram de l'en-tête boutique, bandeau et présentation du bot sur
   `/codes` (suit le filtre actif) et sur chaque `/codes/category/<kind>` ;
-- mesure : événement Vercel `telegram_click` (`source` = emplacement,
+- mesure (inactive sur Railway) : événement `telegram_click` (`source` = emplacement,
   `kind` = rayon) ; côté bot, le `start` est enregistré comme source
   d'acquisition (`shop-ar-gift_card`…) ;
 - code : `src/lib/telegram-links.ts` (liens, lecture du `start`),
@@ -310,7 +310,7 @@ Principes :
 Détails techniques :
 
 - envoi par lots de 20 avec 1,1 s de pause (limite Telegram ≈ 30 msg/s) ;
-- plafond de 400 destinataires par envoi (durée max d'une fonction Vercel) ;
+- plafond de 400 destinataires par envoi (durée max d'une requête) ;
   relancez la campagne pour la suite si l'audience grandit ;
 - un client qui a bloqué le bot est marqué `blocked` automatiquement et
   retiré des campagnes — plus jamais relancé ;
@@ -355,14 +355,14 @@ npm run test:telegram                        # tests noyau + boutique (aucun ré
 |---|---|---|
 | « TELEGRAM_BOT_TOKEN absent ou invalide » | variable non ajoutée ou jeton mal copié | recopier le jeton, **redéployer** |
 | `/start` sans réponse | webhook non installé | `/admin/telegram` → Installer le webhook |
-| Webhook « non installé » après clic | `SITE_URL` absent → URL de webhook locale | renseigner `SITE_URL` sur Vercel |
+| Webhook « non installé » après clic | `SITE_URL` absent → URL de webhook locale | renseigner `SITE_URL` sur Railway |
 | `401 invalid_secret` dans les logs | secret régénéré côté admin | réinstaller le webhook (le secret est réémis) |
 | `409 Conflict` avec `getUpdates` | un webhook est actif | c'est normal : `getUpdates` ne sert qu'avant le webhook |
 | Aucune alerte à la vente | bot non ajouté au groupe | ajouter le bot au groupe, re-vérifier l'id négatif |
 | Campagne à 0 destinataire | personne n'a accepté les offres | partager le lien, l'opt-in est volontaire |
 | `429 Too Many Requests` | envoi trop rapide | le code limite déjà ; relancer plus tard |
 
-Journal serveur : filtre `[telegram]` dans les logs Vercel.
+Journal serveur : filtre `[telegram]` dans les Deploy Logs Railway.
 
 ---
 

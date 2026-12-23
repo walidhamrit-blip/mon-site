@@ -1,5 +1,63 @@
 # Hébergement hors Vercel — sortir de la facturation serverless
 
+> **État au 23/12/2026** : la bascule est faite. `nokhba.net.ly` est servi par
+> **Railway** (déploiement automatique de `main`, `railway.toml`). Les §1 à §8
+> restent comme historique de la migration. **Une dépendance Vercel subsiste :
+> le cron de 5 minutes** — voir § Crons de production avant toute suppression
+> côté Vercel.
+
+## Crons de production
+
+| Route | Fréquence (UTC) | Planificateur |
+|---|---|---|
+| `/api/cron/digital-orders` (file de livraison + watchdog) | toutes les 5 min | ⚠️ **Vercel** (`vercel.json`), selon le propriétaire le 23/12/2026 : User-Agent `vercel-cron/1.0` dans les Network Logs Railway |
+| `/api/cron/fazercards-balance` | horaire | GitHub Actions (`cron-externe.yml`) + `vercel.json` |
+| `/api/cron/fazercards-catalog` | 04:00 | GitHub Actions + `vercel.json` |
+| `/api/cron/g2g-stock-price` | 06:00 | GitHub Actions + `vercel.json` |
+| `/api/cron/subscriptions` | 08:00 | GitHub Actions + `vercel.json` |
+
+Vercel appelle le domaine de production avec les crons et le `CRON_SECRET` figés
+dans son **dernier déploiement réussi**. Conséquences :
+
+- tant que Vercel est le planificateur, **ne pas supprimer le projet Vercel, ne
+  pas cliquer sur « Disable Cron Jobs » et ne pas changer `CRON_SECRET`** ;
+- le compte étant bloqué, ces appels peuvent s'arrêter à tout moment : la file de
+  livraison et le watchdog s'arrêteraient avec eux ;
+- les planifications GitHub ont eu jusqu'à 7 h de retard le 23/12/2026 : elles
+  conviennent aux tâches quotidiennes, pas à la file de livraison.
+
+`docs/watchdog-livraisons-non-payees-2026-12-23.md` cite cron-job.org comme
+appelant : vérifier au passage s'il existe deux planificateurs.
+
+### Remplacer le cron Vercel sans interruption
+
+Le chevauchement est sans risque pour les commandes : chaque job est réclamé par
+un `UPDATE` conditionnel et `idempotency_key` est unique. Au pire, une alerte
+Telegram du watchdog part en double.
+
+1. **Créer le remplaçant** sur cron-job.org (gratuit) : méthode `GET`, URL
+   `https://nokhba.net.ly/api/cron/digital-orders`, toutes les 5 minutes, en-tête
+   `Authorization` = `Bearer <CRON_SECRET>` (valeur des Variables Railway).
+   Activer l'alerte d'échec. Le service coupe la connexion après 30 s : un passage
+   plus long y apparaît en échec alors que Railway peut le terminer.
+2. **Vérifier 1 h de chevauchement** : au moins 12 HTTP 200 dans l'historique
+   cron-job.org **et** dans Railway → Network Logs (User-Agent contenant
+   `cron-job.org`).
+3. **Couper Vercel de façon réversible** : projet Vercel → Observability →
+   Schedules → Cron Jobs → **Disable Cron Jobs**.
+4. **Observer 24 h** : plus aucun `vercel-cron/1.0`, un appel `cron-job.org`
+   toutes les 5 minutes, et `watchdog.enabled: true` dans la réponse de
+   `/api/cron/digital-orders?dry=1`.
+5. **Seulement ensuite** : retirer `vercel.json` du dépôt (avec les tests qui le
+   lisent), puis supprimer le projet Vercel.
+
+**Retour arrière** (étapes 3 et 4) : réactiver les crons dans le même écran.
+
+Alternative interne à l'hébergeur : un service cron Railway (`*/5 * * * *`, le
+minimum accepté). Il est facturé à l'usage : accord du propriétaire requis.
+
+---
+
 > **Contexte (18/12/2026)** : facture Vercel exagérée → passage au plan gratuit
 > → service suspendu. Objectif : remettre `nokhba.net.ly` en ligne sur un
 > hébergement **à prix fixe**, en priorité la partie **Services**
@@ -191,9 +249,8 @@ Puis dans un navigateur : accueil, `/services` et une fiche service,
 `CRON_SECRET`, et lancer une fois `.github/workflows/cron-externe.yml`
 manuellement (bouton *Run workflow*) pour valider chaque route.
 
-**Retour arrière** : si quelque chose cloche, remettez les lignes DNS web
-d'origine (§ 3.2) — le déploiement Vercel répondra de nouveau dès que le plan
-le permet. C'est pour cela que le code reste compatible Vercel.
+**Retour arrière** (aujourd'hui) : Railway → Deployments → déploiement sain →
+*Rollback*. Revenir aux DNS Vercel n'est plus une option : le compte est bloqué.
 
 ## 9. Phase 2 — boutique / cartes cadeaux (`/codes`)
 
@@ -202,11 +259,8 @@ phase 1 si `DATABASE_URL` pointe sur la vraie base. Pour rouvrir les ventes
 en toute sécurité, dans l'ordre :
 
 1. Poser `FAZERCARDS_API_KEY` (+ relire `docs/production-vercel.md` § FazerCards).
-2. Planifier `/api/cron/digital-orders` **toutes les 5 min** avec un pingeur
-   externe gratuit (cron-job.org / UptimeRobot) : URL
-   `https://nokhba.net.ly/api/cron/digital-orders`, en-tête
-   `Authorization: Bearer <CRON_SECRET>` — pas GitHub Actions (minutes +
-   retards, voir l'en-tête de `cron-externe.yml`).
+2. Planifier `/api/cron/digital-orders` **toutes les 5 min** : procédure au
+   § Crons de production.
 3. Vérifier le cron horaire de solde (`fazercards-balance`) et la synchro
    catalogue quotidienne déjà planifiés.
 4. Tester une commande complète de faible montant (création → paiement
