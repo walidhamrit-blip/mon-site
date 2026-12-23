@@ -169,6 +169,14 @@ export function mergeConfig(override: unknown, phoneCardPaymentsEnabled?: unknow
       merged.hoursEn === "Sat - Thu: 9:00 AM - 11:00 PM") {
     merged.hoursEn = siteConfig.hoursEn;
   }
+  // Hébergeur par défaut jusqu'au 23/12/2026 : chaque enregistrement des réglages
+  // l'a recopié en base. Seul cet ancien défaut exact est remplacé à la lecture ;
+  // un hébergeur saisi à la main est conservé. Aucune écriture en base ici.
+  const legal = merged.legal as typeof siteConfig.legal | null;
+  if (legal?.hostName?.trim() === "Vercel Inc.") {
+    const { hostName, hostWebsite } = siteConfig.legal;
+    merged.legal = { ...legal, hostName, hostWebsite };
+  }
   const stats = merged.stats as Record<string, unknown>;
   if (stats.delivery === "7 أيام") stats.delivery = siteConfig.stats.delivery;
   if (stats.deliveryEn === "7 days") stats.deliveryEn = siteConfig.stats.deliveryEn;

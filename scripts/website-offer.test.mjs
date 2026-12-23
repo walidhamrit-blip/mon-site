@@ -94,6 +94,21 @@ test("stored copies of the former hosting wording are neutralised at read time, 
   assert.equal(headings.pricing.noteAr, "نص مخصص يذكر Vercel");
 });
 
+test("legal notice: a stored copy of the former default host never hides Railway, custom hosts are kept", () => {
+  const legalFor = (legal) => offer.buildSiteData([{ key: "site_config", value: { legal } }]).config.legal;
+  const former = { companyName: "Nokhba SARL", hostName: "Vercel Inc.", hostWebsite: "https://vercel.com" };
+  assert.deepEqual(
+    (({ companyName, hostName, hostWebsite }) => ({ companyName, hostName, hostWebsite }))(legalFor(former)),
+    { companyName: "Nokhba SARL", hostName: "Railway Corporation", hostWebsite: "https://railway.com" },
+  );
+  assert.equal(former.hostName, "Vercel Inc.", "the stored row itself is never modified");
+  const custom = legalFor({ hostName: "Autre hébergeur", hostWebsite: "https://example.com" });
+  assert.equal(custom.hostName, "Autre hébergeur");
+  assert.equal(custom.hostWebsite, "https://example.com");
+  assert.equal(legalFor({ hostName: "" }).hostName, "", "an emptied field stays empty");
+  assert.doesNotThrow(() => offer.buildSiteData([{ key: "site_config", value: { legal: null } }]));
+});
+
 test("option prices and unknown prices remain distinct; no invented booking/store charge", () => {
   const options = Object.fromEntries(offer.websiteOptions.map(option => [option.id, option]));
   assert.equal(options.language.priceUsd, 10);
