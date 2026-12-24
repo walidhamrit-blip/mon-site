@@ -501,6 +501,20 @@ test("le garde-fou est appliqué sur la lecture publique du catalogue", () => {
   assert.match(flat, /const activation = evaluateEmergencySnapshotActivation\(snapshot\);/);
   assert.match(flat, /if \(!activation\.ok\) \{ throw new Error\(/);
   assert.match(flat, /catalog:export-static/);
+  // Et dans le chargeur, point de passage du chemin direct sans Data Cache.
+  const loader = code(read("src/lib/emergency-catalog.ts"));
+  assert.match(loader, /const activation = evaluateEmergencySnapshotActivation\(snapshot\);/);
+  assert.match(loader, /if \(!activation\.ok\) \{ throw new Error\(/);
+});
+
+test("le snapshot réel n'entre jamais dans unstable_cache en mode secours (limite 2 Mo)", () => {
+  const flat = code(catalogCache);
+  // Le wrapper intercepte AVANT l'entrée cachée du mode normal.
+  assert.match(flat, /export async function getPublicCatalogCached\(\): Promise<SharedCatalogSnapshot> \{ if \(isEmergencyStaticMode\(\)\) \{ return \{ products: getEmergencyStaticCatalog\(\), degraded: false \}; \} return getPublicCatalogCachedNormal\(\); \}/);
+  // L'entrée unstable_cache du mode normal conserve tag catalogue, TTL et clé de mode.
+  assert.match(flat, /const getPublicCatalogCachedNormal = unstable_cache\(/);
+  assert.match(flat, /\["public-catalog", CACHE_MODE_KEY\]/);
+  assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: \[CACHE_TAGS\.catalog\]/);
 });
 
 /* -------------------- Numéro WhatsApp en mode secours ------------------ */

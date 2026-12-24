@@ -11,6 +11,7 @@
  */
 import type { DigitalProduct } from "@/lib/digital-types";
 import {
+  evaluateEmergencySnapshotActivation,
   sanitizeEmergencyCatalog,
   type EmergencyCatalogSnapshot,
 } from "@/lib/emergency-static-core";
@@ -35,9 +36,23 @@ export function getEmergencyCatalogSnapshot(): EmergencyCatalogSnapshot {
   return cachedSnapshot;
 }
 
-/** Fiches publiques du snapshot — jamais de brouillon/archivée, jamais de champ interne. */
+/**
+ * Fiches publiques du snapshot — jamais de brouillon/archivée, jamais de champ interne.
+ *
+ * Garde-fou production appliqué ici (point de passage unique des deux
+ * chemins secours : cache public direct et lecture `digital-store`) :
+ * en production, un snapshot qui n'est pas `source: "public-api"` lève une
+ * erreur explicite plutôt que de servir un faux catalogue.
+ */
 export function getEmergencyStaticCatalog(): DigitalProduct[] {
-  return getEmergencyCatalogSnapshot().products;
+  const snapshot = getEmergencyCatalogSnapshot();
+  const activation = evaluateEmergencySnapshotActivation(snapshot);
+  if (!activation.ok) {
+    throw new Error(
+      `[emergency-static] activation refusée en production (source du snapshot : "${snapshot.source}"). Régénérez le catalogue réel avec \`npm run catalog:export-static\` (BASE_URL=<URL publique du site>) avant d'activer NOKHBA_EMERGENCY_STATIC_MODE.`,
+    );
+  }
+  return snapshot.products;
 }
 
 /** Date de régénération du snapshot affichée au visiteur (transparence de fraîcheur). */

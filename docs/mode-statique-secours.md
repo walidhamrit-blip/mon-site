@@ -105,6 +105,57 @@ snapshot ; la livraison y est forcée à `manual`. Aucun secret, aucun
 identifiant privé n'est ajouté au dépôt (le numéro WhatsApp est celui,
 déjà public, de `src/lib/config.ts`).
 
+## Réglages publics en mode secours : ce qui change, ce qui est vérifié
+
+En mode secours, les pages publiques partagent les **valeurs par défaut
+codées en dur** (`getDefaultSiteData()`) au lieu des réglages personnalisés
+éventuellement enregistrés en base via `/admin → Réglages` et les écrans de
+contenu. Inventaire établi le 2026-12-24 à partir du code et de l'observation
+publique du site — **sans accès Neon** (aucune vérification en base n'est
+prétendue) :
+
+**Vérifié identique sur le site public** (page `/contact` et vitrine
+publiques, confrontées aux défauts codés) :
+
+- Numéro WhatsApp : `wa.me/218913442640` — identique au défaut codé
+  (`siteConfig.whatsapp`). C'est le numéro utilisé par le panneau de
+  commande manuelle.
+- Téléphone : `+218 91 344 2640` ; e-mail : `contact@nokhba.net.ly` ;
+  adresse et horaires affichés (ar) ; domaine canonique
+  `nokhba.net.ly` ; langue principale arabe.
+
+**Non vérifié — remplacé par les défauts codés en mode secours** (valeurs
+réelles en base inconnues sans accès Neon ; comparaison à faire par le
+propriétaire dans `/admin` si ces réglages ont été personnalisés) :
+
+- `currency` (taux et devises activées), `appearance` (thème/mode),
+  `market`, `theme`, `social`, `stats`, `reservation`, `flexiblePayment`,
+  `pricingAlignment`, `trust`, `legal`, `standaloneServices` ;
+- `manualPayments` : le ruban des moyens de paiement manuels s'appuie sur
+  ces réglages — en mode secours, défaut = aucun moyen activé (ruban vide).
+  Le parcours secours ne dépend pas de ce ruban (paiement manuel confirmé
+  dans WhatsApp) ; `paygate` et `fazercards.*` (dont
+  `phoneCardPaymentsEnabled`) sont transactionnels et hors parcours secours ;
+- Contenu éditorial (`demos`, `faqs`, `testimonials`, `hero`, `ribbon`,
+  `whyUs`, `process`, `headings`, `layout`, `appsPage`, `productsPage`,
+  `visuals`) : défauts codés en mode secours. Impact boutique quasi nul
+  (témoignages du JSON-LD du layout, pied de page) ; pages éditoriales
+  éventuellement différentes si un contenu a été personnalisé en base.
+
+Si un réglage ci-dessus a été personnalisé et doit rester exact pendant le
+mode secours, la correction durable est de l'aligner dans les défauts
+codés (`src/lib/config.ts` / `src/lib/content.ts`) — pas de réglage à
+recopier à la main au moment de l'incident.
+
+## Cache du catalogue réel en mode secours
+
+Le snapshot réel (≈3,7 Mo) dépasse la limite de 2 Mo du Data Cache de
+Next.js : en mode secours, `getPublicCatalogCached` sert donc le snapshot
+**directement** (cache module du chargeur), sans écriture d'entrée
+`unstable_cache` ni journal d'échec. Le cache du mode normal
+(`getPublicCatalogCachedNormal`, tag `catalog`, TTL 60 s) est inchangé et
+reste le seul chemin en mode normal.
+
 ## Limites connues
 
 - **Fraîcheur** : le catalogue secours vaut ce que valait le snapshot à sa
