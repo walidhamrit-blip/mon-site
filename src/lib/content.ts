@@ -287,6 +287,64 @@ export const demos = [
     planId: "boutique",
     categoryTier: 3,
   },
+  {
+    slug: "fashion-2",
+    sector: "fashion",
+    sectorAr: "أزياء وملابس فاخرة",
+    sectorEn: "Fashion & Clothing",
+    title: "أتيليه فيرا — أزياء فاخرة تُصنع على مهل",
+    titleEn: "ATELIER VÉRA — Quiet Luxury Fashion, AW26",
+    description:
+      "متجر أزياء ثنائي اللغة (عربي/إنجليزي) لمجموعة خريف وشتاء 2026 — لوكبوك بثلاث فصول، كتالوج قطع بتفاصيل الأقمشة، حقيبة تسوق ودفع عند الاستلام في كل ليبيا، مجلة محتوى وثيم فاتح وداكن",
+    descriptionEn:
+      "Bilingual (AR/EN) fashion store for the Autumn/Winter 2026 collection — three-chapter lookbook, product catalog with fabric details, shopping bag with cash-on-delivery across Libya, editorial journal and light/dark themes",
+    image: "/previews/fashion-2-visual.webp",
+    color: "#7A4B32",
+    features: [
+      "لوكبوك موسمي بثلاث فصول",
+      "سلة + دفع عند الاستلام",
+      "عربي + إنجليزي، فاتح وداكن",
+      "لوحة إدارة المنتجات والطلبات",
+    ],
+    featuresEn: [
+      "Three-chapter seasonal lookbook",
+      "Cart & cash on delivery",
+      "Arabic + English, light & dark",
+      "Products & orders admin",
+    ],
+    previewUrl: "https://fashion-2.pages.dev/",
+    planId: "boutique",
+    categoryTier: 3,
+  },
+  {
+    slug: "boutique-vetements-orientales",
+    sector: "fashion",
+    sectorAr: "أزياء وملابس فاخرة",
+    sectorEn: "Fashion & Clothing",
+    title: "أولفا كرياسيون — أزياء شرقية فاخرة في طرابلس",
+    titleEn: "Olfa Création — Luxury Oriental Fashion, Tripoli",
+    description:
+      "دار أزياء فاخرة في طرابلس (عبايات، قفاطين وقطع كوتور) — واجهة سينمائية بحركة Framer Motion، معرض البوتيك، سلة ومفضلة داخل المتصفح، وتجهيز الطلب عبر البريد مع مواعيد خاصة",
+    descriptionEn:
+      "Luxury fashion house in Tripoli (abayas, kaftans & couture pieces) — cinematic Framer Motion storefront, boutique gallery, in-browser cart & favourites, email order request and private appointments",
+    image: "/previews/boutique-vetements-orientales-visual.jpg",
+    color: "#B89A63",
+    features: [
+      "عبايات وقفاطين وقطع كوتور",
+      "سلة ومفضلة داخل المتصفح",
+      "طلب عبر البريد + مواعيد خاصة",
+      "حركة سينمائية وتصميم فاخر",
+    ],
+    featuresEn: [
+      "Abayas, kaftans & couture",
+      "In-browser cart & favourites",
+      "Email orders + private appointments",
+      "Cinematic motion & luxury design",
+    ],
+    previewUrl: "https://boutique-vetements-orientales.pages.dev/",
+    planId: "vitrine-plus",
+    categoryTier: 2,
+  },
 ] as const;
 
 export const sectors = [
@@ -294,6 +352,7 @@ export const sectors = [
   { id: "medical", labelAr: "عيادات وصحة", labelEn: "Clinics & Health" },
   { id: "restaurant", labelAr: "مطاعم", labelEn: "Restaurants" },
   { id: "beauty", labelAr: "عطور وتجميل", labelEn: "Perfumes & Beauty" },
+  { id: "fashion", labelAr: "أزياء وملابس", labelEn: "Fashion & Clothing" },
   { id: "furniture", labelAr: "مفروشات ومراتب", labelEn: "Furniture & Bedding" },
   { id: "toys", labelAr: "ألعاب أطفال", labelEn: "Kids & Toys" },
   { id: "appliances", labelAr: "أجهزة ومنزل", labelEn: "Home & Appliances" },
