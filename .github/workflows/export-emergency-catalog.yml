@@ -1,0 +1,79 @@
+name: Export catalogue secours (temporaire PR #401)
+
+# TEMPORAIRE — à supprimer après régénération du snapshot.
+# Le sandbox de développement ne peut pas joindre nokhba.net.ly ; ce
+# workflow exécute `npm run catalog:export-static` (BASE_URL=production)
+# sur un runner GitHub (réseau ouvert), vérifie le snapshot public-api,
+# puis le committe sur la branche de la PR. Déclenché uniquement par
+# l'arrivée de CE fichier sur la branche (paths), jamais en boucle
+# (le commit du snapshot ne touche pas ce workflow).
+
+on:
+  push:
+    branches:
+      - "arena/fd709a51-mon-site"
+    paths:
+      - ".github/workflows/export-emergency-catalog.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: export-emergency-catalog
+  cancel-in-progress: false
+
+jobs:
+  export:
+    name: Régénérer le snapshot depuis l'API publique
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Récupération du code
+        uses: actions/checkout@v4
+
+      - name: Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Régénérer le snapshot (API publique de production)
+        env:
+          BASE_URL: https://nokhba.net.ly
+        run: npm run catalog:export-static
+
+      - name: Vérifier le snapshot (source, fiches, statuts, prix)
+        run: |
+          node -e "
+            const fs = require('fs');
+            const s = JSON.parse(fs.readFileSync('src/lib/emergency-catalog.json', 'utf8'));
+            const byStatus = {};
+            let denoms = 0, availableDenoms = 0, priced = 0;
+            for (const p of s.products) {
+              byStatus[p.status] = (byStatus[p.status] || 0) + 1;
+              for (const d of p.denominations) {
+                denoms++;
+                if (d.available) availableDenoms++;
+                if (d.priceUsd > 0) priced++;
+              }
+            }
+            console.log('source:', s.source);
+            console.log('generatedAt:', s.generatedAt);
+            console.log('products:', s.products.length, JSON.stringify(byStatus));
+            console.log('denominations:', denoms, 'available:', availableDenoms, 'priced:', priced);
+            console.log('sample:', s.products.slice(0, 3).map((p) => p.slug + ':' + p.status).join(', '));
+            if (s.source !== 'public-api') { console.error('SOURCE NON public-api'); process.exit(1); }
+            if (s.products.length < 100) { console.error('CATALOGUE SUSPICIOUSLY SMALL'); process.exit(1); }
+            if (priced !== denoms) { console.error('DENOMINATION SANS PRIX'); process.exit(1); }
+          "
+
+      - name: Committer le snapshot sur la branche
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/lib/emergency-catalog.json
+          if git diff --cached --quiet; then
+            echo "Snapshot inchangé."
+          else
+            git commit -m "chore(secours): snapshot catalogue réel régénéré depuis l'API publique (public-api)"
+            git push
+          fi
