@@ -570,6 +570,42 @@ export function buildSiteData(rows: { key: string; value: unknown }[]): SiteData
 }
 
 /**
+ * Données par défaut codées en dur — le repli historique quand la base est
+ * indisponible (comportement inchangé depuis l'origine). Exporté pour le
+ * mode statique de secours : `catalog-cache.ts` s'en sert SANS requête
+ * Neon quand `NOKHBA_EMERGENCY_STATIC_MODE=1`. `getSiteData` lui-même
+ * n'est jamais court-circuité : l'administration continue de lire la base.
+ */
+export function getDefaultSiteData(): SiteData {
+  return {
+    config: siteConfig,
+    content: {
+      demos: (defaultDemos as unknown as Demo[]).map((d) => ensureDemoSeoFields(d)),
+      faqs: defaultFaqs as unknown as Faq[],
+      testimonials: defaultTestimonials as unknown as Testimonial[],
+      hero: defaultHero,
+      ribbon: defaultRibbon,
+      whyUs: defaultWhyUs,
+      process: defaultProcess,
+      headings: defaultSectionHeadings,
+      layout: {
+        entries: defaultHomeLayout.entries.map((e) => ({ ...e })),
+        customSections: [],
+      },
+      appsPage: {
+        ...defaultAppsPage,
+        items: defaultAppsPage.items.map((item) => ({ ...item })),
+      },
+      productsPage: {
+        ...defaultProductsPage,
+        items: defaultProductsPage.items.map((item) => ({ ...item })),
+      },
+      visuals: resolveVisuals(null),
+    },
+  };
+}
+
+/**
  * Lit configuration + contenu depuis la base (avec repli sur les défauts).
  * Non mise en cache : appelée par le wrapper `getSiteDataCached` et par les
  * chemins qui ont besoin de la valeur FRAÎCHE (après une écriture admin).
@@ -589,32 +625,7 @@ export async function getSiteData(): Promise<SiteData> {
       "[store] lecture des réglages impossible :",
       error instanceof Error ? error.message : error,
     );
-    return {
-      config: siteConfig,
-      content: {
-        demos: (defaultDemos as unknown as Demo[]).map((d) => ensureDemoSeoFields(d)),
-        faqs: defaultFaqs as unknown as Faq[],
-        testimonials: defaultTestimonials as unknown as Testimonial[],
-        hero: defaultHero,
-        ribbon: defaultRibbon,
-        whyUs: defaultWhyUs,
-        process: defaultProcess,
-        headings: defaultSectionHeadings,
-        layout: {
-          entries: defaultHomeLayout.entries.map((e) => ({ ...e })),
-          customSections: [],
-        },
-        appsPage: {
-          ...defaultAppsPage,
-          items: defaultAppsPage.items.map((item) => ({ ...item })),
-        },
-        productsPage: {
-          ...defaultProductsPage,
-          items: defaultProductsPage.items.map((item) => ({ ...item })),
-        },
-        visuals: resolveVisuals(null),
-      },
-    };
+    return getDefaultSiteData();
   }
 }
 

@@ -5,6 +5,9 @@ import { cache } from "react";
 import { DigitalCategoryCatalog } from "@/components/digital-category-catalog";
 import { JsonLd } from "@/components/json-ld";
 import { StoreUnavailableNotice } from "@/components/store-status-notice";
+import { EmergencyStaticNotice } from "@/components/emergency-static-notice";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import { TelegramShopPanel } from "@/components/telegram-shop-cta";
 import { categoryHref, getDigitalCategory, parseCategoryPage } from "@/lib/digital-categories";
 import { productSeoName } from "@/lib/digital-seo";
@@ -121,10 +124,17 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
         <h1 id="category-title" className="mt-1 text-3xl font-black">{name}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>
       </section>
+      {isEmergencyStaticMode() && !degraded && (
+        <div className="site-container px-4 pb-4 sm:px-6 lg:px-8">
+          <EmergencyStaticNotice ar={ar} generatedAt={getEmergencyCatalogGeneratedAt()} />
+        </div>
+      )}
       {degraded ? <StoreUnavailableNotice ar={ar} phone={config.phone} /> : (
         <DigitalCategoryCatalog products={products} initialFilters={initialFilters} />
       )}
-      <TelegramShopPanel bot={telegramBot} ar={ar} kind={category.kind} source="category-panel" />
+      {!isEmergencyStaticMode() && (
+        <TelegramShopPanel bot={telegramBot} ar={ar} kind={category.kind} source="category-panel" />
+      )}
       <section className="site-container border-t border-[var(--border)] px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
           <div>

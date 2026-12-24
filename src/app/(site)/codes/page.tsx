@@ -9,6 +9,8 @@ import {
 } from "@/lib/catalog-filters";
 import type { Metadata } from "next";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -244,6 +246,8 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
         products={catalogItems}
         degraded={degraded}
         initialFilters={initialFilters}
+        staticMode={isEmergencyStaticMode()}
+        catalogGeneratedAt={getEmergencyCatalogGeneratedAt()}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         telegramBot={process.env.TELEGRAM_BOT_USERNAME}
       />

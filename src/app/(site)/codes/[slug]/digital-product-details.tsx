@@ -30,6 +30,7 @@ import {
 } from "@/lib/digital-types";
 import { REGION_NOTES } from "@/lib/catalog-labels";
 import { DigitalBuyDialog } from "@/components/digital-buy-dialog";
+import { EmergencyOrderPanel } from "./emergency-order-panel";
 import { denominationsForRegion } from "@/lib/catalog-region";
 import { RegionalAlert } from "@/components/regional-alert";
 import { gamePlatformSummary } from "@/lib/digital-platform-core";
@@ -65,6 +66,8 @@ export function DigitalProductDetails({
   displayName: initialDisplayName,
   related = [],
   region = "all",
+  staticMode = false,
+  catalogGeneratedAt = null,
 }: {
   product: DigitalProduct;
   /** Nom SEO (voir `productSeoName`) — H1 et textes. */
@@ -72,6 +75,15 @@ export function DigitalProductDetails({
   related?: RelatedDigitalProduct[];
   /** Région active de la vitrine (`all` = catalogue complet). */
   region?: string;
+  /**
+   * Mode statique de secours (serveur : `NOKHBA_EMERGENCY_STATIC_MODE`).
+   * Quand il est actif, la caisse automatique est masquée et remplacée par
+   * le panneau de commande manuelle WhatsApp. Défaut `false` : le parcours
+   * normal est exactement celui d'avant.
+   */
+  staticMode?: boolean;
+  /** Date du snapshot catalogue (transparence de fraîcheur, mode secours). */
+  catalogGeneratedAt?: string | null;
 }) {
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
@@ -351,7 +363,7 @@ export function DigitalProductDetails({
                         <span className="text-[15px] font-black text-[var(--accent)]">
                           <Price usd={denomination.priceUsd} />
                         </span>
-                        {sellable && (
+                        {sellable && !staticMode && (
                           <button
                             type="button"
                             onClick={() => setBuyDenomination(denomination.id)}
@@ -373,7 +385,13 @@ export function DigitalProductDetails({
                 </p>
               )}
 
-              {sellable ? (
+              {staticMode ? (
+                <EmergencyOrderPanel
+                  product={product}
+                  displayName={displayName}
+                  generatedAt={catalogGeneratedAt}
+                />
+              ) : sellable ? (
                 <button
                   type="button"
                   onClick={() => setBuyDenomination(available[0]?.id ?? null)}
@@ -394,11 +412,13 @@ export function DigitalProductDetails({
                 </a>
               )}
 
-              <p className="mt-3 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
-                {ar
-                  ? "البيع بالدولار الأمريكي · التسليم إلكتروني بعد تأكيد الدفع."
-                  : "Priced in USD — electronic delivery right after payment confirmation."}
-              </p>
+              {!staticMode && (
+                <p className="mt-3 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
+                  {ar
+                    ? "البيع بالدولار الأمريكي · التسليم إلكتروني بعد تأكيد الدفع."
+                    : "Priced in USD — electronic delivery right after payment confirmation."}
+                </p>
+              )}
               {sellable && (
                 <p className="mt-2 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
                   {ar
@@ -503,7 +523,7 @@ export function DigitalProductDetails({
         </div>
       </section>
 
-      {buyDenomination && (
+      {buyDenomination && !staticMode && (
         <DigitalBuyDialog
           product={product}
           denominationId={buyDenomination}

@@ -11,6 +11,7 @@ import { EditorialVisual } from "./editorial-visual";
 import { DigitalCatalog } from "./digital-catalog";
 import { StoreUnavailableNotice } from "./store-status-notice";
 import { TelegramShopPanel, TelegramShopStrip } from "./telegram-shop-cta";
+import { EmergencyStaticNotice } from "./emergency-static-notice";
 import { storeCategories } from "@/lib/site-hierarchy";
 import { storeFaqs } from "@/lib/digital-seo";
 import { lowestPriceUsd } from "@/lib/digital-types";
@@ -18,10 +19,17 @@ import type { DigitalCatalogItem } from "@/lib/digital-catalog-item";
 import type { CatalogFilters } from "@/lib/catalog-filters";
 
 /** All visible shop copy follows the live locale, including maintenance. */
-export function DigitalStoreView({ products, degraded, initialFilters, trustBadge, telegramBot }: {
+export function DigitalStoreView({ products, degraded, initialFilters, trustBadge, telegramBot, staticMode = false, catalogGeneratedAt = null }: {
   products: DigitalCatalogItem[];
   degraded: boolean;
   initialFilters: CatalogFilters;
+  /**
+   * Mode statique de secours (serveur uniquement). Actif : bandeau manuel,
+   * étapes d'achat manuelles, raccourcis Telegram masqués (ils dépendent
+   * du bot/de la base). Inactif (défaut) : rendu normal inchangé.
+   */
+  staticMode?: boolean;
+  catalogGeneratedAt?: string | null;
   /** Badge Trustpilot rendu côté serveur (absent tant qu'il n'y a pas d'avis). */
   trustBadge?: ReactNode;
   /** Bot Telegram (lu côté serveur) : raccourci « Continuer sur Telegram ». */
@@ -68,9 +76,13 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
               </h1>
 
               <p className="mt-2.5 max-w-[68ch] text-[14px] leading-7 text-[var(--muted-foreground)]">
-                {ar
-                  ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج (Minecraft، Red Dead Redemption 2) وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — التسليم الرقمي يصلك على بريدك الإلكتروني بعد تأكيد الدفع."
-                  : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software (Minecraft, Red Dead Redemption 2), plus in-game top-ups. Check each card’s region before ordering — digital delivery is sent to your email after payment confirmation."}
+                {staticMode
+                  ? ar
+                    ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — في وضع الطوارئ هذا تُرسل الطلبات يدوياً عبر واتساب ويؤكد المالك التوفر والدفع والتسليم يدوياً."
+                    : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software, plus in-game top-ups. Check each card’s region before ordering — in this emergency mode orders are sent manually via WhatsApp and the owner confirms availability, payment and delivery manually."
+                  : ar
+                    ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج (Minecraft، Red Dead Redemption 2) وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — التسليم الرقمي يصلك على بريدك الإلكتروني بعد تأكيد الدفع."
+                    : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software (Minecraft, Red Dead Redemption 2), plus in-game top-ups. Check each card’s region before ordering — digital delivery is sent to your email after payment confirmation."}
               </p>
             </div>
 
@@ -113,6 +125,11 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
       </section>
 
       <div className="site-container px-4 py-6 sm:px-6 lg:px-8"><EditorialVisual kind="store" /></div>
+      {staticMode && !degraded && (
+        <div className="site-container px-4 sm:px-6 lg:px-8">
+          <EmergencyStaticNotice ar={ar} generatedAt={catalogGeneratedAt} />
+        </div>
+      )}
       {degraded && (
         <StoreUnavailableNotice ar={ar} phone={config.phone} />
       )}
@@ -132,10 +149,13 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
           selectKind(category.kind);
         }} aria-current={kind === category.kind ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-bold transition-colors ${kind === category.kind ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]" : "border-[var(--border)] bg-[var(--card)] hover:border-[var(--accent)]"}`}>{ar ? category.ar : category.en}</Link>)}
       </nav>
-      {/* Raccourci Telegram : suit le filtre actif (rayon choisi → même rayon dans le bot). */}
-      <div className="site-container px-4 pb-4 sm:px-6 lg:px-8">
-        <TelegramShopStrip bot={telegramBot} ar={ar} kind={kind} source="codes" />
-      </div>
+      {/* Raccourci Telegram : suit le filtre actif (rayon choisi → même rayon dans le bot).
+          Masqué en mode secours : le bot dépend de la base, la commande manuelle passe par WhatsApp. */}
+      {!staticMode && (
+        <div className="site-container px-4 pb-4 sm:px-6 lg:px-8">
+          <TelegramShopStrip bot={telegramBot} ar={ar} kind={kind} source="codes" />
+        </div>
+      )}
       {!degraded && (
         <DigitalCatalog
           products={products}
@@ -155,7 +175,9 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
         />
       )}
 
-      <TelegramShopPanel bot={telegramBot} ar={ar} kind={kind} source="codes-panel" />
+      {!staticMode && (
+        <TelegramShopPanel bot={telegramBot} ar={ar} kind={kind} source="codes-panel" />
+      )}
 
       {/*
         Contenu de rayon : ces sections répondent aux questions réellement
@@ -171,19 +193,33 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
               {ar ? "كيف يعمل الشراء والتسليم؟" : "How buying and delivery work"}
             </h2>
             <ol className="mt-5 space-y-4">
-              {(ar
-                ? [
-                    "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك.",
-                    "ادفع بالدولار أو USDT عبر NOWPayments — دون حساب على المتجر.",
-                    "يصلك الكود على بريدك الإلكتروني بعد تأكيد الدفع مباشرة.",
-                    "استخدم الكود في المتجر أو اللعبة الرسمية، واحتفظ برسالة الطلب.",
-                  ]
-                : [
-                    "Choose the product, amount and the region that matches your account.",
-                    "Pay in USD or USDT via NOWPayments — no store account needed.",
-                    "Your code arrives by email right after payment confirmation.",
-                    "Redeem it in the official store or game, and keep the order email.",
-                  ]
+              {(staticMode
+                ? ar
+                  ? [
+                      "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك من هذه النسخة المحلية.",
+                      "أرسل طلبك عبر واتساب من صفحة المنتج — يتضمن الملخص الكميات والأسعار والمجموع.",
+                      "يؤكد المالك يدوياً التوفر وطريقة الدفع اليدوي قبل أي التزام.",
+                      "بعد تأكيد الدفع يدوياً، يسلّم المالك الرمز يدوياً. لا يُسجَّل الطلب تلقائياً.",
+                    ]
+                  : [
+                      "Choose the product, amount and region from this local copy.",
+                      "Send your order via WhatsApp from the product page — the summary includes quantities, prices and total.",
+                      "The owner manually confirms availability and the manual payment method before any commitment.",
+                      "After manual payment confirmation, the owner delivers the code manually. Nothing is registered automatically.",
+                    ]
+                : ar
+                  ? [
+                      "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك.",
+                      "ادفع بالدولار أو USDT عبر NOWPayments — دون حساب على المتجر.",
+                      "يصلك الكود على بريدك الإلكتروني بعد تأكيد الدفع مباشرة.",
+                      "استخدم الكود في المتجر أو اللعبة الرسمية، واحتفظ برسالة الطلب.",
+                    ]
+                  : [
+                      "Choose the product, amount and the region that matches your account.",
+                      "Pay in USD or USDT via NOWPayments — no store account needed.",
+                      "Your code arrives by email right after payment confirmation.",
+                      "Redeem it in the official store or game, and keep the order email.",
+                    ]
               ).map((step, index) => (
                 <li key={step} className="flex items-start gap-3 text-[14px] leading-7">
                   <span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[var(--accent)]/15 text-[12px] font-black text-[var(--accent)]">

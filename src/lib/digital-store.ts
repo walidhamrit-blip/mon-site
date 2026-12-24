@@ -1,4 +1,6 @@
 import { measureTelegram } from "@/lib/telegram-performance";
+import { getEmergencyStaticCatalog } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import { applyGiftCardSalesPolicy } from "@/lib/digital-sales-policy";
 import { applyCompetitorPricing } from "@/lib/competitor-pricing";
 import { siteConfig } from "@/lib/config";
@@ -481,6 +483,16 @@ async function readDigitalCatalog(
 ): Promise<DigitalProduct[]> {
   const { publicOnly = true } = options;
   if (!publicOnly) return getStoredCatalog({ publicOnly: false });
+
+  // Mode statique de secours (voir docs/mode-statique-secours.md) : quand
+  // `NOKHBA_EMERGENCY_STATIC_MODE=1` est explicitement activé, la lecture
+  // PUBLIQUE sert le snapshot versionné codé en dur — avant le mémo, avant
+  // le fournisseur et avant toute requête Neon ou surcharge en base.
+  // Le chemin administration (`publicOnly: false`, ci-dessus) et toutes les
+  // écritures restent inchangés ; mode désactivé => branche inerte.
+  if (isEmergencyStaticMode()) {
+    return getEmergencyStaticCatalog();
+  }
 
   // Mémo court : `/codes` est rendu à chaque requête, et sans lui chaque
   // visite (donc chaque passage de robot) relisait la base. Les écritures

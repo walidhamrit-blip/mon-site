@@ -34,7 +34,8 @@
 
 import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
-import { getSiteData } from "@/lib/store";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
+import { getDefaultSiteData, getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
 import type { DigitalProduct } from "@/lib/digital-types";
 import {
@@ -49,7 +50,17 @@ import {
  * écriture admin (`upsertSetting`, `deleteSetting`).
  */
 export const getSiteDataCachedShared = unstable_cache(
-  async (): Promise<SiteData> => getSiteData(),
+  async (): Promise<SiteData> => {
+    // Mode statique de secours (configuration explicite uniquement) : les
+    // pages publiques partagent les valeurs par défaut codées en dur SANS
+    // aucune requête Neon. `getSiteData` n'est pas modifié : l'administration
+    // et les autres lecteurs gardent le chemin normal, base comprise.
+    // Mode désactivé => ce branchement est inerte, comportement antérieur exact.
+    if (isEmergencyStaticMode()) {
+      return getDefaultSiteData();
+    }
+    return getSiteData();
+  },
   ["site-data", "website-offer-35-v3-closing-22"],
   { revalidate: SITE_DATA_REVALIDATE_SECONDS, tags: [CACHE_TAGS.site] },
 );
