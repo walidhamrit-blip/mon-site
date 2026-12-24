@@ -1,7 +1,7 @@
 import { getDigitalProductBySlug } from "@/lib/digital-store";
 import { lowestPriceUsd } from "@/lib/digital-types";
 import { absoluteUrl } from "@/lib/seo";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 
 /**
  * Fiche détaillée d'un produit du catalogue digital.

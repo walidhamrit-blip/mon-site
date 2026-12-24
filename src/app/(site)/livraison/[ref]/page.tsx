@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 import { resolveMarket } from "@/lib/market";
 import { findDeliveryForTracking } from "@/lib/deliveries";

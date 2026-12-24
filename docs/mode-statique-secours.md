@@ -54,6 +54,14 @@ aucune perte de données au retour.
 - Le sitemap lit désormais la configuration par le cache partagé (même
   contenu, fraîcheur ≤ 5 min comme les autres pages publiques) ; ses URLs
   produits viennent du snapshot en mode secours.
+- Toutes les pages publiques (`src/app/(site)/**`, API produits) lisent les
+  réglages via ce même cache partagé (`getSiteDataCachedShared`), court-
+  circuité en mode secours : en mode normal, leur fraîcheur devient celle
+  du cache (≤ 5 min, invalidée par tag à chaque écriture admin) au lieu
+  d'une lecture base par requête — même comportement que le layout, la
+  page d'accueil et la boutique, déjà sur ce cache. `getSiteData` et le
+  wrapper par requête de `store.ts` restent disponibles, inchangés, pour
+  les lecteurs non publics (administration, actions, webhooks).
 
 ## Activer le mode secours (pour le propriétaire)
 
@@ -71,10 +79,14 @@ aucune perte de données au retour.
    Le script refuse d'écraser le snapshot existant si la source est vide
    ou injoignable. Relisez le diff de `src/lib/emergency-catalog.json`,
    puis committez-le (sur la branche déployée).
-2. Sur l'hébergeur (Vercel : Settings → Environment Variables,
-   Production), ajoutez `NOKHBA_EMERGENCY_STATIC_MODE=1`.
-3. Redéployez. Vérifiez `/codes` : le bandeau « Emergency mode » s'affiche,
-   une fiche propose le panneau WhatsApp manuel.
+2. Sur Railway (unique plateforme de déploiement), ajoutez la variable
+   au service : panneau du service → **Variables** →
+   `NOKHBA_EMERGENCY_STATIC_MODE=1`.
+3. Railway redéploie automatiquement après un changement de variable
+   (sinon : **Deployments → Redeploy**). Vérifiez `/codes` : le bandeau
+   « Emergency mode » s'affiche, une fiche propose le panneau WhatsApp
+   manuel. (Le mode est figé au démarrage : la variable prise en compte
+   est celle du processus démarré, d'où le redéploiement.)
 
 > Le snapshot versionné a été régénéré depuis l'API publique de production
 > (`source: "public-api"`, 1238 fiches recoupées avec la vitrine publique
@@ -85,14 +97,57 @@ aucune perte de données au retour.
 
 ## Revenir au mode normal
 
-1. Retirez la variable `NOKHBA_EMERGENCY_STATIC_MODE` (ou mettez-la à `0`).
-2. Redéployez.
+1. Retirez la variable `NOKHBA_EMERGENCY_STATIC_MODE` (ou mettez-la à `0`)
+   dans le panneau **Variables** du service Railway.
+2. Laissez Railway redéployer (ou **Redeploy**). Tout le reste de la
+   configuration Railway est inchangé (`DATABASE_URL` y reste en place :
+   le mode secours ne la supprime pas, il cesse simplement de l'appeler
+   sur les lectures publiques).
 
 C'est tout : la boutique relit Neon et le fournisseur comme avant. Aucune
 migration, aucune reconstruction, aucune donnée à restaurer — les commandes
 WhatsApp reçues pendant le mode secours vivent dans WhatsApp (elles n'ont
 jamais été présentées comme enregistrées) ; le propriétaire les traite
 manuellement, puis le mode normal reprend la main.
+
+## Exploitation Railway (plateforme unique)
+
+Configuration vérifiée le 2026-12-24 contre le dépôt (`railway.toml`,
+`Dockerfile` à la racine) :
+
+- **Build** : Railway utilise le `Dockerfile` du dépôt
+  (`[build] builder = "DOCKERFILE"` dans `railway.toml`). L'étape builder
+  copie tout le dépôt (`COPY . .` — donc `src/lib/emergency-catalog.json`)
+  puis lance `STANDALONE_OUTPUT=1 npm run build` : le snapshot est
+  **embarqué dans le build** (fichiers serveur du rendu standalone) et
+  aucune régénération n'a lieu au déploiement. Régénérer le snapshot =
+  l'étape 1 ci-dessus (commit + déploiement de `main` par Railway).
+- **Démarrage** : l'image finale exécute `node server.js` (sortie
+  standalone) ; Railway fournit `PORT` (le `Dockerfile` pose
+  `HOSTNAME=0.0.0.0`). Aucune commande de démarrage à configurer dans le
+  panneau : ne pas la remplacer par `npm start` dans l'image.
+- **Variables** : toutes dans le panneau **Variables** du service
+  (jamais dans `railway.toml` ni dans le dépôt). Le changement de
+  `NOKHBA_EMERGENCY_STATIC_MODE` déclenche un redéploiement : c'est ce
+  nouveau processus qui lit le mode. `DATABASE_URL` reste définie en
+  permanence — en mode secours les lectures publiques ne l'appellent pas,
+  le reste (admin, cron, webhooks) garde son comportement.
+- **Healthcheck Railway** : `healthcheckPath = "/"` (300 s) — la racine
+  répond 200 en mode secours comme en normal (les deux modes rendent
+  l'accueil sans base en secours). Le `HEALTHCHECK` interne du
+  `Dockerfile` sonde `/api/health` (503 quand la base ne répond pas) :
+  sur Railway c'est le healthcheck du `railway.toml` qui fait foi ; en
+  Docker local, `/api/health` en échec marque le conteneur
+  « unhealthy » sans empêcher le service de répondre.
+- **Réplicas** : `numReplicas = 1` — le snapshot est servi depuis la
+  mémoire du processus ; rien à partager.
+- **Garde-fou production** : hors Vercel, `VERCEL_ENV` est absent, donc
+  la détection « production » bascule sur `NODE_ENV=production` (posé par
+  le `Dockerfile`) — le refus d'un snapshot non `public-api` s'applique
+  tel quel sur Railway.
+- **Inchangé par cette PR** : aucun réglage Railway/Neon/DNS n'est
+  modifié par le code ; l'activation est uniquement la pose de la
+  variable ci-dessus par le propriétaire.
 
 ## Sécurité du snapshot
 
@@ -167,9 +222,13 @@ reste le seul chemin en mode normal.
 - **WhatsApp indisponible ou numéro configuré inexploitable** : le panneau
   affiche le récapitulatif à copier et le numéro officiel à composer,
   au lieu d'un lien cassé ou d'une fausse confirmation.
-- **Pages hors boutique** (blog, pages éditoriales utilisant
-  `getSiteDataCached` de `src/lib/store.ts`) : elles gardent leur repli
-  historique sur les valeurs par défaut quand la base ne répond pas.
+- **Pages hors boutique** (blog, pages éditoriales, pages légales…) :
+  elles lisent les réglages par le cache partagé court-circuité en mode
+  secours (valeurs par défaut codées, aucune requête Neon). Pages
+  transactionnelles publiques (suivi de commande, livraison, paiement) :
+  leur consultation de données reste liée à la base et suit son
+  comportement actuel en cas de panne — la boutique et ses fiches, elles,
+  restent servies par le snapshot.
 - **Administration** : inchangée, elle nécessite toujours Neon ; en mode
   secours elle suit son comportement actuel en cas de base indisponible.
 - `/api/health` reste un diagnostic du mode normal (il sonde la base) :
@@ -189,4 +248,11 @@ Vérification manuelle sans base : builder avec
 `NOKHBA_EMERGENCY_STATIC_MODE=1`, démarrer (`npm run start`), puis ouvrir
 `/codes`, une fiche `/codes/<slug>`, un rayon `/codes/category/<kind>` et
 `/search?q=…` — aucun journal `[digital] lecture du catalogue impossible`
-ne doit apparaître.
+ni `[store] lecture des réglages impossible` ne doit apparaître sur ces
+routes (les seuls journaux tolérés sont les sondes externes hors base,
+ex. la note Trustpilot).
+
+Variante image Railway (celle déployée) : `STANDALONE_OUTPUT=1 npm run
+build` puis, depuis `.next/standalone` (avec `public/` et `.next/static`
+copiés comme dans le `Dockerfile`), `PORT=<port> HOSTNAME=0.0.0.0
+NOKHBA_EMERGENCY_STATIC_MODE=1 node server.js` sans `DATABASE_URL`.

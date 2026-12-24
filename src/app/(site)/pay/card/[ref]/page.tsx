@@ -6,7 +6,7 @@ import { db, ensureSchema } from "@/db";
 import { orders, paygatePayments } from "@/db/schema";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 import { maskEmail } from "@/lib/order-tracking";
 import {

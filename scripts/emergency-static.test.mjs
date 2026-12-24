@@ -14,7 +14,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 const {
@@ -505,6 +505,34 @@ test("le garde-fou est appliqué sur la lecture publique du catalogue", () => {
   const loader = code(read("src/lib/emergency-catalog.ts"));
   assert.match(loader, /const activation = evaluateEmergencySnapshotActivation\(snapshot\);/);
   assert.match(loader, /if \(!activation\.ok\) \{ throw new Error\(/);
+});
+
+test("aucune page publique ne lit les réglages via le wrapper store (accès Neon direct)", () => {
+  // Revue finale Railway (#401) : les pages publiques — éditoriales comme
+  // boutique — lisent les réglages via `getSiteDataCachedShared`, court-
+  // circuité en mode secours. L'ancien wrapper `getSiteDataCached`
+  // (store.ts, lecture Neon par requête) ne doit plus être importé côté
+  // public ; il reste disponible pour les lecteurs non publics inchangés.
+  const walk = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const full = `${dir}/${entry.name}`;
+      return entry.isDirectory() ? walk(full) : [full];
+    });
+  const publicFiles = [
+    ...walk(`${root}/src/app/(site)`),
+    `${root}/src/app/api/digital/products/[slug]/route.ts`,
+    // Données de la section d'accueil (composant serveur de la home).
+    `${root}/src/lib/services-experience-page.ts`,
+  ].filter((f) => /\.tsx?$/.test(f));
+  assert.ok(publicFiles.length > 20, "inventaire des pages publiques incomplet");
+  for (const file of publicFiles) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(
+      source,
+      /import \{[^}]*\bgetSiteDataCached\b(?!\w)[^}]*\} from "@\/lib\/store"/,
+      `${file} importe encore le wrapper store des réglages (Neon)`,
+    );
+  }
 });
 
 test("le snapshot réel n'entre jamais dans unstable_cache en mode secours (limite 2 Mo)", () => {
