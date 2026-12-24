@@ -388,6 +388,23 @@ test("la vitrine affiche le bandeau secours et masque les raccourcis Telegram d�
   assert.match(flat, /!staticMode && \( <TelegramShopPanel/);
 });
 
+test("en panne dégradée (mode normal), la vitrine ne promet ni paiement automatique ni livraison instantanée", () => {
+  // Incident Railway 2026-12-24 : base configured mais lectures en échec →
+  // état dégradé → avis de maintenance, mais les sections décrivaient encore
+  // le parcours automatique (NOWPayments, code après confirmation, FAQ).
+  const flat = code(storeView);
+  // Hero : variante maintenance manuelle quand dégradé hors mode secours.
+  assert.match(flat, /ordering on the site is currently paused for technical maintenance/);
+  // Étapes d'achat manuelles aussi quand dégradé (WhatsApp, pas de caisse).
+  assert.match(flat, /\(staticMode \|\| degraded \?/);
+  // Chip « livraison instantanée » masqué en panne comme en secours.
+  assert.match(flat, /!\(degraded \|\| staticMode\) && \( <span className="chip"> \{ar \? "تسليم رقمي فوري"/);
+  // FAQ automatique masquée quand dégradé…
+  assert.match(flat, /!\(degraded \|\| staticMode\) && \( <div> <h2[^>]*> \{ar \? "أسئلة شائعة قبل الشراء"/);
+  // …et son JSON-LD n'est émis que si la FAQ est visible.
+  assert.match(code(codesPage), /\.\.\.\(degraded \|\| isEmergencyStaticMode\(\) \? \[\] : \[faqSchema\]\)/);
+});
+
 /* ------------- Disponibilité des commandes (revue #401) ---------------- */
 
 test("une fiche coming_soon n'ouvre AUCUNE commande, même avec des montants marqués disponibles", () => {

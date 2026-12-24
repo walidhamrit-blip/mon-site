@@ -80,9 +80,13 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
                   ? ar
                     ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — في وضع الطوارئ هذا تُرسل الطلبات يدوياً عبر واتساب ويؤكد المالك التوفر والدفع والتسليم يدوياً."
                     : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software, plus in-game top-ups. Check each card’s region before ordering — in this emergency mode orders are sent manually via WhatsApp and the owner confirms availability, payment and delivery manually."
-                  : ar
-                    ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج (Minecraft، Red Dead Redemption 2) وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — التسليم الرقمي يصلك على بريدك الإلكتروني بعد تأكيد الدفع."
-                    : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software (Minecraft, Red Dead Redemption 2), plus in-game top-ups. Check each card’s region before ordering — digital delivery is sent to your email after payment confirmation."}
+                  : degraded
+                    ? ar
+                      ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج وشحن العملات داخل الألعاب. تحقق من منطقة كل بطاقة قبل الطلب — الطلب من الموقع متوقف مؤقتاً بسبب صيانة تقنية: اكتب لنا على واتساب وسنكمل طلبك يدوياً خلال اليوم."
+                      : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software, plus in-game top-ups. Check each card’s region before ordering — ordering on the site is currently paused for technical maintenance: message us on WhatsApp and we will complete your order manually today."
+                    : ar
+                      ? "بطاقات هدايا Steam وPlayStation وXbox وNintendo وRoblox وGoogle Play وAmazon، أكواد ألعاب وبرامج (Minecraft، Red Dead Redemption 2) وشحن العملات داخل الألعاب. تحقّق من منطقة كل بطاقة قبل الطلب — التسليم الرقمي يصلك على بريدك الإلكتروني بعد تأكيد الدفع."
+                      : "Steam, PlayStation, Xbox, Nintendo, Roblox, Google Play and Amazon gift cards, game keys and software (Minecraft, Red Dead Redemption 2), plus in-game top-ups. Check each card’s region before ordering — digital delivery is sent to your email after payment confirmation."}
               </p>
             </div>
 
@@ -97,9 +101,13 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
                     : `${products.length} products`}
               </span>
               {trustBadge}
-              <span className="chip">
-                {ar ? "تسليم رقمي فوري" : "Digital delivery"}
-              </span>
+              {/* En panne dégradée comme en mode secours, la commande est
+                  manuelle (WhatsApp) : aucune promesse de livraison immédiate. */}
+              {!(degraded || staticMode) && (
+                <span className="chip">
+                  {ar ? "تسليم رقمي فوري" : "Digital delivery"}
+                </span>
+              )}
               {/*
                 Pendant une panne, le prix « à partir de » proviendrait des
                 fiches de démonstration : on n'annonce pas un tarif pour des
@@ -193,16 +201,20 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
               {ar ? "كيف يعمل الشراء والتسليم؟" : "How buying and delivery work"}
             </h2>
             <ol className="mt-5 space-y-4">
-              {(staticMode
+              {(staticMode || degraded
                 ? ar
                   ? [
-                      "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك من هذه النسخة المحلية.",
+                      degraded && !staticMode
+                        ? "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك، ثم أرسلها إلينا على واتساب."
+                        : "اختر المنتج ثم المبلغ والمنطقة المناسبة لحسابك من هذه النسخة المحلية.",
                       "أرسل طلبك عبر واتساب من صفحة المنتج — يتضمن الملخص الكميات والأسعار والمجموع.",
                       "يؤكد المالك يدوياً التوفر وطريقة الدفع اليدوي قبل أي التزام.",
                       "بعد تأكيد الدفع يدوياً، يسلّم المالك الرمز يدوياً. لا يُسجَّل الطلب تلقائياً.",
                     ]
                   : [
-                      "Choose the product, amount and region from this local copy.",
+                      degraded && !staticMode
+                        ? "Pick the product, amount and region that matches your account, then send them to us on WhatsApp."
+                        : "Choose the product, amount and region from this local copy.",
                       "Send your order via WhatsApp from the product page — the summary includes quantities, prices and total.",
                       "The owner manually confirms availability and the manual payment method before any commitment.",
                       "After manual payment confirmation, the owner delivers the code manually. Nothing is registered automatically.",
@@ -236,6 +248,10 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
             </p>
           </div>
 
+          {/* En panne dégradée comme en mode secours, la FAQ décrit un
+              parcours automatique indisponible : elle est masquée, comme
+              son JSON-LD côté page — l'avis manuel fait foi. */}
+          {!(degraded || staticMode) && (
           <div>
             <h2 className="text-2xl font-black">
               {ar ? "أسئلة شائعة قبل الشراء" : "Questions before you buy"}
@@ -261,6 +277,7 @@ export function DigitalStoreView({ products, degraded, initialFilters, trustBadg
               </Link>
             </p>
           </div>
+          )}
         </div>
       </section>
   </>;
