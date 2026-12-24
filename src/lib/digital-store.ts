@@ -501,7 +501,7 @@ async function readDigitalCatalog(
     const activation = evaluateEmergencySnapshotActivation(snapshot);
     if (!activation.ok) {
       throw new Error(
-        `[emergency-static] activation refusée en production (source du snapshot : "${snapshot.source}"). Régénérez le catalogue réel avec \`npm run catalog:export-static\` (BASE_URL=https://nokhba.net.ly) avant d'activer NOKHBA_EMERGENCY_STATIC_MODE.`,
+        `[emergency-static] activation refusée en production (source du snapshot : "${snapshot.source}"). Régénérez le catalogue réel avec \`npm run catalog:export-static\` (BASE_URL=<URL publique du site>) avant d'activer NOKHBA_EMERGENCY_STATIC_MODE.`,
       );
     }
     return snapshot.products;
