@@ -12,6 +12,7 @@ import {
   emergencyMaxQuantity,
   emergencyMinQuantity,
   emergencyOrderTotalUsd,
+  emergencyOrderableDenominations,
   validateEmergencyQuantity,
   type EmergencyOrderLine,
 } from "@/lib/emergency-static-core";
@@ -40,14 +41,16 @@ export function EmergencyOrderPanel({
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
   const ar = locale === "ar";
-  // Montants affichés au snapshot avec un prix valide. La disponibilité
-  // réelle n'est JAMAIS affirmée en mode secours : elle est confirmée
-  // manuellement par le propriétaire dans la conversation WhatsApp.
-  const priced = useMemo(
-    () => product.denominations.filter((denomination) => denomination.priceUsd > 0),
-    [product.denominations],
+  // Commandable UNIQUEMENT si la fiche est `available` ET le montant est
+  // marqué disponible au snapshot (noyau pur partagé avec les tests).
+  // Une fiche `coming_soon` — même avec des montants marqués disponibles
+  // dans la copie locale — n'ouvre aucune commande : demande de
+  // renseignement uniquement, sans prix présenté comme commandable.
+  // La disponibilité fournisseur en temps réel n'est jamais affirmée.
+  const orderable = useMemo(
+    () => emergencyOrderableDenominations(product),
+    [product],
   );
-  const orderable = useMemo(() => priced.filter((denomination) => denomination.available), [priced]);
   const [denominationId, setDenominationId] = useState<string>(orderable[0]?.id ?? "");
   const selected =
     orderable.find((denomination) => denomination.id === denominationId) ?? orderable[0] ?? null;
@@ -79,9 +82,13 @@ export function EmergencyOrderPanel({
           {ar ? "طلب يدوي — وضع الطوارئ" : "Manual order — emergency mode"}
         </p>
         <p className="mt-3 text-[13px] leading-6 text-[var(--muted-foreground)]">
-          {ar
-            ? "لا يمكن تأكيد توفر المبالغ من هذه النسخة المحلية. أرسل طلب تحقق عبر واتساب وسيؤكد المالك التوفر وطريقة الدفع والتسليم يدوياً."
-            : "Availability cannot be confirmed from this local copy. Send an enquiry via WhatsApp and the owner will confirm availability, payment and delivery manually."}
+          {product.status === "coming_soon"
+            ? ar
+              ? "هذا المنتج غير مفتوح للطلب بعد. أرسل طلب استفسار عبر واتساب وسيرد المالك يدوياً — لا يُعرض أي مبلغ كقابل للطلب."
+              : "This product is not open for ordering yet. Send an enquiry via WhatsApp and the owner will reply manually — no amount is presented as orderable."
+            : ar
+              ? "لا يمكن تأكيد توفر المبالغ من هذه النسخة المحلية. أرسل طلب تحقق عبر واتساب وسيؤكد المالك التوفر وطريقة الدفع والتسليم يدوياً."
+              : "Availability cannot be confirmed from this local copy. Send an enquiry via WhatsApp and the owner will confirm availability, payment and delivery manually."}
         </p>
         <label className="mt-4 block text-[12px] font-bold text-[var(--muted-foreground)]" htmlFor="emergency-note">
           {ar ? "ملاحظة (اختياري)" : "Note (optional)"}

@@ -1,6 +1,9 @@
 import { measureTelegram } from "@/lib/telegram-performance";
-import { getEmergencyStaticCatalog } from "@/lib/emergency-catalog";
-import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
+import { getEmergencyCatalogSnapshot } from "@/lib/emergency-catalog";
+import {
+  evaluateEmergencySnapshotActivation,
+  isEmergencyStaticMode,
+} from "@/lib/emergency-static-core";
 import { applyGiftCardSalesPolicy } from "@/lib/digital-sales-policy";
 import { applyCompetitorPricing } from "@/lib/competitor-pricing";
 import { siteConfig } from "@/lib/config";
@@ -491,7 +494,17 @@ async function readDigitalCatalog(
   // Le chemin administration (`publicOnly: false`, ci-dessus) et toutes les
   // écritures restent inchangés ; mode désactivé => branche inerte.
   if (isEmergencyStaticMode()) {
-    return getEmergencyStaticCatalog();
+    const snapshot = getEmergencyCatalogSnapshot();
+    // Garde-fou production : un snapshot seed/démonstration ne doit jamais
+    // être servi comme le catalogue réel en production (échec explicite
+    // plutôt qu'un faux catalogue). Voir evaluateEmergencySnapshotActivation.
+    const activation = evaluateEmergencySnapshotActivation(snapshot);
+    if (!activation.ok) {
+      throw new Error(
+        `[emergency-static] activation refusée en production (source du snapshot : "${snapshot.source}"). Régénérez le catalogue réel avec \`npm run catalog:export-static\` (BASE_URL=https://nokhba.net.ly) avant d'activer NOKHBA_EMERGENCY_STATIC_MODE.`,
+      );
+    }
+    return snapshot.products;
   }
 
   // Mémo court : `/codes` est rendu à chaque requête, et sans lui chaque

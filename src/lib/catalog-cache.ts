@@ -34,7 +34,7 @@
 
 import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
-import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
+import { emergencyCacheModeKey, isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import { getDefaultSiteData, getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
 import type { DigitalProduct } from "@/lib/digital-types";
@@ -49,6 +49,13 @@ import {
  * instances. Invalidation : `revalidateTag(CACHE_TAGS.site)` à chaque
  * écriture admin (`upsertSetting`, `deleteSetting`).
  */
+/**
+ * Identité de cache propre au mode (normal / secours), figée au démarrage :
+ * les deux modes partagent tags et TTL, mais jamais leurs entrées — une
+ * bascule ne sert ni le cache normal comme secours, ni l'inverse au retour.
+ */
+const CACHE_MODE_KEY = emergencyCacheModeKey();
+
 export const getSiteDataCachedShared = unstable_cache(
   async (): Promise<SiteData> => {
     // Mode statique de secours (configuration explicite uniquement) : les
@@ -61,7 +68,7 @@ export const getSiteDataCachedShared = unstable_cache(
     }
     return getSiteData();
   },
-  ["site-data", "website-offer-35-v3-closing-22"],
+  ["site-data", CACHE_MODE_KEY, "website-offer-35-v3-closing-22"],
   { revalidate: SITE_DATA_REVALIDATE_SECONDS, tags: [CACHE_TAGS.site] },
 );
 
@@ -87,6 +94,6 @@ export const getPublicCatalogCached = unstable_cache(
     const products = await getDigitalCatalog({ publicOnly: true });
     return { products, degraded: digitalCatalogStatus().degraded };
   },
-  ["public-catalog"],
+  ["public-catalog", CACHE_MODE_KEY],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );

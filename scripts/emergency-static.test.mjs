@@ -20,6 +20,11 @@ import { fileURLToPath } from "node:url";
 const {
   EMERGENCY_STATIC_MODE_ENV,
   isEmergencyStaticMode,
+  emergencyCacheModeKey,
+  isEmergencyProductionEnv,
+  evaluateEmergencySnapshotActivation,
+  emergencyOrderableDenominations,
+  isEmergencyOrderableDenomination,
   sanitizeEmergencyCatalog,
   roundUsd,
   clampEmergencyQuantity,
@@ -266,8 +271,8 @@ test("le lien WhatsApp utilise le numéro officiel configuré ; numéro inexploi
 
 test("la lecture publique du catalogue court-circuite AVANT le fournisseur et la base", () => {
   const flat = code(digitalStore);
-  assert.match(flat, /if \(isEmergencyStaticMode\(\)\) \{ return getEmergencyStaticCatalog\(\); \}/);
-  const staticIndex = flat.indexOf("getEmergencyStaticCatalog()");
+  assert.match(flat, /if \(isEmergencyStaticMode\(\)\) \{ const snapshot = getEmergencyCatalogSnapshot\(\);/);
+  const staticIndex = flat.indexOf("getEmergencyCatalogSnapshot()");
   const memoIndex = flat.indexOf("publicCatalogCache && now - publicCatalogCache.at");
   const liveIndex = flat.indexOf("const live = await getLiveCatalog();");
   assert.ok(staticIndex > 0 && staticIndex < memoIndex, "le snapshot précède le mémo");
@@ -331,6 +336,135 @@ test("la vitrine affiche le bandeau secours et masque les raccourcis Telegram d�
   assert.match(flat, /<EmergencyStaticNotice ar=\{ar\} generatedAt=\{catalogGeneratedAt\}/);
   assert.match(flat, /!staticMode && \( <div className="site-container px-4 pb-4/);
   assert.match(flat, /!staticMode && \( <TelegramShopPanel/);
+});
+
+/* ------------- Disponibilité des commandes (revue #401) ---------------- */
+
+test("une fiche coming_soon n'ouvre AUCUNE commande, même avec des montants marqués disponibles", () => {
+  const comingSoon = {
+    status: "coming_soon",
+    denominations: [
+      { id: "d1", label: "$10", faceValue: "10 USD", region: "US", priceUsd: 10.6, available: true },
+      { id: "d2", label: "$25", faceValue: "25 USD", region: "US", priceUsd: 25, available: true },
+    ],
+  };
+  assert.deepEqual(emergencyOrderableDenominations(comingSoon), []);
+  for (const denomination of comingSoon.denominations) {
+    assert.equal(isEmergencyOrderableDenomination(comingSoon, denomination), false);
+  }
+});
+
+test("seule une fiche available avec des montants disponibles est commandable", () => {
+  const available = {
+    status: "available",
+    denominations: [
+      { id: "d1", label: "$10", faceValue: "10 USD", region: "US", priceUsd: 10.6, available: true },
+      { id: "d2", label: "$25", faceValue: "25 USD", region: "US", priceUsd: 25, available: false },
+      { id: "d3", label: "$0", faceValue: "0 USD", region: "US", priceUsd: 0, available: true },
+    ],
+  };
+  assert.deepEqual(
+    emergencyOrderableDenominations(available).map((d) => d.id),
+    ["d1"],
+  );
+  assert.equal(isEmergencyOrderableDenomination(available, available.denominations[0]), true);
+  assert.equal(isEmergencyOrderableDenomination(available, available.denominations[1]), false);
+  // Draft/archived : jamais commandables (défense en profondeur, le nettoyage les retire déjà).
+  for (const status of ["draft", "archived"]) {
+    assert.deepEqual(emergencyOrderableDenominations({ status, denominations: available.denominations }), []);
+  }
+});
+
+test("le panneau délègue la décision au noyau pur et ne commande jamais une fiche coming_soon", () => {
+  assert.match(panel, /emergencyOrderableDenominations\(product\)/);
+  assert.doesNotMatch(panel, /denomination\.available\)\.map|\.filter\(\(denomination\) => denomination\.available\)/);
+  assert.match(panel, /product\.status === "coming_soon"/);
+  assert.match(panel, /no amount is presented as orderable|لا يُعرض أي مبلغ كقابل للطلب/);
+});
+
+/* ------------------- Séparation des caches par mode -------------------- */
+
+test("la clé de cache distingue normal et secours, dans les deux sens", () => {
+  assert.equal(emergencyCacheModeKey({}), "normal");
+  assert.equal(emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "0" }), "normal");
+  assert.equal(emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "1" }), "emergency-static");
+  assert.equal(emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "true" }), "emergency-static");
+  assert.notEqual(
+    emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "1" }),
+    emergencyCacheModeKey({}),
+    "les deux modes n'ont jamais la même clé : aucun cache ne peut être relu pour l'autre mode",
+  );
+});
+
+test("les deux caches partagés incluent la clé de mode et conservent tags et TTL", () => {
+  const flat = code(catalogCache);
+  assert.match(flat, /const CACHE_MODE_KEY = emergencyCacheModeKey\(\);/);
+  assert.match(flat, /\["site-data", CACHE_MODE_KEY, "website-offer-35-v3-closing-22"\]/);
+  assert.match(flat, /\["public-catalog", CACHE_MODE_KEY\]/);
+  // TTL et invalidation existants préservés.
+  assert.match(flat, /revalidate: SITE_DATA_REVALIDATE_SECONDS, tags: \[CACHE_TAGS\.site\]/);
+  assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: \[CACHE_TAGS\.catalog\]/);
+});
+
+test("bascule avec cache déjà rempli : la clé change avec le mode figé au démarrage", () => {
+  // Le mode est lu au chargement du module (redéploiement = nouvel env) :
+  // simuler les deux démarrages donne deux clés distinctes pour chaque cache,
+  // donc le remplissage « normal » n'est jamais servi en secours et inversement.
+  const normalKeys = [
+    `site-data:${emergencyCacheModeKey({})}`,
+    `public-catalog:${emergencyCacheModeKey({})}`,
+  ];
+  const emergencyKeys = [
+    `site-data:${emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "1" })}`,
+    `public-catalog:${emergencyCacheModeKey({ NOKHBA_EMERGENCY_STATIC_MODE: "1" })}`,
+  ];
+  for (const key of emergencyKeys) assert.equal(normalKeys.includes(key), false, key);
+  for (const key of normalKeys) assert.equal(emergencyKeys.includes(key), false, key);
+});
+
+/* --------------------- Garde-fou production/snapshot ------------------- */
+
+test("en production, seul un snapshot public-api peut être activé", () => {
+  const prod = { NODE_ENV: "production" };
+  const vercelProd = { NODE_ENV: "production", VERCEL_ENV: "production" };
+  const vercelPreview = { NODE_ENV: "production", VERCEL_ENV: "preview" };
+  assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "public-api" }, prod), { ok: true });
+  assert.deepEqual(
+    evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, prod),
+    { ok: false, reason: "seed_defaults_in_production" },
+  );
+  assert.deepEqual(
+    evaluateEmergencySnapshotActivation({ source: "unknown" }, vercelProd),
+    { ok: false, reason: "unknown_source_in_production" },
+  );
+  // Hors production : démo/CI/dev peuvent utiliser le snapshot seed.
+  assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, { NODE_ENV: "development" }), { ok: true });
+  assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, {}), { ok: true });
+  assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, vercelPreview), { ok: true });
+  assert.equal(isEmergencyProductionEnv(vercelProd), true);
+  assert.equal(isEmergencyProductionEnv(vercelPreview), false);
+  assert.equal(isEmergencyProductionEnv({ NODE_ENV: "production" }), true);
+});
+
+test("le garde-fou est appliqué sur la lecture publique du catalogue", () => {
+  const flat = code(digitalStore);
+  assert.match(flat, /const activation = evaluateEmergencySnapshotActivation\(snapshot\);/);
+  assert.match(flat, /if \(!activation\.ok\) \{ throw new Error\(/);
+  assert.match(flat, /catalog:export-static/);
+});
+
+/* -------------------- Numéro WhatsApp en mode secours ------------------ */
+
+test("en mode secours, le numéro WhatsApp vient de la configuration par défaut codée en dur", () => {
+  // getDefaultSiteData sert `siteConfig` tel quel : le numéro officiel
+  // configuré dans config.ts reste donc correct sans aucune lecture Neon.
+  const defaultsStart = siteStore.indexOf("export function getDefaultSiteData()");
+  assert.ok(defaultsStart > 0);
+  const defaultsBody = siteStore.slice(defaultsStart, defaultsStart + 800);
+  assert.match(defaultsBody, /config: siteConfig,/);
+  // Le numéro officiel est un E.164 plausible accepté par le constructeur de liens.
+  assert.ok(OFFICIAL_WHATSAPP.length >= 7 && OFFICIAL_WHATSAPP.length <= 15);
+  assert.ok(buildEmergencyWhatsAppUrl(OFFICIAL_WHATSAPP, "test")?.startsWith(`https://wa.me/${OFFICIAL_WHATSAPP}`));
 });
 
 test("le panneau manuel ne fait aucun appel API/base et construit son message par le noyau pur", () => {

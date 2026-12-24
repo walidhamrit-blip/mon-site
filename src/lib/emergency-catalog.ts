@@ -16,7 +16,13 @@ import {
 } from "@/lib/emergency-static-core";
 import snapshotJson from "./emergency-catalog.json";
 
-export { isEmergencyStaticMode, EMERGENCY_STATIC_MODE_ENV } from "@/lib/emergency-static-core";
+export {
+  isEmergencyStaticMode,
+  EMERGENCY_STATIC_MODE_ENV,
+  emergencyCacheModeKey,
+  evaluateEmergencySnapshotActivation,
+  isEmergencyProductionEnv,
+} from "@/lib/emergency-static-core";
 export type { EmergencyCatalogSnapshot } from "@/lib/emergency-static-core";
 
 let cachedSnapshot: EmergencyCatalogSnapshot | null = null;

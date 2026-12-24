@@ -37,6 +37,58 @@ export function isEmergencyStaticMode(
   return raw === "1" || raw === "true";
 }
 
+/**
+ * Segment de clé des caches partagés propre à chaque mode.
+ *
+ * Les entrées `unstable_cache` du mode normal et du mode secours ne doivent
+ * JAMAIS se partager : une bascule ne doit ni servir le cache normal comme
+ * secours, ni resservir le cache secours au retour au mode normal. La clé
+ * inclut donc le mode ; tags et TTL restent ceux du mode normal (l'invalidation
+ * par tag continue de purger les deux modes). La variable d'environnement est
+ * figée au démarrage/déploiement : un changement de mode passe par un
+ * redéploiement, qui démarre sur la nouvelle clé.
+ */
+export function emergencyCacheModeKey(
+  env: Record<string, string | undefined> = process.env,
+): "emergency-static" | "normal" {
+  return isEmergencyStaticMode(env) ? "emergency-static" : "normal";
+}
+
+/** « Production » au sens de l'hébergeur : même règle que `next.config.ts`. */
+export function isEmergencyProductionEnv(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  const hosted = env?.VERCEL_ENV?.trim();
+  if (hosted) return hosted === "production";
+  return env?.NODE_ENV?.trim() === "production";
+}
+
+export type EmergencySnapshotActivation =
+  | { ok: true }
+  | { ok: false; reason: "seed_defaults_in_production" | "unknown_source_in_production" };
+
+/**
+ * Garde-fou d'activation : en production, seul un snapshot régénéré depuis
+ * l'API publique réelle (`source: "public-api"`) peut être servi. Un snapshot
+ * `seed-defaults` (fiches codées en dur) ou d'origine inconnue y est refusé —
+ * mieux vaut un échec explicite qu'un faux catalogue présenté comme réel.
+ * Hors production (dev, CI, démo locale), le snapshot seed reste utilisable.
+ */
+export function evaluateEmergencySnapshotActivation(
+  snapshot: Pick<EmergencyCatalogSnapshot, "source">,
+  env: Record<string, string | undefined> = process.env,
+): EmergencySnapshotActivation {
+  if (!isEmergencyProductionEnv(env)) return { ok: true };
+  if (snapshot.source === "public-api") return { ok: true };
+  return {
+    ok: false,
+    reason:
+      snapshot.source === "seed-defaults"
+        ? "seed_defaults_in_production"
+        : "unknown_source_in_production",
+  };
+}
+
 /* ------------------------------- Snapshot ------------------------------ */
 
 export interface EmergencyCatalogSnapshot {
@@ -190,6 +242,33 @@ export function sanitizeEmergencyCatalog(raw: unknown): EmergencyCatalogSnapshot
 }
 
 /* ------------------------ Commande manuelle ---------------------------- */
+
+/**
+ * Montants réellement commandables en mode secours.
+ *
+ * Double condition, jamais affaiblie : la fiche doit être `available` ET le
+ * montant doit être marqué disponible au snapshot. Une fiche `coming_soon`
+ * — même avec des montants artificiellement marqués `available` dans la
+ * copie locale — n'ouvre AUCUNE commande : l'interface ne propose alors
+ * qu'une demande de renseignement, sans prix présenté comme commandable.
+ * La disponibilité fournisseur en temps réel n'est jamais affirmée ici.
+ */
+export function emergencyOrderableDenominations(
+  product: Pick<DigitalProduct, "status" | "denominations">,
+): DigitalDenomination[] {
+  if (product.status !== "available") return [];
+  return product.denominations.filter(
+    (denomination) => denomination.available && denomination.priceUsd > 0,
+  );
+}
+
+/** Vrai si ce montant précis peut être commandé manuellement (voir ci-dessus). */
+export function isEmergencyOrderableDenomination(
+  product: Pick<DigitalProduct, "status" | "denominations">,
+  denomination: DigitalDenomination,
+): boolean {
+  return emergencyOrderableDenominations(product).some((item) => item.id === denomination.id);
+}
 
 /** Bornes absolues d'une quantité manuelle (le catalogue peut resserrer). */
 export const EMERGENCY_MIN_QUANTITY = 1;
