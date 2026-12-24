@@ -231,6 +231,15 @@ reste le seul chemin en mode normal.
   restent servies par le snapshot.
 - **Administration** : inchangée, elle nécessite toujours Neon ; en mode
   secours elle suit son comportement actuel en cas de base indisponible.
+- **Panne de base en mode normal (état dégradé)** : si Neon est
+  configuré mais ne répond plus, `/codes` masque la grille (repli de
+  démonstration jamais présenté comme le catalogue) et affiche l'avis de
+  maintenance + commande manuelle WhatsApp. Dans cet état comme en mode
+  secours, aucun texte ne promet le parcours automatique : étapes
+  manuelles, chip « livraison instantanée » et FAQ automatique (visible
+  et JSON-LD) sont masqués. Symptôme observé en production Railway le
+  2026-12-24 — cause : mode secours non activé + lectures Neon en échec
+  (voir le rapport de la PR corrective).
 - `/api/health` reste un diagnostic du mode normal (il sonde la base) :
   en mode secours il peut signaler Neon en échec — c'est la réalité,
   pas une panne de la boutique statique.

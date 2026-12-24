@@ -238,7 +238,10 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
           ], locale),
           collectionSchema,
           storeSchema,
-          faqSchema,
+          // FAQ masquée en panne dégradée comme en mode secours (voir
+          // DigitalStoreView) : son JSON-LD ne doit décrire que du contenu
+          // visible.
+          ...(degraded || isEmergencyStaticMode() ? [] : [faqSchema]),
         ]}
       />
 
