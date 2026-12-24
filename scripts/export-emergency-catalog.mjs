@@ -71,11 +71,18 @@ if (useSeed) {
     process.exit(1);
   }
   const payload = await response.json();
-  // L'API publique ne renvoie que les montants disponibles ; le snapshot
-  // conserve ce périmètre (un montant absent ne doit pas réapparaître).
+  // L'API publique ne renvoie que les montants disponibles
+  // (`.filter((d) => d.available)` côté route) SANS répéter le champ
+  // `available` dans sa réponse : un montant présent dans la réponse API
+  // est donc disponible par contrat. On le matérialise explicitement pour
+  // que le snapshot ne les marque pas tous indisponibles, tout en
+  // respectant un `available: false` explicite si l'API évolue.
   products = (payload.products ?? []).map((product) => ({
     ...product,
-    denominations: product.denominations ?? [],
+    denominations: (product.denominations ?? []).map((denomination) => ({
+      ...denomination,
+      available: denomination.available ?? true,
+    })),
   }));
   source = "public-api";
 }
