@@ -41,6 +41,14 @@ aucune perte de données au retour.
   le court-circuit statique ne vit que dans la lecture publique
   (`readDigitalCatalog`, `publicOnly: true`) de `src/lib/digital-store.ts`
   et dans le cache public partagé (`src/lib/catalog-cache.ts`).
+- Les caches partagés sont **séparés par mode** : leur clé inclut
+  `emergencyCacheModeKey()` (`normal` / `emergency-static`). Une bascule ne
+  sert jamais le cache d'un mode pour l'autre ; tags et TTL sont inchangés.
+  Le mode est figé au démarrage/déploiement, comme la variable elle-même.
+- Une fiche n'est commandable en mode secours que si elle est `available`
+  **et** que le montant est marqué disponible au snapshot. Une fiche
+  `coming_soon` (même à montants marqués disponibles dans la copie) ne
+  propose qu'une demande de renseignement, sans prix commandable.
 - Commandes, paiements, webhooks, livraison automatique, tâches cron,
   authentification et comptes : aucun fichier touché.
 - Le sitemap lit désormais la configuration par le cache partagé (même
@@ -68,9 +76,12 @@ aucune perte de données au retour.
 3. Redéployez. Vérifiez `/codes` : le bandeau « Emergency mode » s'affiche,
    une fiche propose le panneau WhatsApp manuel.
 
-> Le snapshot livré avec le code initial de ce mode provient des fiches
-> par défaut codées en dur (`--seed`, 8 fiches). Régénérez-le avec
-> l'étape 1 avant une vraie activation pour embarquer le catalogue réel.
+> Le snapshot versionné a été régénéré depuis l'API publique de production
+> (`source: "public-api"`, 1238 fiches recoupées avec la vitrine publique
+> le 2026-12-24). **Garde-fou** : en production, l'activation est refusée
+> (échec explicite) si le snapshot n'a pas cette origine — un snapshot
+> `seed-defaults` ne peut jamais être servi comme le catalogue réel.
+> Régénérez régulièrement avec l'étape 1 pour garder un catalogue frais.
 
 ## Revenir au mode normal
 

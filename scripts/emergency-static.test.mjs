@@ -126,6 +126,56 @@ test("le snapshot versionné est exploitable et ne contient que des fiches publi
   }
 });
 
+test("le snapshot livré est le catalogue réel régénéré (public-api), activable en production", () => {
+  const raw = JSON.parse(snapshotRaw);
+  // Exigence de la revue #401 : un snapshot destiné à la production ne peut
+  // pas être le repli seed. Le garde-fou bloquerait l'activation sinon —
+  // ce test rend le blocage visible dès la CI plutôt qu'au déploiement.
+  assert.equal(raw.source, "public-api");
+  const snapshot = sanitizeEmergencyCatalog(raw);
+  assert.ok(
+    snapshot.products.length >= 100,
+    `catalogue réel attendu (centaines de fiches), reçu ${snapshot.products.length}`,
+  );
+  assert.deepEqual(
+    evaluateEmergencySnapshotActivation(snapshot, { NODE_ENV: "production" }),
+    { ok: true },
+  );
+  // Tous les montants publiés par l'API publique sont disponibles et tarifés.
+  let denominations = 0;
+  let available = 0;
+  for (const product of snapshot.products) {
+    for (const denomination of product.denominations) {
+      denominations++;
+      if (denomination.available) available++;
+      assert.ok(denomination.priceUsd > 0, `${product.slug}/${denomination.id}`);
+    }
+  }
+  assert.ok(denominations > 0);
+  assert.equal(available, denominations, "l'API publique ne liste que des montants disponibles");
+});
+
+test("dans le snapshot réel, une fiche coming_soon à montants disponibles n'est jamais commandable", () => {
+  const snapshot = sanitizeEmergencyCatalog(JSON.parse(snapshotRaw));
+  const comingSoonWithAvailable = snapshot.products.filter(
+    (product) =>
+      product.status === "coming_soon" &&
+      product.denominations.some((denomination) => denomination.available),
+  );
+  assert.ok(
+    comingSoonWithAvailable.length >= 1,
+    "le catalogue réel doit contenir au moins une fiche coming_soon documentant ce cas",
+  );
+  for (const product of comingSoonWithAvailable) {
+    assert.deepEqual(emergencyOrderableDenominations(product), [], product.slug);
+  }
+  // Et au moins une fiche available réellement commandable existe.
+  assert.ok(
+    snapshot.products.some((product) => emergencyOrderableDenominations(product).length > 0),
+    "le snapshot doit aussi contenir des fiches commandables manuellement",
+  );
+});
+
 test("le nettoyage applique une liste blanche et rejette brouillons, archivés et prix invalides", () => {
   const snapshot = sanitizeEmergencyCatalog({
     version: 1,
