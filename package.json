@@ -46,6 +46,8 @@
     "seo:autopilot": "node scripts/gsc-auto-optimize.mjs",
     "seo:index-ping": "node scripts/seo-index-ping.mjs",
     "audit:catalog": "node scripts/catalog-audit.mjs",
+    "catalog:export-static": "node scripts/export-emergency-catalog.mjs",
+    "test:emergency-static": "node --test scripts/emergency-static.test.mjs",
     "seo:geo": "node scripts/geo-citations.mjs",
     "previews:capture": "node scripts/capture-previews.mjs",
     "badge:audit": "node scripts/badge-audit.mjs",

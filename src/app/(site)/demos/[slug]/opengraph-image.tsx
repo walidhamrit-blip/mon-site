@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getAllKnownDemos, getSiteDataCached } from "@/lib/store";
+import { getAllKnownDemos } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { OG_SIZE, buildDemoOgImage } from "@/lib/og-image";
 
 export const runtime = "nodejs";

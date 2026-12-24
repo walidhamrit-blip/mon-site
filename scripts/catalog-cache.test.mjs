@@ -69,7 +69,9 @@ test("le plan d'invalidation couvre tags ET chemins", () => {
 
 test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
   const flat = code(catalogCache);
-  assert.match(flat, /export const getPublicCatalogCached = unstable_cache\(/);
+  // Mode normal : l'entrée cachée partagée est inchangée (tag, TTL, état de
+  // panne voyageant avec la donnée).
+  assert.match(flat, /const getPublicCatalogCachedNormal = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
   // L'état de panne est renvoyé AVEC la donnée : il ne peut pas se
@@ -77,6 +79,12 @@ test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
   assert.match(flat, /degraded: digitalCatalogStatus\(\)\.degraded/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.site\]/);
+  // Mode secours (revue finale #401) : le snapshot embarqué (plusieurs Mo,
+  // au-delà de la limite de 2 Mo du Data Cache) est servi directement,
+  // sans écriture d'entrée trop volumineuse ni requête Neon ; le mode
+  // normal délègue ensuite à l'entrée cachée ci-dessus.
+  assert.match(flat, /if \(isEmergencyStaticMode\(\)\) \{ return \{ products: getEmergencyStaticCatalog\(\), degraded: false \}; \}/);
+  assert.match(flat, /return getPublicCatalogCachedNormal\(\);/);
 });
 
 test("les pages catalogue lisent le cache partagé, pas la base à chaque visite", () => {

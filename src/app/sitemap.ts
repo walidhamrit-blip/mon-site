@@ -1,6 +1,7 @@
 import { categorySitemapPaths } from "@/lib/digital-categories";
 import type { MetadataRoute } from "next";
-import { getAllKnownDemos, getSiteDataCached } from "@/lib/store";
+import { getAllKnownDemos } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { blogArticles } from "@/lib/blog-articles";
 import { getDemoCapturedAt, getDemoPreviewImages } from "@/lib/preview-manifest";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";

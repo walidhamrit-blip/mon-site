@@ -6,6 +6,8 @@ import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl, localizedPath } from "@/lib/locale";
 import { notFound, permanentRedirect } from "next/navigation";
 import { digitalCatalogStatus } from "@/lib/digital-store";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import { findDigitalProductBySlug } from "@/lib/digital-product-identity";
 import {
   productPageFallback,
@@ -216,6 +218,10 @@ export default async function DigitalProductPage({
         product={product}
         displayName={localeTitle}
         related={related}
+        // Mode statique de secours : détecté côté serveur, transmis en prop.
+        // Désactivé (défaut), la fiche rend exactement le parcours normal.
+        staticMode={isEmergencyStaticMode()}
+        catalogGeneratedAt={getEmergencyCatalogGeneratedAt()}
         // Contexte régional transmis depuis la vitrine (`/codes?region=SA`
         // → `/codes/<slug>?region=SA`) : la fiche et le dialogue d'achat ne
         // doivent pas proposer une coupure d'un autre pays.

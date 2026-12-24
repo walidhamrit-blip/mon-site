@@ -3,7 +3,7 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { OrderSupport } from "@/components/order-support";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {

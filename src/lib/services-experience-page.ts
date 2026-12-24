@@ -1,4 +1,4 @@
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { servicesHubFaqs, type ServiceLike } from "@/lib/services";
 import { comparisonIds, getComparison, resolveComparisonTokens } from "@/lib/comparisons";
 import { publicManualPaymentOptions } from "@/lib/manual-payment-public";

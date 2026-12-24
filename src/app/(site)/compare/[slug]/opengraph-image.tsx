@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { OG_SIZE, buildComparisonOgImage } from "@/lib/og-image";
 import { getComparison } from "@/lib/comparisons";
 

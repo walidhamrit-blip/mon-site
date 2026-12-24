@@ -34,7 +34,9 @@
 
 import { unstable_cache } from "next/cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
-import { getSiteData } from "@/lib/store";
+import { getEmergencyStaticCatalog } from "@/lib/emergency-catalog";
+import { emergencyCacheModeKey, isEmergencyStaticMode } from "@/lib/emergency-static-core";
+import { getDefaultSiteData, getSiteData } from "@/lib/store";
 import type { SiteData } from "@/lib/store";
 import type { DigitalProduct } from "@/lib/digital-types";
 import {
@@ -48,9 +50,26 @@ import {
  * instances. Invalidation : `revalidateTag(CACHE_TAGS.site)` à chaque
  * écriture admin (`upsertSetting`, `deleteSetting`).
  */
+/**
+ * Identité de cache propre au mode (normal / secours), figée au démarrage :
+ * les deux modes partagent tags et TTL, mais jamais leurs entrées — une
+ * bascule ne sert ni le cache normal comme secours, ni l'inverse au retour.
+ */
+const CACHE_MODE_KEY = emergencyCacheModeKey();
+
 export const getSiteDataCachedShared = unstable_cache(
-  async (): Promise<SiteData> => getSiteData(),
-  ["site-data", "website-offer-35-v3-closing-22"],
+  async (): Promise<SiteData> => {
+    // Mode statique de secours (configuration explicite uniquement) : les
+    // pages publiques partagent les valeurs par défaut codées en dur SANS
+    // aucune requête Neon. `getSiteData` n'est pas modifié : l'administration
+    // et les autres lecteurs gardent le chemin normal, base comprise.
+    // Mode désactivé => ce branchement est inerte, comportement antérieur exact.
+    if (isEmergencyStaticMode()) {
+      return getDefaultSiteData();
+    }
+    return getSiteData();
+  },
+  ["site-data", CACHE_MODE_KEY, "website-offer-35-v3-closing-22"],
   { revalidate: SITE_DATA_REVALIDATE_SECONDS, tags: [CACHE_TAGS.site] },
 );
 
@@ -65,17 +84,39 @@ export interface SharedCatalogSnapshot {
 }
 
 /**
- * Catalogue public, partagé entre instances.
+ * Catalogue public du MODE NORMAL, partagé entre instances.
  *
  * Le tag `catalog` est purgé par les synchronisations fournisseur, les
  * écritures admin du catalogue et le cron ; la durée de vie de 60 s garantit
  * qu'une vitrine ne reste jamais plus d'une minute sur une version périmée.
+ * Intégralement préservé : en mode normal, `getPublicCatalogCached` délègue
+ * exclusivement à cette entrée `unstable_cache`.
  */
-export const getPublicCatalogCached = unstable_cache(
+const getPublicCatalogCachedNormal = unstable_cache(
   async (): Promise<SharedCatalogSnapshot> => {
     const products = await getDigitalCatalog({ publicOnly: true });
     return { products, degraded: digitalCatalogStatus().degraded };
   },
-  ["public-catalog"],
+  ["public-catalog", CACHE_MODE_KEY],
   { revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS, tags: [CACHE_TAGS.catalog] },
 );
+
+/**
+ * Catalogue public selon le mode.
+ *
+ * Mode secours : le snapshot embarqué (plusieurs Mo pour le catalogue réel)
+ * est servi DIRECTEMENT, sans passer par `unstable_cache` — le Data Cache
+ * de Next refuse les entrées de plus de 2 Mo, et chaque tentative échouée
+ * polluait les journaux. Aucune écriture de cache, aucune requête Neon :
+ * le chargeur met le snapshot en cache module, il est donc déjà en mémoire.
+ * Le garde-fou production (source `public-api` obligatoire) est appliqué
+ * par le chargeur lui-même, sur les deux chemins de secours.
+ *
+ * Mode normal : délégation inchangée à l'entrée cachée ci-dessus.
+ */
+export async function getPublicCatalogCached(): Promise<SharedCatalogSnapshot> {
+  if (isEmergencyStaticMode()) {
+    return { products: getEmergencyStaticCatalog(), degraded: false };
+  }
+  return getPublicCatalogCachedNormal();
+}
