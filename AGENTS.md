@@ -11,6 +11,13 @@ Ils se trouvent dans `.agents/skills/` (et `.claude/skills/` est un lien vers ce
 > `vercel-cli-with-tokens`, `vercel-optimize`) ont été retirés du dépôt, comme
 > toute configuration de déploiement correspondante. Ne jamais réinstaller ni
 > exécuter une CLI de plateforme de déploiement depuis ce dépôt.
+>
+> **Assistant IA : fournisseurs compatibles OpenAI seulement** (`GEMINI_API_KEY` >
+> `CHAT_API_KEY` > `OPENAI_API_KEY`), appelés en `fetch` direct depuis
+> `src/app/api/chat/route.ts`, avec repli déterministe local. Ne pas réintroduire
+> de SDK de passerelle (`ai`, `@ai-sdk/*`) ni de clé `AI_GATEWAY_*` : la passerelle
+> IA de l'ancienne plateforme a été supprimée. `scripts/cron-plan.test.mjs` le
+> vérifie.
 
 Avant une tâche, lis le `SKILL.md` du skill concerné et applique ses règles :
 

@@ -12,7 +12,7 @@ import { websiteOfferSummary, paymentAvailabilityNote, websiteDepositNote, websi
 // catalogue digital « live ») sous forme de fiches bilingues, puis :
 //   - côté serveur (`/api/chat`), on compose un prompt système = résumé
 //     compact du site + fiches pertinentes pour la question (retrieval),
-//     pour un LLM relié à Vercel AI Gateway ;
+//     pour un LLM compatible OpenAI (Google Gemini en priorité) ;
 //   - sans clé API, ou si l'appel échoue, `answerLocally` produit une
 //     réponse déterministe à partir des mêmes fiches.
 //

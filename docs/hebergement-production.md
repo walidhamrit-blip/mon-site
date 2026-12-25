@@ -33,7 +33,7 @@ serverless facturées en continu.
 | Crons horaires/quotidiens | solde fournisseur, catalogue, stock G2G, abonnements |
 | Pages rendues à chaque requête | boutique (`/codes/*`), admin, recherche, suivi de livraison… (`force-dynamic`) |
 | Génération d'images à la volée | `/api/covers/*`, optimisation `next/image` |
-| IA | assistant du site via Vercel AI Gateway |
+| IA | assistant du site : appel LLM optionnel (Gemini / compatible OpenAI), repli local sans appel |
 | Crawlers sur les API | génération de visuels et de catalogue à chaque passage |
 
 Sur un serveur classique, tout cela coûte la même chose quel que soit le

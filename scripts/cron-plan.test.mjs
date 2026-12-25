@@ -100,6 +100,29 @@ test("les tâches planifiées sur GitHub Actions concordent avec le plan", () =>
   assert.ok(curls.includes("/api/cron/digital-orders"), "digital-orders reste déclenchable à la main");
 });
 
+test("aucune dépendance d'exécution à la passerelle IA de Vercel", () => {
+  // Retirée avec `ai` et `@ai-sdk/anthropic` : ils entraînaient
+  // `@ai-sdk/gateway` → `@vercel/oidc` (+ `@vercel/cli-config`, `@vercel/cli-exec`),
+  // donc des paquets « Vercel » vivaient dans le bundle de production.
+  const pkg = JSON.parse(read("package.json"));
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  for (const name of Object.keys(deps)) {
+    assert.equal(/^(ai|@ai-sdk\/|@vercel\/)/.test(name), false, `${name} doit rester hors du projet`);
+  }
+  const lock = JSON.parse(read("package-lock.json")).packages;
+  for (const key of Object.keys(lock)) {
+    assert.equal(
+      /^node_modules\/(ai$|@ai-sdk\/|@vercel\/)/.test(key),
+      false,
+      `${key} est encore résolu par npm`,
+    );
+  }
+  // L'assistant ne parle plus qu'à des API compatibles OpenAI, en fetch direct.
+  const chat = read("src/app/api/chat/route.ts");
+  assert.doesNotMatch(chat, /process\.env\.AI_GATEWAY|ai-gateway\.vercel\.sh/, "aucune lecture de clé de passerelle");
+  assert.match(chat, /\/chat\/completions/, "fournisseurs compatibles OpenAI conservés");
+});
+
 test("la chaîne de déploiement Railway reste en place", () => {
   const railway = read("railway.toml");
   assert.match(railway, /builder\s*=\s*"DOCKERFILE"/);

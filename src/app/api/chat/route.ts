@@ -1,5 +1,3 @@
-import { createAnthropic } from "@ai-sdk/anthropic";
-import { generateText } from "ai";
 import { z } from "zod";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -28,20 +26,28 @@ import {
  *  1. La connaissance est construite à la demande à partir des données
  *     réelles (réglages /admin, contenu éditorial, catalogue digital live)
  *     et mémorisée 2 minutes.
- *  2. Si une clé LLM est configurée (`GEMINI_API_KEY`, `CHAT_API_KEY`,
- *     `AI_GATEWAY_API_KEY` ou `OPENAI_API_KEY` — voir `resolveProvider`),
- *     la réponse est générée par le modèle, ancrée sur un prompt système =
+ *  2. Si une clé LLM est configurée (`GEMINI_API_KEY`, `CHAT_API_KEY` ou
+ *     `OPENAI_API_KEY` — voir `resolveProvider`), la réponse est générée par
+ *     le modèle, ancrée sur un prompt système =
  *     résumé du site + fiches
  *     pertinentes (retrieval par mots-clés, indispensable car le catalogue
  *     peut dépasser 2 000 produits).
  *  3. Sans clé, ou si l'appel échoue / dépasse le délai, on renvoie la
  *     réponse déterministe locale — le visiteur a toujours une réponse.
+ *
+ * Fournisseurs : uniquement des API « compatible OpenAI Chat Completions »
+ * appelées en `fetch` direct (Google Gemini en tête, puis n'importe quel
+ * point d'entrée OpenAI compatible). Aucune passerelle de plateforme
+ * d'hébergement, aucun SDK fournisseur : la route fonctionne sur Railway avec
+ * zéro dépendance npm à un service de déploiement. Une clé laissée sur
+ * l'ancienne passerelle (`AI_GATEWAY_API_KEY`) est volontairement ignorée.
  */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-// Sur Vercel, une fonction dépasse facilement les 10 s par défaut quand un
-// LLM rédige une réponse longue : on autorise 30 s (timeout LLM à 18 s).
+// Une réponse rédigée par un LLM dépasse facilement les 10 s : on autorise
+// 30 s, avec un délai interne plus court (timeout LLM à 18 s) pour que le
+// repli local ait le temps de s'exécuter.
 export const maxDuration = 30;
 
 const MAX_MESSAGE_CHARS = 1000;
@@ -50,7 +56,6 @@ const MAX_OUTPUT_TOKENS = 700;
 const LLM_TIMEOUT_MS = 18_000;
 const KNOWLEDGE_TTL_MS = 120_000;
 
-const DEFAULT_GATEWAY_MODEL = "anthropic/claude-sonnet-5.5";
 const DEFAULT_OPENAI_MODEL = "gpt-4o-mini";
 // Gemini expose un point d'entrée compatible OpenAI Chat Completions.
 const GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai";
@@ -127,7 +132,7 @@ async function loadKnowledge(): Promise<SiteKnowledge> {
 
 /* ───────────────────────── Fournisseurs LLM ─────────────────────────────── */
 
-type ProviderName = "gemini" | "chat" | "gateway" | "openai";
+type ProviderName = "gemini" | "chat" | "openai";
 
 interface LlmProvider {
   name: ProviderName;
@@ -171,7 +176,7 @@ function openAiCompatible(
     });
     if (!response.ok) {
       // Le détail (modèle inconnu, clé refusée, quota…) va dans les logs
-      // serveur pour diagnostiquer depuis Vercel → Runtime Logs.
+      // serveur pour diagnostiquer depuis Railway → Logs.
       const detail = (await response.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 300);
       throw new Error(`${name} HTTP ${response.status}${detail ? ` — ${detail}` : ""}`);
     }
@@ -203,11 +208,15 @@ function openAiCompatible(
 
 /**
  * Ordre de priorité (la première clé présente l'emporte) :
- *  1. GEMINI_API_KEY   — Google Gemini (point d'entrée compatible OpenAI) ;
- *  2. CHAT_API_KEY     — tout fournisseur compatible OpenAI (DeepSeek,
- *                        OpenRouter, Mistral…) via CHAT_BASE_URL / CHAT_MODEL ;
- *  3. AI_GATEWAY_API_KEY — Vercel AI Gateway (modèles Claude) ;
- *  4. OPENAI_API_KEY   — clé partagée avec le générateur SEO de l'admin.
+ *  1. GEMINI_API_KEY — Google Gemini, point d'entrée compatible OpenAI ;
+ *  2. CHAT_API_KEY   — tout fournisseur compatible OpenAI (DeepSeek,
+ *                      OpenRouter, Mistral…) via CHAT_BASE_URL / CHAT_MODEL ;
+ *  3. OPENAI_API_KEY — clé partagée avec le générateur SEO de l'admin.
+ *
+ * Il n'y a plus de 4e fournisseur : la passerelle IA de l'ancienne plateforme
+ * d'hébergement (et son SDK) a été retirée. `AI_GATEWAY_API_KEY`,
+ * `AI_GATEWAY_BASE_URL` et `AI_CHAT_MODEL` ne sont plus lus — si elles
+ * subsistent dans un environnement, elles sont sans effet.
  */
 function resolveProvider(): LlmProvider | null {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();
@@ -232,30 +241,6 @@ function resolveProvider(): LlmProvider | null {
       process.env.CHAT_BASE_URL?.trim() || "https://api.openai.com/v1",
       process.env.CHAT_MODEL?.trim() || DEFAULT_OPENAI_MODEL,
     );
-  }
-
-  const gatewayKey = process.env.AI_GATEWAY_API_KEY?.trim();
-  if (gatewayKey) {
-    const anthropic = createAnthropic({
-      baseURL: process.env.AI_GATEWAY_BASE_URL?.trim() || "https://ai-gateway.vercel.sh/v1",
-      apiKey: gatewayKey,
-    });
-    const model = process.env.AI_CHAT_MODEL?.trim() || DEFAULT_GATEWAY_MODEL;
-    return {
-      name: "gateway",
-      model,
-      run: async (system, messages, signal) => {
-        const { text } = await generateText({
-          model: anthropic(model),
-          system,
-          messages,
-          maxOutputTokens: MAX_OUTPUT_TOKENS,
-          temperature: 0.3,
-          abortSignal: signal,
-        });
-        return text;
-      },
-    };
   }
 
   const openaiKey = process.env.OPENAI_API_KEY?.trim();
