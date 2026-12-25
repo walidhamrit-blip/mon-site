@@ -42,11 +42,20 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
 ### Étape 1 — Préparer (sans impact)
 
 1. Acheter le nouveau domaine chez le registrar.
-2. Ajouter le domaine dans **Vercel → Settings → Domains** (Vercel gère le certificat).
-3. Pointer les enregistrements DNS :
-   - `A` / `ALIAS` → IP Vercel ;
-   - `CNAME` `www` → `cname.vercel-dns.com` ;
-   - `MX` + SPF/DKIM/DMARC **si** l'envoi d'e-mails doit passer par le nouveau domaine.
+2. Ajouter le domaine dans **Railway → service → Settings → Networking → Custom Domain**
+   (Railway délivre la cible DNS et le certificat Let's Encrypt).
+3. Pointer les enregistrements DNS **vers la cible affichée par Railway**, en ne
+   modifiant que les lignes web :
+   - apex `@` → enregistrement `A` vers l'IP donnée par Railway
+     (état vérifié le 25/12/2026 pour `nokhba.net.ly` : `A 153.52.255.79`) ;
+   - `www` → `CNAME` vers le domaine public du service
+     (état vérifié : `www.nokhba.net.ly` → `kvbx7d2v.up.railway.app`) ;
+   - `MX` + SPF/DKIM/DMARC **si** l'envoi d'e-mails doit passer par le nouveau domaine
+     (à ne pas toucher : ils concernent Resend, pas l'hébergement).
+   > ⚠️ Ne **jamais** remettre `cname.vercel-dns.com` ou une IP de l'ancienne plateforme
+   > d'hébergement : elle ne sert plus ce projet, son compte est bloqué, et le domaine
+   > y pointerait vers un service qui ne répond plus. Vérifier avant toute bascule :
+   > `dig +short <domaine> A` ne doit pas répondre `76.76.21.*` / `66.33.60.*`.
 4. Créer la propriété Search Console sur le **nouveau** domaine et récupérer :
    - le **code de vérification** (méta-tag) → `GOOGLE_SITE_VERIFICATION` ;
    - le **fichier de vérification** → `public/<nouveau-code>.html`.
@@ -60,7 +69,7 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
 5. `/admin` → Réglages :
    - « Domaine affiché » → `exemple.com` ;
    - « URL canonique » → `https://exemple.com`.
-6. Variables d'environnement (Vercel → Settings → Environment Variables) :
+6. Variables d'environnement (Railway → panneau **Variables** du service) :
 
    | Variable | Nouvelle valeur |
    |---|---|
@@ -71,13 +80,14 @@ dizaine d'endroits. C'est ce que la PR #58 a corrigé.
    | `GOOGLE_INDEXING_SITE_URL` | `sc-domain:exemple.com` (recommandé) |
    | `BRAND_DOMAIN` | `exemple.com` |
 
-7. Redéployer (le build est statique : un redéploiement suffit).
+7. Redéployer sur Railway (les variables de démarrage sont lues au boot ; les
+   `NEXT_PUBLIC_*` exigent un nouveau build).
 8. Repository → Settings → Secrets and variables → Actions → **Variables** :
    créer `SITE_URL = https://exemple.com` (utilisé par les workflows badge et captures).
 
 ### Étape 3 — Redirection permanente
 
-9. Chez le registrar (ou chez Vercel), rediriger **301** :
+9. Chez le registrar (ou via une règle de redirection de l'hébergeur), rediriger **301** :
    `https://nokhba.net.ly/*` → `https://exemple.com/*`
    (redirection « permanente », pas « temporaire » : elle transmet l'autorité).
 10. Vérifier que `https://www.nokhba.net.ly/` suit bien la redirection.

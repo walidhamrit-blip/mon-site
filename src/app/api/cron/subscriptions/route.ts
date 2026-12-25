@@ -10,9 +10,10 @@ export const dynamic = "force-dynamic";
 
 /**
  * Relances d'abonnement (avant échéance, en retard, suspendu).
- * Planifiée par Vercel Cron (vercel.json). Vercel envoie
- * `Authorization: Bearer $CRON_SECRET` : sans secret configuré, la route
- * refuse de tourner, et une requête sans le bon secret est rejetée.
+ * Planifiée par `.github/workflows/cron-externe.yml` (plan `config/crons.json`).
+ * Le déclencheur envoie `Authorization: Bearer $CRON_SECRET` : sans secret
+ * configuré, la route refuse de tourner, et une requête sans le bon secret est
+ * rejetée.
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();

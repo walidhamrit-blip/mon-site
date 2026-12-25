@@ -1,0 +1,57 @@
+{
+  "_comment": [
+    "Plan des tâches automatiques du site nokhba.net.ly — source de vérité unique.",
+    "Ce fichier remplace `vercel.json` (supprimé : le site n'est plus déployé sur",
+    "Vercel, production = Railway, voir railway.toml et docs/hebergement-production.md).",
+    "",
+    "Ce plan est DÉCLARATIF : il décrit ce qui doit être déclenché, à quelle",
+    "fréquence, et par qui. Les appels réellement parti sont vérifiés par",
+    "scripts/cron-plan.test.mjs (CI) et par les gardes-fous métier existants.",
+    "",
+    "trigger = 'github-actions'  → .github/workflows/cron-externe.yml (planifié)",
+    "trigger = 'external-pinger' → pingeur externe gratuit (cron-job.org / UptimeRobot),",
+    "                              URL + en-tête `Authorization: Bearer $CRON_SECRET`",
+    "trigger = 'suspendu'        → volontairement hors planification (voir docs/)",
+    "Aucune route cron n'a besoin de Vercel pour fonctionner."
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/digital-orders",
+      "schedule": "*/5 * * * *",
+      "trigger": "external-pinger",
+      "role": "File de livraison digitale (boutique /codes)"
+    },
+    {
+      "path": "/api/cron/fazercards-balance",
+      "schedule": "0 * * * *",
+      "trigger": "github-actions",
+      "role": "Lecture du solde fournisseur FazerCards"
+    },
+    {
+      "path": "/api/cron/subscriptions",
+      "schedule": "0 8 * * *",
+      "trigger": "github-actions",
+      "role": "Relances d'abonnement"
+    },
+    {
+      "path": "/api/cron/fazercards-catalog",
+      "schedule": "0 4 * * *",
+      "trigger": "github-actions",
+      "role": "Synchronisation du catalogue fournisseur"
+    },
+    {
+      "path": "/api/cron/g2g-stock-price",
+      "schedule": "0 6 * * *",
+      "trigger": "github-actions",
+      "role": "Prix et stock G2G"
+    }
+  ],
+  "suspended": [
+    {
+      "path": "/api/cron/g2g-delivery",
+      "trigger": "suspendu",
+      "role": "Livraison G2G : traitée par le webhook + la file, handler protégé",
+      "reference": "scripts/g2g-delivery.test.mjs"
+    }
+  ]
+}

@@ -90,7 +90,7 @@ const STORE_HINTS: Record<string, string> = {
  *
  * Le but : qu'un échec dise QUOI corriger plutôt que de laisser croire à une
  * panne. Le cas le plus fréquent (`bad_signature`) est un token régénéré côté
- * G2G sans mise à jour côté Vercel — pas un problème de code.
+ * G2G sans mise à jour côté serveur — pas un problème de code.
  */
 const WEBHOOK_TEST_HINTS: Record<string, string> = {
   accepted:
@@ -98,7 +98,7 @@ const WEBHOOK_TEST_HINTS: Record<string, string> = {
   duplicate:
     "Déjà reçu une fois : ce delivery_id est connu, donc la chaîne fonctionnait déjà. Relancez pour un nouvel identifiant.",
   bad_signature:
-    "Signature refusée. Le secret token de G2G et G2G_WEBHOOK_SECRET_TOKEN (côté Vercel) ne correspondent pas, ou G2G_WEBHOOK_URL diffère de l'URL déclarée chez G2G au caractère près. Régénérez un token dans G2G → Webhook → « Generate random secret token », copiez-le AVANT de sauvegarder, mettez-le dans Vercel puis redéployez.",
+    "Signature refusée. Le secret token de G2G et G2G_WEBHOOK_SECRET_TOKEN (côté Vercel) ne correspondent pas, ou G2G_WEBHOOK_URL diffère de l'URL déclarée chez G2G au caractère près. Régénérez un token dans G2G → Webhook → « Generate random secret token », copiez-le AVANT de sauvegarder, mettez-le dans les variables Railway puis redéployez.",
   not_configured:
     "Le déploiement qui répond n'a pas les variables : après avoir ajouté G2G_WEBHOOK_SECRET_TOKEN, G2G_WEBHOOK_URL ou G2G_USER_ID, il faut redéployer (Deployments → ⋯ → Redeploy).",
   db_error:
@@ -222,7 +222,7 @@ const labelClass = "block text-[11px] font-semibold text-stone-600";
  *
  * Vérifie la clé (`GET /v2/store`), affiche l'URL de webhook à copier et
  * gère les correspondances offre G2G ↔ `card_id` / `key_id` FazerCards.
- * Aucune clé n'est saisie ici : tout est configuré côté serveur (Vercel).
+ * Aucune clé n'est saisie ici : tout est configuré côté serveur (variables Railway).
  */
 export function G2gPanel() {
   const [data, setData] = useState<Diagnostic | null>(null);
@@ -543,7 +543,7 @@ export function G2gPanel() {
           journalise et alerte, mais n&apos;achète rien et ne livre rien. Gardez{" "}
           <code className="font-mono">api_qty = 0</code> sur toutes vos offres G2G jusqu&apos;au
           déploiement de la phase 2. Ne collez jamais vos clés dans un chat ou un ticket :
-          uniquement dans les variables d&apos;environnement Vercel.
+          uniquement dans les variables d&apos;environnement Railway.
         </p>
       </div>
 
@@ -634,7 +634,7 @@ export function G2gPanel() {
                 <span className="text-[11px] text-stone-500">
                   Code déployé :{" "}
                   <code className="font-mono">
-                    {data.deploy?.sha || "inconnu (hors Vercel)"}
+                    {data.deploy?.sha || "SHA non exposé par l'hébergeur"}
                   </code>
                   {data.deploy?.env ? ` · ${data.deploy.env}` : ""}
                 </span>

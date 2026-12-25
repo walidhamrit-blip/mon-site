@@ -1,8 +1,9 @@
 name: SEO Auto-Index Ping
 
-# Après chaque push sur `main` (ou lancement manuel), attend que le déploiement
-# Vercel de production soit prêt puis préchauffe les pages modifiées et notifie
-# automatiquement IndexNow + Google Search Console.
+# Après chaque push sur `main` (ou lancement manuel), attend la fin du
+# déploiement Railway (statuts de commit du bot Railway, puis réponse HTTP de
+# la production) et préchauffe les pages modifiées + notifie IndexNow et
+# Google Search Console.
 
 on:
   push:
@@ -35,19 +36,31 @@ jobs:
         with:
           node-version: 22
 
-      - name: Attente de la fin du déploiement Vercel sur main
+      # Le déployeur de production est Railway : ses statuts de commit portent
+      # le nom du service (« <service> - <dépôt> »). On attend qu'aucun ne soit
+      # encore « pending », puis que l'URL publique réponde, avant de préchauffer.
+      # Aucune attente d'une plateforme qui n'existe plus dans ce projet :
+      # l'étape se terminait auparavant par 3 minutes de vide sur un statut
+      # qui ne pouvait plus jamais passer au vert.
+      - name: Attente du déploiement Railway sur main
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           COMMIT_SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
+          SITE_URL: ${{ vars.SITE_URL || 'https://nokhba.net.ly' }}
         run: |
           for i in $(seq 1 12); do
-            STATE=$(gh api "repos/${REPO}/commits/${COMMIT_SHA}/statuses" --jq '[.[] | select(.context == "Vercel")][0].state // "pending"' 2>/dev/null || echo "pending")
-            echo "Tentative ${i}/12 — Vercel=${STATE}"
-            if [ "${STATE}" = "success" ]; then
-              break
-            fi
+            PENDING=$(gh api "repos/${REPO}/commits/${COMMIT_SHA}/statuses" \
+              --jq '[.[] | select(.context | endswith(" - mon-site")) | select(.state == "pending")] | length' 2>/dev/null || echo "1")
+            echo "Tentative ${i}/12 — déploiements en attente : ${PENDING}"
+            [ "${PENDING}" = "0" ] && break
             sleep 15
+          done
+          for i in $(seq 1 6); do
+            CODE=$(curl --silent --output /dev/null --max-time 20 --write-out '%{http_code}' "${SITE_URL}/" || echo "000")
+            echo "Tentative ${i}/6 — ${SITE_URL} répond ${CODE}"
+            [ "${CODE}" = "200" ] && break
+            sleep 10
           done
 
       - name: Préchauffage & Notification IndexNow + Google Search Console

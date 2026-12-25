@@ -16,7 +16,7 @@ import {
  *
  * Réponse cacheable : le catalogue bouge peu. La lecture passe par le cache
  * de données partagé (`tag digital-catalog`), purgé à chaque écriture du
- * catalogue ; les en-têtes CDN (`s-maxage`) laissent en plus Vercel servir
+ * catalogue ; les en-têtes CDN (`s-maxage`) laissent en plus le cache servir
  * la réponse sans exécuter la fonction.
  */
 export async function GET() {

@@ -21,7 +21,7 @@ import { siteConfig } from "@/lib/config";
  *   GOOGLE_INDEXING_PRIVATE_KEY    → clé privée du compte de service (PEM)
  *   GOOGLE_INDEXING_SITE_URL       → propriété Search Console
  *                                    (`sc-domain:exemple.com` ou `https://exemple.com/`)
- *   GOOGLE_INDEXING_ALLOW_NON_PRODUCTION=true → autorise la soumission hors Vercel prod
+ *   GOOGLE_INDEXING_ALLOW_NON_PRODUCTION=true → autorise la soumission hors production
  *
  * Important sur les droits Search Console :
  *   - Lecture seule (`searchAnalytics.query`, `sitemaps.get`) : accès « Restreint » ou « Complet ».

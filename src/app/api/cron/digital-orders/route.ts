@@ -12,7 +12,7 @@ export const maxDuration = 60;
 
 /**
  * Travailleur de la file de livraison + reprise des commandes bloquées
- * (cron Vercel).
+ * (tâche planifiée toutes les 5 minutes).
  *
  * Deux étages, dans cet ordre :
  *
@@ -26,11 +26,13 @@ export const maxDuration = 60;
  *     sécurité pour les commandes payées dont le webhook s'est perdu
  *     avant même la création du job (grâce 15 min, 6 tentatives, 14 jours).
  *
- * Fréquence (plan Vercel **Pro** de ce projet) : toutes les 5 minutes.
+ * Fréquence du plan : toutes les 5 minutes, inscrite à `config/crons.json`,
+ * déclenchée hors de la plateforme — pingeur externe
+ * (cron-job.org / UptimeRobot) ou `workflow_dispatch` de
+ * `.github/workflows/cron-externe.yml` (voir docs/hebergement-production.md § 9).
  * Chaque passage réclame jusqu'à 5 jobs, soit ≤ 12 jobs/min tous passages
- * confondus — bien en dessous d'un achat par commande payée. Un plan Hobby
- * n'accepterait qu'une exécution par jour : il faudrait alors revenir à
- * `20 4 * * *`, la latence des retries restant portée par l'IPN (`after()`),
+ * confondus — bien en dessous d'un achat par commande payée. Si le pingeur
+ * venait à manquer, la latence des retries reste portée par l'IPN (`after()`),
  * le sondage client (15 s) et `/api/digital/orders/[ref]`.
  * Voir docs/webhooks-resilience.md.
  *

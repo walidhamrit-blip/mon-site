@@ -458,8 +458,8 @@ test("legalRows n'affiche jamais un champ vide", () => {
       registrationNumber: "",
       registrationAuthority: "",
       publisherName: "",
-      hostName: "Vercel Inc.",
-      hostWebsite: "https://vercel.com",
+      hostName: "Railway",
+      hostWebsite: "https://railway.com",
     },
   });
   const labels = rows.map((row) => row.labelEn);
@@ -479,8 +479,8 @@ test("legalRows publie le registre et le responsable quand ils sont renseignés"
       registrationNumber: "12345",
       registrationAuthority: "Tripoli",
       publisherName: "Walid Hamrit",
-      hostName: "Vercel Inc.",
-      hostWebsite: "https://vercel.com",
+      hostName: "Railway",
+      hostWebsite: "https://railway.com",
     },
   });
   const registration = rows.find((row) => row.labelEn === "Commercial registration no.");
@@ -508,7 +508,7 @@ test("les valeurs par défaut exposent le profil revendiqué mais n'envoient rie
   assert.equal(reviewInvitesEnabled(siteConfig.trust), false);
   assert.equal(reviewInviteLinks(siteConfig.trust).length, 1);
   assert.equal(siteConfig.legal.registrationNumber, "");
-  assert.equal(siteConfig.legal.hostName, "Vercel Inc.");
+  assert.equal(siteConfig.legal.hostName, "Railway");
 });
 
 test("le lien direct d'avis est prioritaire et porte le bon libellé", () => {
@@ -561,7 +561,7 @@ test("une configuration enregistrée avant les blocs trust/legal reste valide", 
   assert.ok(parsed.success, JSON.stringify(parsed.error?.issues ?? []));
   assert.equal(parsed.data.trust.reviewInvites, false);
   assert.equal(parsed.data.trust.trustpilotUrl, "");
-  assert.equal(parsed.data.legal.hostName, "Vercel Inc.");
+  assert.equal(parsed.data.legal.hostName, "Railway");
 });
 
 test("le schéma refuse un lien d'avis non https", () => {

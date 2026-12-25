@@ -34,7 +34,14 @@ une paire de clés.
 
 - ❌ Jamais dans un chat, un e-mail, un ticket support, un log, un screenshot,
   un fichier du dépôt ou une URL.
-- ✅ Uniquement dans les **variables d'environnement Vercel** (Production +
+> **Note (25/12/2026)** — la production est sur **Railway**. Dans tout ce document,
+> remplacez « Vercel → Settings → Environment Variables » par **Railway → Variables du
+> service**, et « Vercel → Deployments → Redeploy » par **Railway → Deployments →
+> Redeploy**. Railway accepte une variable à valeur vide (contrairement à l'ancienne
+> plateforme) ; le code, lui, traite « vide » comme « non configuré ». Le SHA déployé
+> est lu depuis `RAILWAY_GIT_COMMIT_SHA` (repli `GIT_COMMIT_SHA`).
+
+- ✅ Uniquement dans les **variables d'environnement Railway** (Production +
   Preview si nécessaire), puis **redéployer**.
 - ✅ En local : `.env.local` (ignoré par Git), jamais `.env` versionné.
 - Ne pas créer une variable Vercel avec une valeur vide : Vercel la refuse.

@@ -352,7 +352,11 @@ test("chatbot.ts : les nœuds locaux couvrent les nouveaux domaines en AR/EN/FR"
 globalThis.__assistantSite = { config: siteConfig, content: siteContent };
 globalThis.__assistantProducts = defaultDigitalProducts;
 globalThis.__assistantDegraded = false;
-delete process.env.AI_GATEWAY_API_KEY;
+// Clés de l'ancienne passerelle IA : volontairement laissées présentes pour
+// prouver qu'elles sont ignorées (plus aucun fournisseur « gateway »).
+process.env.AI_GATEWAY_API_KEY = "clé-legace-a-ignorer";
+process.env.AI_CHAT_MODEL = "anthropic/claude-sonnet-5.5";
+process.env.AI_GATEWAY_BASE_URL = "https://ai-gateway.vercel.sh/v1";
 delete process.env.OPENAI_API_KEY;
 delete process.env.GEMINI_API_KEY;
 delete process.env.CHAT_API_KEY;
@@ -557,7 +561,99 @@ test("/api/chat : échec LLM → repli local transparent", async () => {
   }
 });
 
+test("les variables de l'ancienne passerelle IA sont ignorées : aucun appel réseau", async () => {
+  // AI_GATEWAY_API_KEY / AI_CHAT_MODEL / AI_GATEWAY_BASE_URL restent posées
+  // depuis le début de la suite (comme une variable oubliée sur l'hébergeur).
+  // Preuve attendue : l'assistant ne part pas sur la passerelle, il répond
+  // localement et n'émet AUCUNE requête sortante.
+  delete process.env.GEMINI_API_KEY;
+  delete process.env.CHAT_API_KEY;
+  delete process.env.OPENAI_API_KEY;
+  assert.ok(process.env.AI_GATEWAY_API_KEY, "la variable héritée doit être présente pour ce test");
+
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push(String(url));
+    return new Response("{}", { status: 200 });
+  };
+  try {
+    const diag = await (await route.GET()).json();
+    assert.deepEqual(diag, { assistant: "ok", provider: null, model: null, mode: "local" });
+
+    const reply = await (await post({ prompt: "Combien coûte un site ?", locale: "fr" })).json();
+    assert.equal(reply.provider, null);
+    assert.equal(reply.mode, "local");
+    assert.match(reply.text, /35/, "la réponse locale reste servi");
+    assert.deepEqual(calls, [], "aucun appel à une passerelle tierce");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("l'ancienne passerelle ne masque pas le fournisseur Gemini", async () => {
+  // En présence simultanée de la clé héritée et de GEMINI_API_KEY, c'est bien
+  // Gemini (compatible OpenAI) qui répond, en fetch direct.
+  process.env.GEMINI_API_KEY = "AIza-test";
+  const originalFetch = globalThis.fetch;
+  let called = null;
+  globalThis.fetch = async (url, init) => {
+    called = { url: String(url), body: JSON.parse(init.body) };
+    return new Response(
+      JSON.stringify({ choices: [{ message: { content: "Un site coûte 35 \u0024." } }] }),
+      { status: 200, headers: { "content-type": "application/json" } },
+    );
+  };
+  try {
+    const reply = await (await post({ prompt: "Combien coûte un site ?", locale: "fr" })).json();
+    assert.equal(reply.mode, "llm");
+    assert.equal(reply.provider, "gemini");
+    assert.equal(called.url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    assert.equal(called.body.model, "gemini-2.5-flash");
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.AI_GATEWAY_API_KEY;
+    delete process.env.AI_CHAT_MODEL;
+    delete process.env.AI_GATEWAY_BASE_URL;
+  }
+});
+
 /* ───────────────────────── Garde-fous statiques ────────────────────────── */
+
+test("plus aucune trace de la passerelle IA dans le code, les dépendances ni la configuration", () => {
+  const routeSource = readFileSync(join(root, "src/app/api/chat/route.ts"), "utf8");
+  // hors commentaires : le code ne doit plus lire une seule variable de la passerelle
+  const code = routeSource
+    .replace(/\/\*[\s\S]*?\*\//g, " ")
+    .replace(/(^|[^:])\/\/.*$/gm, "$1");
+  for (const forbidden of [
+    /AI_GATEWAY/,
+    /AI_CHAT_MODEL/,
+    /ai-gateway/,
+    /createAnthropic/,
+    /@ai-sdk/,
+    /from "ai"/,
+    /generateText/,
+  ]) {
+    assert.doesNotMatch(code, forbidden, `src/app/api/chat/route.ts contient encore ${forbidden}`);
+  }
+  assert.match(code, /type ProviderName = "gemini" \| "chat" \| "openai";/, "liste de fournisseurs figée");
+
+  for (const file of ["src/lib/site-assistant.ts", "src/lib/chatbot.ts", "src/components/site-chatbot.tsx"]) {
+    assert.doesNotMatch(readFileSync(join(root, file), "utf8"), /AI_GATEWAY|ai-gateway/i, file);
+  }
+
+  const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
+  const deps = { ...pkg.dependencies, ...pkg.devDependencies };
+  for (const name of ["ai", "@ai-sdk/anthropic", "@ai-sdk/gateway", "@vercel/ai"]) {
+    assert.equal(name in deps, false, `${name} ne doit plus être une dépendance`);
+  }
+  const lock = JSON.parse(readFileSync(join(root, "package-lock.json"), "utf8")).packages;
+  for (const key of Object.keys(lock)) {
+    assert.doesNotMatch(key, /^node_modules\/(@vercel\/|@ai-sdk\/|ai$)/, `${key} est encore installée`);
+  }
+});
 
 test("aucune mention du fournisseur retiré ni de « support 24/7 » dans l'assistant", () => {
   for (const file of ["src/lib/site-assistant.ts", "src/lib/chatbot.ts", "src/app/api/chat/route.ts", "src/components/site-chatbot.tsx"]) {

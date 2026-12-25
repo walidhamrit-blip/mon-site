@@ -379,9 +379,9 @@ const translations = {
       closeEn: "Close",
       diagTitleAr: "تفاصيل الفشل (تشخيص)",
       diagTitleEn: "Failure details (diagnostic)",
-      hintKeyAr: "مفتاح NOWPayments API غير موجود على الخادم — افتح /api/health وتحقق من NOWPAYMENTS_API_KEY على Vercel (بيئة Production) ثم أعد النشر.",
+      hintKeyAr: "مفتاح NOWPayments API غير موجود على الخادم — افتح /api/health وتحقق من NOWPAYMENTS_API_KEY في متغيرات Railway (البيئة الحالية) ثم أعد النشر.",
       hintKeyEn:
-        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY in the Railway variables (production), then redeploy.",
       hintKeyRejectedAr: "وصل الخادم إلى NOWPayments لكن مفتاح API مرفوض (401/403) — انسخ المفتاح من Settings → API keys (وليس سرّ IPN)، وطابِق البيئة: مفتاح إنتاج مع NOWPAYMENTS_SANDBOX=false أو مفتاح اختبار مع =true، ثم أكّد apiKeyValid:true عبر /api/health.",
       hintKeyRejectedEn:
         "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",
@@ -718,9 +718,9 @@ const translations = {
       closeEn: "Close",
       diagTitleAr: "Failure details (diagnostic)",
       diagTitleEn: "Failure details (diagnostic)",
-      hintKeyAr: "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+      hintKeyAr: "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY in the Railway variables (production), then redeploy.",
       hintKeyEn:
-        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY on Vercel (Production environment), then redeploy.",
+        "The NOWPayments API key is missing on the server — open /api/health and check NOWPAYMENTS_API_KEY in the Railway variables (production), then redeploy.",
       hintKeyRejectedAr: "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",
       hintKeyRejectedEn:
         "The server reached NOWPayments but the API key was rejected (401/403) — copy the key from Settings → API keys (not the IPN secret) and match the environment: production key with NOWPAYMENTS_SANDBOX=false, or sandbox key with =true. Then confirm apiKeyValid:true via /api/health.",

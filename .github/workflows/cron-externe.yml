@@ -1,27 +1,29 @@
-name: Crons externes (hors Vercel)
+name: Crons externes
 
-# Remplace les Vercel Crons (vercel.json) quand le site est hébergé sur un
-# serveur classique (Docker/VPS/Railway…) : GitHub Actions appelle les mêmes
-# routes `/api/cron/*` avec l'en-tête `Authorization: Bearer $CRON_SECRET`
-# que Vercel envoyait — les routes ne changent pas d'un hébergeur à l'autre.
+# Déclencheur des tâches automatiques du site. Le plan de référence est
+# `config/crons.json` (chemin + fréquence + qui déclenche) ; ce workflow en
+# couvre quatre, appelées sur les mêmes routes `/api/cron/*` avec l'en-tête
+# `Authorization: Bearer $CRON_SECRET`. Aucune dépendance à une plateforme
+# d'hébergement : les routes vivent sur la production Railway.
 #
 # Prérequis (une seule fois) :
 #   - Secret   : CRON_SECRET = même valeur que sur l'hébergeur (jamais en clair)
 #   - Variable (optionnelle) : SITE_URL = URL publique du site (voir le
 #     repli explicite dans `env:` ci-dessous)
 #
-# ⚠️ `/api/cron/digital-orders` (toutes les 5 min côté Vercel : 8 640
-# exécutions/mois) est VOLONTAIREMENT absent des planifications : GitHub
-# facturerait des milliers de minutes et les déclenchements y sont retardés.
-# En phase « boutique » (phase 2), planifiez-le avec un pingeur externe
-# gratuit (cron-job.org, UptimeRobot…) : URL `<domaine-du-site>/api/cron/
-# digital-orders` + en-tête `Authorization: Bearer <CRON_SECRET>`, toutes les
-# 5 minutes. Voir docs/hebergement-hors-vercel.md § Phase 2.
-# Il reste déclenchable manuellement ci-dessous (workflow_dispatch).
+# ⚠️ `/api/cron/digital-orders` (toutes les 5 min, soit 8 640 exécutions/mois)
+# est VOLONTAIREMENT absent des planifications ci-dessous : GitHub facturerait
+# des milliers de minutes et ses déclenchements sont retardés. Il est pingé par
+# un service externe gratuit (cron-job.org, UptimeRobot…) : URL
+# `<domaine-du-site>/api/cron/digital-orders` + en-tête
+# `Authorization: Bearer <CRON_SECRET>`, toutes les 5 minutes. Voir
+# docs/hebergement-production.md § 9. Il reste déclenchable manuellement
+# ci-dessous (workflow_dispatch) — `scripts/cron-plan.test.mjs` vérifie que le
+# plan et ce workflow restent d'accord.
 
 on:
   schedule:
-    # Relances d'abonnement — quotidien 08:00 UTC (comme vercel.json)
+    # Relances d'abonnement — quotidien 08:00 UTC (plan config/crons.json)
     - cron: "0 8 * * *"
     # Synchro catalogue fournisseurs — quotidien 04:00 UTC
     - cron: "0 4 * * *"

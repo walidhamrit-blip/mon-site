@@ -2,7 +2,7 @@
 # Image du serveur Next.js autonome (`output: "standalone"`, activé par
 # `STANDALONE_OUTPUT=1` dans next.config.ts) : un seul processus Node,
 # aucun service serverless, donc un coût fixe et prévisible.
-# Voir docs/hebergement-hors-vercel.md pour le mode d'emploi complet.
+# Voir docs/hebergement-production.md pour le mode d'emploi complet.
 #
 # Variables `NEXT_PUBLIC_*` : elles sont figées au BUILD. Si vous en utilisez
 # (ex. NEXT_PUBLIC_SENTRY_DSN), transmettez-les en arguments de build :

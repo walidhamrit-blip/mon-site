@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * File de livraison G2G. Cron Vercel suspendu dans vercel.json jusqu'à
+ * File de livraison G2G. Cron volontairement suspendu (`config/crons.json`) jusqu'à
  * validation de la configuration ; le handler reste disponible pour un appel
  * manuel protégé par CRON_SECRET.
  *
@@ -16,8 +16,8 @@ export const maxDuration = 30;
  * Aucun code n'est envoyé tant que le format fournisseur n'est pas vérifié.
  * Une alerte Telegram est tentée ; surveiller aussi le panneau des échecs.
  *
- * Protégé par `CRON_SECRET` (obligatoire : Vercel envoie l'en-tête
- * `Authorization: Bearer <secret>` sur chaque exécution cron).
+ * Protégé par `CRON_SECRET` (obligatoire : le déclencheur — GitHub Actions ou
+ * pingeur externe — envoie l'en-tête `Authorization: Bearer <secret>`).
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();

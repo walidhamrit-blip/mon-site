@@ -4,8 +4,9 @@
  * Telegram.
  *
  * ── Pourquoi une file en base plutôt qu'un service externe ──
- * Le site tourne sur Vercel (serverless) : une promesse lancée après la
- * réponse n'est pas garantie, et un service de file (QStash, SQS…)
+ * Le site peut être servi par des instances éphémères (serverless comme
+ * conteneur redémarré) : une promesse lancée après la réponse n'est pas
+ * garantie, et un service de file (QStash, SQS…)
  * ajouterait un compte, un secret et une panne de plus. Neon est déjà la
  * source de vérité des commandes — la file vit donc dans la même
  * transaction logique que la commande :
@@ -249,8 +250,8 @@ export async function enqueueDelivery(
  *
  * L'UPDATE conditionnel sur `status`/`claimed_at` fait office de verrou :
  * deux workers concurrents ne peuvent pas réclamer le même job. Un job
- * `processing` dont le bail a expiré (worker tué par la limite de temps
- * Vercel) est repris ici.
+ * `processing` dont le bail a expiré (worker tué par la limite de temps de
+ * l'hébergement) est repris ici.
  */
 export async function claimDueDeliveryJobs(limit = 5): Promise<DeliveryJob[]> {
   await ensureSchema();

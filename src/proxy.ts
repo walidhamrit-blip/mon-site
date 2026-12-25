@@ -14,7 +14,7 @@ import { isTelegramMiniAppPath, TELEGRAM_SURFACE_HEADER } from "@/lib/telegram-m
  * les réponses, y compris celles servies depuis `public/` (ex.
  * `/live-demos/tulin-magazin/index.html`, manifest, robots, sitemap…).
  *
- * - `X-Frame-Options: SAMEORIGIN` uniquement en production Vercel :
+ * - `X-Frame-Options: SAMEORIGIN` uniquement en production :
  *   protège contre le clickjacking externe tout en autorisant nos démos
  *   internes (`/live-demos/...`) embarquées dans `<iframe>`, et sans
  *   bloquer l'aperçu temps réel hors production (Vercel Preview / Arena).

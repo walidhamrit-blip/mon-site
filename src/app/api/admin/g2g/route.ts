@@ -160,9 +160,17 @@ export async function GET(req: Request) {
      * si un correctif est déployé avant de conclure qu'il ne fonctionne pas.
      */
     deploy: {
-      sha: (process.env.VERCEL_GIT_COMMIT_SHA ?? process.env.GIT_COMMIT_SHA ?? "").slice(0, 7),
-      env: process.env.VERCEL_ENV ?? "",
-      region: process.env.VERCEL_REGION ?? "",
+      // Railway fournit le SHA du commit déployé (`RAILWAY_GIT_COMMIT_SHA`) ;
+      // `GIT_COMMIT_SHA` reste le repli injecté au build, les variables
+      // d'ancienne plateforme ne sont qu'un dernier repli.
+      sha: (
+        process.env.RAILWAY_GIT_COMMIT_SHA ??
+        process.env.GIT_COMMIT_SHA ??
+        process.env.VERCEL_GIT_COMMIT_SHA ??
+        ""
+      ).slice(0, 7),
+      env: process.env.RAILWAY_ENVIRONMENT ?? process.env.VERCEL_ENV ?? "",
+      region: process.env.RAILWAY_GIT_BRANCH ?? process.env.VERCEL_REGION ?? "",
     },
     /** Coupe-circuit : `G2G_AUTO_DELIVERY` doit valoir exactement `"1"` pour qu'un achat soit possible. */
     autoDeliveryEnabled: process.env.G2G_AUTO_DELIVERY === "1",

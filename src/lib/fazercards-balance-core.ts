@@ -109,15 +109,15 @@ export function diagnoseBalanceUnknown(error: string | null | undefined): Balanc
 export function balanceAction(cause: BalanceUnknownCause): string {
   switch (cause) {
     case "key_missing":
-      return "Ajouter FAZERCARDS_API_KEY dans Vercel (Settings → Environment Variables, environnement Production), puis Redeploy : un déploiement déjà en ligne ne relit jamais une variable ajoutée après coup.";
+      return "Ajouter FAZERCARDS_API_KEY dans les Variables du service Railway (environnement de production), puis Redeploy : un déploiement déjà en ligne ne relit pas une variable NEXT_PUBLIC_* ajoutée après coup.";
     case "key_rejected":
-      return "La clé est refusée : la vérifier dans reseller.fazercards.com → Profile → API key, la régénérer si nécessaire, la recopier dans Vercel (Production uniquement), puis Redeploy. Vérifier aussi que l'abonnement revendeur est actif (Wallet / Subscription).";
+      return "La clé est refusée : la vérifier dans reseller.fazercards.com → Profile → API key, la régénérer si nécessaire, la recopier dans les Variables Railway (production), puis Redeploy. Vérifier aussi que l'abonnement revendeur est actif (Wallet / Subscription).";
     case "unreachable":
       return "Fournisseur injoignable ou limité en débit (réseau, panne FazerCards) : réessayer plus tard. Aucune correction de configuration n'est nécessaire, la boutique reste ouverte.";
     case "unparsable":
       return "Réponse reçue mais illisible : vérifier FAZERCARDS_API_BASE (attendu https://api.fzr.cards/api/v2) et lire l'erreur exacte affichée sur /admin/digital.";
     default:
-      return "Lire l'erreur exacte dans le bandeau « Solde fournisseur » de /admin/digital, puis vérifier FAZERCARDS_API_KEY dans Vercel.";
+      return "Lire l'erreur exacte dans le bandeau « Solde fournisseur » de /admin/digital, puis vérifier FAZERCARDS_API_KEY dans les Variables Railway.";
   }
 }
 

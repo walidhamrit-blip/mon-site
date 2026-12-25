@@ -2,8 +2,6 @@ import "@/app/globals.css";
 import "@/app/gaming.css";
 import "@/app/universes.css";
 import type { ReactNode } from "react";
-import { Analytics } from "@vercel/analytics/next";
-import { SpeedInsights } from "@vercel/speed-insights/next";
 import { OrderSupportProvider } from "@/components/order-support";
 import { Navbar } from "@/components/navbar";
 import { Footer } from "@/components/footer";
@@ -20,21 +18,17 @@ import { requestLocale } from "@/lib/locale-server";
 // Layout des pages publiques du site (groupe de routes `(site)`).
 // Le panneau d'administration /admin n'est PAS dans ce groupe :
 // il n'affiche donc ni navbar, ni pied de page, ni bouton WhatsApp du site,
-// et n'envoie aucune donnée à Vercel Web Analytics ni à Vercel Speed Insights.
+// et ne monte aucun script de mesure tiers : la page ne phone-home nulle part.
 //
 // Deux univers sous la marque Nokhba (src/lib/universes.ts) : la boutique
 // (`/codes`) et le studio web (`/creation-sites`, `/demos`…). `UniverseShell`
 // pose `data-universe` sur `.public-shell` : en-tête, pied de page, style et
 // données structurées « agence » s'adaptent, sans changer aucune URL.
 export default async function SiteLayout({ children }: { children: ReactNode }) {
-  // Vercel Web Analytics / Speed Insights ne sont servis que sur Vercel
-  // (`VERCEL_ENV` y est toujours défini) : hors Vercel (Docker, VPS,
-  // Railway…), leurs scripts appelleraient `/_vercel/…` en 404 à chaque
-  // page. Réactivables explicitement avec
-  // `NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS=1` si un jour ils sont auto-hébergés.
-  const vercelAnalyticsEnabled =
-    Boolean(process.env.VERCEL_ENV?.trim()) ||
-    process.env.NEXT_PUBLIC_ENABLE_VERCEL_ANALYTICS === "1";
+  // Aucune mesure côté navigateur n'est montée ici : le site est servi par
+  // Railway, où les scripts d'une plateforme tierce n'ont rien pour répondre.
+  // `trackEvent()` (src/lib/analytics.ts) reste l'unique point d'entrée si un
+  // jour une mesure auto-hébergée est branchée.
   const { config, content } = await getSiteDataCachedShared();
   const manualMethods = publicManualPaymentOptions(config.manualPayments).map(({ method }) => method);
   // ProfessionalService (SEO local + avis) + catalogue des offres web :
@@ -83,12 +77,6 @@ export default async function SiteLayout({ children }: { children: ReactNode }) 
       </UniverseShell>
       <FloatingWidgets />
       </OrderSupportProvider>
-      {vercelAnalyticsEnabled ? <Analytics /> : null}
-      {/* Speed Insights : mesure des Core Web Vitals réels (LCP, INP, CLS…).
-          Le script est servi depuis `/_vercel/speed-insights/script.js`
-          (même origine, donc couvert par la CSP `script-src 'self'`).
-          Uniquement sur Vercel : voir `vercelAnalyticsEnabled` ci-dessus. */}
-      {vercelAnalyticsEnabled ? <SpeedInsights /> : null}
     </>
   );
 }

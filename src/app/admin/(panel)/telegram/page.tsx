@@ -30,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-/** Une campagne de 400 abonnés doit tenir dans la fonction (Vercel). */
+/** Une campagne de 400 abonnés doit tenir dans une seule requête. */
 export const maxDuration = 60;
 
 const DEFAULTS = {
@@ -89,8 +89,8 @@ export default async function AdminTelegramPage() {
               (<code>123456789:AA…</code>).
             </li>
             <li>
-              Sur Vercel : <b>Settings → Environment Variables</b> →
-              <code>TELEGRAM_BOT_TOKEN</code> = le jeton, puis <b>Redeploy</b>.
+              Sur Railway : <b>Variables</b> du service →
+              <code>TELEGRAM_BOT_TOKEN</code> = le jeton, puis <b>Deploy</b>.
             </li>
             <li>
               Envoyez <code>/start</code> au bot, puis mettez votre chat id dans{" "}

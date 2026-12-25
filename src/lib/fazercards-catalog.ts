@@ -406,7 +406,8 @@ function catalogTimeBudgetMs(): number {
  * Budget de temps des LONGUES synchronisations — cron quotidien et refresh
  * admin (`/api/fazercards/catalog?refresh=1`).
  *
- * Ces deux routes tournent avec `maxDuration = 300` (Vercel Pro) : elles
+ * Ces deux routes tournent avec `maxDuration = 300` (fenêtre bornée par le
+ * code, quel que soit l'hébergeur) : elles
  * peuvent détailler bien plus de catégories qu'un rafraîchissement
  * d'arrière-plan, borné lui par la durée d'une page (60 s). Mesure du
  * 30/11/2026 : 1 237 catégories listées (291 top-ups + 593 cartes + 353

@@ -8,13 +8,13 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
- * Synchronisation stock & prix des offres G2G (cron Vercel, une fois par jour).
+ * Synchronisation stock & prix des offres G2G (tâche planifiée, une fois par jour).
  *
  * Pourquoi une route dédiée : cette synchro enchaîne un appel G2G + un
  * appel FazerCards par offre activée. Dans le rendu d'une page, cela
  * dépasserait le temps d'exécution d'une fonction serverless.
  *
- * Déclenchée par `vercel.json` (quotidien) et protégée par `CRON_SECRET`.
+ * Déclenchée par le plan `config/crons.json` (quotidien) et protégée par `CRON_SECRET`.
  *
  * Garanties :
  *  - Aucun achat n'est déclenché ici : seule la quantité `api_qty` est

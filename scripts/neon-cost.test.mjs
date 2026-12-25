@@ -120,7 +120,7 @@ test("la présélection G2G ne transfère que les IDs ; la réclamation reste co
 });
 
 test("le cron G2G est suspendu, les autres fréquences restent inchangées", () => {
-  const crons = JSON.parse(read("vercel.json")).crons;
+  const crons = JSON.parse(read("config/crons.json")).crons;
   assert.equal(crons.some(c => c.path === "/api/cron/g2g-delivery"), false);
   assert.equal(crons.find(c => c.path === "/api/cron/digital-orders").schedule, "*/5 * * * *");
 });
