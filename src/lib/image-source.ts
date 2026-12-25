@@ -20,20 +20,21 @@
 export const OPTIMIZED_IMAGE_HOSTS = [
   "images.unsplash.com",
   "images.pexels.com",
-  // Sites clients déployés sur Vercel, nommés un par un : `**.vercel.app`
-  // suffisait à proxifier n'importe quel déploiement Vercel tiers.
+  // Sites clients déployés, nommés un par un (Cloudflare Pages pour les
+  // démos migrées, Vercel pour les dernières non migrées) : un wildcard
+  // `**.pages.dev` / `**.vercel.app` proxifierait n'importe quel site tiers.
   "demo-cabinet-medecin.vercel.app",
-  "al-manhaj-company.vercel.app",
-  "m-et-outillage-modele-3.vercel.app",
-  "tulin-magazin.vercel.app",
-  "pizzeria-demo1.vercel.app",
-  "demo-meubles.vercel.app",
-  "hala-dun.vercel.app",
-  "demo-jouets.vercel.app",
+  "al-manhaj-company.pages.dev",
+  "ripo-teck-outillage.pages.dev",
+  "tulin-magazin.pages.dev",
+  "pizzeria-demo1.pages.dev",
+  "demo-meubles.pages.dev",
+  "hala-ak1.pages.dev",
+  "demo-jouets.pages.dev",
   "al-massa.vercel.app",
-  "al-bay.vercel.app",
+  "al-bay.pages.dev",
   "alssadaka-sanitary.vercel.app",
-  "smartphine-demo.vercel.app",
+  "myphone-tripoli.pages.dev",
 ] as const;
 
 const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);

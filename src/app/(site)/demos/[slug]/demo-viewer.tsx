@@ -27,7 +27,7 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
   const hasLiveUrl = isRealUrl(demo.previewUrl) && !isEmbedBlockedDemo(demo);
   const [mode, setMode] = useState<"desktop" | "mobile">("desktop");
 
-  // Si la démo possède une vraie URL (ex: https://al-manhaj-company.vercel.app/),
+  // Si la démo possède une vraie URL (ex: https://al-manhaj-company.pages.dev/),
   // on l'ouvre directement en plein écran intégral avec le choix des 2 vues (Desktop / Mobile),
   // sans aucun arrière-plan de l'ancien site.
   if (hasLiveUrl) {
