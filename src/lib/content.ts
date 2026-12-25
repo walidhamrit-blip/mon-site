@@ -341,7 +341,7 @@ export const demos = [
       "Email orders + private appointments",
       "Cinematic motion & luxury design",
     ],
-    previewUrl: "https://boutique-vetements-orientales.pages.dev/",
+    previewUrl: "https://boutiques-vetements-orientales.pages.dev/",
     planId: "vitrine-plus",
     categoryTier: 2,
   },
