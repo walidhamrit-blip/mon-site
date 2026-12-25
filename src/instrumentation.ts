@@ -6,7 +6,8 @@
  *
  * `onRequestError` est appelé pour toute erreur de rendu, de route ou de
  * Server Action. Il fait deux choses, dans cet ordre :
- *   1. journalise un JSON sur une seule ligne, facile à filtrer dans Vercel ;
+ *   1. journalise un JSON sur une seule ligne, facile à filtrer dans les logs
+ *      de l'hébergeur (Railway) ;
  *   2. transmet l'erreur à Sentry (si un DSN est configuré), avec un filtre
  *      qui retire en-têtes, cookies, corps de requête et query string.
  *
@@ -58,7 +59,7 @@ export async function register(): Promise<void> {
     }
   } catch (error) {
     // Une erreur d'initialisation Sentry ne doit jamais empêcher le site de
-    // démarrer : on le signale et on continue avec les logs Vercel seuls.
+    // démarrer : on le signale et on continue avec les logs stdout seuls.
     console.error(
       JSON.stringify({
         level: "warn",
@@ -95,7 +96,8 @@ export async function onRequestError(
     // pas au démarrage de chaque fonction.
     const Sentry = await import("@sentry/nextjs");
     Sentry.captureRequestError(error, request, context);
-    // Sur Vercel, la fonction peut être gelée dès la réponse envoyée : sans
+    // En environnement serverless, le processus peut être gelé dès la réponse
+    // envoyée : sans
     // flush explicite, l'événement peut rester dans le tampon et être perdu.
     await Sentry.flush(2000);
   } catch (reportingError) {

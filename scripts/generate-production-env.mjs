@@ -3,7 +3,7 @@
 //
 // Ce que le script fait : génère les secrets libres aléatoires
 // (SESSION_SECRET, CRON_SECRET, DIGITAL_CODES_SECRET — branche B de
-// docs/recuperation-secrets-vercel.md) et écrit des PLACEHOLDERS explicites
+// docs/archives/recuperation-secrets-vercel.md) et écrit des PLACEHOLDERS explicites
 // (« À_REMPLACER_… ») pour les valeurs qui viennent des fournisseurs
 // (Neon, NOWPayments, Resend) ou que vous choisissez (ADMIN_PASSWORD).
 //
@@ -30,7 +30,7 @@ const contenu = `# ─── Production hors Vercel — NE JAMAIS COMMITER (fich
 # aides-mémoire : remplacez-les par vos vraies valeurs, puis lancez
 # « npm run doctor » (affiche des statuts, aucun secret) avant de coller
 # ce fichier dans le panneau « Variables » de Railway.
-# Procédure complète : docs/recuperation-secrets-vercel.md
+# Procédure complète : docs/archives/recuperation-secrets-vercel.md
 
 # ─── Base de données (Neon, inchangée) ───────────────────────────────────
 # URL « poolée » pour le runtime : Connect → activer « Connection pooling »
@@ -50,7 +50,7 @@ CRON_SECRET=${secretHex()}
 
 # ─── Chiffrement des codes (branche B : ancien secret irrécupérable) ────
 # Généré automatiquement. Les anciens chiffrés restent illisibles
-# (voir §3 de docs/recuperation-secrets-vercel.md) : assumé et validé.
+# (voir §3 de docs/archives/recuperation-secrets-vercel.md) : assumé et validé.
 DIGITAL_CODES_SECRET=${secretHex()}
 # DIGITAL_CODES_SECRET_PREVIOUS=   # à n'activer que si l'ancien secret
 #                                  # refait surface un jour (branche A).
@@ -69,7 +69,7 @@ EMAIL_FROM=À_REMPLACER_EXPEDITEUR_EX_Nokhba_contact_nokhba.net.ly
 EMAIL_REPLY_TO=À_REMPLACER_REPLY_TO
 
 # ─── Phase 2 (boutique / cartes cadeaux — plus tard) ─────────────────────
-# FAZERCARDS_API_KEY=   # voir docs/production-vercel.md § FazerCards
+# FAZERCARDS_API_KEY=   # voir docs/archives/production-vercel.md § FazerCards
 `;
 
 async function main() {

@@ -1,19 +1,28 @@
 # Instructions pour les agents IA
 
-Ce dépôt embarque des **skills** Vercel (installés via `npx skills add vercel-labs/agent-skills`).
+Ce dépôt embarque des **skills** de qualité de code, installés depuis le dépôt
+public `vercel-labs/agent-skills` (`npx skills add …`). Ce sont des **guides de
+rédaction de code** (React, Next.js, UI, écriture) : ils ne dépendent d'aucune
+plateforme d'hébergement et n'impliquent pas Vercel dans le fonctionnement du site.
 Ils se trouvent dans `.agents/skills/` (et `.claude/skills/` est un lien vers ce dossier).
+
+> **Hébergement & déploiement : Railway uniquement.** Les skills qui pilotaient
+> une plateforme de déploiement tierce (`deploy-to-vercel`,
+> `vercel-cli-with-tokens`, `vercel-optimize`) ont été retirés du dépôt, comme
+> toute configuration de déploiement correspondante. Ne jamais réinstaller ni
+> exécuter une CLI de plateforme de déploiement depuis ce dépôt.
 
 Avant une tâche, lis le `SKILL.md` du skill concerné et applique ses règles :
 
-| Tâche | Skill à lire |
+| Tâche | Référence à lire |
 | --- | --- |
 | Écrire / revoir / optimiser du code React ou Next.js | `.agents/skills/vercel-react-best-practices/SKILL.md` |
 | Architecture de composants, props booléennes, composants composés | `.agents/skills/vercel-composition-patterns/SKILL.md` |
 | Animations de pages, transitions entre routes | `.agents/skills/vercel-react-view-transitions/SKILL.md` |
 | Audit UI / UX / accessibilité | `.agents/skills/web-design-guidelines/SKILL.md` |
 | Relire des textes, docs, contenus du site | `.agents/skills/writing-guidelines/SKILL.md` |
-| Déployer sur Vercel | `.agents/skills/deploy-to-vercel/SKILL.md` et `.agents/skills/vercel-cli-with-tokens/SKILL.md` |
-| Réduire les coûts / améliorer les perfs Vercel | `.agents/skills/vercel-optimize/SKILL.md` |
+| Comprendre l'hébergement, le domaine, les variables, les crons | `docs/hebergement-production.md` + `railway.toml` + `config/crons.json` |
+| Vérifier le détachement de Vercel (non-régression) | `scripts/cron-plan.test.mjs` (exécuté par `npm test`) |
 
 ## Mettre à jour les skills
 
@@ -90,7 +99,7 @@ Sans autorisation explicite, ne jamais :
 
 - Modifier la base de données Neon, son schéma ou ses données.
 - Lancer une migration ou une commande destructive.
-- Modifier les variables d'environnement, secrets, clés API ou paramètres Vercel.
+- Modifier les variables d'environnement, secrets, clés API ou paramètres Railway.
 - Appeler une API fournisseur pouvant déclencher une synchronisation, un achat, une livraison ou une opération payante.
 - Modifier les paiements, commandes, stocks, prix ou statuts de produits.
 - Effectuer une action irréversible ou affectant des clients.
@@ -116,7 +125,13 @@ Lorsqu'une tâche est demandée en lecture seule :
 
 Le flux de livraison souhaité est :
 
-**Agent → branche de travail → tests → Pull Request → revue du propriétaire → fusion par le propriétaire dans `main` → déploiement automatique Vercel.**
+**Agent → branche de travail → tests → Pull Request → revue du propriétaire → fusion par le propriétaire dans `main` → déploiement automatique Railway.**
+
+Le dépôt ne doit plus contenir de configuration, de workflow ni de dépendance npm
+de plateforme de déploiement tierce : la production est buildée par Railway à
+partir de `Dockerfile` / `railway.toml`. Les tâches automatiques sont décrites
+par `config/crons.json` et déclenchées hors plateforme (GitHub Actions +
+pingeur externe).
 
 Règles obligatoires :
 
@@ -124,7 +139,7 @@ Règles obligatoires :
 - Ne jamais fusionner une PR dans `main`.
 - Ne jamais contourner la revue du propriétaire.
 - Ne jamais désactiver le déploiement automatique de production.
-- Ne jamais déclencher volontairement un déploiement de production sans autorisation explicite.
+- Ne jamais déclencher volontairement un déploiement de production (Railway) sans autorisation explicite.
 - Utiliser une branche de travail dédiée et descriptive.
 - Ne pas écraser le travail préexistant de l'utilisateur ou d'un autre agent.
 - Ne pas forcer un push (`--force`) sauf autorisation explicite et justification exceptionnelle.

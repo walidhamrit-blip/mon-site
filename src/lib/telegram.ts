@@ -11,7 +11,8 @@ import { measureTelegram } from "@/lib/telegram-performance";
  * fonctions de notification renvoient un résultat, elles ne lèvent pas.
  *
  * Mise en place (résumé — guide détaillé : `docs/telegram-bot.md`) :
- *   1. @BotFather → /newbot → coller `TELEGRAM_BOT_TOKEN` dans Vercel ;
+ *   1. @BotFather → /newbot → coller `TELEGRAM_BOT_TOKEN` dans les variables
+ *      du service (Railway) ;
  *   2. envoyer un message au bot, lire le chat id, coller
  *      `TELEGRAM_ADMIN_CHAT_ID` (alertes ventes & demandes) ;
  *   3. `/admin/telegram` → « Installer le webhook » (secret généré seul).
@@ -45,7 +46,7 @@ const MAX_SHOP_EVENTS = 25;
 /** Telegram : ~30 messages/seconde par bot. On reste large en dessous. */
 const BROADCAST_CHUNK = 20;
 const BROADCAST_PAUSE_MS = 1_100;
-/** Plafond par envoi : une fonction Vercel doit répondre en moins de 60 s. */
+/** Plafond par envoi : la fenêtre de la requête est bornée à 60 s. */
 export const BROADCAST_MAX_RECIPIENTS = 400;
 
 export interface TelegramConfig {

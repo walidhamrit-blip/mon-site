@@ -494,7 +494,7 @@ test("le plafond d'achat est refusé AVANT l'encaissement", () => {
 
 const cronRoute = read("src/app/api/cron/fazercards-catalog/route.ts");
 const storeFile = read("src/lib/fazercards-catalog-store.ts");
-const vercelJson = read("vercel.json");
+const cronPlan = read("config/crons.json");
 
 test("le catalogue est persisté en base (copie partagée)", () => {
   const flat = code(storeFile);
@@ -536,14 +536,14 @@ test("le cron catalogue reste quotidien, même sur le plan Pro", () => {
   assert.match(code(cronRoute), /export const maxDuration = 300;/);
   assert.match(code(cronRoute), /getFazercardsCatalog\(\{[\s\S]*?force: true[\s\S]*?timeBudgetMs/);
   assert.match(code(cronRoute), /CRON_SECRET/);
-  assert.match(vercelJson, /"path": "\/api\/cron\/fazercards-catalog"/);
+  assert.match(cronPlan, /"path": "\/api\/cron\/fazercards-catalog"/);
   // Pro autorise la minute, mais une synchro complète coûte un appel HTTP par
   // catégorie (~123) et plusieurs dizaines de secondes : la multiplier
   // empilerait des synchros concurrentes. Le rafraîchissement utile passe par
   // `after()` dans le rendu, pas par un cron plus fréquent.
-  assert.match(vercelJson, /"0 4 \* \* \*"/);
-  assert.doesNotMatch(vercelJson, /"\*\/10 /);
-  assert.doesNotMatch(vercelJson, /fazercards-catalog",\s*"schedule": "\*/);
+  assert.match(cronPlan, /"0 4 \* \* \*"/);
+  assert.doesNotMatch(cronPlan, /"\*\/10 /);
+  assert.doesNotMatch(cronPlan, /fazercards-catalog",\s*"schedule": "\*/);
 });
 
 test("le catalogue se rafraîchit après la réponse (after), jamais dedans", () => {

@@ -1,3 +1,13 @@
+> **Note de portée (25/12/2026)** — l'hébergement et le déploiement de
+> `nokhba.net.ly` sont passés chez **Railway** (`railway.toml`, image Docker du dépôt).
+> Les mentions « Vercel » de ce rapport décrivent l'état constaté à la date de l'audit :
+> les *constats de code* (secret dans l'URL, débit par instance, `hasServerSecret`…)
+> restent valables, les *procédures d'écran* (Environment Variables, Deployments,
+> Instant Rollback, previews, Speed Insights) se lisent désormais chez Railway et les
+> crons se lisent dans `config/crons.json`. Les recommandations du type « Vercel Preview
+> obligatoire avant fusion » sont caduques : l'aperçu de branche se fait sur l'instance
+> de prévisualisation Railway ou en local.
+
 # RAPPORT D'AUDIT DE SÉCURITÉ — NOKHBA.NET.LY
 
 **Date de l'audit :** 9 décembre 2026

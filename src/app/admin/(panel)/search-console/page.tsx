@@ -82,7 +82,7 @@ export default async function AdminSearchConsolePage() {
               <b>Complet</b> (requis pour soumettre le sitemap ; « Restreint » ne permet que la lecture).
             </li>
             <li>
-              Ajoutez ces 3 variables dans <b>Vercel → Settings → Environment Variables (Production)</b>{" "}
+              Ajoutez ces 3 variables dans <b>Railway → Variables du service (production)</b>{" "}
               <b>ET</b> dans <b>GitHub → Settings → Secrets and variables → Actions</b> :
               <ul className="mt-1.5 list-disc space-y-1 pl-5 font-mono text-xs">
                 <li>GOOGLE_INDEXING_CLIENT_EMAIL = client_email du fichier JSON</li>
@@ -93,7 +93,7 @@ export default async function AdminSearchConsolePage() {
               </ul>
             </li>
             <li>
-              Redéployez sur Vercel : ce panneau devient actif et le workflow{" "}
+              Redéployez (Railway) : ce panneau devient actif et le workflow{" "}
               <code>.github/workflows/gsc-monitor.yml</code> publiera <b>tous les matins (7j/7 à 08:30 UTC)</b> votre rapport automatique (pouls 7j, tendance 28j, état sitemap et Quick Wins Page 2).
             </li>
           </ol>

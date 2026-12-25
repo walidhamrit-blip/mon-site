@@ -3,7 +3,7 @@
 #   docker compose up -d --build
 # Caddy termine TLS (certificat automatique Let's Encrypt) et reverse-proxy
 # vers le serveur Next.js, qui n'est joignable qu'en interne.
-# Mode d'emploi détaillé : docs/hebergement-hors-vercel.md
+# Mode d'emploi détaillé : docs/hebergement-production.md
 
 services:
   app:

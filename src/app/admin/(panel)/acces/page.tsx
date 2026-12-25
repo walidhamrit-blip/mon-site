@@ -258,23 +258,25 @@ export default async function AdminAccessPage() {
 
         <div className="space-y-3 px-4 py-4">
           <p className="text-[12.5px] leading-6 text-stone-700">
-            Le site n&apos;enregistre pas les visites en base : chaque événement part du
-            navigateur du visiteur vers <strong>Vercel Web Analytics</strong>
-            {" "}(<code className="rounded bg-stone-100 px-1 py-0.5 text-[11.5px]">@vercel/analytics</code>).
-            Les chiffres de fréquentation se lisent donc dans le tableau de bord Vercel, et
-            les clics issus de Google dans Search Console. Cette page ne les duplique pas et
-            ne les estime pas.
+            Le site n&apos;enregistre pas les visites en base. Depuis le détachement
+            de la plateforme d&apos;hébergement précédente, <strong>aucun service de
+            mesure externe n&apos;est branché</strong> : les événements de parcours sont
+            toujours émis par le site (<code className="rounded bg-stone-100 px-1 py-0.5 text-[11.5px]">src/lib/analytics.ts</code>)
+            et mis en file côté navigateur, mais rien ne les collecte ni ne les compte.
+            Aucune fréquentation n&apos;est donc affichée ici : les chiffres se lisent
+            dans <strong>Google Search Console</strong> (impressions et clics réels).
+            Cette page ne les duplique pas et ne les estime pas.
           </p>
 
           <div className="flex flex-wrap gap-2">
             <a
-              href="https://vercel.com/dashboard"
+              href="https://search.google.com/search-console"
               target="_blank"
               rel="noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-stone-300 px-3 py-1.5 text-[11.5px] font-bold text-stone-800 hover:border-stone-400"
             >
               <ExternalLink className="h-3.5 w-3.5" />
-              Vercel — Web Analytics
+              Search Console — fréquentation
             </a>
             <Link
               href="/admin/search-console"
@@ -287,7 +289,7 @@ export default async function AdminAccessPage() {
 
           <div className="rounded-xl border border-stone-200 bg-stone-50/70 px-3 py-3">
             <p className="text-[11px] font-bold uppercase tracking-wide text-stone-500">
-              Ce qui est réellement mesuré
+              Événements émis par le site (file locale, aucun destinataire)
             </p>
             <ul className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
               {MEASURED_FUNNEL_EVENTS.map((event) => (

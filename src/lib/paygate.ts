@@ -1,6 +1,6 @@
 // Client serveur de la passerelle Carte Bancaire → USDC Polygon (PayGate.to).
 //
-// Fonctionne 100 % sur Vercel Serverless (requêtes HTTPS sortantes courtes +
+// Fonctionne sans infrastructure dédiée : requêtes HTTPS sortantes courtes +
 // webhook GET signé RSA-SHA256 entrant), sans daemon, sans VPS, et sans KYB :
 // PayGate.to encaisse le client en Fiat (Visa, Mastercard, Apple Pay, Google
 // Pay, SEPA) via son agrégateur et transfère automatiquement les USDC (Polygon)

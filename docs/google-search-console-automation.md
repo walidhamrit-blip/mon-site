@@ -67,7 +67,12 @@ Si la propriété n’est pas encore validée, suivez d’abord `docs/guide-gsc-
 
 ---
 
-## Étape 4 — Enregistrer les 3 secrets dans Vercel et GitHub (~2 min)
+> **Note (25/12/2026)** — la production est déployée par **Railway** : « Vercel →
+> Settings → Environment Variables » se lit **Railway → Variables du service**. Depuis
+> cette date, `seo-index-ping.yml` attend les statuts de déploiement **Railway** puis la
+> réponse HTTP du site, plus aucun statut de l'ancienne plateforme.
+
+## Étape 4 — Enregistrer les 3 secrets dans Railway et GitHub (~2 min)
 
 Préparez ces 3 variables à partir de votre fichier JSON :
 

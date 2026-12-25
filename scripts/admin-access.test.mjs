@@ -122,7 +122,7 @@ test("la page ne promet ni session en direct ni chiffre de trafic inventé", () 
   assert.match(page, /Pas de «\s*session en direct »/);
   assert.match(page, /connexions horodatées/i);
   assert.match(page, /pas de compte client/i);
-  assert.match(page, /Vercel Web Analytics/);
+  assert.match(page, /aucun service de\s+mesure externe/i);
   assert.match(page, /ne les estime pas/);
   assert.doesNotMatch(page, /Visiteurs? en (direct|ligne)/i);
   assert.doesNotMatch(page, /\d+\s*visiteurs?/i);

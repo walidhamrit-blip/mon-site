@@ -78,8 +78,8 @@ test("règles d'appelants strictes sur g2gPatchOffer et g2gDeliverCodes dans tou
 });
 
 test("cron de livraison G2G suspendu ; stock et règles de paiement manuel préservés", () => {
-  const vercel = JSON.parse(read("vercel.json"));
-  const byPath = Object.fromEntries(vercel.crons.map((c) => [c.path, c.schedule]));
+  const plan = JSON.parse(read("config/crons.json"));
+  const byPath = Object.fromEntries(plan.crons.map((c) => [c.path, c.schedule]));
   assert.equal(byPath["/api/cron/g2g-delivery"], undefined);
   assert.equal(byPath["/api/cron/g2g-stock-price"], "0 6 * * *");
 

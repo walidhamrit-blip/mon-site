@@ -120,7 +120,7 @@ function databaseHint(message: string): string {
  *    sandbox contre API production ou inversement (les deux environnements
  *    sont séparés), secret IPN collé à la place de la clé API, ou clé
  *    tronquée/régénérée. `apiKeyValid:true` = paiements réellement possibles ;
- *  - `vercel.env` / `vercel.commit` → quel déploiement sert la réponse.
+ *  - `host.env` / `host.deploymentUrl` → quel déploiement sert la réponse.
  */
 /** Limite le mode public : la sonde reste ouverte, mais pas martelable. */
 const PUBLIC_LIMIT = {
@@ -415,16 +415,28 @@ export async function GET(req: Request) {
       ok,
       time: new Date().toISOString(),
       siteUrl: (process.env.SITE_URL?.trim() || siteConfig.url).replace(/\/+$/, ""),
-      vercel: {
-        env: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? null,
+      /**
+       * Environnement réel du processus. Production = Railway
+       * (`RAILWAY_ENVIRONMENT`, `RAILWAY_PUBLIC_DOMAIN`) ; les variables
+       * homonymes d'anciennes plateformes ne sont lues qu'en repli, sans que
+       * le fonctionnement en dépende.
+       */
+      host: {
+        env:
+          process.env.RAILWAY_ENVIRONMENT ??
+          process.env.VERCEL_ENV ??
+          process.env.NODE_ENV ??
+          null,
         // Le SHA du commit est volontairement omis : sur une route publique
         // il pourrait aider un attaquant à corréler des CVE framework avec
         // une version précise. On garde `deploymentUrl` (utile au debug
         // pour savoir si l'utilisateur parle au bon environnement) et
-        // `env` (production/preview).
-        deploymentUrl: process.env.VERCEL_URL
-          ? `https://${process.env.VERCEL_URL}`
-          : null,
+        // `env` (production / environnement de l'hébergeur).
+        deploymentUrl: process.env.RAILWAY_PUBLIC_DOMAIN
+          ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
+          : process.env.VERCEL_URL
+            ? `https://${process.env.VERCEL_URL}`
+            : null,
       },
       database,
       nowpayments,

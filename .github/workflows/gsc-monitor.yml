@@ -4,7 +4,7 @@ name: Google Search Console Monitor
 # - Relève chaque matin le pouls 7j + la tendance 28j (clics, impressions, CTR, rang).
 # - Contrôle /sitemap.xml et ne le resoumet qu'au besoin (lundi, absent, retard >= 7j, ou erreurs).
 # - Auto-optimise jusqu'à 2 nouvelles pages Quick Wins / CTR < 3,5 % hors verrou anti-yo-yo (18j),
-#   vérifie les types & tests garde-fous, puis déploie automatiquement sur `main` (Vercel + IndexNow).
+#   vérifie les types & tests garde-fous, puis fusionne sur `main` (déploiement Railway + IndexNow).
 # - Met à jour quotidiennement le ticket GitHub #269 et n'alerte Telegram hors lundi qu'en cas d'anomalie.
 
 on:

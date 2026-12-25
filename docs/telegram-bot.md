@@ -17,7 +17,12 @@ Bot Telegram*).
 |---|---|---|
 | **Jeton du bot** (`123456789:AA…`) | Telegram → `@BotFather` → `/newbot` | oui |
 | **Chat id des alertes** | `getUpdates` (voir §2.3) ou le script fourni | recommandé |
-| **URL publique du site** | `SITE_URL` sur Vercel (ex. `https://nokhba.net.ly`) | oui |
+> **Note (25/12/2026)** — production sur **Railway** : « Vercel → Settings →
+> Environment Variables » se lit **Railway → Variables du service**, et « logs Vercel »
+> se lit **Railway → Logs**. L'événement `telegram_click` est toujours émis par le site,
+> mais aucune mesure hébergée n'est branchée depuis le détachement.
+
+| **URL publique du site** | `SITE_URL` sur Railway (ex. `https://nokhba.net.ly`) | oui |
 
 > ⚠️ Le jeton est un **mot de passe** : il donne le contrôle total du bot.
 > Il vit uniquement dans les variables d'environnement du serveur. Ne le

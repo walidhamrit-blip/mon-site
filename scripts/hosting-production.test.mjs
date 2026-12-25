@@ -1,6 +1,6 @@
 /**
- * Hébergement hors Vercel — la notion de « production » ne doit plus dépendre
- * uniquement de `VERCEL_ENV`.
+ * Production Railway — la notion de « production » ne dépend pas de
+ * `VERCEL_ENV` (variable de plateforme, absente ici).
  *
  * Sur Vercel, `VERCEL_ENV` fait foi : une Preview (NODE_ENV=production) garde
  * l'accès diagnostic `?key=` et les en-têtes souples qui permettent l'aperçu
@@ -9,7 +9,7 @@
  * serveur classique, le secret cron serait accepté dans les URL (journalisées)
  * et les pages seraient embarquables en iframe par n'importe quel site.
  *
- * Voir docs/hebergement-hors-vercel.md.
+ * Voir docs/hebergement-production.md.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -100,11 +100,18 @@ test("les en-têtes stricts et IndexNow suivent NODE_ENV hors Vercel", () => {
   }
 });
 
-test("les scripts Vercel Analytics/Speed Insights ne se montent que sur Vercel", () => {
+test("aucun script de mesure d'une plateforme de déploiement n'est monté", () => {
+  // Détachement : le layout public ne monte plus Analytics / Speed Insights.
+  // Sur Railway, ces scripts n'auraient rien pour répondre (404 sur
+  // `/_vercel/…` à chaque page) et appelleraient un domaine tiers.
   const layout = read("/src/app/(site)/layout.tsx");
-  assert.match(layout, /vercelAnalyticsEnabled \? <Analytics \/>/);
-  assert.match(layout, /vercelAnalyticsEnabled \? <SpeedInsights \/>/);
-  assert.match(layout, /process\.env\.VERCEL_ENV/);
+  assert.doesNotMatch(layout, /<Analytics|<SpeedInsights|vercelAnalyticsEnabled/);
+  assert.doesNotMatch(layout, /@vercel\//, "aucune dépendance npm à une plateforme");
+  const envelope = read("/src/lib/analytics.ts");
+  assert.doesNotMatch(envelope, /@vercel\//);
+  // Les événements de funnel restent émis (contrat `window.va` / file `vaq`).
+  assert.match(envelope, /export function trackEvent/);
+  assert.match(envelope, /w\.vaq\.push\(\["event", \{ name, data: properties \}\]\)/);
 });
 
 test("le build autonome reste opt-in (STANDALONE_OUTPUT) pour ne rien changer sur Vercel", () => {

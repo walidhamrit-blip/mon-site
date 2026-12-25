@@ -1,12 +1,12 @@
 # Configuration Railway (config-as-code) — déploiement automatique depuis
-# la branche `main`. Voir docs/hebergement-hors-vercel.md §7-8.
+# la branche `main`. Voir docs/hebergement-production.md §7-8.
 #
 # Build : le Dockerfile du dépôt (image autonome `output: "standalone"`,
 # `STANDALONE_OUTPUT=1` est déjà appliqué dans l'étape builder).
 # Runtime : Railway fournit `PORT` ; `server.js` écoute `0.0.0.0:$PORT`
 # (HOSTNAME/PORT posés dans le Dockerfile).
 # Secrets : JAMAIS ici — ils se posent dans le panneau « Variables » du
-# service Railway (docs/recuperation-secrets-vercel.md).
+# service Railway (docs/archives/recuperation-secrets-vercel.md).
 
 [build]
 builder = "DOCKERFILE"

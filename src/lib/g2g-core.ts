@@ -534,7 +534,7 @@ export function g2gWebhookTestVerdict(input: {
   const error = typeof body.error === "string" ? body.error : "";
 
   // Le rejet de signature passe AVANT tout : c'est la panne la plus
-  // probable (token régénéré côté G2G sans mise à jour côté Vercel).
+  // probable (token régénéré côté G2G sans mise à jour côté serveur).
   if (status === 401 || error === "invalid_signature") return "bad_signature";
   // Deux causes très différentes partagent le statut 503 : il faut les
   // séparer, sinon on cherche une variable manquante alors que c'est la

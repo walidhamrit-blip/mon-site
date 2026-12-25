@@ -3,7 +3,16 @@
 **Version :** 18/11/2026
 **Site :** https://nokhba.net.ly
 **Dépôt :** `walidhamrit-blip/mon-site`
-**Hébergement :** Vercel (projet `walid-website/mon-site`)
+**Hébergement :** Railway (services `positive-insight` / `dependable-compassion`, dépôt `walidhamrit-blip/mon-site`)
+
+> **Note (25/12/2026)** — ce runbook décrit la surveillance d'une production qui
+> n'est plus hébergée chez l'ancienne plateforme. Adaptations :
+> « Vercel → Settings → Environment Variables » = **Railway → Variables du service** ;
+> « Vercel → Deployments → Instant Rollback » = **Railway → Deployments → Redeploy
+> d'un commit précédent** ; « statut Vercel (incident plateforme) » = **statut Railway
+> (<https://status.railway.com>)** ; « Vercel Speed Insights » n'existe plus — les
+> Core Web Vitals se suivent avec Lighthouse CI (`lighthouserc.json`) et les journaux
+> Railway. Le contrôle GitHub (`surveillance.yml`) reste, lui, indépendant.
 **Base :** PostgreSQL (Neon)
 
 Ce document décrit **ce qui est surveillé, qui est alerté, et quoi faire**. Il est conçu pour être suivi par une personne non développeuse, avec l'agent IA pour les corrections de code.

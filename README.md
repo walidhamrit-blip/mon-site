@@ -159,8 +159,18 @@ la barre supérieure), donc chaque thème se voit dans les deux modes.
 Remplacez les URLs Unsplash par vos images dans `content.ts` et sections. Placez mockups dans `public/images/` et référencez `/images/...`.
 
 ## Déploiement
-- **Vercel** : `vercel --prod` — SSG automatique, 90+ Lighthouse. Ajoutez le domaine dans Settings → Domains et configurez les DNS chez votre registrar. Le domaine se règle aussi depuis `/admin` → Réglages (« Domaine affiché », « URL canonique ») — voir [`docs/migration-domaine.md`](docs/migration-domaine.md) pour le runbook complet.
-- **VPS** : `npm run build` + `npm start` derrière Nginx + PM2. Ajoutez `DATABASE_URL` si vous activez formulaire DB.
+- **Railway** (production réelle de `nokhba.net.ly`) : chaque push fusionné sur
+  `main` déclenche un build Docker (`railway.toml`, image autonome
+  `node server.js`) puis un déploiement automatique. Le domaine est attaché au
+  service Railway — il se règle aussi depuis `/admin` → Réglages
+  (« Domaine affiché », « URL canonique ») ; runbook :
+  [`docs/migration-domaine.md`](docs/migration-domaine.md) et
+  [`docs/hebergement-production.md`](docs/hebergement-production.md).
+- **VPS / Docker** : `docker compose up -d --build` (Nginx/Caddy + `Caddyfile`)
+  ou `npm run build` + `npm start` derrière Nginx + PM2.
+- **Vercel n'est plus utilisé** : ni hébergement, ni déploiement, ni cron, ni
+  mesure. Aucun workflow GitHub ne le mentionne ; `config/crons.json` est le
+  plan des tâches automatiques.
 
 ## Mise en service — sortir du mode « dégradé »
 
@@ -181,12 +191,12 @@ de sortie non nul s'il reste un point bloquant.
 
 ### Étape 1 — Base PostgreSQL (obligatoire)
 
-1. Créez une base : **Neon** (offre gratuite), **Supabase**, **Vercel Postgres**
-   ou un PostgreSQL auto-hébergé.
+1. Créez une base : **Neon** (offre gratuite, cas de la production),
+   **Supabase** ou un PostgreSQL auto-hébergé.
 2. Copiez la chaîne de connexion (`postgresql://user:pass@host/db?sslmode=require`).
 3. Renseignez-la :
    - en local : `cp .env.example .env.local` puis `DATABASE_URL=…` ;
-   - sur Vercel : **Settings → Environment Variables → Production**.
+   - sur Railway : panneau **Variables** du service (production).
 4. C'est tout : les tables `leads`, `settings` et `orders` (avec `kind` et
    `demo_slug`) sont créées **automatiquement** au premier chargement —
    aucun `drizzle-kit push` nécessaire.
@@ -225,8 +235,8 @@ npm run doctor                 # tout doit être ✓ (les ! sont facultatifs)
 curl -s -H "Authorization: Bearer $CRON_SECRET" localhost:3000/api/health
 ```
 
-Sur Vercel, **après avoir ajouté ou modifié une variable, redéployez** :
-les fonctions déjà déployées ne lisent pas les nouvelles valeurs.
+Sur Railway, une variable modifiée **redémarre le service** (les variables
+`NEXT_PUBLIC_*`, elles, sont figées au build : relancez un déploiement).
 
 Test de bout en bout de la réservation : ouvrez une fiche de démo →
 « Réservez votre place — 1 $ » → renseignez un e-mail → la facture NOWPayments
@@ -616,7 +626,7 @@ sourcée : voir [`docs/avis-clients-trustpilot-scamadviser-2026-11-05.md`](docs/
   Le profil Trustpilot et la fiche Scamadviser sont déclarés en `sameAs` du
   JSON-LD (cohérence d'entité entre plateformes).
 - **Vérification de domaine Trustpilot** : renseigner `TRUSTPILOT_VERIFICATION`
-  (Vercel → Environment Variables) et la balise
+  (Railway → Variables) et la balise
   `trustpilot-one-time-domain-verification-id` est émise sur toutes les pages
   (`trustpilotVerificationMeta()`), sans toucher au code. Utile quand l'e-mail
   du compte Business n'est pas sur le domaine — le runbook complet, avec les
@@ -638,7 +648,13 @@ sourcée : voir [`docs/avis-clients-trustpilot-scamadviser-2026-11-05.md`](docs/
 ## Performance
 - next/image lazy, SSG, CSS variables, pas de gros JS
 - Lighthouse 90+ visé — testez avec `npm run build && npx serve out`
-- **Vercel Speed Insights** (`@vercel/speed-insights`, monté dans `src/app/(site)/layout.tsx` avec Web Analytics) mesure les Core Web Vitals réels (LCP, INP, CLS) des visiteurs du site public — `/admin` n'est pas mesuré. À activer une fois dans le tableau de bord Vercel (onglet *Speed Insights* → *Enable*), cf. `docs/production-vercel.md` §8
+- **Mesure** : aucun script de mesure hébergé par une plateforme de déploiement
+  n'est monté dans `src/app/(site)/layout.tsx` (les paquets `@vercel/analytics`
+  et `@vercel/speed-insights` ont été retirés du projet). Les Core Web Vitals
+  réels se suivent côté observabilité Railway / Lighthouse CI
+  (`lighthouserc.json`, `npm run lighthouse`) ; les événements de funnel
+  restent émis par `trackEvent()` (`src/lib/analytics.ts`), prêts pour une
+  mesure auto-hébergée si elle est branchée un jour.
 
 ## RTL parfait
 - dir dynamique, icônes directionnelles, animations inversées via `dir` context
@@ -666,7 +682,7 @@ sourcée : voir [`docs/avis-clients-trustpilot-scamadviser-2026-11-05.md`](docs/
 
 ## Panneau d'administration
 - **URL** : `/admin` (connexion) — interface en français, accès protégé par session signée (7 jours)
-- **Variable obligatoire** : `ADMIN_PASSWORD` (Settings → Environment Variables sur Vercel). Optionnel : `SESSION_SECRET` (sinon la session est signée avec ADMIN_PASSWORD)
+- **Variable obligatoire** : `ADMIN_PASSWORD` (panneau Variables du service Railway). Optionnel : `SESSION_SECRET` (sinon la session est signée avec ADMIN_PASSWORD)
 - **Double authentification** (facultative) : ouvrez `/admin/securite`, scannez le QR code, puis ajoutez la clé affichée dans la variable `ADMIN_TOTP_SECRET`. Téléphone perdu : supprimez cette variable chez l'hébergeur pour revenir au mot de passe seul.
 - **Modules** :
   - **Tableau de bord** — statistiques (total, nouveaux, en cours, traités), activité 14 jours, dernières demandes
