@@ -312,7 +312,7 @@ export const demos = [
       "Arabic + English, light & dark",
       "Products & orders admin",
     ],
-    previewUrl: "https://fashion-2.pages.dev/",
+    previewUrl: "https://atelier-vera.walidhamrit.workers.dev/",
     planId: "boutique",
     categoryTier: 3,
   },
