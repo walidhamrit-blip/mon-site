@@ -538,13 +538,13 @@ const LEAD_SECTOR_TO_DEMO_SECTOR: Record<string, string> = {
 const SECTOR_IMAGES: Record<string, string> = {
   medical: "https://demo-cabinet-medecin.vercel.app/images/doctor.jpg",
   restaurant: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80",
-  beauty: "https://hala-dun.vercel.app/images/hero-perfume.jpg",
+  beauty: "https://hala-ak1.pages.dev/images/hero-perfume.jpg",
   furniture: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=85",
   toys: "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?q=80&w=1200&auto=format&fit=crop",
   appliances: "https://images.pexels.com/photos/6585763/pexels-photo-6585763.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
-  electronics: "https://smartphine-demo.vercel.app/images/hero-phone.jpg",
-  hardware: "https://m-et-outillage-modele-3.vercel.app/images/hero1.jpg",
-  stationery: "https://al-manhaj-company.vercel.app/images/new/landscape-01.jpg",
+  electronics: "https://myphone-tripoli.pages.dev/images/hero-phone.jpg",
+  hardware: "https://ripo-teck-outillage.pages.dev/images/hero1.jpg",
+  stationery: "https://al-manhaj-company.pages.dev/images/new/landscape-01.jpg",
   sanitary: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&q=80",
   other: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80&auto=format&fit=crop",
 };

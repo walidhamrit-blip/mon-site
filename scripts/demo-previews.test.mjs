@@ -497,8 +497,8 @@ test("le manifeste committé est valide et couvre les captures existantes", () =
 });
 
 test("findPreviewEntry / previewSrc gèrent l'anti-cache et les absences", () => {
-  const expected = onDiskManifest.projects["https://al-manhaj-company.vercel.app"];
-  const entry = manifestLib.findPreviewEntry("https://al-manhaj-company.vercel.app/");
+  const expected = onDiskManifest.projects["https://al-manhaj-company.pages.dev"];
+  const entry = manifestLib.findPreviewEntry("https://al-manhaj-company.pages.dev/");
   assert.ok(entry);
   assert.equal(entry.slug, "al-manhaj-company");
   assert.match(entry.hash, /^[A-Za-z0-9_-]{10}$/);
@@ -519,9 +519,9 @@ test("findPreviewEntry / previewSrc gèrent l'anti-cache et les absences", () =>
 });
 
 test("getDemoPreview privilégie le manifeste puis retombe sur l'image du portfolio", () => {
-  const expected = onDiskManifest.projects["https://hala-dun.vercel.app"];
+  const expected = onDiskManifest.projects["https://hala-ak1.pages.dev"];
   const known = manifestLib.getDemoPreview(
-    { previewUrl: "https://hala-dun.vercel.app", image: "https://cdn/x.jpg" },
+    { previewUrl: "https://hala-ak1.pages.dev", image: "https://cdn/x.jpg" },
     "desktop",
   );
   assert.equal(known.src, `${expected.desktop}?v=${expected.hash}`);
@@ -538,7 +538,7 @@ test("getDemoPreview privilégie le manifeste puis retombe sur l'image du portfo
 
 test("getDemoPreviewImages renvoie des chemins uniques sans query", () => {
   const images = manifestLib.getDemoPreviewImages({
-    previewUrl: "https://m-et-outillage-modele-3.vercel.app",
+    previewUrl: "https://ripo-teck-outillage.pages.dev",
   });
   assert.ok(images.length >= 1);
   for (const img of images) {
@@ -563,9 +563,9 @@ test("getDemoPreviewImages renvoie des chemins uniques sans query", () => {
 });
 
 test("getProjectPreview (carrousel) lit le manifeste", () => {
-  const expected = onDiskManifest.projects["https://al-manhaj-company.vercel.app"];
+  const expected = onDiskManifest.projects["https://al-manhaj-company.pages.dev"];
   const demo = {
-    previewUrl: "https://al-manhaj-company.vercel.app/",
+    previewUrl: "https://al-manhaj-company.pages.dev/",
     image: "https://cdn/x.jpg",
   };
   const desktop = projectPreview(demo, "desktop");
@@ -575,7 +575,7 @@ test("getProjectPreview (carrousel) lit le manifeste", () => {
 
 test("getDemoCapturedAt renvoie une date exploitable par le sitemap", () => {
   const date = manifestLib.getDemoCapturedAt({
-    previewUrl: "https://al-manhaj-company.vercel.app",
+    previewUrl: "https://al-manhaj-company.pages.dev",
   });
   assert.ok(date instanceof Date && !Number.isNaN(date.getTime()));
   assert.equal(
