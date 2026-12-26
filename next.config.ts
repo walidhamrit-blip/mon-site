@@ -42,8 +42,8 @@ const isProduction = hostedEnv
  *   - `frame-src` : `'self' https:` — INDISPENSABLE pour afficher en direct
  *     tous les sites clients réels dans la galerie interactive (`DemosGallery`,
  *     `IdentityStudio`, `FullscreenLiveViewer`, `/demos/[slug]`), y compris
- *     `demo-cabinet-medecin.vercel.app`, tous les `*.vercel.app`, les
- *     domaines clients personnalisés ajoutés depuis `/admin`, et NOWPayments ;
+ *     `hala-ak1.pages.dev`, tous les `*.vercel.app`, les domaines clients
+ *     personnalisés ajoutés depuis `/admin`, et NOWPayments ;
  *   - `frame-ancestors` : `'self'` en production (anti-clickjacking tout en
  *     autorisant `/live-demos/*`), élargi hors production pour les aperçus.
  */

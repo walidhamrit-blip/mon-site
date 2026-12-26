@@ -23,7 +23,6 @@ export const OPTIMIZED_IMAGE_HOSTS = [
   // Sites clients déployés, nommés un par un (Cloudflare Pages pour les
   // démos migrées, Vercel pour les dernières non migrées) : un wildcard
   // `**.pages.dev` / `**.vercel.app` proxifierait n'importe quel site tiers.
-  "demo-cabinet-medecin.vercel.app",
   "al-manhaj-company.pages.dev",
   "ripo-teck-outillage.pages.dev",
   "tulin-magazin.pages.dev",
@@ -33,8 +32,10 @@ export const OPTIMIZED_IMAGE_HOSTS = [
   "demo-jouets.pages.dev",
   "al-massa.vercel.app",
   "al-bay.pages.dev",
-  "alssadaka-sanitary.vercel.app",
   "myphone-tripoli.pages.dev",
+  // La Dolce Maison (Worker Cloudflare + assets R2) : visuel du catalogue
+  // utilisé par la fiche démo — le site lui-même refuse l'iframe.
+  "la-dolce-maison.dolce-maison26.workers.dev",
 ] as const;
 
 const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);
