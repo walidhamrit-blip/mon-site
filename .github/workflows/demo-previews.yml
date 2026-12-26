@@ -227,10 +227,16 @@ jobs:
       # passe par le rapport et par l'issue « démos hors ligne ». Son échec ne
       # doit donc pas rendre le run entier rouge — il est signalé en
       # avertissement, pas masqué.
+      # On publie tout ce qui a été capturé. Une démo hors ligne conserve sa
+      # dernière capture dans le manifeste (marquée `down`) et est signalée par
+      # l'issue « démos hors ligne » ; elle ne doit pas faire jeter les captures
+      # réussies des autres sites. L'ancienne condition (aucune démo hors ligne,
+      # aucune erreur) a bloqué la publication pendant plusieurs runs consécutifs
+      # à cause d'une seule démo en 402.
       - name: Proposition de mise à jour des captures
         id: pr
         continue-on-error: true
-        if: always() && steps.report.outputs.down_count == '0' && steps.report.outputs.error_count == '0'
+        if: always() && steps.capture.outcome == 'success'
         uses: peter-evans/create-pull-request@v8
         with:
           branch: chore/demo-previews
