@@ -69,6 +69,7 @@ const {
 
 const { blogArticles } = await compileModule("lib/blog-articles.ts", "articles.mjs");
 const { siteConfig } = await compileModule("lib/config.ts", "config.mjs");
+const { sectorIds } = await compileModule("lib/sectors.ts", "sectors.mjs");
 const { buildLlmsTxt, buildLlmsFullTxt } = await compileModule(
   "lib/llms-txt.ts",
   "llms.mjs",
@@ -197,9 +198,12 @@ test("maillage : services et secteurs référencés existent réellement", () =>
     for (const id of article.relatedServices ?? []) {
       assert.ok(serviceIds.has(id), `${article.slug}: service inconnu « ${id} »`);
     }
-    const sectorIds = new Set(content.demos.map((demo) => demo.sector));
+    // Les secteurs existent par leur page dédiée (`/sectors/[sector]`, registre
+    // `sectorSeo`), pas seulement par les réalisations : un secteur peut rester
+    // une offre valide sans fiche démo (ex. « medical » après retrait du cabinet).
+    const knownSectors = new Set(sectorIds);
     for (const id of article.relatedSectors ?? []) {
-      assert.ok(sectorIds.has(id), `${article.slug}: secteur inconnu « ${id} »`);
+      assert.ok(knownSectors.has(id), `${article.slug}: secteur inconnu « ${id} »`);
     }
   }
 });

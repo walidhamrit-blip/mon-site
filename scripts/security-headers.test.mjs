@@ -25,7 +25,7 @@ test("CSP frame-src autorise 'self' et tous les sites clients HTTPS en iframe", 
   assert.match(
     nextConfigSrc,
     /frame-src\s+'self'\s+https:/,
-    "frame-src doit inclure 'self' et https: pour que toutes les démos clients (dont demo-cabinet-medecin.vercel.app et les domaines clients ajoutés dans /admin) s'affichent sans blocage navigateur",
+    "frame-src doit inclure 'self' et https: pour que toutes les démos clients (dont hala-ak1.pages.dev et les domaines clients ajoutés dans /admin) s'affichent sans blocage navigateur",
   );
 });
 

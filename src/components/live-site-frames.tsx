@@ -102,20 +102,30 @@ export function FullscreenLiveViewer({
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failedFrameKey, setFailedFrameKey] = useState("");
+  const [slowFrameKey, setSlowFrameKey] = useState("");
   const loadingRef = useRef(loading);
   useEffect(() => {
     loadingRef.current = loading;
   }, [loading]);
   const frameKey = `${demo.slug}-${reloadKey}`;
   const loadFailed = failedFrameKey === frameKey;
+  const slow = slowFrameKey === frameKey;
 
-  // Filet de sécurité : si l'iframe ne déclenche jamais onLoad (site qui
-  // bloque l'embedding), on cesse de tourner indéfiniment et on propose
-  // l'ouverture directe plutôt qu'un écran blanc.
+  // Certains sites clients pèsent plusieurs mégaoctets (photos éditoriales
+  // non compressées) : l'événement `load` de l'iframe peut mettre plus de
+  // 10 s à arriver alors que la page est déjà largement affichée. Un délai
+  // dépassé ne prouve donc PAS que le site refuse l'embedding — c'était la
+  // cause du faux « تعذر العرض المضمّن لهذا الموقع » sur HALA Perfumes
+  // (hala-ak1.pages.dev, qui n'envoie aucun en-tête anti-cadrage). Au bout
+  // de 5 s on révèle donc l'iframe (rendu progressif) et l'on garde
+  // seulement un lien discret « ouvrir le site » tant que le chargement
+  // n'est pas terminé. L'écran d'erreur reste réservé aux sites connus
+  // pour bloquer l'iframe (`isEmbedBlockedDemo`) et aux échecs réels
+  // (`onError`).
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (loadingRef.current) setFailedFrameKey(frameKey);
-    }, 10000);
+      if (loadingRef.current) setSlowFrameKey(frameKey);
+    }, 5000);
     return () => window.clearTimeout(timer);
   }, [frameKey]);
   const mounted = useSyncExternalStore(
@@ -297,19 +307,19 @@ export function FullscreenLiveViewer({
           mode === "mobile" ? "bg-[#0B0B0E] p-0 sm:p-6" : "bg-white p-0"
         }`}
       >
-        {loading &&
+        {(loadFailed || (loading && !slow)) &&
           !embedBlocked &&
           (loadFailed ? (
             <div className="absolute inset-0 z-20 flex flex-col items-center justify-center bg-[#0B0B0E] text-white p-6 text-center">
               <div className="text-base font-bold">
                 {locale === "ar"
-                  ? "تعذر العرض المضمّن لهذا الموقع"
-                  : "This website cannot be embedded"}
+                  ? "تعذر تحميل الموقع المباشر"
+                  : "The live website could not be loaded"}
               </div>
               <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-400">
                 {locale === "ar"
-                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
-                  : "This website blocks display inside a frame. Open it in a new window to view it fully."}
+                  ? "قد يكون الموقع غير متاح مؤقتاً أو يمنع العرض داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
+                  : "The website may be temporarily unavailable or block display inside a frame. Open it in a new window to view it fully."}
               </p>
               <a
                 href={demo.previewUrl}
@@ -329,6 +339,26 @@ export function FullscreenLiveViewer({
               </div>
             </div>
           ))}
+
+        {loading && !embedBlocked && slow && (
+          <div
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            className="absolute top-3 end-3 z-20 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border border-white/15 bg-[#111116]/90 px-3 py-2 text-xs text-white shadow-lg backdrop-blur"
+          >
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[var(--accent)]" aria-hidden="true" />
+            <span className="font-bold">
+              {locale === "ar" ? "جارٍ تحميل الموقع…" : "Still loading…"}
+            </span>
+            <a
+              href={demo.previewUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-black text-[var(--accent)] underline underline-offset-2 hover:opacity-80"
+            >
+              {locale === "ar" ? "فتح في نافذة جديدة" : "Open in new tab"}
+            </a>
+          </div>
+        )}
 
         <div
           className={
@@ -367,6 +397,7 @@ export function FullscreenLiveViewer({
               className="w-full flex-1 h-full border-0 bg-white block"
               loading="eager"
               onLoad={() => setLoading(false)}
+              onError={() => setFailedFrameKey(frameKey)}
               allow="clipboard-write; fullscreen"
             />
           )}

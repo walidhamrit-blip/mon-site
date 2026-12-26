@@ -306,6 +306,15 @@ const LEGACY_PLACEHOLDER_SLUGS = new Set([
   "safir-hotel",
 ]);
 
+/**
+ * Démos retirées du catalogue par décision éditoriale. La galerie peut être
+ * stockée en base (`settings.content_demos`) : sans ce filtre, une fiche
+ * supprimée du code réapparaîtrait tant que l'administrateur n'a pas
+ * réenregistré la liste depuis /admin. Le slug reste réservé — une ancienne
+ * fiche ne peut pas revenir par une sauvegarde antérieure.
+ */
+const RETIRED_DEMO_SLUGS = new Set(["cabinet-sante-medecin"]);
+
 const DEMO_SEO_KEYS = [
   "metaTitle",
   "metaDescription",
@@ -369,7 +378,9 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
   if (!Array.isArray(value)) return defaults;
 
   const stored = (value as Demo[]).filter(
-    (d) => !(LEGACY_PLACEHOLDER_SLUGS.has(d.slug) && (!d.previewUrl || d.previewUrl === "#")),
+    (d) =>
+      !RETIRED_DEMO_SLUGS.has(String(d?.slug ?? "").trim()) &&
+      !(LEGACY_PLACEHOLDER_SLUGS.has(d.slug) && (!d.previewUrl || d.previewUrl === "#")),
   );
 
   return stored.map((item) => {

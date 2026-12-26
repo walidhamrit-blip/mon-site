@@ -536,7 +536,7 @@ const LEAD_SECTOR_TO_DEMO_SECTOR: Record<string, string> = {
 
 // Images placeholder par secteur (Unsplash optimisé)
 const SECTOR_IMAGES: Record<string, string> = {
-  medical: "https://demo-cabinet-medecin.vercel.app/images/doctor.jpg",
+  medical: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80",
   restaurant: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80",
   beauty: "https://hala-ak1.pages.dev/images/hero-perfume.jpg",
   furniture: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=85",
