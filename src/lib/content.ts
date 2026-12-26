@@ -176,11 +176,12 @@ export const demos = [
       "متجر عطور فاخر في طرابلس — كتالوج ثنائي اللغة (عربي/إنجليزي) لمجموعات IBRAQ والمسك والماء عطر والبوكسات الهدايا، مكتبة نفحات تشرح كل عطر، بحث عن عطر بثلاث أسئلة، وطلب أونلاين مع الدفع عند الاستلام",
     descriptionEn:
       "Luxury perfume boutique in Tripoli — bilingual AR/EN catalogue of IBRAQ collections, musks, eaux de parfum and gift sets, an olfactory notes library, a 3-question fragrance finder and online ordering with cash on delivery",
-    image: "https://la-dolce-maison.dolce-maison26.workers.dev/images/produits/white-regent-diamond-01.jpeg",
+    image: "https://dolce.org.ly/images/produits/white-regent-diamond-01.jpeg",
     color: "#8B5A2B",
     features: ["كتالوج ثنائي اللغة AR/EN", "مكتبة النفحات العطرية", "البحث عن عطر بثلاث أسئلة", "دفع عند الاستلام"],
     featuresEn: ["Bilingual AR/EN catalogue", "Olfactory notes library", "3-question fragrance finder", "Cash on delivery"],
-    previewUrl: "https://la-dolce-maison.dolce-maison26.workers.dev/",
+    // Domaine officiel du client ( Worker Cloudflare « la-dolce-maison » ).
+    previewUrl: "https://dolce.org.ly/",
     planId: "boutique",
     categoryTier: 3,
   },

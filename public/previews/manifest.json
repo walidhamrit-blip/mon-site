@@ -202,7 +202,7 @@
       "screenshot": true,
       "source": "playwright"
     },
-    "https://la-dolce-maison.dolce-maison26.workers.dev": {
+    "https://dolce.org.ly": {
       "slug": "la-dolce-maison",
       "desktop": "/previews/la-dolce-maison-desktop.webp",
       "mobile": "/previews/la-dolce-maison-mobile.webp",

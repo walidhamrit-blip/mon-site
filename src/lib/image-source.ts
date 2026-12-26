@@ -32,9 +32,10 @@ export const OPTIMIZED_IMAGE_HOSTS = [
   "demo-jouets.pages.dev",
   "al-bay.pages.dev",
   "myphone-tripoli.pages.dev",
-  // La Dolce Maison (Worker Cloudflare + assets R2) : visuel du catalogue
-  // utilisé comme image de la fiche démo (Open Graph, cartes de secteur).
-  "la-dolce-maison.dolce-maison26.workers.dev",
+  // La Dolce Maison (Worker Cloudflare + assets R2, domaine officiel du
+  // client) : visuel du catalogue utilisé comme image de la fiche démo
+  // (Open Graph, cartes de secteur).
+  "dolce.org.ly",
 ] as const;
 
 const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);
