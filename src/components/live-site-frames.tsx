@@ -353,7 +353,7 @@ export function FullscreenLiveViewer({
               href={demo.previewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="font-black text-[var(--accent)] underline underline-offset-2 hover:opacity-80"
+              className="font-black text-white underline underline-offset-2 hover:opacity-80"
             >
               {locale === "ar" ? "فتح في نافذة جديدة" : "Open in new tab"}
             </a>
