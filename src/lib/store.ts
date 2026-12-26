@@ -313,7 +313,11 @@ const LEGACY_PLACEHOLDER_SLUGS = new Set([
  * réenregistré la liste depuis /admin. Le slug reste réservé — une ancienne
  * fiche ne peut pas revenir par une sauvegarde antérieure.
  */
-const RETIRED_DEMO_SLUGS = new Set(["cabinet-sante-medecin"]);
+const RETIRED_DEMO_SLUGS = new Set([
+  "cabinet-sante-medecin",
+  "al-massa-mattresses",
+  "cinematic-scroll",
+]);
 
 const DEMO_SEO_KEYS = [
   "metaTitle",

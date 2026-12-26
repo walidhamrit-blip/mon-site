@@ -185,25 +185,6 @@ export const demos = [
     categoryTier: 3,
   },
   {
-    slug: "al-massa-mattresses",
-    sector: "furniture",
-    sectorAr: "مراتب ومفروشات فاخرة",
-    sectorEn: "Mattresses & Bedding",
-    title: "الماسة الزرقاء — للمراتب والمفروشات الفاخرة",
-    titleEn: "Al-Massa Blue Diamond — Luxury Mattresses",
-    description:
-      "معرض الماسة الزرقاء في طرابلس (الوكيل المعتمد لشركة الفراشة) — مراتب طبية وفندقية، أسرّة حسب المقاس، وأطقم مفروشات فندقية مع طلب مباشر عبر واتساب",
-    descriptionEn:
-      "Blue Diamond showroom in Tripoli (Al-Farasha authorized dealer) — orthopedic & hotel mattresses, custom velvet beds & WhatsApp cart ordering",
-    image: "https://al-massa.vercel.app/images/product-diamond-mattress.jpg",
-    color: "#1E3A8A",
-    features: ["مراتب طبية وأسرّة حسب المقاس", "سلة مرتبطة بواتساب", "معرض صور حقيقي ومدونة", "ضمان الوكيل المعتمد"],
-    featuresEn: ["Custom Beds & Mattresses", "WhatsApp Smart Cart", "Real Showroom & Blog", "Authorized Dealer Warranty"],
-    previewUrl: "https://al-massa.vercel.app/",
-    planId: "boutique",
-    categoryTier: 3,
-  },
-  {
     slug: "toy-store-tripoly",
     sector: "toys",
     sectorAr: "ألعاب وهدايا أطفال",
@@ -267,25 +248,6 @@ export const demos = [
     previewUrl: "https://sanitary-assadaka.onrender.com/",
     planId: "vitrine",
     categoryTier: 1,
-  },
-  {
-    slug: "cinematic-scroll",
-    sector: "watches",
-    sectorAr: "ساعات ومجوهرات",
-    sectorEn: "Watches & Jewelry",
-    title: "ساعتي — ساعات ومجوهرات فاخرة بتجربة سينمائية",
-    titleEn: "My Clock — Luxury Watches & Jewelry with Cinematic Scroll",
-    description:
-      "متجر إلكتروني لساعات ومجوهرات فاخرة — تجربة تمرير سينمائية، كتالوج تفاعلي، فتح تفاصيل المنتجات، دفع آمن وطلب عبر واتساب، بالعربية والفرنسية",
-    descriptionEn:
-      "Luxury watches & jewelry store — cinematic scroll experience, interactive catalog, product detail modals, secure payment & WhatsApp ordering, Arabic + French",
-    image: "/previews/cinematic-scroll-cover.jpg",
-    color: "#21499C",
-    features: ["تجربة تمرير سينمائية", "كتالوج وتفاصيل المنتجات", "دفع آمن وطلب واتساب", "عربي + فرنسي، ثيم فاتح وداكن"],
-    featuresEn: ["Cinematic Scroll Experience", "Catalog & Product Modals", "Secure Payment & WhatsApp", "AR + FR, Light/Dark Theme"],
-    previewUrl: "/live-demos/cinematic-scroll/",
-    planId: "boutique",
-    categoryTier: 3,
   },
   {
     slug: "fashion-2",
@@ -598,9 +560,9 @@ export const defaultSectionHeadings: SectionHeadings = {
     titleAr: "جرّب قوة التخصيص",
     titleEn: "Feel the customization",
     subtitleAr:
-      "غيّر الألوان والخطوط وشاهد موقع الماسة الزرقاء يتشكل أمامك — هذه هي المرونة التي ستحصل عليها",
+      "غيّر الألوان والخطوط وشاهد الموقع يتشكل أمامك مباشرةً — هذه هي المرونة التي ستحصل عليها",
     subtitleEn:
-      "Change colors & fonts live on Al-Massa Blue Diamond — this is the flexibility you'll get",
+      "Change colors & fonts live and watch the site take shape — this is the flexibility you'll get",
   },
   identityThemes: {
     titleAr: "ثيمات جاهزة… اختر هوية موقعك",
