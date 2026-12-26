@@ -30,7 +30,6 @@ export const OPTIMIZED_IMAGE_HOSTS = [
   "demo-meubles.pages.dev",
   "hala-ak1.pages.dev",
   "demo-jouets.pages.dev",
-  "al-massa.vercel.app",
   "al-bay.pages.dev",
   "myphone-tripoli.pages.dev",
   // La Dolce Maison (Worker Cloudflare + assets R2) : visuel du catalogue

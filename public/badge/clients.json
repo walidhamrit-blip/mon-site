@@ -51,13 +51,6 @@
       "status": "pending",
       "checkedAt": null
     },
-    "https://al-massa.vercel.app": {
-      "slug": "al-massa-mattresses",
-      "title": "الماسة الزرقاء — للمراتب والمفروشات الفاخرة",
-      "titleEn": "Al-Massa Blue Diamond — Luxury Mattresses",
-      "status": "pending",
-      "checkedAt": null
-    },
     "https://demo-jouets.vercel.app": {
       "slug": "toy-store-tripoly",
       "title": "توي ستور طرابلس — عالم ألعاب الأطفال",

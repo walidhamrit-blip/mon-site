@@ -145,25 +145,6 @@
       "screenshot": true,
       "source": "playwright"
     },
-    "https://al-massa.vercel.app": {
-      "slug": "al-massa-mattresses",
-      "desktop": "/previews/al-massa-mattresses-desktop.webp",
-      "mobile": "/previews/al-massa-mattresses-mobile.webp",
-      "desktopSize": {
-        "width": 960,
-        "height": 600
-      },
-      "mobileSize": {
-        "width": 390,
-        "height": 693
-      },
-      "hash": "ZMmMauO8f7",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
-      "httpStatus": 200,
-      "status": "ok",
-      "screenshot": true,
-      "source": "playwright"
-    },
     "https://al-bay.pages.dev": {
       "slug": "al-bay-family-restaurant",
       "desktop": "/previews/al-bay-family-restaurant-desktop.webp",
