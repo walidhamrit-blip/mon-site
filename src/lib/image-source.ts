@@ -33,7 +33,7 @@ export const OPTIMIZED_IMAGE_HOSTS = [
   "al-bay.pages.dev",
   "myphone-tripoli.pages.dev",
   // La Dolce Maison (Worker Cloudflare + assets R2) : visuel du catalogue
-  // utilisé par la fiche démo — le site lui-même refuse l'iframe.
+  // utilisé comme image de la fiche démo (Open Graph, cartes de secteur).
   "la-dolce-maison.dolce-maison26.workers.dev",
 ] as const;
 

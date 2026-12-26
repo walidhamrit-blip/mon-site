@@ -33,9 +33,12 @@ export function isRealUrl(url?: string): boolean {
 // cible) : le navigateur affiche alors « refused to connect » dans le cadre.
 // Pour ces démos, on ne tente jamais l'iframe : on propose l'ouverture
 // directe dans un nouvel onglet (le visiteur ne quitte pas Nokhba).
-// La Dolce Maison (Workers) est dans ce cas.
-export const EMBED_BLOCKED_SLUGS = new Set(["la-dolce-maison"]);
-const EMBED_BLOCKED_HOST_SUFFIXES = ["dolce-maison26.workers.dev"];
+// Liste vide aujourd'hui : La Dolce Maison (Worker Cloudflare) y figurait,
+// mais son site autorise désormais l'encadrement par ce site via
+// `frame-ancestors` (notre origine seule) et ne pose plus `X-Frame-Options` :
+// il s'affiche donc comme les autres.
+export const EMBED_BLOCKED_SLUGS = new Set<string>();
+const EMBED_BLOCKED_HOST_SUFFIXES: string[] = [];
 
 export function isEmbedBlockedUrl(url?: string): boolean {
   if (!url) return false;
