@@ -32,7 +32,8 @@ export function isRealUrl(url?: string): boolean {
 // Sites qui refusent l'affichage en iframe (en-têtes anti-cadrage du site
 // cible) : le navigateur affiche alors « refused to connect » dans le cadre.
 // Pour ces démos, on ne tente jamais l'iframe : on propose l'ouverture
-// directe dans le même onglet. La Dolce Maison (Workers) est dans ce cas.
+// directe dans un nouvel onglet (le visiteur ne quitte pas Nokhba).
+// La Dolce Maison (Workers) est dans ce cas.
 export const EMBED_BLOCKED_SLUGS = new Set(["la-dolce-maison"]);
 const EMBED_BLOCKED_HOST_SUFFIXES = ["dolce-maison26.workers.dev"];
 
@@ -323,6 +324,7 @@ export function FullscreenLiveViewer({
               </p>
               <a
                 href={demo.previewUrl}
+                target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
               >
@@ -377,11 +379,12 @@ export function FullscreenLiveViewer({
               <div className="text-base font-bold">{title}</div>
               <p className="max-w-sm text-sm leading-6 text-zinc-400">
                 {locale === "ar"
-                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه مباشرة لمشاهدته كاملاً."
-                  : "This website blocks display inside a frame. Open it directly to view it fully."}
+                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
+                  : "This website blocks display inside a frame. Open it in a new window to view it fully."}
               </p>
               <a
                 href={demo.previewUrl}
+                target="_blank"
                 rel="noopener noreferrer"
                 className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
               >
@@ -510,7 +513,7 @@ export function FullscreenLiveViewer({
 
           {isRealUrl(demo.previewUrl) && (
             <p>
-              <a href={demo.previewUrl} rel="noopener noreferrer">
+              <a href={demo.previewUrl} target="_blank" rel="noopener noreferrer">
                 معاينة الموقع الحي — Live Preview: {demo.titleEn}
               </a>
             </p>
