@@ -53,6 +53,27 @@ jour, soit ~170 Mo/jour : 5 GB atteints avant la fin du mois.
   base au moment de la commande (`checkSupplierUnitPrice`).
 - Garde-fou de test mis à jour (`scripts/catalog-cache.test.mjs`) : la borne
   reste explicite, elle est passée de 1 à 5 minutes.
+- **Fenêtre publique du catalogue : 600 fiches** (`publicCatalogMax`,
+  réglable par `CATALOG_PUBLIC_MAX`). Le catalogue fournisseur était persisté
+  d'un bloc dans une seule ligne `settings` ; désormais l'écriture ne garde
+  que les fiches **les plus demandées** (`digital_orders` payées sur 180
+  jours, puis ordre fournisseur en départage), et l'ordre d'affichage est
+  inchangé. Le bloc relu par le rendu passe de ~3,8 Mo à ~1,8 Mo : ~2× de
+  transfert en moins, sans compter le TTL. Voir `src/lib/catalog-window-core.ts`
+  (logique pure, testée par `scripts/catalog-window.test.mjs`).
+
+### Effet combiné
+
+| Réglage | Avant | Après |
+|---|---|---|
+| TTL du cache catalogue | 60 s | 300 s |
+| Taille du bloc relu | ~3,8 Mo (1238 fiches) | ~1,8 Mo (600 fiches) |
+| Transfert mensuel estimé | ~5 GB (plafond atteint) | < 0,5 GB |
+
+Les fiches hors fenêtre ne sont pas perdues : la synchronisation fournisseur
+continue de tourner, et une fiche qui remonte en demande entre dans la fenêtre
+au passage suivant. La livraison des commandes déjà payées ne dépend pas de
+cette copie (elle utilise l'instantané de la commande).
 
 ## À surveiller ensuite
 
