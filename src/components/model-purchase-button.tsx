@@ -14,6 +14,11 @@ import type { Demo } from "@/lib/site-types";
 import { Price } from "@/components/price";
 import { useCurrency } from "@/components/currency-provider";
 import { whatsappLink } from "@/lib/utils";
+import {
+  frontEndModuleTotalUsd,
+  getFrontEndModuleSelection,
+  type FrontEndModuleOffer,
+} from "@/lib/website-offer";
 
 /**
  * Direct, server-priced checkout when the complete amount is configured;
@@ -22,10 +27,12 @@ import { whatsappLink } from "@/lib/utils";
 export function ModelPurchaseButton({
   plan,
   demo,
+  frontEndModule,
   className = "",
 }: {
   plan: ClassificationPlan;
   demo?: Demo;
+  frontEndModule?: FrontEndModuleOffer | null;
   className?: string;
 }) {
   const config = useSiteConfig();
@@ -41,10 +48,17 @@ export function ModelPurchaseButton({
     checkoutPlan,
     classification?.priceUsd ?? checkoutPlan.priceUsd,
   );
+  const moduleOffer = demo
+    ? getFrontEndModuleSelection(demo.slug, frontEndModule?.id)
+    : null;
+  const totalPriceUsd =
+    breakdown.totalPriceUsd == null
+      ? null
+      : frontEndModuleTotalUsd(breakdown.totalPriceUsd, moduleOffer);
   const title = demo ? (ar ? demo.title : demo.titleEn) : (ar ? plan.name : plan.nameEn);
   const { format } = useCurrency();
 
-  if (breakdown.totalPriceUsd == null) {
+  if (totalPriceUsd == null) {
     const message = ar
       ? `مرحبا نخبة، أريد عرض سعر نهائي لموقع «${title}». سعر النموذج ${format(breakdown.modelPriceUsd ?? 0)}، وأحتاج معرفة تكلفة التخصيص قبل الدفع.`
       : `Hello Nokhba, please send me a final written quote for “${title}”. The model is ${format(breakdown.modelPriceUsd ?? 0)}; I would like the customization fee confirmed before payment.`;
@@ -69,14 +83,21 @@ export function ModelPurchaseButton({
         className={className}
       >
         <Bitcoin className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {ar ? "اشترِ الموقع الأساسي" : "Buy the base website"}
+        {ar
+          ? moduleOffer
+            ? "اشترِ الموقع مع الوحدات الأمامية"
+            : "اشترِ الموقع الأساسي"
+          : moduleOffer
+            ? "Buy the site with front-end modules"
+            : "Buy the base website"}
         <span dir="ltr">— </span>
-        <Price usd={breakdown.totalPriceUsd} />
+        <Price usd={totalPriceUsd} />
       </button>
       {open && (
         <CheckoutDialog
           plan={checkoutPlan}
           demo={demo}
+          frontEndModule={moduleOffer}
           onClose={() => setOpen(false)}
         />
       )}

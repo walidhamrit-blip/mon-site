@@ -11,6 +11,7 @@ import { resolveDemoClassification } from "@/lib/classification";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
 import { useI18n } from "@/lib/i18n";
+import { getFrontEndModuleOffer } from "@/lib/website-offer";
 
 const SLIDE_DURATION = 8000;
 
@@ -94,6 +95,7 @@ export function HeroShowcase() {
   const plan = classification
     ? config.pricing.plans.find((item) => item.id === classification.planId)
     : null;
+  const frontEndModule = getFrontEndModuleOffer(project.slug);
   const step = (direction: number) => {
     setPaused(true);
     setIndex((currentIndex + direction + projects.length) % projects.length);
@@ -194,11 +196,27 @@ export function HeroShowcase() {
         </div>
         <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           {plan && (
-            <ModelPurchaseButton
-              plan={plan}
-              demo={project}
-              className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-2 text-center text-[11px] font-black text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
-            />
+            frontEndModule ? (
+              <div className="flex flex-wrap gap-2">
+                <ModelPurchaseButton
+                  plan={plan}
+                  demo={project}
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11px] font-black hover:bg-[var(--accent)]/20 transition-colors"
+                />
+                <ModelPurchaseButton
+                  plan={plan}
+                  demo={project}
+                  frontEndModule={frontEndModule}
+                  className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-2 text-center text-[11px] font-black text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
+                />
+              </div>
+            ) : (
+              <ModelPurchaseButton
+                plan={plan}
+                demo={project}
+                className="inline-flex min-h-9 items-center justify-center gap-1.5 rounded-full bg-[var(--accent)] px-3 py-2 text-center text-[11px] font-black text-[var(--accent-foreground)] hover:bg-[var(--accent-hover)] transition-colors"
+              />
+            )
           )}
           <a href={project.previewUrl} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 py-2.5 text-xs font-bold transition-colors hover:border-[var(--accent)]">
             {ar ? "زيارة الموقع" : "Visit site"}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />

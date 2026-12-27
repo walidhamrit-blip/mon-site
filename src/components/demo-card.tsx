@@ -4,6 +4,8 @@ import { ArrowUpRight, ExternalLink } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
+import { DemoOfferChoices } from "@/components/demo-offer-choices";
+import { getFrontEndModuleOffer } from "@/lib/website-offer";
 import { ProjectPreview } from "@/components/project-preview";
 import { useSiteConfig } from "@/components/site-provider";
 import {
@@ -44,6 +46,7 @@ export function DemoCard({
   const plan = classification
     ? config.pricing.plans.find((candidate) => candidate.id === classification.planId)
     : null;
+  const frontEndModule = getFrontEndModuleOffer(demo.slug);
 
   return (
     <article
@@ -96,11 +99,19 @@ export function DemoCard({
             titre tienne sur une ou deux lignes. */}
         <div className="mt-auto pt-3">
           {plan && (
-            <ModelPurchaseButton
-              plan={plan}
-              demo={demo}
-              className="inline-flex min-h-11 w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11.5px] font-black hover:bg-[var(--accent)]/20 transition-colors"
-            />
+            frontEndModule ? (
+              <DemoOfferChoices
+                demo={demo}
+                plan={plan}
+                module={frontEndModule}
+              />
+            ) : (
+              <ModelPurchaseButton
+                plan={plan}
+                demo={demo}
+                className="inline-flex min-h-11 w-full flex-wrap items-center justify-center gap-1.5 rounded-full border border-[var(--accent)]/50 bg-[var(--accent)]/10 px-3 py-2 text-center text-[11.5px] font-black hover:bg-[var(--accent)]/20 transition-colors"
+              />
+            )
           )}
 
           <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border)]/70">

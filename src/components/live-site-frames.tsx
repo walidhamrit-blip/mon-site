@@ -26,6 +26,8 @@ import { Price } from "@/components/price";
 import { formatMainPrice, formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
+import { DemoOfferChoices } from "@/components/demo-offer-choices";
+import { getFrontEndModuleOffer } from "@/lib/website-offer";
 import {
   DEMO_VIEWPORT,
   getDesktopViewportLayout,
@@ -106,6 +108,7 @@ export function FullscreenLiveViewer({
   const classifiedPlan = classification
     ? config.pricing.plans.find((plan) => plan.id === classification.planId)
     : null;
+  const frontEndModule = getFrontEndModuleOffer(demo.slug);
   const depositUsd = config.reservation?.depositUsd ?? 1;
   const [mode, setMode] = useState<"desktop" | "mobile">(initialMode);
   const [siteFullscreen, setSiteFullscreen] = useState(false);
@@ -737,11 +740,20 @@ export function FullscreenLiveViewer({
           )}
 
           {classifiedPlan && (
-            <ModelPurchaseButton
-              plan={classifiedPlan}
-              demo={demo}
-              className="mt-3 min-h-11 w-full rounded-full bg-[var(--accent)] px-3 text-[var(--accent-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
-            />
+            frontEndModule ? (
+              <DemoOfferChoices
+                demo={demo}
+                plan={classifiedPlan}
+                module={frontEndModule}
+                className="mt-3"
+              />
+            ) : (
+              <ModelPurchaseButton
+                plan={classifiedPlan}
+                demo={demo}
+                className="mt-3 min-h-11 w-full rounded-full bg-[var(--accent)] px-3 text-[var(--accent-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:bg-[var(--accent-hover)] transition-colors cursor-pointer"
+              />
+            )
           )}
           {config.reservation?.enabled && (
             <>
@@ -774,6 +786,16 @@ export function FullscreenLiveViewer({
 
   return (
     <>
+      {!mounted && standalone && classifiedPlan && frontEndModule && (
+        <div className="mx-auto max-w-2xl p-6">
+          <h1 className="mb-4 text-2xl font-black">{title}</h1>
+          <DemoOfferChoices
+            demo={demo}
+            plan={classifiedPlan}
+            module={frontEndModule}
+          />
+        </div>
+      )}
       {standalone && (
         <article className="sr-only" aria-label={title}>
           <h1>{title}</h1>

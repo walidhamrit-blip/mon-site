@@ -13,6 +13,8 @@ import { demoImageAlt, resolveDemoClassification } from "@/lib/classification";
 import { formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
+import { DemoOfferChoices } from "@/components/demo-offer-choices";
+import { getFrontEndModuleOffer } from "@/lib/website-offer";
 import {
   ArrowUpRight,
   Check,
@@ -47,6 +49,10 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
   const description = locale === "ar" ? demo.description : demo.descriptionEn;
   const features = locale === "ar" ? demo.features : demo.featuresEn;
   const classification = resolveDemoClassification(demo, config.pricing.plans);
+  const classifiedPlan = classification
+    ? config.pricing.plans.find((plan) => plan.id === classification.planId)
+    : null;
+  const frontEndModule = getFrontEndModuleOffer(demo.slug);
   const depositUsd = config.reservation?.depositUsd ?? 1;
   const whatsappNumber = (config.whatsapp || "218912345678").replace(/\D/g, "");
   const otherDemos = allDemos
@@ -184,12 +190,21 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
                     <ModelPriceBreakdown
                       breakdown={classification}
                     />
-                    {config.pricing.plans.find((plan) => plan.id === classification.planId) && (
-                      <ModelPurchaseButton
-                        plan={config.pricing.plans.find((plan) => plan.id === classification.planId)!}
-                        demo={demo}
-                        className="mt-3 h-10 w-full rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-colors cursor-pointer"
-                      />
+                    {classifiedPlan && (
+                      frontEndModule ? (
+                        <DemoOfferChoices
+                          demo={demo}
+                          plan={classifiedPlan}
+                          module={frontEndModule}
+                          className="mt-3"
+                        />
+                      ) : (
+                        <ModelPurchaseButton
+                          plan={classifiedPlan}
+                          demo={demo}
+                          className="mt-3 h-10 w-full rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-colors cursor-pointer"
+                        />
+                      )
                     )}
                     <ReservationButton
                       demo={demo}
