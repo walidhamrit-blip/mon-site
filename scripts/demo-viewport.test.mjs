@@ -79,6 +79,19 @@ test("le mode Mobile propose un bouton Paysage et une consigne visible sur PC", 
   assert.match(viewer, /data-mobile-orientation-controls[\s\S]*?hidden lg:flex/);
 });
 
+test("le Desktop du téléphone en paysage utilise toute la largeur avec défilement vertical", () => {
+  const layout = getDesktopViewportLayout(844, 277, false);
+  assert.equal(layout.width, 1280);
+  assert.equal(layout.height, 800);
+  assert.equal(layout.scale, 844 / 1280);
+  assert.equal(layout.width * layout.scale, 844);
+  assert.ok(layout.height * layout.scale > 277);
+  assert.match(viewer, /orientationchange/);
+  assert.match(viewer, /data-rotate-phone-prompt/);
+  assert.match(viewer, /mode === "desktop" && phoneViewport\.isPhone && !phoneViewport\.isLandscape/);
+  assert.match(viewer, /getDesktopViewportLayout\(availableWidth, availableHeight, false\)/);
+});
+
 test("le conteneur adapte le cadre sans créer de débordement de page", () => {
   assert.match(viewer, /min-h-0 overflow-auto overscroll-contain/);
   assert.match(viewer, /role="region"/);

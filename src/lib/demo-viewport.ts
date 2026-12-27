@@ -25,9 +25,14 @@ export type DesktopViewportLayout = {
   scale: number;
 };
 
+/**
+ * Calcule le viewport Desktop. Avec `fitToHeight=false`, seule la largeur est
+ * ajustée : le téléphone en paysage peut ainsi défiler verticalement.
+ */
 export function getDesktopViewportLayout(
   availableWidth: number,
   availableHeight: number,
+  fitToHeight = true,
 ): DesktopViewportLayout {
   if (availableWidth <= 0 || availableHeight <= 0) {
     return {
@@ -39,7 +44,9 @@ export function getDesktopViewportLayout(
 
   const width = Math.max(availableWidth, DEMO_VIEWPORT.desktop.minWidth);
   const height = Math.max(availableHeight, DEMO_VIEWPORT.desktop.minHeight);
-  const scale = Math.min(1, availableWidth / width, availableHeight / height);
+  const scale = fitToHeight
+    ? Math.min(1, availableWidth / width, availableHeight / height)
+    : availableWidth / width;
 
   return { width, height, scale };
 }

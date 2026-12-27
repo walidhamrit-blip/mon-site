@@ -127,12 +127,42 @@ export function FullscreenLiveViewer({
     height: DEMO_VIEWPORT.desktop.minHeight,
     scale: 1,
   });
+  const [phoneViewport, setPhoneViewport] = useState({
+    isPhone: false,
+    isLandscape: false,
+  });
 
   const mounted = useSyncExternalStore(
     () => () => {},
     () => true,
     () => false,
   );
+
+  useEffect(() => {
+    const updatePhoneViewport = () => {
+      // Ne change jamais le mode demandé : cette mesure adapte seulement la
+      // présentation Desktop sur un viewport tactile compact.
+      const isPhone = navigator.maxTouchPoints > 0 && window.innerWidth < 1024;
+      const isLandscape = window.innerWidth > window.innerHeight;
+      setPhoneViewport((current) =>
+        current.isPhone === isPhone && current.isLandscape === isLandscape
+          ? current
+          : { isPhone, isLandscape },
+      );
+    };
+
+    updatePhoneViewport();
+    window.addEventListener("resize", updatePhoneViewport);
+    window.addEventListener("orientationchange", updatePhoneViewport);
+    return () => {
+      window.removeEventListener("resize", updatePhoneViewport);
+      window.removeEventListener("orientationchange", updatePhoneViewport);
+    };
+  }, []);
+
+  const usePhoneLandscapeDesktop = phoneViewport.isPhone && phoneViewport.isLandscape;
+  const showRotatePhonePrompt =
+    mode === "desktop" && phoneViewport.isPhone && !phoneViewport.isLandscape;
 
   useEffect(() => {
     if (mode !== "desktop") return;
@@ -143,7 +173,9 @@ export function FullscreenLiveViewer({
       const availableWidth = stage.clientWidth;
       const availableHeight = stage.clientHeight;
       if (availableWidth <= 0 || availableHeight <= 0) return;
-      const nextLayout = getDesktopViewportLayout(availableWidth, availableHeight);
+      const nextLayout = usePhoneLandscapeDesktop
+        ? getDesktopViewportLayout(availableWidth, availableHeight, false)
+        : getDesktopViewportLayout(availableWidth, availableHeight);
       setDesktopLayout((current) =>
         current.width === nextLayout.width &&
         current.height === nextLayout.height &&
@@ -161,7 +193,7 @@ export function FullscreenLiveViewer({
     const observer = new ResizeObserver(updateLayout);
     observer.observe(stage);
     return () => observer.disconnect();
-  }, [mode, mounted]);
+  }, [mode, mounted, usePhoneLandscapeDesktop]);
 
   // Certains sites clients pèsent plusieurs mégaoctets (photos éditoriales
   // non compressées) : l'événement `load` de l'iframe peut mettre plus de
@@ -394,6 +426,11 @@ export function FullscreenLiveViewer({
       <div
         ref={viewportStageRef}
         data-mobile-orientation={mode === "mobile" ? mobileOrientation : undefined}
+        data-desktop-layout={
+          mode === "desktop" && usePhoneLandscapeDesktop
+            ? "full-width-scroll"
+            : undefined
+        }
         dir="ltr"
         data-mode={mode}
         role="region"
@@ -403,6 +440,21 @@ export function FullscreenLiveViewer({
           mode === "mobile" ? "bg-[#0B0B0E] p-0 sm:p-6" : "bg-white p-0"
         }`}
       >
+        {showRotatePhonePrompt && (
+          <div
+            data-rotate-phone-prompt
+            role="status"
+            dir={locale === "ar" ? "rtl" : "ltr"}
+            className="pointer-events-none absolute inset-x-3 top-3 z-30 flex items-center justify-center gap-2 rounded-2xl border border-white/15 bg-[#111116]/95 px-3 py-2 text-center text-xs font-bold text-white shadow-lg"
+          >
+            <RotateCcw className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              {locale === "ar"
+                ? "دوّر الهاتف إلى الوضع الأفقي لعرض Desktop أكبر"
+                : "Turn your phone to landscape for a larger Desktop view"}
+            </span>
+          </div>
+        )}
         {(loadFailed || (loading && !slow)) &&
           !embedBlocked &&
           (loadFailed ? (
