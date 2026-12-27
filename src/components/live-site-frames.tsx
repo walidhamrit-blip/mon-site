@@ -788,7 +788,7 @@ export function FullscreenLiveViewer({
     <>
       {!mounted && standalone && classifiedPlan && frontEndModule && (
         <div className="mx-auto max-w-2xl p-6">
-          <h1 className="mb-4 text-2xl font-black">{title}</h1>
+          <h2 className="mb-4 text-2xl font-black">{title}</h2>
           <DemoOfferChoices
             demo={demo}
             plan={classifiedPlan}
