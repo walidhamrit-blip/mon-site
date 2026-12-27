@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { settings } from "@/db/schema";
 import {
+  matchesPinnedId,
   publicCatalogMax,
   publicCatalogPinnedIds,
   windowCatalogByDemand,
@@ -177,8 +178,9 @@ export async function writeStoredFazercardsCatalog(
       pinnedIds,
     );
     if (products.length < result.products.length) {
-      const pinnedPresent = pinnedIds.filter((id) =>
-        products.some((product) => product.id.toLowerCase() === id),
+      const pinnedSet = new Set(pinnedIds);
+      const pinnedPresent = products.filter((product) =>
+        matchesPinnedId(product, pinnedSet),
       ).length;
       const pinnedMissing = pinnedIds.length - pinnedPresent;
       console.info(

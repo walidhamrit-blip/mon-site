@@ -68,6 +68,11 @@ jour, soit ~170 Mo/jour : 5 GB atteints avant la fin du mois.
   référence stratégique). Ils **occupent une place** dans les 600 : le bloc
   relu ne grossit donc pas. Un identifiant introuvable est signalé dans les
   journaux au moment de la synchro, sans bloquer quoi que ce soit.
+  La variable **n'existe pas par défaut** : absente = aucun épinglé. On
+  l'ajoute dans Railway → Variables (service web), puis redéploiement.
+  Les deux formes d'identifiant sont acceptées : celle de l'URL
+  (`/codes/fzr-topup-free-fire-bd` → tirets) et celle du fournisseur
+  (`fzr-topup-free_fire_bd` → soulignés).
 
 ### Effet combiné
 

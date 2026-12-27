@@ -104,3 +104,23 @@ test("la liste d'épinglés est tolérante et bornée", () => {
   const many = Array.from({ length: PUBLIC_CATALOG_PINNED_MAX + 50 }, (_, i) => `p${i}`).join(",");
   assert.equal(publicCatalogPinnedIds({ CATALOG_PINNED_IDS: many }).length, PUBLIC_CATALOG_PINNED_MAX);
 });
+
+/* ------------------ Épinglés : id fournisseur vs slug d'URL ------------------ */
+
+test("un épinglé collé depuis l'URL (tirets) matche l'id fournisseur (soulignés)", () => {
+  const products = [
+    { id: "fzr-topup-free_fire_bd", slug: "fzr-topup-free-fire-bd" },
+    { id: "fzr-giftcard-amazon_sa", slug: "fzr-giftcard-amazon-sa" },
+    { id: "fzr-generic-a", slug: "fzr-generic-a" },
+  ];
+  // Forme URL
+  assert.deepEqual(
+    windowCatalogByDemand(products, {}, 1, ["fzr-topup-free-fire-bd"]).map((p) => p.id),
+    ["fzr-topup-free_fire_bd"],
+  );
+  // Forme identifiant fournisseur
+  assert.deepEqual(
+    windowCatalogByDemand(products, {}, 1, ["fzr-giftcard-amazon_sa"]).map((p) => p.id),
+    ["fzr-giftcard-amazon_sa"],
+  );
+});

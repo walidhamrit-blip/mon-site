@@ -82,6 +82,42 @@ export function publicCatalogPinnedIds(
 /** Table de demande : identifiant de fiche → nombre de commandes payées. */
 export type DemandCounts = Record<string, number> | Map<string, number>;
 
+/** Fiche minimale manipulée par la fenêtre. */
+export interface WindowProduct {
+  id: string;
+  /** Slug d'URL — souvent différent de l'id (soulignés → tirets). */
+  slug?: string;
+}
+
+/**
+ * Clés d'une fiche pour la comparaison avec les épinglés.
+ *
+ * L'`id` fournisseur garde les soulignés (`fzr-topup-free_fire_bd`) alors que
+ * le slug d'URL les remplace par des tirets (`fzr-topup-free-fire-bd`). Le
+ * propriétaire copie naturellement l'URL : on accepte donc les deux formes,
+ * et les deux casse.
+ */
+export function productPinKeys(product: WindowProduct): string[] {
+  const id = product.id.toLowerCase();
+  const slug = product.slug?.toLowerCase();
+  const keys = new Set<string>([id, id.replace(/_/g, "-"), id.replace(/-/g, "_")]);
+  if (slug) {
+    keys.add(slug);
+    keys.add(slug.replace(/-/g, "_"));
+    keys.add(slug.replace(/_/g, "-"));
+  }
+  return [...keys];
+}
+
+/** Vrai si la fiche correspond à l'un des épinglés. */
+export function matchesPinnedId(
+  product: WindowProduct,
+  pinned: Set<string>,
+): boolean {
+  if (pinned.size === 0) return false;
+  return productPinKeys(product).some((key) => pinned.has(key));
+}
+
 function demandOf(demand: DemandCounts, id: string): number {
   if (demand instanceof Map) return demand.get(id) ?? 0;
   return demand[id] ?? 0;
@@ -104,7 +140,7 @@ function demandOf(demand: DemandCounts, id: string): number {
  * - Le résultat n'est jamais vide : sélection vide (données incohérentes) →
  *   les `max` premières fiches.
  */
-export function windowCatalogByDemand<T extends { id: string }>(
+export function windowCatalogByDemand<T extends WindowProduct>(
   products: T[],
   demand: DemandCounts = {},
   max: number = PUBLIC_CATALOG_MAX,
@@ -118,7 +154,7 @@ export function windowCatalogByDemand<T extends { id: string }>(
   const ranked = products
     .map((product, index) => ({
       index,
-      pinned: pinned.has(product.id.toLowerCase()),
+      pinned: matchesPinnedId(product, pinned),
       score: demandOf(demand, product.id),
     }))
     // Épinglé d'abord, puis demande décroissante, puis ordre d'origine : tri
