@@ -15,9 +15,15 @@ import {
   WEBSITE_LANGUAGE_PRICE_USD,
 } from "./website-offer";
 
+/**
+ * Dates de première publication sur le catalogue Nokhba : date UTC du premier
+ * merge du slug dans ce fichier sur `main`, qui déclenche le déploiement.
+ * Les dates `capturedAt` des screenshots ne sont jamais utilisées pour le tri.
+ */
 export const demos = [
   {
     slug: "myphone-tripoli",
+    publishedAt: "2026-10-18",
     sector: "electronics",
     sectorAr: "هواتف ذكية وإلكترونيات",
     sectorEn: "Smartphones & Electronics",
@@ -37,6 +43,7 @@ export const demos = [
   },
   {
     slug: "al-manhaj-company",
+    publishedAt: "2026-10-17",
     sector: "stationery",
     sectorAr: "قرطاسية وتقنية وجملة",
     sectorEn: "Stationery, Tech & B2B",
@@ -64,6 +71,7 @@ export const demos = [
   },
   {
     slug: "tripo-teck-outillage",
+    publishedAt: "2026-10-17",
     sector: "hardware",
     sectorAr: "مواد البناء والعدد",
     sectorEn: "Hardware & Construction",
@@ -83,6 +91,7 @@ export const demos = [
   },
   {
     slug: "tulin-magazin",
+    publishedAt: "2026-10-17",
     sector: "appliances",
     sectorAr: "أثاث وأجهزة أوروبية",
     sectorEn: "European Home & Appliances",
@@ -102,6 +111,7 @@ export const demos = [
   },
   {
     slug: "pizzeria-forno-tripoli",
+    publishedAt: "2026-10-17",
     sector: "restaurant",
     sectorAr: "مطاعم وبيتزا إيطالية",
     sectorEn: "Restaurants & Pizzeria",
@@ -129,6 +139,7 @@ export const demos = [
   },
   {
     slug: "maison-tripoli-meubles",
+    publishedAt: "2026-10-17",
     sector: "furniture",
     sectorAr: "مفروشات وتصميم داخلي",
     sectorEn: "Luxury Furniture & Interiors",
@@ -148,6 +159,7 @@ export const demos = [
   },
   {
     slug: "hala-perfumes",
+    publishedAt: "2026-10-17",
     sector: "beauty",
     sectorAr: "عطور وتجميل فاخر",
     sectorEn: "Perfumes & Beauty",
@@ -167,6 +179,7 @@ export const demos = [
   },
   {
     slug: "la-dolce-maison",
+    publishedAt: "2026-12-26",
     sector: "beauty",
     sectorAr: "عطور وتجميل فاخر",
     sectorEn: "Perfumes & Beauty",
@@ -187,6 +200,7 @@ export const demos = [
   },
   {
     slug: "toy-store-tripoly",
+    publishedAt: "2026-10-17",
     sector: "toys",
     sectorAr: "ألعاب وهدايا أطفال",
     sectorEn: "Kids & Toys Store",
@@ -214,6 +228,7 @@ export const demos = [
   },
   {
     slug: "al-bay-family-restaurant",
+    publishedAt: "2026-10-17",
     sector: "restaurant",
     sectorAr: "مطاعم وطبخ ليبية",
     sectorEn: "Restaurants & Libyan Cuisine",
@@ -233,6 +248,7 @@ export const demos = [
   },
   {
     slug: "alssadaka-sanitary",
+    publishedAt: "2026-10-17",
     sector: "sanitary",
     sectorAr: "أطقم صحية وسيراميك",
     sectorEn: "Sanitary & Ceramics",
@@ -252,6 +268,7 @@ export const demos = [
   },
   {
     slug: "fashion-2",
+    publishedAt: "2026-12-24",
     sector: "fashion",
     sectorAr: "أزياء وملابس فاخرة",
     sectorEn: "Fashion & Clothing",
@@ -281,6 +298,7 @@ export const demos = [
   },
   {
     slug: "boutique-vetements-orientales",
+    publishedAt: "2026-12-24",
     sector: "fashion",
     sectorAr: "أزياء وملابس فاخرة",
     sectorEn: "Fashion & Clothing",

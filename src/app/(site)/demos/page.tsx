@@ -12,6 +12,7 @@ import {
 } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { DemosClient } from "./demos-client";
+import { sortDemosByRecency } from "@/lib/demo-order";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
   const { config } = await getSiteDataCached();
@@ -40,7 +41,7 @@ export default async function DemosPage({ searchParams }: LocalePageProps) {
   const { config, content } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
   const ar = locale === "ar";
-  const allDemos = getAllKnownDemos(content);
+  const allDemos = sortDemosByRecency(getAllKnownDemos(content));
 
   // CollectionPage + ItemList : chaque réalisation est listée avec son
   // URL canonique — facilite la découverte par Google et les assistants IA.

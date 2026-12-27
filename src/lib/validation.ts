@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LEAD_STATUSES } from "@/lib/site-types";
 import { DIGITAL_KINDS, DIGITAL_STATUSES } from "@/lib/digital-types";
 import { DEFAULT_THEME_ID } from "@/lib/themes";
+import { isValidDemoPublicationDate } from "@/lib/demo-order";
 import {
   MANUAL_PAYMENT_CURRENCIES,
   MANUAL_PAYMENT_LIMITS,
@@ -241,6 +242,12 @@ export const demoSchema = z.object({
   features: z.array(z.string().max(200)).max(20),
   featuresEn: z.array(z.string().max(200)).max(20),
   previewUrl: z.string().max(1000),
+  /** Date éditoriale du projet, au format AAAA-MM-JJ. */
+  publishedAt: z
+    .string()
+    .max(10)
+    .refine(isValidDemoPublicationDate, "Date de publication invalide (AAAA-MM-JJ)")
+    .optional(),
   /** Formule utilisée pour classer le site (catégorie + prix). */
   planId: z.string().max(60).optional(),
   /** Numéro de catégorie affiché (1, 2, 3…). */

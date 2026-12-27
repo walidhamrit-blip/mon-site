@@ -40,8 +40,9 @@ export async function loadStudioExperience(
       };
     });
 
-  // Réalisations : uniquement des démos publiées qui ont une capture locale.
-  const demos = showcaseDemos(content.demos.filter((demo) => getDemoPreview(demo, "desktop").local)).map((demo) => {
+  // Réalisations : toutes les démos publiées, triées par première publication
+  // Nokhba. La capture locale est préférée, avec le visuel du projet en repli.
+  const demos = showcaseDemos(content.demos).map((demo) => {
     const name = demoName(pick(demo.title, demo.titleEn));
     const sector = pick(demo.sectorAr, demo.sectorEn);
     return {

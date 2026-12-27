@@ -12,14 +12,14 @@ import { resolvePlanPriceBreakdown } from "@/lib/classification";
 import { websiteOptions, WEBSITE_BASE_PRICE_USD } from "@/lib/website-offer";
 import { whatsappLink } from "@/lib/utils";
 
-export function Pricing() {
+export function Pricing({ includeGuide = true }: { includeGuide?: boolean }) {
   const config = useSiteConfig();
   const { locale } = useI18n();
   const ar = locale === "ar";
   const plan = config.pricing.plans[0];
   if (!plan) return null;
 
-  return <><WebsiteChoiceGuide /><section id="pricing" className="section section-muted">
+  return <>{includeGuide && <WebsiteChoiceGuide />}<section id="pricing" className="section section-muted">
     <div className="site-container px-4 sm:px-6 lg:px-8">
       <header className="mx-auto max-w-3xl text-center">
         <p className="section-eyebrow justify-center">{ar ? "عرض واحد، خيارات حسب حاجتك" : "One base offer. Only the options you need."}</p>

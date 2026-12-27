@@ -90,6 +90,7 @@ test("website hub is canonical, discoverable, and displays the declared steps", 
   assert.match(page, /breadcrumbJsonLd/);
   assert.match(read("src/app/sitemap.ts"), /\$\{base\}\/creation-sites/);
   const view = read("src/components/website-creation-view.tsx");
-  for (const component of ["Pricing", "DemosGallery", "Process", "CTAForm", "FAQ"]) assert.match(view, new RegExp(`<${component} />`));
+  assert.match(view, /<Pricing(?:\s+includeGuide=\{false\})?\s*\/>/);
+  for (const component of ["DemosGallery", "Process", "CTAForm", "FAQ"]) assert.match(view, new RegExp(`<${component} />`));
   assert.match(read("src/components/home-legacy-anchors.tsx"), /#lead-form/);
 });
