@@ -208,7 +208,7 @@ Le snapshot réel (≈3,7 Mo) dépasse la limite de 2 Mo du Data Cache de
 Next.js : en mode secours, `getPublicCatalogCached` sert donc le snapshot
 **directement** (cache module du chargeur), sans écriture d'entrée
 `unstable_cache` ni journal d'échec. Le cache du mode normal
-(`getPublicCatalogCachedNormal`, tag `catalog`, TTL 60 s) est inchangé et
+(`getPublicCatalogCachedNormal`, tag `catalog`, TTL 300 s) est inchangé et
 reste le seul chemin en mode normal.
 
 ## Limites connues

@@ -12,7 +12,7 @@
 
 | Donnée | Avant | Maintenant | Fraîcheur |
 | --- | --- | --- | --- |
-| Catalogue public (fiches, dénominations, surcharges admin) | relu en base + reconstruit à **chaque** requête, mémo par instance seulement | `unstable_cache` **partagé**, tag `digital-catalog`, TTL 60 s | invalidation immédiate à chaque écriture, 60 s max sinon |
+| Catalogue public (fiches, dénominations, surcharges admin) | relu en base + reconstruit à **chaque** requête, mémo par instance seulement | `unstable_cache` **partagé**, tag `digital-catalog`, TTL 300 s | invalidation immédiate à chaque écriture, 5 min max sinon |
 | Réglages / contenu éditorial (`settings`) | 1 requête Neon par requête HTTP, mémo par instance (`react cache`) | `unstable_cache` **partagé**, tag `site-data`, TTL 300 s | invalidation immédiate (admin), 5 min max sinon |
 | HTML des pages catalogue | `force-dynamic` (comportement conservé) | `force-dynamic` **conservé** + données en cache | voir ci-dessous |
 | Prix, disponibilité, solde fournisseur au **panier** | temps réel | **temps réel, inchangé** | aucune mise en cache |
