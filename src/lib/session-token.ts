@@ -79,9 +79,17 @@ export async function verifySessionToken(token: string): Promise<boolean> {
   }
 }
 
-/** Vérifie le mot de passe de connexion de façon constante en temps. */
+/**
+ * Vérifie le mot de passe de connexion de façon constante en temps.
+ *
+ * Les deux côtés sont rognés (`trim`) : une variable posée dans Railway
+ * avec un espace ou un saut de ligne final (copier-coller fréquent) ne
+ * doit pas rendre le mot de passe impossible à saisir, et un collage
+ * avec espaces parasites ne doit pas échouer à tort. Cohérent avec
+ * `scripts/check-setup.mjs` et `telegram-watch-token.ts` qui rognent déjà.
+ */
 export function checkPassword(input: string): "ok" | "invalid" | "unconfigured" {
-  const password = process.env.ADMIN_PASSWORD;
+  const password = process.env.ADMIN_PASSWORD?.trim();
   if (!password) return "unconfigured";
-  return timingSafeEqual(password, input) ? "ok" : "invalid";
+  return timingSafeEqual(password, input.trim()) ? "ok" : "invalid";
 }

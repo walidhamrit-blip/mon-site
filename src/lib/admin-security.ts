@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, or, sql } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { adminSecurityEvents, adminSecurityState } from "@/db/schema";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
@@ -19,7 +19,19 @@ function requestFingerprint(headers: Headers): string | null {
 }
 
 /** Journalise sans stocker mot de passe, cookie, jeton ou données sensibles. */
-/** Limiteur persistant multi-instance pour la connexion administrateur. */
+/**
+ * Limiteur persistant multi-instance pour la connexion administrateur.
+ *
+ * Seuls les `login_failed` comptent : inclure `login_rate_limited` rendrait
+ * le blocage auto-entretenu (chaque tentative bloquée enregistre un nouvel
+ * événement, qui prolonge le blocage indéfiniment si l'utilisateur réessaie).
+ *
+ * En cas d'erreur base (DATABASE_URL absente, Neon en veille, table pas
+ * encore créée), on retourne `false` (fail-open) : le limiteur en mémoire
+ * (`checkRateLimitHeaders`, 10 tentatives / 15 min) reste actif, et un
+ * incident base ne verrouille pas l'admin avec un message trompeur
+ * « Accès temporairement bloqué » dès la première tentative.
+ */
 export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
   try {
     await ensureSchema();
@@ -33,14 +45,14 @@ export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
       .select({ count: sql<number>`count(*)::int` })
       .from(adminSecurityEvents)
       .where(and(
-        inArray(adminSecurityEvents.eventType, ["login_failed", "login_rate_limited"]),
+        eq(adminSecurityEvents.eventType, "login_failed"),
         gte(adminSecurityEvents.createdAt, new Date(Date.now() - 15 * 60 * 1000)),
         or(...identity),
       ));
     return Number(recent?.count ?? 0) >= 5;
   } catch (error) {
-    console.warn("[admin-security] limite persistante indisponible :", error instanceof Error ? error.message : error);
-    return true;
+    console.warn("[admin-security] limite persistante indisponible (fail-open) :", error instanceof Error ? error.message : error);
+    return false;
   }
 }
 
