@@ -142,6 +142,19 @@ test("les autres suppressions de l'admin restent respectées (pas de réinjectio
   assert.ok(!slugs.includes("al-manhaj-company"));
 });
 
+test("une URL saisie en majuscules dans l'admin déduplique quand même", async () => {
+  const demos = await resolvedSlugs([
+    storedDemo({
+      slug: "site-16",
+      titleEn: "ELARA",
+      previewUrl: "HTTPS://goood-perfume-cosmetic.pages.dev",
+    }),
+  ]);
+  const slugs = demos.map((d) => d.slug);
+  assert.ok(slugs.includes("site-16"));
+  assert.ok(!slugs.includes("elara-maison-beaute"), "doublon Élara malgré le même hôte en majuscules");
+});
+
 test("sans liste en base, le catalogue par défaut complet est retourné", async () => {
   const demos = await resolvedSlugs(null);
   const slugs = demos.map((d) => d.slug);
