@@ -105,10 +105,10 @@ const catalog = await import(
 test("le catalogue et le carrousel retiennent les quatre premières publications Nokhba", () => {
   const sorted = catalog.sortDemosByRecency(catalog.demos);
   assert.deepEqual(sorted.slice(0, 4).map((demo) => demo.slug), [
+    "elara-maison-beaute",
+    "argima-maison-beaute",
     "la-dolce-maison",
     "fashion-2",
-    "boutique-vetements-orientales",
-    "myphone-tripoli",
   ]);
   const items = catalog.demoCarouselItems(catalog.demos, "en");
   assert.equal(items.length, 4);
