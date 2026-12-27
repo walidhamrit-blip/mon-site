@@ -326,6 +326,64 @@ export const demos = [
     planId: "vitrine-plus",
     categoryTier: 2,
   },
+  {
+    slug: "elara-maison-beaute",
+    publishedAt: "2026-12-27",
+    sector: "beauty",
+    sectorAr: "عطور وتجميل فاخر",
+    sectorEn: "Perfumes & Beauty",
+    title: "إيلارا — دار الجمال الباريسية",
+    titleEn: "Élara — Parisian Beauty House",
+    description:
+      "دار جمال باريسية منذ 1998 — متجر عطور ومكياج وعناية بثلاث لغات (فرنسي/إنجليزي/عربي): أحمر شفاه مخملي، خلاصة عطر غراس محدودة، سيروم الذهب وباليتات بألوان دقيقة، مع سلة ووضع فاتح وداكن",
+    descriptionEn:
+      "Parisian beauty house since 1998 — trilingual (FR/EN/AR) perfume, makeup & skincare boutique: velvet lipstick, limited Grasse extrait, colloidal-gold serum and finely shaded palettes, with cart and light/dark themes",
+    image: "https://goood-perfume-cosmetic.pages.dev/images/hero-1.jpg",
+    color: "#8E1F24",
+    features: ["عطور ومكياج وعناية فاخرة", "ثلاث لغات FR/EN/AR", "سلة + وضع فاتح وداكن", "قصص ومجلة الجمال"],
+    featuresEn: ["Luxury perfume, makeup & care", "FR/EN/AR trilingual", "Cart + light/dark themes", "Beauty journal & rituals"],
+    previewUrl: "https://goood-perfume-cosmetic.pages.dev/",
+    planId: "boutique",
+    categoryTier: 3,
+    metaTitle: "إيلارا — دار الجمال الباريسية: عطور ومكياج وعناية فاخرة",
+    metaTitleEn: "Élara Paris Beauty House — Luxury Perfumes & Cosmetics",
+    metaDescription:
+      "معاينة موقع إيلارا، دار جمال باريسية منذ 1998 بثلاث لغات — عطور غراس، مكياج وعناية فاخرة، سلة ووضع فاتح وداكن.",
+    metaDescriptionEn:
+      "Live Élara Parisian beauty house demo (FR/EN/AR) — Grasse perfumes, luxury makeup & skincare, cart and light/dark themes.",
+    imageAltAr: "واجهة دار إيلارا للجمال الباريسية — عطور ومكياج وعناية فاخرة بثلاث لغات",
+    imageAltEn: "Élara Parisian beauty house storefront — luxury perfumes, makeup and skincare in three languages",
+  },
+  {
+    slug: "argima-maison-beaute",
+    publishedAt: "2026-12-27",
+    sector: "beauty",
+    sectorAr: "عطور وتجميل فاخر",
+    sectorEn: "Perfumes & Beauty",
+    title: "أرجيما — دار مستحضرات التجميل الفاخرة",
+    titleEn: "ARGIMA — Luxury Cosmetics House",
+    description:
+      "متجر مستحضرات تجميل فاخر ثنائي اللغة (عربي/إنجليزي) — مكياج وعناية بالبشرة وإكسسوارات: زيت جسم متلألئ، أحمر شفاه مخملي، رموش حريرية وباليت تحديد، مع سلة ومفضلة وعرض أسبوع بعدّاد تنازلي ومجلة جمال",
+    descriptionEn:
+      "Luxury cosmetics boutique in Arabic & English — makeup, skincare and accessories: shimmer body oil, velvet lipstick, silk lashes and sculpting palette, with bag & wishlist, a countdown deal of the week and a beauty journal",
+    // Visuel local : les images ARGIMA sont inlinées dans le HTML single-file
+    // du site déployé (aucune URL d'asset publique) — hero du projet recadré.
+    image: "/previews/argima-maison-beaute-visual.webp",
+    color: "#D14D68",
+    features: ["مكياج وعناية بالبشرة وإكسسوارات", "عربي + إنجليزي", "سلة ومفضلة + عرض الأسبوع", "مجلة وآراء عميلات"],
+    featuresEn: ["Makeup, skincare & accessories", "Arabic + English", "Bag, wishlist & weekly deal", "Journal & testimonials"],
+    previewUrl: "https://top-top-perfume-design.pages.dev/",
+    planId: "boutique",
+    categoryTier: 3,
+    metaTitle: "أرجيما — دار مستحضرات التجميل الفاخرة: مكياج وعناية",
+    metaTitleEn: "ARGIMA Luxury Cosmetics — Makeup, Skincare & Beauty",
+    metaDescription:
+      "معاينة موقع أرجيما لمستحضرات التجميل الفاخرة بالعربية والإنجليزية — مكياج وعناية بالبشرة، سلة ومفضلة، عرض أسبوع ومجلة جمال.",
+    metaDescriptionEn:
+      "Live ARGIMA luxury cosmetics demo in Arabic & English — makeup, skincare and accessories with bag, wishlist, weekly deal and beauty journal.",
+    imageAltAr: "واجهة دار أرجيما لمستحضرات التجميل الفاخرة — مكياج وعناية بالبشرة بالعربية والإنجليزية",
+    imageAltEn: "ARGIMA luxury cosmetics storefront — makeup and skincare in Arabic and English",
+  },
 ] as const;
 
 export const sectors = [

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-12-26T20:57:37.168Z",
+  "generatedAt": "2026-12-27T21:32:41.782Z",
   "viewports": {
     "desktop": {
       "width": 1440,
@@ -258,6 +258,42 @@
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
+    },
+    "https://goood-perfume-cosmetic.pages.dev": {
+      "slug": "elara-maison-beaute",
+      "desktop": "/previews/elara-maison-beaute-desktop.webp",
+      "mobile": "/previews/elara-maison-beaute-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "vAJyQidxa3",
+      "capturedAt": "2026-12-27T21:32:41.782Z",
+      "status": "ok",
+      "screenshot": false,
+      "source": "manual"
+    },
+    "https://top-top-perfume-design.pages.dev": {
+      "slug": "argima-maison-beaute",
+      "desktop": "/previews/argima-maison-beaute-desktop.webp",
+      "mobile": "/previews/argima-maison-beaute-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "03zGi_aCdH",
+      "capturedAt": "2026-12-27T21:32:41.782Z",
+      "status": "ok",
+      "screenshot": false,
+      "source": "manual"
     }
   }
 }
