@@ -36,6 +36,12 @@ import { applyCompetitorPricing } from "@/lib/competitor-pricing";
 import { siteConfig } from "@/lib/config";
 import { readDigitalOverrides } from "@/lib/digital-overrides";
 import { applyDigitalOverrides } from "@/lib/digital-overrides-core";
+import {
+  publicCatalogMax,
+  publicCatalogPinnedIds,
+  windowCatalogByDemand,
+} from "@/lib/catalog-window-core";
+import { readProductDemandCounts } from "@/lib/product-demand";
 import { marginTierFor, retailPriceForCost } from "@/lib/fazercards-pricing";
 import { revalidatePath } from "next/cache";
 import { invalidateCatalogCaches } from "@/lib/cache-invalidate";
@@ -1112,10 +1118,35 @@ function refreshFazercardsCatalog(
       previousFetchedAt: previous?.fetchedAt,
     });
 
+    // 4. Fenêtre publique : seules les fiches les plus demandées (600 par
+    //    défaut, `CATALOG_PUBLIC_MAX`) restent publiées. Le filtre est
+    //    appliqué ICI, avant la mise en mémoire ET avant l'écriture : sinon
+    //    l'instance qui vient de synchroniser continuerait de servir le
+    //    catalogue complet depuis `catalogCache`, et la fenêtre n'aurait
+    //    aucun effet visible avant son redémarrage (constaté le 27/12/2026 :
+    //    bloc en base réduit, boutique toujours à 1224 fiches).
+    //
+    //    La livraison des commandes déjà payées ne dépend pas de cette liste
+    //    (elle utilise l'instantané de la commande) ; les fiches écartées
+    //    reviennent dès qu'elles remontent en demande.
+    const demand = await readProductDemandCounts();
+    const pinnedIds = publicCatalogPinnedIds();
+    const windowed = windowCatalogByDemand(
+      merged,
+      demand,
+      publicCatalogMax(),
+      pinnedIds,
+    );
+    if (windowed.length < merged.length) {
+      console.info(
+        `[fazercards][catalogue] fenêtre publique : ${windowed.length}/${merged.length} fiches retenues (les plus demandées${pinnedIds.length > 0 ? `, ${pinnedIds.length} épinglé(s) configuré(s)` : ""})`,
+      );
+    }
+
     const result: FazercardsSyncResult = {
       ...fresh,
-      products: merged,
-      total: merged.length,
+      products: windowed,
+      total: windowed.length,
     };
 
     if (result.products.length > 0) {
