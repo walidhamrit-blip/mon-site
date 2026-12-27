@@ -319,6 +319,26 @@ const RETIRED_DEMO_SLUGS = new Set([
   "cinematic-scroll",
 ]);
 
+/**
+ * Modèles du catalogue codé qui doivent toujours figurer dans la galerie
+ * publique, même si la liste enregistrée en base (`content_demos`) ne les
+ * contient pas. Sans ce filet, une sauvegarde admin partie d'une ancienne
+ * liste fait définitivement disparaître des démos pourtant mergées dans le
+ * code — cas réel de décembre 2026 : `fashion-2` (Atelier Véra) et
+ * `boutique-vetements-orientales` (Olfa Création), ajoutées par PR le
+ * 2026-12-24, étaient absentes de la galerie en production faute d'avoir
+ * été réenregistrées dans la liste en base. La déduplication se fait par
+ * slug ET par URL d'aperçu normalisée : une fiche renommée dans l'admin
+ * (slug différent, même `previewUrl`) ne crée pas de doublon. Toutes les
+ * autres suppressions admin restent respectées (voir `resolveDemos`).
+ */
+const ALWAYS_INCLUDED_DEMO_SLUGS = new Set([
+  "fashion-2",
+  "boutique-vetements-orientales",
+  "elara-maison-beaute",
+  "argima-maison-beaute",
+]);
+
 const DEMO_SEO_KEYS = [
   "metaTitle",
   "metaDescription",
@@ -373,7 +393,9 @@ function backfillClassification(base: Demo, stored: Demo): Demo {
  * Résout la galerie des sites :
  * - Si `content_demos` n'a jamais été enregistré en base, retourne les démos par défaut.
  * - Si `content_demos` a été enregistré par l'administrateur, respecte exactement
- *   les ajouts ET les suppressions (sans réinjecter les sites supprimés).
+ *   les ajouts ET les suppressions (sans réinjecter les sites supprimés) —
+ *   à l'exception des modèles `ALWAYS_INCLUDED_DEMO_SLUGS`, réinjectés depuis
+ *   le catalogue codé lorsqu'ils manquent à la liste en base (voir ci-dessus).
  */
 function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): Demo[] {
   const defaults = (fallback as Demo[]).map((d) => ensureDemoSeoFields(d));
@@ -388,7 +410,7 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
       !(LEGACY_PLACEHOLDER_SLUGS.has(d.slug) && (!d.previewUrl || d.previewUrl === "#")),
   );
 
-  return stored.map((item) => {
+  const resolved = stored.map((item) => {
     const base = defaults.find(
       (def) =>
         def.slug === item.slug ||
@@ -397,6 +419,24 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
     const merged = base ? backfillClassification(base, item) : item;
     return ensureDemoSeoFields(merged);
   });
+
+  // Filet de sécurité : les modèles toujours inclus absents de la liste en
+  // base (slug inconnu ET URL d'aperçu différente, slash final ignoré) sont
+  // réinjectés depuis les défauts codés, en fin de liste — le tri public par
+  // date de publication les replace ensuite en tête de galerie.
+  const normalizePreviewUrl = (url?: string) =>
+    String(url ?? "").trim().replace(/\/+$/, "");
+  const presentSlugs = new Set(resolved.map((d) => d.slug));
+  const presentPreviewUrls = new Set(
+    resolved.map((d) => normalizePreviewUrl(d.previewUrl)).filter(Boolean),
+  );
+  const forced = defaults.filter(
+    (d) =>
+      ALWAYS_INCLUDED_DEMO_SLUGS.has(d.slug) &&
+      !presentSlugs.has(d.slug) &&
+      !presentPreviewUrls.has(normalizePreviewUrl(d.previewUrl)),
+  );
+  return [...resolved, ...forced];
 }
 
 function resolveLayout(value: unknown): HomeLayoutConfig {
