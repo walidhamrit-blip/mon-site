@@ -40,6 +40,10 @@ for (const [label, path] of [
   });
 }
 
+test("la bannière défilante présente six sites", () => {
+  assert.match(read("src/lib/demo-carousel-data.ts"), /DEMO_CAROUSEL_LIMIT = 6/);
+});
+
 test("DemoCarousel avance par minuteur quand la lecture est active", () => {
   const source = read("src/components/demo-carousel.tsx");
   assert.match(source, /SLIDE_DURATION_MS = 6500/);
