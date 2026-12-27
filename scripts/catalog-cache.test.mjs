@@ -45,8 +45,13 @@ test("les tags décrivent des données, pas des pages", () => {
 });
 
 test("les durées de vie restent courtes (borne de sécurité)", () => {
-  // Le prix affiché ne doit jamais dater de plus d'une minute.
-  assert.ok(DIGITAL_CATALOG_REVALIDATE_SECONDS <= 60);
+  // Le prix affiché ne doit jamais dater de plus de 5 minutes. La borne était
+  // d'une minute jusqu'à l'incident du 24/12/2026 : une relecture du catalogue
+  // complet toutes les 60 s (≈ 3,8 Mo) épuisait le quota de transfert réseau
+  // du plan Free Neon (5 GB/mois), qui suspend alors le compute. La fraîcheur
+  // réelle reste portée par `revalidateTag` à chaque écriture et par la
+  // relecture du prix en base au moment de la commande.
+  assert.ok(DIGITAL_CATALOG_REVALIDATE_SECONDS <= 300);
   assert.ok(SITE_DATA_REVALIDATE_SECONDS <= 300);
 });
 

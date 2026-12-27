@@ -27,7 +27,7 @@
  *
  * ── Invalidations ──
  * Toute écriture appelle `invalidateDigitalCaches()` / `invalidateSiteCaches()`
- * (voir `cache-tags.ts`). En complément, la durée de vie courte (60 s pour la
+ * (voir `cache-tags.ts`). En complément, la durée de vie courte (300 s pour la
  * vitrine) borne la fenêtre de fraîcheur si une invalidation est manquée
  * (écriture par un autre déploiement, seed, script).
  */
@@ -87,8 +87,9 @@ export interface SharedCatalogSnapshot {
  * Catalogue public du MODE NORMAL, partagé entre instances.
  *
  * Le tag `catalog` est purgé par les synchronisations fournisseur, les
- * écritures admin du catalogue et le cron ; la durée de vie de 60 s garantit
- * qu'une vitrine ne reste jamais plus d'une minute sur une version périmée.
+ * écritures admin du catalogue et le cron ; la durée de vie de 300 s garantit
+ * qu'une vitrine ne reste jamais plus de cinq minutes sur une version périmée
+ * (le transfert réseau Neon se compte en GB/mois : voir cache-tags.ts).
  * Intégralement préservé : en mode normal, `getPublicCatalogCached` délègue
  * exclusivement à cette entrée `unstable_cache`.
  */
