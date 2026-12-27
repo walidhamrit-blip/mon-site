@@ -173,7 +173,17 @@ test("ancienne et nouvelle lecture : résultats identiques pour tous les réglag
       "fashion-2", "boutique-vetements-orientales",
       "elara-maison-beaute", "argima-maison-beaute",
     ]);
-    const normalizeUrl = (url) => String(url ?? "").trim().replace(/\/+$/, "");
+    const normalizeUrl = (url) => {
+      const trimmed = String(url ?? "").trim();
+      try {
+        const parsed = new URL(trimmed);
+        parsed.hash = "";
+        parsed.search = "";
+        return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+      } catch {
+        return trimmed.replace(/[#?].*$/, "").replace(/\/+$/, "");
+      }
+    };
     const previousSlugs = new Set(previous.content.demos.map((d) => d.slug));
     const previousUrls = new Set(previous.content.demos.map((d) => normalizeUrl(d.previewUrl)).filter(Boolean));
     const additions = current.content.demos.filter((d) =>

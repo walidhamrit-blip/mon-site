@@ -424,8 +424,19 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
   // base (slug inconnu ET URL d'aperçu différente, slash final ignoré) sont
   // réinjectés depuis les défauts codés, en fin de liste — le tri public par
   // date de publication les replace ensuite en tête de galerie.
-  const normalizePreviewUrl = (url?: string) =>
-    String(url ?? "").trim().replace(/\/+$/, "");
+  // Clé de comparaison d'URL : schéma/hôte insensibles à la casse (une
+  // saisie admin en `HTTPS://…` doit dédupliquer avec le défaut codé).
+  const normalizePreviewUrl = (url?: string) => {
+    const trimmed = String(url ?? "").trim();
+    try {
+      const parsed = new URL(trimmed);
+      parsed.hash = "";
+      parsed.search = "";
+      return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+    } catch {
+      return trimmed.replace(/[#?].*$/, "").replace(/\/+$/, "");
+    }
+  };
   const presentSlugs = new Set(resolved.map((d) => d.slug));
   const presentPreviewUrls = new Set(
     resolved.map((d) => normalizePreviewUrl(d.previewUrl)).filter(Boolean),
