@@ -164,7 +164,23 @@ test("ancienne et nouvelle lecture : résultats identiques pour tous les réglag
     const queries = database(rows);
     const previous = await originalGetSiteData();
     const current = await getSiteData();
-    assert.deepEqual(current, previous, `différence sur le jeu ${index}`);
+    // Divergence intentionnelle depuis le 2026-12-27 (voir
+    // scripts/demo-catalog-sync.test.mjs) : les modèles toujours inclus
+    // absents de la liste en base sont réinjectés depuis le catalogue codé.
+    // On retire cet ajout de la comparaison de parité — tout le reste doit
+    // rester identique à la lecture d'origine.
+    const forcedSlugs = new Set([
+      "fashion-2", "boutique-vetements-orientales",
+      "elara-maison-beaute", "argima-maison-beaute",
+    ]);
+    const normalizeUrl = (url) => String(url ?? "").trim().replace(/\/+$/, "");
+    const previousSlugs = new Set(previous.content.demos.map((d) => d.slug));
+    const previousUrls = new Set(previous.content.demos.map((d) => normalizeUrl(d.previewUrl)).filter(Boolean));
+    const additions = current.content.demos.filter((d) =>
+      forcedSlugs.has(d.slug) && !previousSlugs.has(d.slug) && !previousUrls.has(normalizeUrl(d.previewUrl)));
+    const expected = structuredClone(previous);
+    expected.content.demos = [...previous.content.demos, ...additions];
+    assert.deepEqual(current, expected, `différence sur le jeu ${index}`);
     assert.match(queries[0].sql, /select "key", "value", "updated_at" from "settings"$/);
     assert.ok(queries[1].sql.includes('where "settings"."key" in'));
   }
