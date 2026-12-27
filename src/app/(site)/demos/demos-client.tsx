@@ -4,6 +4,8 @@ import { useMemo, useState } from "react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { useSiteConfig, useSiteContent } from "@/components/site-provider";
 import { collectAllDemos } from "@/lib/site-types";
+import { sortDemosByRecency } from "@/lib/demo-order";
+import { demoCarouselItems } from "@/lib/demo-carousel-data";
 import { useI18n } from "@/lib/i18n";
 import {
   resolveDemoClassification,
@@ -13,6 +15,7 @@ import {
 } from "@/lib/classification";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { DemoCard } from "@/components/demo-card";
+import { DemoCarousel } from "@/components/demo-carousel";
 import {
   ArrowUpRight,
   Search,
@@ -36,7 +39,10 @@ interface Group {
 /** One catalog, no design-based price categories. */
 export function DemosClient() {
   const siteContent = useSiteContent();
-  const demos = collectAllDemos(siteContent);
+  const demos = useMemo(
+    () => sortDemosByRecency(collectAllDemos(siteContent)),
+    [siteContent],
+  );
   const config = useSiteConfig();
   const { locale } = useI18n();
   const ar = locale === "ar";
@@ -92,7 +98,8 @@ export function DemosClient() {
     }))
     .filter((group) => group.entries.length > 0);
 
-  const totalVisible = visibleGroups.reduce((sum, g) => sum + g.entries.length, 0);
+  const visibleDemos = entries.filter(matches).map(({ demo }) => demo);
+  const totalVisible = visibleDemos.length;
 
   return (
     <div className="pt-6">
@@ -144,8 +151,14 @@ export function DemosClient() {
         </div>
       </section>
 
-      {/* Une section par catégorie tarifaire. */}
       <div className="site-container px-4 sm:px-6 lg:px-8 pb-16">
+        {visibleDemos.length > 1 && (
+          <div className="pt-8">
+            <DemoCarousel items={demoCarouselItems(visibleDemos, locale)} locale={locale} />
+          </div>
+        )}
+
+        {/* Une section par catégorie tarifaire, avec les démos triées dans chaque groupe. */}
         {visibleGroups.map((group, index) => (
           <section
             key={group.tier}

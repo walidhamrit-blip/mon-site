@@ -11,6 +11,7 @@ import { Process } from "./sections/process";
 import { CTAForm } from "./sections/cta-form";
 import { FAQ } from "./sections/faq";
 import { CreationAnchorNav } from "./creation-anchor-nav";
+import { WebsiteChoiceGuide } from "./website-choice-guide";
 
 export function WebsiteCreationView() {
   const { locale } = useI18n();
@@ -30,8 +31,9 @@ export function WebsiteCreationView() {
     </section>
     <CreationAnchorNav />
     <div className="site-container px-4 py-10 sm:px-6 lg:px-8"><EditorialVisual kind="web" /></div>
-    <Pricing />
+    <WebsiteChoiceGuide />
     <DemosGallery />
+    <Pricing includeGuide={false} />
     <div id="website-process"><Process /></div>
     <CTAForm />
     <FAQ />

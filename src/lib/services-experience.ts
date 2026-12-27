@@ -17,6 +17,7 @@ import { resolveServiceLanding, type ServiceLike } from "@/lib/services";
 import type { Locale } from "@/lib/locale";
 import type { Demo } from "@/lib/site-types";
 import { formatServicePrice } from "@/lib/service-pricing";
+import { sortDemosByRecency } from "@/lib/demo-order";
 
 /* ── Textes ─────────────────────────────────────────────────────────────── */
 
@@ -76,6 +77,8 @@ export const servicesExperienceCopy = {
   homeTextEn: "{brand} is one place to launch a new site, improve the one you have, or keep it running well.",
   discoverStudioAr: "اكتشف الاستوديو",
   discoverStudioEn: "Discover the studio",
+  discoverWorkAr: "اكتشف أحدث الأعمال",
+  discoverWorkEn: "Discover the newest work",
 
   // Ouverture de /services
   heroEyebrowAr: "خدمات مفتوحة · {place}",
@@ -202,8 +205,8 @@ export const servicesExperienceCopy = {
   workTitle1En: "Live examples from",
   workTitle2Ar: "معرض أعمالنا",
   workTitle2En: "our portfolio",
-  workLeadAr: "مواقع كاملة يمكنك فتح معاينتها وتصفّحها.",
-  workLeadEn: "Complete websites you can open and browse.",
+  workLeadAr: "الأحدث أولاً: مواقع كاملة يمكنك فتح معاينتها وتصفّحها.",
+  workLeadEn: "Newest first: complete websites you can open and browse.",
   workOpenAr: "افتح المعاينة",
   workOpenEn: "Open the preview",
   workAllAr: "شاهد كل الأمثلة ({count})",
@@ -466,25 +469,15 @@ export function serviceTint(id: string, index: number): string {
 
 /* ── Réalisations ───────────────────────────────────────────────────────── */
 
-const SHOWCASE_ORDER = [
-  "maison-tripoli-meubles",
-  "hala-perfumes",
-  "pizzeria-forno-tripoli",
-  "myphone-tripoli",
-  "tripo-teck-outillage",
-  "al-bay-family-restaurant",
-];
-
 /**
- * Démos mises en avant : la sélection éditoriale d'abord, complétée par les
- * autres démos publiées. Une démo retirée dans /admin disparaît d'elle-même.
+ * Sélection de l'accueil : les démos publiées, triées de la plus récente à la
+ * plus ancienne. Une démo retirée dans /admin disparaît d'elle-même.
  */
-export function showcaseDemos<T extends Pick<Demo, "slug">>(demos: ReadonlyArray<T>, limit = 6): T[] {
-  const picked = SHOWCASE_ORDER.map((slug) => demos.find((demo) => demo.slug === slug)).filter(
-    (demo): demo is T => demo !== undefined,
-  );
-  const others = demos.filter((demo) => !picked.includes(demo));
-  return [...picked, ...others].slice(0, limit);
+export function showcaseDemos<T extends Pick<Demo, "slug" | "publishedAt">>(
+  demos: ReadonlyArray<T>,
+  limit = 6,
+): T[] {
+  return sortDemosByRecency(demos).slice(0, limit);
 }
 
 /** « Maison Tripoli — Luxury Furniture » → « Maison Tripoli ». */

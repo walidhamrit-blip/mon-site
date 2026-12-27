@@ -116,7 +116,7 @@ test("all 1,056 combinations respect the known subtotal and shared-foundation ru
 test("guide is shared by pricing and creation, linked from gallery and creation navigation", () => {
   const pricing = readFileSync("src/components/sections/pricing.tsx", "utf8");
   assert.match(pricing, /<WebsiteChoiceGuide \/>/);
-  assert.match(readFileSync("src/components/website-creation-view.tsx", "utf8"), /<Pricing \/>/);
+  assert.match(readFileSync("src/components/website-creation-view.tsx", "utf8"), /<Pricing(?:\s+includeGuide=\{false\})?\s*\/>/);
   assert.match(readFileSync("src/app/(site)/pricing/pricing-client.tsx", "utf8"), /<Pricing \/>/);
   assert.match(readFileSync("src/components/creation-anchor-nav.tsx", "utf8"), /#website-guide/);
   assert.match(readFileSync("src/app/(site)/demos/demos-client.tsx", "utf8"), /\/pricing#website-guide/);

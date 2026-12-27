@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { LocalizedLink as Link } from "@/components/localized-link";
+import { DemoCarousel } from "@/components/demo-carousel";
+import { DEMO_CAROUSEL_LIMIT } from "@/lib/demo-carousel-data";
 import { imageOptimizationProps } from "@/lib/image-source";
 import { compareLabels } from "@/lib/compare-labels";
 import { studioOfferGroups } from "@/lib/services-experience";
@@ -136,9 +138,9 @@ export function ServicesExperience({
   // Navigation interne : uniquement les ancres réellement présentes dans la
   // variante affichée, sinon le menu pointerait dans le vide.
   const sectionNav = [
+    { id: "work", label: text("navWork"), home: true },
     { id: "studio", label: text("navStudio"), home: true },
     { id: "offers", label: text("navOffers"), home: true },
-    { id: "work", label: text("navWork"), home: true },
     { id: "why", label: text("navWhy"), home: true },
     { id: "compare", label: text("navCompare"), home: true },
     { id: "process", label: text("navProcess"), home: true },
@@ -177,16 +179,16 @@ export function ServicesExperience({
     Object.values(sectorSeo).map((sector) => ({ id: sector.id, labelAr: sector.labelAr, labelEn: sector.labelEn })),
   );
   const isHome = variant === "home";
-  // Ouverture : l'accueil présente le Studio et y invite (`#studio`), /services
-  // annonce ses tarifs et mène aux prestations (`#services`). Les deux ancres
-  // existent dans leur variante respective.
+  // Ouverture : l'accueil présente les réalisations les plus récentes (`#work`),
+  // /services annonce ses tarifs et mène aux prestations (`#services`). Les
+  // ancres existent dans leur variante respective.
   const opening = isHome
     ? {
         eyebrow: text("homeEyebrow"),
         title: titleLines(text("homeTitle"), text("homeAccent")),
         lead: text("homeText"),
-        exploreHref: "#studio",
-        explore: text("discoverStudio"),
+        exploreHref: "#work",
+        explore: text("discoverWork"),
       }
     : {
         eyebrow: text("heroEyebrow"),
@@ -297,6 +299,74 @@ export function ServicesExperience({
           ) : null}
         </div>
       </div>
+
+      {/* ── Réalisations ── */}
+      {isHome ? (
+<section id="work" className="svx-sec svx-sheet" data-tone="base" aria-labelledby="work-title">
+        <div className="svx-wrap">
+          <div className="mt-8">
+            <DemoCarousel
+              locale={locale}
+              items={demos.slice(0, DEMO_CAROUSEL_LIMIT).map((demo) => ({
+                slug: demo.slug,
+                title: demo.name,
+                sector: demo.sector,
+                detail: demo.features,
+                image: demo.src,
+                alt: demo.alt,
+              }))}
+            />
+          </div>
+          <div className="svx-head svx-head--end">
+            <Eyebrow>{text("workEyebrow")}</Eyebrow>
+            <DisplayTitle id="work-title" size="large" lines={title("workTitle1", "workTitle2")} />
+            <p className="svx-lead" data-reveal="">
+              {text("workLead")}
+            </p>
+          </div>
+          <ul className="svx-work">
+            {demos.map((demo, index) => (
+              <li key={demo.slug} className="svx-card" data-reveal="" style={delay((index % 3) * 120)}>
+                <div className="svx-shot">
+                  <div>
+                    <Image
+                      src={demo.src}
+                      alt={demo.alt}
+                      fill
+                      sizes="(min-width: 1024px) 42vw, (min-width: 640px) 48vw, 92vw"
+                      {...imageOptimizationProps(demo.src)}
+                    />
+                  </div>
+                  <span className="svx-shot-arrow">
+                    <Arrow size={18} />
+                  </span>
+                </div>
+                <div className="svx-work-line">
+                  <h3>
+                    {/* Le lien couvre toute la carte (`.svx-card-link::after`). */}
+                    <Link href={`/demos/${demo.slug}`} className="svx-card-link svx-display svx-t-card">
+                      {demo.name}
+                      <span className="sr-only"> — {text("workOpen")}</span>
+                    </Link>
+                  </h3>
+                  <span className="svx-label svx-num" aria-hidden="true">
+                    {number(index)}
+                  </span>
+                </div>
+                <p className="svx-label svx-work-sector">{demo.sector}</p>
+                <p className="svx-work-features">{demo.features}</p>
+              </li>
+            ))}
+          </ul>
+          <div className="svx-work-foot">
+            <p className="svx-label">{text("workCaption")}</p>
+            <Pill tone="paper" href="/demos">
+              {text("workAll")}
+            </Pill>
+          </div>
+        </div>
+      </section>
+      ) : null}
 
       {/* ── Présentation ── */}
       {isHome ? (
@@ -474,61 +544,6 @@ export function ServicesExperience({
             <ServiceTabs groups={offerGroups} locale={locale} />
           </div>
         </section>
-      ) : null}
-
-      {/* ── Réalisations ── */}
-      {isHome ? (
-<section id="work" className="svx-sec svx-sheet" data-tone="deep" aria-labelledby="work-title">
-        <div className="svx-wrap">
-          <div className="svx-head svx-head--end">
-            <Eyebrow>{text("workEyebrow")}</Eyebrow>
-            <DisplayTitle id="work-title" size="large" lines={title("workTitle1", "workTitle2")} />
-            <p className="svx-lead" data-reveal="">
-              {text("workLead")}
-            </p>
-          </div>
-          <ul className="svx-work">
-            {demos.map((demo, index) => (
-              <li key={demo.slug} className="svx-card" data-reveal="" style={delay((index % 3) * 120)}>
-                <div className="svx-shot">
-                  <div>
-                    <Image
-                      src={demo.src}
-                      alt={demo.alt}
-                      fill
-                      sizes="(min-width: 1024px) 42vw, (min-width: 640px) 48vw, 92vw"
-                      {...imageOptimizationProps(demo.src)}
-                    />
-                  </div>
-                  <span className="svx-shot-arrow">
-                    <Arrow size={18} />
-                  </span>
-                </div>
-                <div className="svx-work-line">
-                  <h3>
-                    {/* Le lien couvre toute la carte (`.svx-card-link::after`). */}
-                    <Link href={`/demos/${demo.slug}`} className="svx-card-link svx-display svx-t-card">
-                      {demo.name}
-                      <span className="sr-only"> — {text("workOpen")}</span>
-                    </Link>
-                  </h3>
-                  <span className="svx-label svx-num" aria-hidden="true">
-                    {number(index)}
-                  </span>
-                </div>
-                <p className="svx-label svx-work-sector">{demo.sector}</p>
-                <p className="svx-work-features">{demo.features}</p>
-              </li>
-            ))}
-          </ul>
-          <div className="svx-work-foot">
-            <p className="svx-label">{text("workCaption")}</p>
-            <Pill tone="paper" href="/demos">
-              {text("workAll")}
-            </Pill>
-          </div>
-        </div>
-      </section>
       ) : null}
 
       {/* ── Arguments ── */}

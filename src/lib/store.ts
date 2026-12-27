@@ -359,6 +359,7 @@ function backfillClassification(base: Demo, stored: Demo): Demo {
     planId: stored.planId ?? base.planId,
     categoryTier: stored.categoryTier ?? base.categoryTier,
     priceUsd: stored.priceUsd !== undefined ? stored.priceUsd : base.priceUsd,
+    publishedAt: stored.publishedAt ?? base.publishedAt,
     metaTitle: pickDemoSeoField("metaTitle", base, stored, storedTemplate, baseTemplate),
     metaDescription: pickDemoSeoField("metaDescription", base, stored, storedTemplate, baseTemplate),
     metaTitleEn: pickDemoSeoField("metaTitleEn", base, stored, storedTemplate, baseTemplate),
