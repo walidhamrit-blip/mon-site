@@ -88,7 +88,8 @@ test("le Desktop du téléphone en paysage utilise toute la largeur avec défile
   assert.ok(layout.height * layout.scale > 277);
   assert.match(viewer, /orientationchange/);
   assert.match(viewer, /data-rotate-phone-prompt/);
-  assert.match(viewer, /mode === "desktop" && phoneViewport\.isPhone && !phoneViewport\.isLandscape/);
+  assert.match(viewer, /mode === "desktop"\s*&&\s*phoneViewport\.isPhone\s*&&\s*!phoneViewport\.isLandscape/);
+  assert.match(viewer, /!siteFullscreen/);
   assert.match(viewer, /getDesktopViewportLayout\(availableWidth, availableHeight, false\)/);
 });
 
@@ -114,4 +115,15 @@ test("les deux points d'entrée demandent bien la vue Desktop", () => {
   ]) {
     assert.match(read(file), /initialMode="desktop"/, file);
   }
+});
+
+test("le plein écran du site masque les barres et conserve les deux sorties", () => {
+  assert.match(viewer, /data-enter-site-fullscreen/);
+  assert.match(viewer, /viewer\.requestFullscreen\(\)/);
+  assert.match(viewer, /siteFullscreen \? "hidden" : "flex"/);
+  assert.match(viewer, /data-open-site-new-tab/);
+  assert.match(viewer, /data-exit-site-fullscreen/);
+  assert.match(viewer, /event\.key === "Escape"/);
+  assert.match(viewer, /siteFullscreen\s*\?\s*\{ width: "100%", height: "100%", flex: "1 1 0%" \}/);
+  assert.match(viewer, /!siteFullscreen && \(config\.reservation/);
 });
