@@ -798,7 +798,17 @@ test("la vérification EVM attend les confirmations, vérifie le bloc canonique 
   assert.match(verifier, /!sender\.trim\(\)/);
 });
 
-test("la limitation de connexion admin échoue en mode fermé si la base est indisponible", () => {
+test("la limitation de connexion admin ne verrouille pas l'admin si la base est indisponible", () => {
+  // Incident 2026-12-27 : `return true` sur erreur base affichait
+  // « Accès temporairement bloqué » dès la première tentative, alors que le
+  // mot de passe copié depuis Railway était correct. La panne base n'est plus
+  // confondue avec un blocage : elle renvoie `unavailable` et `login()`
+  // resserre le limiteur en mémoire (3 essais / 15 min) en compensation.
   const security = readFileSync(join(root, "src/lib/admin-security.ts"), "utf8");
-  assert.match(security, /limite persistante indisponible[\s\S]*?return true;/);
+  assert.match(security, /limite persistante indisponible[\s\S]*?return "unavailable";/);
+  assert.doesNotMatch(security, /limite persistante indisponible[\s\S]{0,400}?return true;/, "une panne base ne doit jamais bloquer la connexion");
+  const actions = readFileSync(join(root, "src/app/admin/actions.ts"), "utf8");
+  assert.match(actions, /LOGIN_LIMIT_DEGRADED = \{[^}]*max: 3/, "mode dégradé : limite mémoire resserrée");
+  assert.match(actions, /gate === "unavailable" \? LOGIN_LIMIT_DEGRADED : LOGIN_LIMIT/);
+  assert.doesNotMatch(actions, /isAdminLoginBlocked\(/, "login doit distinguer panne base et blocage réel");
 });

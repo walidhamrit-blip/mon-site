@@ -18,7 +18,20 @@ function requestFingerprint(headers: Headers): string | null {
     .slice(0, 32);
 }
 
-/** Journalise sans stocker mot de passe, cookie, jeton ou données sensibles. */
+/**
+ * État du verrouillage persistant de la connexion administrateur.
+ *
+ * - `open` : aucune série d'échecs récente, connexion autorisée ;
+ * - `blocked` : au moins 5 `login_failed` en 15 min pour cette IP ou cette
+ *   empreinte (UA + langue) ;
+ * - `unavailable` : la base n'a pas répondu (DATABASE_URL absente, Neon en
+ *   veille, table pas encore créée). Le verrouillage persistant ne peut pas
+ *   être évalué : l'appelant ne doit pas afficher « Accès temporairement
+ *   bloqué » (message faux et définitif) mais resserrer le limiteur en
+ *   mémoire, seule protection encore fiable.
+ */
+export type AdminLoginGate = "open" | "blocked" | "unavailable";
+
 /**
  * Limiteur persistant multi-instance pour la connexion administrateur.
  *
@@ -26,18 +39,18 @@ function requestFingerprint(headers: Headers): string | null {
  * le blocage auto-entretenu (chaque tentative bloquée enregistre un nouvel
  * événement, qui prolonge le blocage indéfiniment si l'utilisateur réessaie).
  *
- * En cas d'erreur base (DATABASE_URL absente, Neon en veille, table pas
- * encore créée), on retourne `false` (fail-open) : le limiteur en mémoire
- * (`checkRateLimitHeaders`, 10 tentatives / 15 min) reste actif, et un
- * incident base ne verrouille pas l'admin avec un message trompeur
- * « Accès temporairement bloqué » dès la première tentative.
+ * Un incident base ne verrouille pas l'admin : il renvoie `unavailable`
+ * (dégradé) au lieu de `blocked`, et `login()` compense avec une limite en
+ * mémoire resserrée. L'ancien `return true` sur erreur affichait « Accès
+ * temporairement bloqué » dès la première tentative alors que le mot de
+ * passe pouvait être parfaitement correct.
  */
-export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
+export async function adminLoginGate(headers: Headers): Promise<AdminLoginGate> {
   try {
     await ensureSchema();
     const ip = clientIpKeyFromHeaders(headers);
     const fingerprint = requestFingerprint(headers);
-    if (!ip && !fingerprint) return false;
+    if (!ip && !fingerprint) return "open";
     const identity = [];
     if (ip) identity.push(eq(adminSecurityEvents.ip, ip));
     if (fingerprint) identity.push(eq(adminSecurityEvents.fingerprint, fingerprint));
@@ -49,12 +62,19 @@ export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
         gte(adminSecurityEvents.createdAt, new Date(Date.now() - 15 * 60 * 1000)),
         or(...identity),
       ));
-    return Number(recent?.count ?? 0) >= 5;
+    return Number(recent?.count ?? 0) >= 5 ? "blocked" : "open";
   } catch (error) {
-    console.warn("[admin-security] limite persistante indisponible (fail-open) :", error instanceof Error ? error.message : error);
-    return false;
+    console.warn("[admin-security] limite persistante indisponible (mode dégradé) :", error instanceof Error ? error.message : error);
+    return "unavailable";
   }
 }
+
+/** Compatibilité : `true` uniquement pour un blocage réel, jamais pour une panne base. */
+export async function isAdminLoginBlocked(headers: Headers): Promise<boolean> {
+  return (await adminLoginGate(headers)) === "blocked";
+}
+
+/** Journalise sans stocker mot de passe, cookie, jeton ou données sensibles. */
 
 export async function recordAdminSecurityEvent(
   eventType: string,

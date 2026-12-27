@@ -94,8 +94,11 @@ test("les libellés d'événements couvrent le journal réel", () => {
     label: "Événement de sécurité",
     tone: "neutral",
   });
+  // Les types réellement émis vivent dans admin-security.ts (révocation) et
+  // dans actions.ts (connexion) : on vérifie l'ensemble, pas un seul fichier.
+  const emissions = [security, readFileSync("src/app/admin/actions.ts", "utf8")].join("\n");
   for (const type of ["login_failed", "login_rate_limited", "sessions_revoked"]) {
-    assert.match(security, new RegExp(`"${type}"`));
+    assert.match(emissions, new RegExp(`"${type}"`), `${type} doit être émis par le code admin`);
     assert.notEqual(accessEventMeta(type).label, "Événement de sécurité");
   }
 });
@@ -238,7 +241,7 @@ test("chaque Server Action admin s'authentifie avant d'agir", () => {
     }
     if (action.name === "login") {
       // Anti-force-brute puis mot de passe, avant toute émission de jeton.
-      assert.match(body, /isAdminLoginBlocked\(/, "login doit vérifier le blocage persistant");
+      assert.match(body, /adminLoginGate\(/, "login doit vérifier le blocage persistant");
       assert.match(body, /checkRateLimitHeaders\(/, "login doit limiter la fréquence");
       assert.match(body, /checkPassword\(/, "login doit vérifier le mot de passe");
       assert.ok(body.indexOf("checkPassword(") < body.indexOf("createSessionToken("), "aucun jeton avant le mot de passe");

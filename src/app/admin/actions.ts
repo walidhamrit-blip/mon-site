@@ -17,7 +17,7 @@ import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
 import { consumeTotp, totpStatus } from "@/lib/totp";
-import { isAdminLoginBlocked, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
+import { adminLoginGate, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -110,6 +110,10 @@ export async function saveFazercardsReplenishmentRule(input: unknown): Promise<A
 /* ---------------- Connexion / déconnexion ---------------- */
 
 const LOGIN_LIMIT = { windowMs: 15 * 60 * 1000, max: 10, prefix: "login" } as const;
+// Verrouillage persistant indisponible (base injoignable) : on ne peut plus
+// compter les échecs entre instances, donc la limite en mémoire devient la
+// seule protection et elle est resserrée (3 essais / 15 min au lieu de 10).
+const LOGIN_LIMIT_DEGRADED = { windowMs: 15 * 60 * 1000, max: 3, prefix: "login-degrade" } as const;
 
 export async function login(
   _prev: ActionResult,
@@ -119,11 +123,12 @@ export async function login(
   // n'est pas confondu avec d'autres utilisateurs : la clé composite
   // (voir src/lib/rate-limit.ts) garde la limite par empreinte UA aussi.
   const h = await headers();
-  if (await isAdminLoginBlocked(h)) {
+  const gate = await adminLoginGate(h);
+  if (gate === "blocked") {
     await recordAdminSecurityEvent("login_rate_limited", h, "Blocage persistant après plusieurs échecs");
     return { ok: false, error: "Accès temporairement bloqué après plusieurs échecs. Réessayez dans 15 minutes." };
   }
-  const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
+  const decision = checkRateLimitHeaders(gate === "unavailable" ? LOGIN_LIMIT_DEGRADED : LOGIN_LIMIT, h);
   if (!decision.allow) {
     await recordAdminSecurityEvent("login_rate_limited", h, "Limite de connexion atteinte");
     return {
