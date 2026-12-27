@@ -24,7 +24,11 @@ import { Price } from "@/components/price";
 import { formatMainPrice, formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
-import { DEMO_VIEWPORT } from "@/lib/demo-viewport";
+import {
+  DEMO_VIEWPORT,
+  getDesktopViewportLayout,
+  type DesktopViewportLayout,
+} from "@/lib/demo-viewport";
 
 export function isRealUrl(url?: string): boolean {
   return Boolean(url && url !== "#" && (/^https?:\/\//i.test(url.trim()) || url.trim().startsWith("/")));
@@ -111,6 +115,47 @@ export function FullscreenLiveViewer({
   const frameKey = `${demo.slug}-${reloadKey}`;
   const loadFailed = failedFrameKey === frameKey;
   const slow = slowFrameKey === frameKey;
+  const viewportStageRef = useRef<HTMLDivElement>(null);
+  const [desktopLayout, setDesktopLayout] = useState<DesktopViewportLayout>({
+    width: DEMO_VIEWPORT.desktop.minWidth,
+    height: DEMO_VIEWPORT.desktop.minHeight,
+    scale: 1,
+  });
+
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+
+  useEffect(() => {
+    if (mode !== "desktop") return;
+    const stage = viewportStageRef.current;
+    if (!stage) return;
+
+    const updateLayout = () => {
+      const availableWidth = stage.clientWidth;
+      const availableHeight = stage.clientHeight;
+      if (availableWidth <= 0 || availableHeight <= 0) return;
+      const nextLayout = getDesktopViewportLayout(availableWidth, availableHeight);
+      setDesktopLayout((current) =>
+        current.width === nextLayout.width &&
+        current.height === nextLayout.height &&
+        current.scale === nextLayout.scale
+          ? current
+          : nextLayout,
+      );
+    };
+
+    updateLayout();
+    if (typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", updateLayout);
+      return () => window.removeEventListener("resize", updateLayout);
+    }
+    const observer = new ResizeObserver(updateLayout);
+    observer.observe(stage);
+    return () => observer.disconnect();
+  }, [mode, mounted]);
 
   // Certains sites clients pèsent plusieurs mégaoctets (photos éditoriales
   // non compressées) : l'événement `load` de l'iframe peut mettre plus de
@@ -129,11 +174,6 @@ export function FullscreenLiveViewer({
     }, 5000);
     return () => window.clearTimeout(timer);
   }, [frameKey]);
-  const mounted = useSyncExternalStore(
-    () => () => {},
-    () => true,
-    () => false,
-  );
   // Proposition de réservation : visible à l'ouverture, masquable pour
   // laisser toute la place au site en démonstration.
   const [offerVisible, setOfferVisible] = useState(true);
@@ -303,6 +343,7 @@ export function FullscreenLiveViewer({
 
       {/* Le cadre reste dans l'écran ; le viewport interne garde sa taille de référence. */}
       <div
+        ref={viewportStageRef}
         dir="ltr"
         data-mode={mode}
         role="region"
@@ -367,72 +408,87 @@ export function FullscreenLiveViewer({
         )}
 
         <div
-          data-viewport={mode}
-          className={`m-auto flex flex-none flex-col overflow-hidden bg-white ${
-            mode === "mobile"
-              ? "sm:rounded-[38px] sm:border-[10px] sm:border-zinc-800 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]"
-              : ""
-          }`}
+          data-viewport-scaler
+          className={mode === "desktop" ? "relative m-auto flex-none" : "contents"}
           style={
             mode === "desktop"
               ? {
-                  width: `max(100%, ${DEMO_VIEWPORT.desktop.minWidth}px)`,
-                  height: `max(100%, ${DEMO_VIEWPORT.desktop.minHeight}px)`,
+                  width: desktopLayout.width * desktopLayout.scale,
+                  height: desktopLayout.height * desktopLayout.scale,
                 }
               : undefined
           }
         >
           <div
-            aria-hidden="true"
-            className={`h-6 w-full flex-shrink-0 items-center justify-center bg-zinc-900 ${
-              mode === "mobile" ? "hidden sm:flex" : "hidden"
+            data-viewport={mode}
+            className={`flex flex-none flex-col overflow-hidden bg-white ${
+              mode === "mobile"
+                ? "m-auto sm:rounded-[38px] sm:border-[10px] sm:border-zinc-800 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]"
+                : "absolute left-0 top-0 origin-top-left"
             }`}
+            style={
+              mode === "desktop"
+                ? {
+                    width: desktopLayout.width,
+                    height: desktopLayout.height,
+                    transform: `scale(${desktopLayout.scale})`,
+                    transformOrigin: "top left",
+                  }
+                : undefined
+            }
           >
-            <div className="h-1.5 w-16 rounded-full bg-zinc-700" />
-          </div>
-          {embedBlocked ? (
             <div
-              className="w-full flex-1 min-h-0 bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto"
-              style={
-                mode === "mobile"
-                  ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
-                  : undefined
-              }
+              aria-hidden="true"
+              className={`h-6 w-full flex-shrink-0 items-center justify-center bg-zinc-900 ${
+                mode === "mobile" ? "hidden sm:flex" : "hidden"
+              }`}
             >
-              <div className="text-base font-bold">{title}</div>
-              <p className="max-w-sm text-sm leading-6 text-zinc-400">
-                {locale === "ar"
-                  ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
-                  : "This website blocks display inside a frame. Open it in a new window to view it fully."}
-              </p>
-              <a
-                href={demo.previewUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
-              >
-                {locale === "ar" ? "فتح الموقع الحي" : "Open Live Website"}
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              </a>
+              <div className="h-1.5 w-16 rounded-full bg-zinc-700" />
             </div>
-          ) : (
-            <iframe
-              data-viewport-frame={mode}
-              key={`${demo.slug}-${reloadKey}`}
-              src={getIframeSrc(demo.previewUrl)}
-              title={title}
-              className="block w-full min-h-0 border-0 bg-white"
-              style={
-                mode === "mobile"
-                  ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
-                  : { height: "100%", flex: "1 1 0%" }
-              }
-              loading="eager"
-              onLoad={() => setLoading(false)}
-              onError={() => setFailedFrameKey(frameKey)}
-              allow="clipboard-write; fullscreen"
-            />
-          )}
+            {embedBlocked ? (
+              <div
+                className="w-full flex-1 min-h-0 bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto"
+                style={
+                  mode === "mobile"
+                    ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                    : undefined
+                }
+              >
+                <div className="text-base font-bold">{title}</div>
+                <p className="max-w-sm text-sm leading-6 text-zinc-400">
+                  {locale === "ar"
+                    ? "هذا الموقع يمنع عرضه داخل إطار داخلي. افتحه في نافذة جديدة لمشاهدته كاملاً."
+                    : "This website blocks display inside a frame. Open it in a new window to view it fully."}
+                </p>
+                <a
+                  href={demo.previewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-2 inline-flex h-11 items-center gap-2 rounded-full bg-[var(--accent)] px-6 text-sm font-black text-[var(--accent-foreground)] hover:opacity-90"
+                >
+                  {locale === "ar" ? "فتح الموقع الحي" : "Open Live Website"}
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+              </div>
+            ) : (
+              <iframe
+                data-viewport-frame={mode}
+                key={`${demo.slug}-${reloadKey}`}
+                src={getIframeSrc(demo.previewUrl)}
+                title={title}
+                className="block w-full min-h-0 border-0 bg-white"
+                style={
+                  mode === "mobile"
+                    ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                    : { height: "100%", flex: "1 1 0%" }
+                }
+                loading="eager"
+                onLoad={() => setLoading(false)}
+                onError={() => setFailedFrameKey(frameKey)}
+                allow="clipboard-write; fullscreen"
+              />
+            )}
+          </div>
         </div>
       </div>
 

@@ -16,7 +16,7 @@ const viewportModule = buildSync({
   format: "esm",
   write: false,
 });
-const { DEMO_VIEWPORT } = await import(
+const { DEMO_VIEWPORT, getDesktopViewportLayout } = await import(
   `data:text/javascript;base64,${Buffer.from(viewportModule.outputFiles[0].text).toString("base64")}`
 );
 
@@ -26,16 +26,39 @@ test("le mode Desktop demandé n'est pas remplacé par la largeur de l'appareil"
   assert.doesNotMatch(viewer, /matchMedia\(/);
 });
 
-test("Desktop et Mobile conservent des viewports indépendants du conteneur", () => {
+test("Desktop tient dans la zone disponible sans changer le viewport Mobile", () => {
   assert.deepEqual(DEMO_VIEWPORT, {
     desktop: { minWidth: 1280, minHeight: 800 },
     mobile: { width: 390, height: 844 },
   });
   assert.match(viewer, /data-viewport=\{mode\}/);
-  assert.match(viewer, /width:\s*`max\(100%,\s*\$\{DEMO_VIEWPORT\.desktop\.minWidth\}px\)`/);
-  assert.match(viewer, /height:\s*`max\(100%,\s*\$\{DEMO_VIEWPORT\.desktop\.minHeight\}px\)`/);
+  assert.match(viewer, /getDesktopViewportLayout\(availableWidth, availableHeight\)/);
+  assert.match(viewer, /width:\s*desktopLayout\.width \* desktopLayout\.scale/);
+  assert.match(viewer, /height:\s*desktopLayout\.height \* desktopLayout\.scale/);
+  assert.match(viewer, /transform:\s*`scale\(\$\{desktopLayout\.scale\}\)`/);
   assert.match(viewer, /width:\s*DEMO_VIEWPORT\.mobile\.width/);
   assert.match(viewer, /height:\s*DEMO_VIEWPORT\.mobile\.height/);
+
+  for (const [availableWidth, availableHeight] of [
+    [1280, 609],
+    [1366, 657],
+    [1440, 789],
+    [390, 733],
+    [1920, 1017],
+  ]) {
+    const layout = getDesktopViewportLayout(availableWidth, availableHeight);
+    assert.ok(layout.width >= DEMO_VIEWPORT.desktop.minWidth);
+    assert.ok(layout.height >= DEMO_VIEWPORT.desktop.minHeight);
+    assert.ok(layout.scale <= 1);
+    assert.ok(layout.width * layout.scale <= availableWidth + 1e-9);
+    assert.ok(layout.height * layout.scale <= availableHeight + 1e-9);
+  }
+
+  const clippedDesktop = getDesktopViewportLayout(1280, 609);
+  assert.equal(clippedDesktop.width, 1280);
+  assert.equal(clippedDesktop.height, 800);
+  assert.equal(clippedDesktop.scale, 609 / 800);
+  assert.equal(clippedDesktop.height * clippedDesktop.scale, 609);
 });
 
 test("le conteneur adapte le cadre sans créer de débordement de page", () => {
