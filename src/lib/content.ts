@@ -338,7 +338,10 @@ export const demos = [
       "دار جمال باريسية منذ 1998 — متجر عطور ومكياج وعناية بثلاث لغات (فرنسي/إنجليزي/عربي): أحمر شفاه مخملي، خلاصة عطر غراس محدودة، سيروم الذهب وباليتات بألوان دقيقة، مع سلة ووضع فاتح وداكن",
     descriptionEn:
       "Parisian beauty house since 1998 — trilingual (FR/EN/AR) perfume, makeup & skincare boutique: velvet lipstick, limited Grasse extrait, colloidal-gold serum and finely shaded palettes, with cart and light/dark themes",
-    image: "https://goood-perfume-cosmetic.pages.dev/images/hero-1.jpg",
+    // Visuel local : l'image distante du Pages ne doit jamais casser la
+    // carte si le déploiement externe est absent ou momentanément down
+    // (même patron que fashion-2 / ARGIMA). Le hero du projet, recadré.
+    image: "/previews/elara-maison-beaute-visual.webp",
     color: "#8E1F24",
     features: ["عطور ومكياج وعناية فاخرة", "ثلاث لغات FR/EN/AR", "سلة + وضع فاتح وداكن", "قصص ومجلة الجمال"],
     featuresEn: ["Luxury perfume, makeup & care", "FR/EN/AR trilingual", "Cart + light/dark themes", "Beauty journal & rituals"],
