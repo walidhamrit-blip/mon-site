@@ -15,6 +15,13 @@
 import { eq } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { settings } from "@/db/schema";
+import {
+  matchesPinnedId,
+  publicCatalogMax,
+  publicCatalogPinnedIds,
+  windowCatalogByDemand,
+} from "@/lib/catalog-window-core";
+import { readProductDemandCounts } from "@/lib/product-demand";
 import type { FazercardsRotation, FazercardsSyncResult } from "@/lib/fazercards-catalog";
 
 /** Clé de la ligne `settings` qui porte le catalogue. */
@@ -139,7 +146,21 @@ export async function readStoredFazercardsCatalogStatus(): Promise<StoredFazerca
   }
 }
 
-/** Enregistre le catalogue (upsert sur la clé). Une synchro vide est ignorée. */
+/**
+ * Enregistre le catalogue (upsert sur la clé). Une synchro vide est ignorée.
+ *
+ * ── Fenêtre publique et transfert Neon ──
+ * La valeur est un JSON unique relu en entier à chaque rafraîchissement du
+ * cache de rendu. On n'y stocke donc que la **fenêtre publique** : les
+ * `CATALOG_PUBLIC_MAX` fiches les plus demandées (600 par défaut, voir
+ * `catalog-window-core.ts`). C'est ce qui fait baisser le transfert réseau
+ * facturé par Neon, dont le dépassement suspend le compute.
+ *
+ * La synchro continue de récupérer tout ce que le fournisseur expose ; c'est
+ * l'écriture qui filtre. Les fiches hors fenêtre restent vendables dès
+ * qu'elles remontent en demande, et la livraison des commandes déjà payées ne
+ * dépend pas de cette copie (elle utilise l'instantané de la commande).
+ */
 export async function writeStoredFazercardsCatalog(
   result: FazercardsSyncResult,
   fetchedAt = Date.now(),
@@ -148,11 +169,36 @@ export async function writeStoredFazercardsCatalog(
   if (result.products.length === 0) return false;
   try {
     await ensureSchema();
+    const demand = await readProductDemandCounts();
+    const pinnedIds = publicCatalogPinnedIds();
+    const products = windowCatalogByDemand(
+      result.products,
+      demand,
+      publicCatalogMax(),
+      pinnedIds,
+    );
+    if (products.length < result.products.length) {
+      const pinnedSet = new Set(pinnedIds);
+      const pinnedPresent = products.filter((product) =>
+        matchesPinnedId(product, pinnedSet),
+      ).length;
+      const pinnedMissing = pinnedIds.length - pinnedPresent;
+      console.info(
+        `[fazercards][catalogue] fenêtre publique : ${products.length}/${result.products.length} fiches retenues (les plus demandées${pinnedIds.length > 0 ? `, ${pinnedPresent} épinglée(s)` : ""})`,
+      );
+      if (pinnedMissing > 0) {
+        console.warn(
+          `[fazercards][catalogue] CATALOG_PINNED_IDS : ${pinnedMissing} identifiant(s) introuvable(s) dans le catalogue fournisseur`,
+        );
+      }
+    }
     const payload = {
-      products: result.products,
+      products,
       errors: result.errors.slice(0, 20),
       fetchedAt,
       rotation: rotation ?? result.rotation ?? { topups: 0, giftcards: 0, gamekeys: 0 },
+      /** Taille du catalogue fournisseur avant fenêtre — diagnostic admin. */
+      supplierTotal: result.products.length,
     };
     await db
       .insert(settings)
