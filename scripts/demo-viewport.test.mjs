@@ -16,7 +16,12 @@ const viewportModule = buildSync({
   format: "esm",
   write: false,
 });
-const { DEMO_VIEWPORT, getDesktopViewportLayout } = await import(
+const {
+  DEMO_VIEWPORT,
+  DEMO_MOBILE_LANDSCAPE,
+  getDesktopViewportLayout,
+  getMobileViewport,
+} = await import(
   `data:text/javascript;base64,${Buffer.from(viewportModule.outputFiles[0].text).toString("base64")}`
 );
 
@@ -26,7 +31,7 @@ test("le mode Desktop demandé n'est pas remplacé par la largeur de l'appareil"
   assert.doesNotMatch(viewer, /matchMedia\(/);
 });
 
-test("Desktop tient dans la zone disponible sans changer le viewport Mobile", () => {
+test("Desktop tient dans la zone disponible sans modifier le viewport Mobile par défaut", () => {
   assert.deepEqual(DEMO_VIEWPORT, {
     desktop: { minWidth: 1280, minHeight: 800 },
     mobile: { width: 390, height: 844 },
@@ -36,8 +41,8 @@ test("Desktop tient dans la zone disponible sans changer le viewport Mobile", ()
   assert.match(viewer, /width:\s*desktopLayout\.width \* desktopLayout\.scale/);
   assert.match(viewer, /height:\s*desktopLayout\.height \* desktopLayout\.scale/);
   assert.match(viewer, /transform:\s*`scale\(\$\{desktopLayout\.scale\}\)`/);
-  assert.match(viewer, /width:\s*DEMO_VIEWPORT\.mobile\.width/);
-  assert.match(viewer, /height:\s*DEMO_VIEWPORT\.mobile\.height/);
+  assert.match(viewer, /width:\s*mobileViewport\.width/);
+  assert.match(viewer, /height:\s*mobileViewport\.height/);
 
   for (const [availableWidth, availableHeight] of [
     [1280, 609],
@@ -59,6 +64,19 @@ test("Desktop tient dans la zone disponible sans changer le viewport Mobile", ()
   assert.equal(clippedDesktop.height, 800);
   assert.equal(clippedDesktop.scale, 609 / 800);
   assert.equal(clippedDesktop.height * clippedDesktop.scale, 609);
+});
+
+test("le mode Mobile propose un bouton Paysage et une consigne visible sur PC", () => {
+  assert.deepEqual(DEMO_MOBILE_LANDSCAPE, { width: 844, height: 390 });
+  assert.deepEqual(getMobileViewport("portrait"), DEMO_VIEWPORT.mobile);
+  assert.deepEqual(getMobileViewport("landscape"), DEMO_MOBILE_LANDSCAPE);
+  assert.match(viewer, /useState<MobileOrientation>\("portrait"\)/);
+  assert.match(viewer, /getMobileViewport\(mobileOrientation\)/);
+  assert.match(viewer, /mode === "mobile" &&/);
+  assert.match(viewer, /data-mobile-orientation-controls/);
+  assert.match(viewer, /aria-pressed=\{isMobileLandscape\}/);
+  assert.match(viewer, /Rotate your phone to view the site in landscape/);
+  assert.match(viewer, /data-mobile-orientation-controls[\s\S]*?hidden lg:flex/);
 });
 
 test("le conteneur adapte le cadre sans créer de débordement de page", () => {

@@ -6,6 +6,7 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import {
   Monitor,
   Smartphone,
+  RotateCcw,
   ExternalLink,
   Minimize2,
   RotateCw,
@@ -27,7 +28,9 @@ import { ModelPurchaseButton } from "@/components/model-purchase-button";
 import {
   DEMO_VIEWPORT,
   getDesktopViewportLayout,
+  getMobileViewport,
   type DesktopViewportLayout,
+  type MobileOrientation,
 } from "@/lib/demo-viewport";
 
 export function isRealUrl(url?: string): boolean {
@@ -104,6 +107,9 @@ export function FullscreenLiveViewer({
     : null;
   const depositUsd = config.reservation?.depositUsd ?? 1;
   const [mode, setMode] = useState<"desktop" | "mobile">(initialMode);
+  const [mobileOrientation, setMobileOrientation] =
+    useState<MobileOrientation>("portrait");
+  const mobileViewport = getMobileViewport(mobileOrientation);
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failedFrameKey, setFailedFrameKey] = useState("");
@@ -189,6 +195,25 @@ export function FullscreenLiveViewer({
   }, []);
 
   const title = locale === "ar" ? demo.title : demo.titleEn;
+  const isMobileLandscape = mobileOrientation === "landscape";
+  const mobileOrientationLabel = isMobileLandscape
+    ? locale === "ar"
+      ? "عرض عمودي"
+      : "Portrait"
+    : locale === "ar"
+      ? "عرض أفقي"
+      : "Landscape";
+  const mobileOrientationAction = isMobileLandscape
+    ? locale === "ar"
+      ? "العودة إلى العرض العمودي"
+      : "Switch to portrait"
+    : locale === "ar"
+      ? "عرض الموقع في الوضع الأفقي"
+      : "Switch to landscape";
+  const rotationHint =
+    locale === "ar"
+      ? "دوّر الهاتف لعرض الموقع في الوضع الأفقي"
+      : "Rotate your phone to view the site in landscape";
   const embedBlocked = isEmbedBlockedDemo(demo);
 
   const content = (
@@ -341,9 +366,34 @@ export function FullscreenLiveViewer({
         </div>
       </div>
 
+      {mode === "mobile" && (
+        <div
+          data-mobile-orientation-controls
+          dir={locale === "ar" ? "rtl" : "ltr"}
+          className="hidden lg:flex flex-shrink-0 items-center justify-between gap-3 border-b border-white/10 bg-[#111116] px-5 py-2"
+        >
+          <p className="text-xs text-zinc-300">{rotationHint}</p>
+          <button
+            type="button"
+            onClick={() =>
+              setMobileOrientation((current) =>
+                current === "portrait" ? "landscape" : "portrait",
+              )
+            }
+            aria-pressed={isMobileLandscape}
+            aria-label={mobileOrientationAction}
+            className="min-h-10 shrink-0 px-4 rounded-full bg-white/10 hover:bg-white/20 text-xs font-bold inline-flex items-center gap-2 cursor-pointer"
+          >
+            <RotateCcw className="h-4 w-4" aria-hidden="true" />
+            <span>{mobileOrientationLabel}</span>
+          </button>
+        </div>
+      )}
+
       {/* Le cadre reste dans l'écran ; le viewport interne garde sa taille de référence. */}
       <div
         ref={viewportStageRef}
+        data-mobile-orientation={mode === "mobile" ? mobileOrientation : undefined}
         dir="ltr"
         data-mode={mode}
         role="region"
@@ -450,7 +500,7 @@ export function FullscreenLiveViewer({
                 className="w-full flex-1 min-h-0 bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto"
                 style={
                   mode === "mobile"
-                    ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                    ? { width: mobileViewport.width, height: mobileViewport.height, flex: "none" }
                     : undefined
                 }
               >
@@ -479,7 +529,7 @@ export function FullscreenLiveViewer({
                 className="block w-full min-h-0 border-0 bg-white"
                 style={
                   mode === "mobile"
-                    ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                    ? { width: mobileViewport.width, height: mobileViewport.height, flex: "none" }
                     : { height: "100%", flex: "1 1 0%" }
                 }
                 loading="eager"
