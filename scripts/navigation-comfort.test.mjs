@@ -16,7 +16,9 @@ test("website creation keeps a sticky anchor nav and anchor targets clear the st
   const nav = read("src/components/creation-anchor-nav.tsx");
   const css = read("src/app/globals.css");
   assert.match(view, /<CreationAnchorNav \/>/);
-  assert.ok(view.indexOf("<WebsiteChoiceGuide />") < view.indexOf("<DemosGallery />"));
+  const guide = view.indexOf("<WebsiteChoiceGuide compact />");
+  assert.ok(guide >= 0, "le guide de création est replié par défaut");
+  assert.ok(guide < view.indexOf("<DemosGallery />"));
   assert.ok(view.indexOf("<DemosGallery />") < view.indexOf("<Pricing includeGuide={false} />"));
   assert.match(nav, /sticky top-\[var\(--public-header-height/);
   for (const href of ["#pricing", "#demos", "#website-process", "#lead-form"]) {

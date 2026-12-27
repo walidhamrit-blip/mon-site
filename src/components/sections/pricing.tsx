@@ -83,7 +83,7 @@ export function Pricing({ includeGuide = true }: { includeGuide?: boolean }) {
             return (
               <article key={module.demoSlug} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5">
                 <h4 className="text-lg font-black leading-7">{ar ? demo.title : demo.titleEn}</h4>
-                <DemoOfferChoices demo={demo} plan={basePlan} module={module} className="mt-4" />
+                <DemoOfferChoices demo={demo} plan={basePlan} module={module} className="mt-4" compact />
               </article>
             );
           })}

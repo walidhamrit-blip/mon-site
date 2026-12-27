@@ -29,11 +29,14 @@ export function ModelPurchaseButton({
   demo,
   frontEndModule,
   className = "",
+  compact = false,
 }: {
   plan: ClassificationPlan;
   demo?: Demo;
   frontEndModule?: FrontEndModuleOffer | null;
   className?: string;
+  /** Short labels for cards; checkout and price resolution stay unchanged. */
+  compact?: boolean;
 }) {
   const config = useSiteConfig();
   const { locale } = useI18n();
@@ -70,7 +73,9 @@ export function ModelPurchaseButton({
         className={className}
       >
         <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {ar ? "اطلب السعر النهائي للتخصيص" : "Get final customization quote"}
+        {compact
+          ? ar ? "اطلب عرض سعر" : "Get a quote"
+          : ar ? "اطلب السعر النهائي للتخصيص" : "Get final customization quote"}
       </a>
     );
   }
@@ -83,13 +88,17 @@ export function ModelPurchaseButton({
         className={className}
       >
         <Bitcoin className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {ar
-          ? moduleOffer
-            ? "اشترِ الموقع مع الوحدات الأمامية"
-            : "اشترِ الموقع الأساسي"
-          : moduleOffer
-            ? "Buy the site with front-end modules"
-            : "Buy the base website"}
+        {compact
+          ? ar
+            ? moduleOffer ? "مع الإضافات" : "الأساسي"
+            : moduleOffer ? "Base + extras" : "Base"
+          : ar
+            ? moduleOffer
+              ? "اشترِ الموقع مع الوحدات الأمامية"
+              : "اشترِ الموقع الأساسي"
+            : moduleOffer
+              ? "Buy the site with front-end modules"
+              : "Buy the base website"}
         <span dir="ltr">— </span>
         <Price usd={totalPriceUsd} />
       </button>

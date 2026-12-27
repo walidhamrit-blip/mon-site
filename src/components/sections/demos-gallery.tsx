@@ -2,7 +2,6 @@
 
 import { ArrowUpRight } from "lucide-react";
 import { DemoCard } from "@/components/demo-card";
-import { DemoCarousel } from "@/components/demo-carousel";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { SectionHeading } from "@/components/section-heading";
 import { useSectionHeading, useSiteConfig, useSiteContent } from "@/components/site-provider";
@@ -10,7 +9,6 @@ import { resolvePlanPriceBreakdown } from "@/lib/classification";
 import { useI18n } from "@/lib/i18n";
 import { collectAllDemos } from "@/lib/site-types";
 import { sortDemosByRecency } from "@/lib/demo-order";
-import { demoCarouselItems } from "@/lib/demo-carousel-data";
 
 /** Extrait du catalogue : la liste complète et la recherche sont sur `/demos`. */
 const GALLERY_LIMIT = 6;
@@ -44,11 +42,6 @@ export function DemosGallery() {
             </Link>
           }
         />
-        {demos.length > 1 && (
-          <div className="mt-6">
-            <DemoCarousel items={demoCarouselItems(demos, locale)} locale={locale} />
-          </div>
-        )}
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {demos.map((demo) => (
             <DemoCard
