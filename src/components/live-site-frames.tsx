@@ -24,6 +24,7 @@ import { Price } from "@/components/price";
 import { formatMainPrice, formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
+import { DEMO_VIEWPORT } from "@/lib/demo-viewport";
 
 export function isRealUrl(url?: string): boolean {
   return Boolean(url && url !== "#" && (/^https?:\/\//i.test(url.trim()) || url.trim().startsWith("/")));
@@ -98,11 +99,7 @@ export function FullscreenLiveViewer({
     ? config.pricing.plans.find((plan) => plan.id === classification.planId)
     : null;
   const depositUsd = config.reservation?.depositUsd ?? 1;
-  const [mode, setMode] = useState<"desktop" | "mobile">(() =>
-    typeof window !== "undefined" && window.innerWidth < 768 && initialMode === "desktop"
-      ? "mobile"
-      : initialMode,
-  );
+  const [mode, setMode] = useState<"desktop" | "mobile">(initialMode);
   const [reloadKey, setReloadKey] = useState(0);
   const [loading, setLoading] = useState(true);
   const [failedFrameKey, setFailedFrameKey] = useState("");
@@ -304,10 +301,14 @@ export function FullscreenLiveViewer({
         </div>
       </div>
 
-      {/* Zone principale : 100% plein écran en Desktop, ou Smartphone centré en Mobile */}
+      {/* Le cadre reste dans l'écran ; le viewport interne garde sa taille de référence. */}
       <div
         dir="ltr"
-        className={`flex-1 w-full overflow-hidden flex items-center justify-center relative ${
+        data-mode={mode}
+        role="region"
+        aria-label={locale === "ar" ? "zone de démonstration" : "Demonstration viewport"}
+        tabIndex={0}
+        className={`flex-1 w-full min-h-0 overflow-auto overscroll-contain flex relative focus-visible:outline-2 focus-visible:outline-[var(--accent)] focus-visible:outline-offset-[-2px] ${
           mode === "mobile" ? "bg-[#0B0B0E] p-0 sm:p-6" : "bg-white p-0"
         }`}
       >
@@ -366,19 +367,38 @@ export function FullscreenLiveViewer({
         )}
 
         <div
-          className={
+          data-viewport={mode}
+          className={`m-auto flex flex-none flex-col overflow-hidden bg-white ${
             mode === "mobile"
-              ? "h-full w-full bg-white overflow-hidden relative flex flex-col sm:w-[390px] sm:max-w-full sm:max-h-[844px] sm:rounded-[38px] sm:border-[10px] sm:border-zinc-800 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]"
-              : "w-full h-full bg-white overflow-hidden"
+              ? "sm:rounded-[38px] sm:border-[10px] sm:border-zinc-800 sm:shadow-[0_25px_80px_rgba(0,0,0,0.85)]"
+              : ""
+          }`}
+          style={
+            mode === "desktop"
+              ? {
+                  width: `max(100%, ${DEMO_VIEWPORT.desktop.minWidth}px)`,
+                  height: `max(100%, ${DEMO_VIEWPORT.desktop.minHeight}px)`,
+                }
+              : undefined
           }
         >
-          {mode === "mobile" && (
-            <div className="hidden h-6 flex-shrink-0 items-center justify-center bg-zinc-900 sm:flex">
-              <div className="h-1.5 w-16 rounded-full bg-zinc-700" />
-            </div>
-          )}
+          <div
+            aria-hidden="true"
+            className={`h-6 w-full flex-shrink-0 items-center justify-center bg-zinc-900 ${
+              mode === "mobile" ? "hidden sm:flex" : "hidden"
+            }`}
+          >
+            <div className="h-1.5 w-16 rounded-full bg-zinc-700" />
+          </div>
           {embedBlocked ? (
-            <div className="w-full flex-1 h-full bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto">
+            <div
+              className="w-full flex-1 min-h-0 bg-[#0B0B0E] text-white flex flex-col items-center justify-center gap-3 p-6 text-center overflow-y-auto"
+              style={
+                mode === "mobile"
+                  ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                  : undefined
+              }
+            >
               <div className="text-base font-bold">{title}</div>
               <p className="max-w-sm text-sm leading-6 text-zinc-400">
                 {locale === "ar"
@@ -397,10 +417,16 @@ export function FullscreenLiveViewer({
             </div>
           ) : (
             <iframe
+              data-viewport-frame={mode}
               key={`${demo.slug}-${reloadKey}`}
               src={getIframeSrc(demo.previewUrl)}
               title={title}
-              className="w-full flex-1 h-full border-0 bg-white block"
+              className="block w-full min-h-0 border-0 bg-white"
+              style={
+                mode === "mobile"
+                  ? { width: DEMO_VIEWPORT.mobile.width, height: DEMO_VIEWPORT.mobile.height, flex: "none" }
+                  : { height: "100%", flex: "1 1 0%" }
+              }
               loading="eager"
               onLoad={() => setLoading(false)}
               onError={() => setFailedFrameKey(frameKey)}

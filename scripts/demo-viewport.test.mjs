@@ -1,0 +1,63 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSync } from "esbuild";
+
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const read = (file) => readFileSync(path.join(repoRoot, file), "utf8");
+const viewer = read("src/components/live-site-frames.tsx");
+
+const viewportModule = buildSync({
+  entryPoints: [path.join(repoRoot, "src/lib/demo-viewport.ts")],
+  bundle: true,
+  platform: "node",
+  format: "esm",
+  write: false,
+});
+const { DEMO_VIEWPORT } = await import(
+  `data:text/javascript;base64,${Buffer.from(viewportModule.outputFiles[0].text).toString("base64")}`
+);
+
+test("le mode Desktop demandé n'est pas remplacé par la largeur de l'appareil", () => {
+  assert.match(viewer, /useState<"desktop" \| "mobile">\(initialMode\)/);
+  assert.doesNotMatch(viewer, /window\.innerWidth\s*<\s*768/);
+  assert.doesNotMatch(viewer, /matchMedia\(/);
+});
+
+test("Desktop et Mobile conservent des viewports indépendants du conteneur", () => {
+  assert.deepEqual(DEMO_VIEWPORT, {
+    desktop: { minWidth: 1280, minHeight: 800 },
+    mobile: { width: 390, height: 844 },
+  });
+  assert.match(viewer, /data-viewport=\{mode\}/);
+  assert.match(viewer, /width:\s*`max\(100%,\s*\$\{DEMO_VIEWPORT\.desktop\.minWidth\}px\)`/);
+  assert.match(viewer, /height:\s*`max\(100%,\s*\$\{DEMO_VIEWPORT\.desktop\.minHeight\}px\)`/);
+  assert.match(viewer, /width:\s*DEMO_VIEWPORT\.mobile\.width/);
+  assert.match(viewer, /height:\s*DEMO_VIEWPORT\.mobile\.height/);
+});
+
+test("le conteneur adapte le cadre sans créer de débordement de page", () => {
+  assert.match(viewer, /min-h-0 overflow-auto overscroll-contain/);
+  assert.match(viewer, /role="region"/);
+  assert.match(viewer, /tabIndex=\{0\}/);
+  assert.match(viewer, /aria-label=\{locale === "ar" \? "zone de démonstration" : "Demonstration viewport"\}/);
+});
+
+test("changer de mode conserve la même iframe et la même URL", () => {
+  assert.equal((viewer.match(/<iframe/g) || []).length, 1);
+  assert.match(viewer, /data-viewport-frame=\{mode\}/);
+  assert.match(viewer, /key=\{`\$\{demo\.slug\}-\$\{reloadKey\}`\}/);
+  assert.match(viewer, /src=\{getIframeSrc\(demo\.previewUrl\)\}/);
+  assert.doesNotMatch(viewer, /key=\{`\$\{demo\.slug\}-\$\{mode\}/);
+});
+
+test("les deux points d'entrée demandent bien la vue Desktop", () => {
+  for (const file of [
+    "src/app/(site)/demos/[slug]/demo-viewer.tsx",
+    "src/components/sections/identity-studio.tsx",
+  ]) {
+    assert.match(read(file), /initialMode="desktop"/, file);
+  }
+});
