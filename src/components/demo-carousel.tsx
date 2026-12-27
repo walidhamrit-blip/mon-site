@@ -2,10 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
-import { AnimatePresence, m, useInView, useReducedMotion } from "framer-motion";
+import { AnimatePresence, m, useReducedMotion } from "framer-motion";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { imageOptimizationProps } from "@/lib/image-source";
+import { useElementInView } from "@/lib/use-element-in-view";
 import type { DemoCarouselItem } from "@/lib/demo-carousel-data";
 import type { Locale } from "@/lib/locale";
 import styles from "./demo-carousel.module.css";
@@ -28,17 +29,23 @@ export function DemoCarousel({
   const slides = items.filter((item) => Boolean(item.image));
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  // Pause temporaire après une navigation manuelle (flèche, point, clavier) :
+  // le défilement reprend tout seul après quelques secondes d'inactivité.
+  // Seul le bouton Pause met la lecture en pause jusqu'au prochain appui.
+  const [autoPaused, setAutoPaused] = useState(false);
+  const resumeTimer = useRef<number | null>(null);
   const [interacting, setInteracting] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
   const reducedMotion = useReducedMotion();
-  const ref = useRef<HTMLDivElement>(null);
-  const inView = useInView(ref, { amount: 0.2 });
+  const { ref, inView } = useElementInView<HTMLDivElement>(0.2);
   const count = slides.length;
   const current = count === 0 ? 0 : index % count;
   const slide = slides[current];
+  const effectivePaused = paused || autoPaused;
   const playing =
     count > 1 &&
     !paused &&
+    !autoPaused &&
     !interacting &&
     !reducedMotion &&
     inView &&
@@ -59,10 +66,31 @@ export function DemoCarousel({
     return () => window.clearTimeout(timer);
   }, [playing, count, current]);
 
+  const clearResumeTimer = () => {
+    if (resumeTimer.current !== null) {
+      window.clearTimeout(resumeTimer.current);
+      resumeTimer.current = null;
+    }
+  };
+  const pauseBriefly = () => {
+    setAutoPaused(true);
+    clearResumeTimer();
+    resumeTimer.current = window.setTimeout(() => {
+      resumeTimer.current = null;
+      setAutoPaused(false);
+    }, 12000);
+  };
+  useEffect(
+    () => () => {
+      if (resumeTimer.current !== null) window.clearTimeout(resumeTimer.current);
+    },
+    [],
+  );
+
   if (!slide) return null;
 
   const goTo = (next: number) => {
-    setPaused(true);
+    pauseBriefly();
     setIndex((next + count) % count);
   };
 
@@ -192,12 +220,18 @@ export function DemoCarousel({
               <button
                 type="button"
                 className={styles.control}
-                onClick={() => setPaused((value) => !value)}
-                aria-label={paused ? (ar ? "تشغيل العرض" : "Play slideshow") : (ar ? "إيقاف العرض مؤقتاً" : "Pause slideshow")}
-                aria-pressed={paused}
-                title={paused ? (ar ? "تشغيل" : "Play") : (ar ? "إيقاف مؤقت" : "Pause")}
+                onClick={() => {
+                  if (effectivePaused) {
+                    setPaused(false);
+                    setAutoPaused(false);
+                    clearResumeTimer();
+                  } else setPaused(true);
+                }}
+                aria-label={effectivePaused ? (ar ? "تشغيل العرض" : "Play slideshow") : (ar ? "إيقاف العرض مؤقتاً" : "Pause slideshow")}
+                aria-pressed={effectivePaused}
+                title={effectivePaused ? (ar ? "تشغيل" : "Play") : (ar ? "إيقاف مؤقت" : "Pause")}
               >
-                {paused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
+                {effectivePaused ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}
               </button>
             )}
             <button

@@ -3,7 +3,7 @@ import { getDemoPreview } from "@/lib/preview-manifest";
 import { sortDemosByRecency } from "@/lib/demo-order";
 import type { Demo } from "@/lib/site-types";
 
-export const DEMO_CAROUSEL_LIMIT = 4;
+export const DEMO_CAROUSEL_LIMIT = 6;
 
 /** Données minimales et sérialisables pour le carrousel public. */
 export interface DemoCarouselItem {
@@ -16,7 +16,7 @@ export interface DemoCarouselItem {
 }
 
 /**
- * Adapt les quatre démos les plus récentes à la bannière, sans exposer le reste
+ * Adapt les six démos les plus récentes à la bannière, sans exposer le reste
  * de leur contenu. Les captures desktop locales sont préférées aux visuels de
  * repli ; leur date `capturedAt` ne participe jamais au tri.
  */

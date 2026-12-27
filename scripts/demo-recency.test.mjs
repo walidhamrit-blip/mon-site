@@ -102,17 +102,19 @@ const catalog = await import(
   `data:text/javascript;base64,${Buffer.from(catalogModule.outputFiles[0].text).toString("base64")}`
 );
 
-test("le catalogue et le carrousel retiennent les quatre premières publications Nokhba", () => {
+test("le catalogue et le carrousel retiennent les six premières publications Nokhba", () => {
   const sorted = catalog.sortDemosByRecency(catalog.demos);
-  assert.deepEqual(sorted.slice(0, 4).map((demo) => demo.slug), [
+  assert.deepEqual(sorted.slice(0, 6).map((demo) => demo.slug), [
     "elara-maison-beaute",
     "argima-maison-beaute",
     "la-dolce-maison",
     "fashion-2",
+    "boutique-vetements-orientales",
+    "myphone-tripoli",
   ]);
   const items = catalog.demoCarouselItems(catalog.demos, "en");
-  assert.equal(items.length, 4);
-  assert.deepEqual(items.map((item) => item.slug), sorted.slice(0, 4).map((demo) => demo.slug));
+  assert.equal(items.length, 6);
+  assert.deepEqual(items.map((item) => item.slug), sorted.slice(0, 6).map((demo) => demo.slug));
   for (const item of items) {
     assert.match(item.image, /^\/previews\/.+-desktop\.webp\?v=/);
   }
