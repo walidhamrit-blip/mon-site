@@ -62,6 +62,13 @@ jour, soit ~170 Mo/jour : 5 GB atteints avant la fin du mois.
   transfert en moins, sans compter le TTL. Voir `src/lib/catalog-window-core.ts`
   (logique pure, testée par `scripts/catalog-window.test.mjs`).
 
+- **Fiches épinglées** (`CATALOG_PINNED_IDS` dans les Variables Railway) :
+  une liste d'identifiants `fzr-…` séparés par des virgules, toujours retenus
+  dans la fenêtre même sans aucune commande (promo, produit d'appel,
+  référence stratégique). Ils **occupent une place** dans les 600 : le bloc
+  relu ne grossit donc pas. Un identifiant introuvable est signalé dans les
+  journaux au moment de la synchro, sans bloquer quoi que ce soit.
+
 ### Effet combiné
 
 | Réglage | Avant | Après |

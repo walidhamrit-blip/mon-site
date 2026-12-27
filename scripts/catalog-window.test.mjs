@@ -4,7 +4,9 @@ import {
   PUBLIC_CATALOG_MAX,
   PUBLIC_CATALOG_MAX_MAX,
   PUBLIC_CATALOG_MAX_MIN,
+  PUBLIC_CATALOG_PINNED_MAX,
   publicCatalogMax,
+  publicCatalogPinnedIds,
   windowCatalogByDemand,
 } from "../src/lib/catalog-window-core.ts";
 
@@ -65,4 +67,40 @@ test("le réglage par variable d'environnement est borné", () => {
   assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "-10" }), 600);
   assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MAX + 1) }), 600);
   assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MIN - 1) }), 600);
+});
+
+/* --------------------------- Fiches épinglées --------------------------- */
+
+test("une fiche épinglée entre dans la fenêtre même sans aucune commande", () => {
+  const demand = {};
+  for (let i = 0; i < 10; i += 1) demand[`p${i}`] = 100 - i;
+  const kept = windowCatalogByDemand(catalogue(10), demand, 3, ["p9"]).map((p) => p.id);
+  assert.deepEqual(kept, ["p0", "p1", "p9"], "p9 épinglée passe devant p2");
+});
+
+test("un épinglé absent du catalogue est simplement ignoré", () => {
+  const kept = windowCatalogByDemand(catalogue(5), {}, 2, ["inconnu"]).map((p) => p.id);
+  assert.deepEqual(kept, ["p0", "p1"]);
+});
+
+test("les épinglés occupent une place : la fenêtre ne grossit pas", () => {
+  const kept = windowCatalogByDemand(catalogue(10), {}, 4, ["p7", "p8"]).map((p) => p.id);
+  assert.deepEqual(kept, ["p0", "p1", "p7", "p8"]);
+  assert.equal(kept.length, 4);
+});
+
+test("plus d'épinglés que la fenêtre : aucun n'est perdu", () => {
+  const kept = windowCatalogByDemand(catalogue(10), {}, 2, ["p5", "p6", "p7"]).map((p) => p.id);
+  assert.deepEqual(kept, ["p5", "p6", "p7"]);
+});
+
+test("la liste d'épinglés est tolérante et bornée", () => {
+  assert.deepEqual(publicCatalogPinnedIds({}), []);
+  assert.deepEqual(
+    publicCatalogPinnedIds({ CATALOG_PINNED_IDS: " fzr-a, FZR-B\n fzr-a ;fzr-c " }),
+    ["fzr-a", "fzr-b", "fzr-c"],
+    "casse normalisée, doublons ignorés, séparateurs multiples acceptés",
+  );
+  const many = Array.from({ length: PUBLIC_CATALOG_PINNED_MAX + 50 }, (_, i) => `p${i}`).join(",");
+  assert.equal(publicCatalogPinnedIds({ CATALOG_PINNED_IDS: many }).length, PUBLIC_CATALOG_PINNED_MAX);
 });

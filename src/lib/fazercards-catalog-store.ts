@@ -15,7 +15,11 @@
 import { eq } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { settings } from "@/db/schema";
-import { publicCatalogMax, windowCatalogByDemand } from "@/lib/catalog-window-core";
+import {
+  publicCatalogMax,
+  publicCatalogPinnedIds,
+  windowCatalogByDemand,
+} from "@/lib/catalog-window-core";
 import { readProductDemandCounts } from "@/lib/product-demand";
 import type { FazercardsRotation, FazercardsSyncResult } from "@/lib/fazercards-catalog";
 
@@ -165,15 +169,26 @@ export async function writeStoredFazercardsCatalog(
   try {
     await ensureSchema();
     const demand = await readProductDemandCounts();
+    const pinnedIds = publicCatalogPinnedIds();
     const products = windowCatalogByDemand(
       result.products,
       demand,
       publicCatalogMax(),
+      pinnedIds,
     );
     if (products.length < result.products.length) {
+      const pinnedPresent = pinnedIds.filter((id) =>
+        products.some((product) => product.id.toLowerCase() === id),
+      ).length;
+      const pinnedMissing = pinnedIds.length - pinnedPresent;
       console.info(
-        `[fazercards][catalogue] fenêtre publique : ${products.length}/${result.products.length} fiches retenues (les plus demandées)`,
+        `[fazercards][catalogue] fenêtre publique : ${products.length}/${result.products.length} fiches retenues (les plus demandées${pinnedIds.length > 0 ? `, ${pinnedPresent} épinglée(s)` : ""})`,
       );
+      if (pinnedMissing > 0) {
+        console.warn(
+          `[fazercards][catalogue] CATALOG_PINNED_IDS : ${pinnedMissing} identifiant(s) introuvable(s) dans le catalogue fournisseur`,
+        );
+      }
     }
     const payload = {
       products,

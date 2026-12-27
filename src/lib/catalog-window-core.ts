@@ -49,6 +49,36 @@ export function publicCatalogMax(
   return rounded;
 }
 
+/** Nombre maximal d'épinglés acceptés (garde-fou : une variable reste courte). */
+export const PUBLIC_CATALOG_PINNED_MAX = 200;
+
+/**
+ * Fiches épinglées : `CATALOG_PINNED_IDS="fzr-giftcard-steam-wallet-global, ..."`.
+ *
+ * Elles entrent toujours dans la fenêtre, même sans aucune commande — le
+ * propriétaire garde ainsi la main sur une poignée de fiches stratégiques
+ * (promo, produit d'appel, référence à ne jamais voir disparaître). Elles
+ * occupent une place dans les `max` : le bloc relu ne grossit pas.
+ *
+ * Tolérant par construction : virgules, espaces ou retours à la ligne comme
+ * séparateurs, doublons ignorés, casse normalisée. Une variable vide ou
+ * illisible donne une liste vide (comportement d'avant, sans épinglés).
+ */
+export function publicCatalogPinnedIds(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
+  const raw = env.CATALOG_PINNED_IDS;
+  if (!raw) return [];
+  const seen = new Set<string>();
+  for (const token of raw.split(/[\s,;]+/)) {
+    const id = token.trim().toLowerCase();
+    if (!id) continue;
+    seen.add(id);
+    if (seen.size >= PUBLIC_CATALOG_PINNED_MAX) break;
+  }
+  return [...seen];
+}
+
 /** Table de demande : identifiant de fiche → nombre de commandes payées. */
 export type DemandCounts = Record<string, number> | Map<string, number>;
 
@@ -61,29 +91,46 @@ function demandOf(demand: DemandCounts, id: string): number {
  * Filtre `products` à la fenêtre `max`, en gardant les fiches les plus
  * demandées. **L'ordre d'entrée est préservé** pour les fiches retenues.
  *
+ * Priorité de sélection :
+ *   1. les fiches **épinglées** (`pinnedIds`) — toujours retenues ;
+ *   2. les fiches les plus **demandées** (commandes payées) ;
+ *   3. à égalité, l'ordre d'origine du fournisseur.
+ *
  * - `products.length <= max` → renvoie la liste telle quelle (aucune copie
  *   inutile, comportement strictement inchangé sous la fenêtre).
- * - Demande à zéro partout (boutique neuve, pas encore de commandes) → les
- *   `max` premières fiches, c'est-à-dire l'ordre du fournisseur.
- * - Le résultat n'est jamais vide : si la sélection se vidait (données
- *   incohérentes), on renvoie les `max` premières fiches plutôt que rien.
+ * - Demande à zéro partout (boutique neuve) → ordre du fournisseur.
+ * - Des épinglés plus nombreux que `max` ne sont jamais perdus : la fenêtre
+ *   s'élargit à leur nombre (choix explicite du propriétaire).
+ * - Le résultat n'est jamais vide : sélection vide (données incohérentes) →
+ *   les `max` premières fiches.
  */
 export function windowCatalogByDemand<T extends { id: string }>(
   products: T[],
   demand: DemandCounts = {},
   max: number = PUBLIC_CATALOG_MAX,
+  pinnedIds: string[] = [],
 ): T[] {
   const limit = Number.isFinite(max) ? Math.max(0, Math.floor(max)) : PUBLIC_CATALOG_MAX;
-  if (limit === 0) return products;
+  if (limit === 0 && pinnedIds.length === 0) return products;
   if (products.length <= limit) return products;
 
+  const pinned = new Set(pinnedIds.map((id) => id.trim().toLowerCase()));
   const ranked = products
-    .map((product, index) => ({ index, score: demandOf(demand, product.id) }))
-    // Demande décroissante, puis ordre d'origine (fournisseur) : le tri est
-    // stable et ne dépend d'aucun aléatoire.
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index));
+    .map((product, index) => ({
+      index,
+      pinned: pinned.has(product.id.toLowerCase()),
+      score: demandOf(demand, product.id),
+    }))
+    // Épinglé d'abord, puis demande décroissante, puis ordre d'origine : tri
+    // stable, sans aléatoire.
+    .sort((a, b) =>
+      (Number(b.pinned) - Number(a.pinned)) ||
+      (b.score - a.score) ||
+      (a.index - b.index));
 
-  const keep = new Set(ranked.slice(0, limit).map((entry) => entry.index));
+  const pinnedCount = ranked.filter((entry) => entry.pinned).length;
+  const keepCount = Math.max(limit, pinnedCount);
+  const keep = new Set(ranked.slice(0, keepCount).map((entry) => entry.index));
   const selected = products.filter((_, index) => keep.has(index));
-  return selected.length > 0 ? selected : products.slice(0, limit);
+  return selected.length > 0 ? selected : products.slice(0, Math.max(limit, pinnedCount));
 }
