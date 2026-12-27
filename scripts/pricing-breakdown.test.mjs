@@ -140,13 +140,15 @@ test("un modèle au prix commun est reconnu, un modèle au prix différent ne l'
   assert.equal(hasSamePrice(resolvePlanPriceBreakdown({ ...plans[0], customizationPercent: null }), common), false);
 });
 
-test("les modèles ont une seule présentation, sans répéter le prix commun", () => {
+test("les modèles ont une grille compacte, sans carrousel dupliqué ni options longues", () => {
   const source = (path) => readFileSync(join(srcRoot, path), "utf8");
-  assert.match(source("components/demo-card.tsx"), /classification && !hasSamePrice\(classification, commonPrice\) && \(/);
+  assert.match(source("components/demo-card.tsx"), /<DemoOfferChoices[\s\S]*?compact/);
+  assert.match(source("components/demo-offer-choices.tsx"), /<details/);
   // Même carte et même grille sur /demos et /creation-sites.
   for (const path of ["app/(site)/demos/demos-client.tsx", "components/sections/demos-gallery.tsx"]) {
     assert.match(source(path), /<DemoCard/);
     assert.match(source(path), /grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3/);
     assert.doesNotMatch(source(path), /<article|ProjectPreview/);
   }
+  assert.doesNotMatch(source("components/sections/demos-gallery.tsx"), /DemoCarousel|demoCarouselItems/);
 });

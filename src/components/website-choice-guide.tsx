@@ -17,7 +17,7 @@ const fieldClass = "w-full rounded-xl border border-[var(--border)] bg-[var(--ba
 const choiceClass = "flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border p-4 text-start transition-colors focus-within:ring-2 focus-within:ring-[var(--accent)]";
 
 /** No checkout state or payment request: this guide only builds a scoped enquiry. */
-export function WebsiteChoiceGuide() {
+export function WebsiteChoiceGuide({ compact = false }: { compact?: boolean }) {
   const { locale } = useI18n();
   const config = useSiteConfig();
   const ar = locale === "ar";
@@ -36,7 +36,7 @@ export function WebsiteChoiceGuide() {
   const canWhatsApp = config.whatsapp.replace(/\D/g, "").length > 0;
 
   return (
-    <section id="website-guide" aria-labelledby="website-guide-title" className="section scroll-mt-40" dir={ar ? "rtl" : "ltr"}>
+    <section id="website-guide" aria-labelledby="website-guide-title" className={`section scroll-mt-40 ${compact ? "creation-choice-guide" : ""}`} dir={ar ? "rtl" : "ltr"}>
       <div className="site-container px-4 sm:px-6 lg:px-8">
         <header className="mx-auto max-w-3xl text-center">
           <p className="section-eyebrow justify-center"><Compass className="h-4 w-4" aria-hidden="true" />{pick("دليل الاختيار والتقدير", "CHOICE GUIDE & ESTIMATE")}</p>
@@ -45,7 +45,17 @@ export function WebsiteChoiceGuide() {
           <Link href="/demos" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-bold text-[var(--accent)] underline underline-offset-4">{pick("ابدأ باختيار نموذج — التصميم لا يغير السعر الأساسي", "Start by choosing a model — design does not change the base price")}<ArrowUpRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link>
         </header>
 
-        <div className="mx-auto mt-8 grid max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <details
+          className={compact ? "mt-6 rounded-2xl border border-[var(--border)] bg-[var(--card)] p-4" : undefined}
+          {...(!compact ? { open: true } : {})}
+        >
+          {compact && (
+            <summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl px-2 text-sm font-black">
+              <span>{pick("ابنِ تقديرك واختر ما تحتاجه", "Build your estimate and choose what you need")}</span>
+              <span className="text-xs font-bold text-[var(--accent)]">{pick("افتح الخيارات", "Open choices")}</span>
+            </summary>
+          )}
+        <div className={`mx-auto grid max-w-6xl items-start gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] ${compact ? "mt-5" : "mt-8"}`}>
           <div className="min-w-0 space-y-6">
             <fieldset className="rounded-2xl border border-[var(--border)] p-5 sm:p-6">
               <legend className="px-2 text-lg font-black">{pick("1. كيف تريد تحديث المحتوى بعد التسليم؟", "1. How will you update content after delivery?")}</legend>
@@ -135,6 +145,7 @@ export function WebsiteChoiceGuide() {
             </div>
           </aside>
         </div>
+        </details>
         <noscript><p className="mt-5 text-center">{pick("فعّل JavaScript لتغيير الاختيارات وحساب التقدير، أو تواصل معنا مباشرة.", "Enable JavaScript to change choices and calculate the estimate, or contact us directly.")} <Link href="/contact">{pick("تواصل معنا", "Contact us")}</Link></p></noscript>
       </div>
     </section>
