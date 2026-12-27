@@ -17,7 +17,7 @@ import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
 import { consumeTotp, totpStatus } from "@/lib/totp";
-import { isAdminLoginBlocked, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
+import { adminLoginGate, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -85,7 +85,7 @@ function dbIssue(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
   console.error("[admin]", msg);
   if (/DATABASE_URL|ECONNREFUSED|ENOTFOUND|connect|password|SASL/i.test(msg)) {
-    return "Base de données inaccessible — vérifiez DATABASE_URL sur Vercel.";
+    return "Base de données inaccessible — vérifiez DATABASE_URL sur Railway (Variables du service).";
   }
   return `Échec de l'enregistrement : ${msg.slice(0, 200)}`;
 }
@@ -110,6 +110,10 @@ export async function saveFazercardsReplenishmentRule(input: unknown): Promise<A
 /* ---------------- Connexion / déconnexion ---------------- */
 
 const LOGIN_LIMIT = { windowMs: 15 * 60 * 1000, max: 10, prefix: "login" } as const;
+// Verrouillage persistant indisponible (base injoignable) : on ne peut plus
+// compter les échecs entre instances, donc la limite en mémoire devient la
+// seule protection et elle est resserrée (3 essais / 15 min au lieu de 10).
+const LOGIN_LIMIT_DEGRADED = { windowMs: 15 * 60 * 1000, max: 3, prefix: "login-degrade" } as const;
 
 export async function login(
   _prev: ActionResult,
@@ -119,11 +123,12 @@ export async function login(
   // n'est pas confondu avec d'autres utilisateurs : la clé composite
   // (voir src/lib/rate-limit.ts) garde la limite par empreinte UA aussi.
   const h = await headers();
-  if (await isAdminLoginBlocked(h)) {
+  const gate = await adminLoginGate(h);
+  if (gate === "blocked") {
     await recordAdminSecurityEvent("login_rate_limited", h, "Blocage persistant après plusieurs échecs");
     return { ok: false, error: "Accès temporairement bloqué après plusieurs échecs. Réessayez dans 15 minutes." };
   }
-  const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
+  const decision = checkRateLimitHeaders(gate === "unavailable" ? LOGIN_LIMIT_DEGRADED : LOGIN_LIMIT, h);
   if (!decision.allow) {
     await recordAdminSecurityEvent("login_rate_limited", h, "Limite de connexion atteinte");
     return {
@@ -136,7 +141,7 @@ export async function login(
   if (result === "unconfigured") {
     return {
       ok: false,
-      error: "ADMIN_PASSWORD n'est pas configuré sur Vercel (Settings → Environment Variables).",
+      error: "ADMIN_PASSWORD n'est pas configuré sur Railway (Variables du service).",
     };
   }
   if (result !== "ok") {
@@ -162,7 +167,7 @@ export async function login(
     forwardedProto === "https" ||
     Boolean(process.env.VERCEL) ||
     (process.env.NODE_ENV === "production" && forwardedProto !== "http");
-  // Préfixe `__Host-` sur HTTPS (Vercel / reverse-proxy TLS) : impose
+  // Préfixe `__Host-` sur HTTPS (Railway / reverse-proxy TLS) : impose
   // `Path=/` et `Secure`. Sur HTTP local (`next start` hors TLS), on utilise
   // le cookie sans préfixe `__Host-` pour éviter un rejet navigateur.
   const cookieName = useSecureCookie ? `__Host-${ADMIN_COOKIE}` : ADMIN_COOKIE;
@@ -815,7 +820,7 @@ export async function sendTestEmailAction(to: string): Promise<MailTestResult> {
       provider: diagnostics.provider,
       from: diagnostics.from,
       error:
-        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) en Production sur Vercel, puis redéployez.",
+        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) dans les Variables Railway, puis redéployez.",
     };
   }
   if (!address) {
