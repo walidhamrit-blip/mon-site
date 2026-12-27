@@ -6,6 +6,74 @@ export const WEBSITE_BASE_PRICE_USD = 35;
 export const WEBSITE_LANGUAGE_PRICE_USD = 10;
 export const WEBSITE_CONTENT_FROM_USD = 10;
 
+/**
+ * Modules front-end supplémentaires proposés uniquement sur ces modèles.
+ * Le prix de base reste inchangé : le module est une option à 20 $ en plus.
+ * Les autres modules (booking, store, payment…) restent sur devis.
+ */
+export const FRONT_END_MODULE_ID = "front-end-extras";
+export const FRONT_END_MODULE_PRICE_USD = 20;
+export const FRONT_END_MODULE_DEMO_SLUGS = [
+  "fashion-2",
+  "boutique-vetements-orientales",
+  "la-dolce-maison",
+] as const;
+
+export interface FrontEndModuleOffer {
+  id: string;
+  demoSlug: string;
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+  priceUsd: number;
+}
+
+export const frontEndModuleOffers: readonly FrontEndModuleOffer[] =
+  FRONT_END_MODULE_DEMO_SLUGS.map((demoSlug) => ({
+    id: FRONT_END_MODULE_ID,
+    demoSlug,
+    nameAr: "الملاحظات والجرّاب — واجهات أمامية",
+    nameEn: "Notes & try-ons (front-end)",
+    descriptionAr:
+      "وحدات front-end مثل الملاحظات والجرّاب حسب النموذج، بدون قاعدة بيانات أو لوحة إدارة.",
+    descriptionEn:
+      "Front-end modules such as notes and try-ons for the model, without a database or admin panel.",
+    priceUsd: FRONT_END_MODULE_PRICE_USD,
+  }));
+
+/** Résout le module autorisé pour une démo, sans accepter un identifiant arbitraire. */
+export function getFrontEndModuleOffer(
+  demoSlug?: string,
+  moduleId?: string,
+): FrontEndModuleOffer | null {
+  if (!demoSlug) return null;
+  return (
+    frontEndModuleOffers.find(
+      (offer) =>
+        offer.demoSlug === demoSlug &&
+        (!moduleId || offer.id === moduleId),
+    ) ?? null
+  );
+}
+
+/** Résout uniquement une sélection explicite ; absent signifie donc « base seul ». */
+export function getFrontEndModuleSelection(
+  demoSlug?: string,
+  moduleId?: string,
+): FrontEndModuleOffer | null {
+  if (!demoSlug || !moduleId) return null;
+  return getFrontEndModuleOffer(demoSlug, moduleId);
+}
+
+/** Total partagé par l’affichage et le serveur : jamais de prix fourni par le navigateur. */
+export function frontEndModuleTotalUsd(
+  baseTotalUsd: number,
+  module?: FrontEndModuleOffer | null,
+): number {
+  return Math.round((baseTotalUsd + (module?.priceUsd ?? 0)) * 100) / 100;
+}
+
 export const websiteBasePlan: PricingPlanData = {
   id: WEBSITE_BASE_PLAN_ID,
   name: "موقعك المخصص",
@@ -59,8 +127,8 @@ export const websiteOptions = [
 
 export function websiteOfferSummary(locale: string): string {
   return locale === "ar"
-    ? `عرض موحد ${WEBSITE_BASE_PRICE_USD} $: كود موقع ثابت، لغة واحدة، تخصيص المحتوى المقدم عند التسليم الأول مجاناً، ونشر على vercel.app وفق أهلية وحدود Vercel. بدون قاعدة بيانات أو لوحة إدارة. لغة إضافية ${WEBSITE_LANGUAGE_PRICE_USD} $ بترجمة يقدمها العميل؛ إدارة المحتوى من ${WEBSITE_CONTENT_FROM_USD} $ مع قاعدة بيانات ولوحة إدارة. الحجوزات والمتجر والدفع الإلكتروني بعرض سعر. لوحة مشتركة دون احتساب البنية الأساسية مرتين. الدومين المخصص والتكاليف الخارجية المتكررة غير مشمولة وتوضح قبل الموافقة. المدة تؤكد حسب النطاق وتوفر المحتوى.`
-    : `One offer at $${WEBSITE_BASE_PRICE_USD}: static website source code, one language, free initial personalization with client-supplied content, and deployment to a vercel.app address subject to Vercel eligibility and limits. No database or admin panel. Additional language $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation; content management from $${WEBSITE_CONTENT_FROM_USD} including a database and admin panel. Booking, store and online payment are quoted. One shared admin foundation, never charged twice. Custom domains and external recurring fees are excluded and disclosed before approval. Timeline confirmed according to scope and content availability.`;
+    ? `عرض موحد ${WEBSITE_BASE_PRICE_USD} $: كود موقع ثابت، لغة واحدة، تخصيص المحتوى المقدم عند التسليم الأول مجاناً، ونشر على vercel.app وفق أهلية وحدود Vercel. بدون قاعدة بيانات أو لوحة إدارة. لغة إضافية ${WEBSITE_LANGUAGE_PRICE_USD} $ بترجمة يقدمها العميل؛ إدارة المحتوى من ${WEBSITE_CONTENT_FROM_USD} $ مع قاعدة بيانات ولوحة إدارة. الحجوزات والمتجر والدفع الإلكتروني بعرض سعر. للموديلات Vera وOlfa Creation وLa Dolce Maison، يمكن إضافة الملاحظات والجرّاب الأمامية بـ${FRONT_END_MODULE_PRICE_USD} $ ليصبح الإجمالي ${WEBSITE_BASE_PRICE_USD + FRONT_END_MODULE_PRICE_USD} $. لوحة مشتركة دون احتساب البنية الأساسية مرتين. الدومين المخصص والتكاليف الخارجية المتكررة غير مشمولة وتوضح قبل الموافقة. المدة تؤكد حسب النطاق وتوفر المحتوى.`
+    : `One offer at $${WEBSITE_BASE_PRICE_USD}: static website source code, one language, free initial personalization with client-supplied content, and deployment to a vercel.app address subject to Vercel eligibility and limits. No database or admin panel. Additional language $${WEBSITE_LANGUAGE_PRICE_USD} with client-supplied translation; content management from $${WEBSITE_CONTENT_FROM_USD} including a database and admin panel. Booking, store and online payment are quoted. For Vera, Olfa Creation and La Dolce Maison, notes & try-on front-end modules are $${FRONT_END_MODULE_PRICE_USD}, for a $${WEBSITE_BASE_PRICE_USD + FRONT_END_MODULE_PRICE_USD} total. One shared admin foundation, never charged twice. Custom domains and external recurring fees are excluded and disclosed before approval. Timeline confirmed according to scope and content availability.`;
 }
 
 /** Shared qualifications used at purchase points, in guides and by the assistant. */

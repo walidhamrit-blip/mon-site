@@ -1,4 +1,12 @@
-import { websiteOfferSummary, paymentAvailabilityNote, websiteDepositNote, websiteDemoNote, WEBSITE_LANGUAGE_PRICE_USD } from "@/lib/website-offer";
+import {
+  FRONT_END_MODULE_PRICE_USD,
+  WEBSITE_BASE_PRICE_USD,
+  websiteOfferSummary,
+  paymentAvailabilityNote,
+  websiteDepositNote,
+  websiteDemoNote,
+  WEBSITE_LANGUAGE_PRICE_USD,
+} from "@/lib/website-offer";
 // Moteur de connaissance de l'assistant du site.
 //
 // Objectif : permettre à l'assistant (bulle « Einstein » en bas de page) de
@@ -860,7 +868,7 @@ function buildCore(input: KnowledgeInput, docs: KnowledgeDoc[], productCount: nu
   return [
     `SITE: ${config.nameAr} / ${config.name} — ${config.tagline}. Premium web agency in ${config.market.cityEn}, ${config.market.countryEn}; serves clients worldwide remotely. Site URL: ${config.url}. Languages served: Arabic + English.`,
     `CONTACT: phone/WhatsApp ${config.phone} (${whatsappLink(config.whatsapp)}), email ${config.email}, address ${config.addressEn}. Hours: ${config.hoursEn} (${config.market.timezone}). Never claim 24/7 human support, client counts, ratings or any statistic not listed here.`,
-    `WEBSITE OFFER (/pricing, /creation-sites): ${websiteOfferSummary("en")} Direct checkout is for the base offer only; options are quoted and billed separately. USD = USDT. Flexible payment ${fmtUsd(config.flexiblePayment.minUsd)}–${fmtUsd(config.flexiblePayment.maxUsd)}. Installments: 1, 2 or 3. Guide: ${CRYPTO_GUIDE_PATH}.`,
+    `WEBSITE OFFER (/pricing, /creation-sites): ${websiteOfferSummary("en")} Direct checkout is for the $${WEBSITE_BASE_PRICE_USD} base offer and the eligible $${FRONT_END_MODULE_PRICE_USD} front-end module ($${WEBSITE_BASE_PRICE_USD + FRONT_END_MODULE_PRICE_USD} total); other options are quoted and billed separately. USD = USDT. Flexible payment ${fmtUsd(config.flexiblePayment.minUsd)}–${fmtUsd(config.flexiblePayment.maxUsd)}. Installments: 1, 2 or 3. Guide: ${CRYPTO_GUIDE_PATH}.`,
     `SUBSCRIPTIONS (/abonnements, optional maintenance for existing sites, not website creation or new modules; existing contracts retain their terms): ${subs.join(" | ")}. Monthly = 30 days, annual = 365 days; renewal link by email, reminder 3 days before; grace period max ${SUBSCRIPTION_GRACE_DAYS} days; cancel anytime on /abonnements/suivi (link with ref + t); current period non-refundable.`,
     `OPEN SERVICES (/services/<id>): ${config.standaloneServices.map((s) => `${s.titleEn} [${s.id}] from ${fmtUsd(s.priceFromUsd)}`).join("; ")}.`,
     `DIGITAL CODES STORE (/codes, /codes/<slug>, /codes/category/<kind>, tracking /codes/commande): ${degraded ? "TEMPORARILY UNAVAILABLE — catalog unreachable; do NOT quote product prices or stock; offer WhatsApp." : `${productCount} products live`}. Kinds: gift_card, game_topup (credited directly to the game via Player ID — no code emailed), software_key, subscription_code (code shown on /codes/commande and emailed after payment confirmation and delivery). Payment: crypto via NOWPayments; Libyana/Al Madar phone recharge card / mobile balance is ${config.fazercards?.phoneCardPaymentsEnabled !== false ? "ENABLED, with mandatory manual verification — never instant acceptance" : "TEMPORARILY PAUSED — do not ask for recharge codes; crypto remains available and existing orders remain processable; no return date announced"}. Max ${fmtUsd(MAX_DIGITAL_ORDER_USD)} per order, gift cards ≤ ${fmtUsd(MAX_GIFT_CARD_PRICE_USD)}. Region-locked; non-refundable once delivered; invalid code → replacement within 48h with screenshot. Codes come from the official distributor on demand. Never ask for passwords/seed phrases.`,

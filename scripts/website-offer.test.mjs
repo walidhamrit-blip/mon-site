@@ -42,6 +42,29 @@ test("one design-independent base plan: $35, initial personalization $0", () => 
   });
 });
 
+test("front-end module is limited to the confirmed demos and adds exactly $20", () => {
+  assert.equal(offer.FRONT_END_MODULE_PRICE_USD, 20);
+  assert.deepEqual([...offer.FRONT_END_MODULE_DEMO_SLUGS], [
+    "fashion-2",
+    "boutique-vetements-orientales",
+    "la-dolce-maison",
+  ]);
+  for (const slug of offer.FRONT_END_MODULE_DEMO_SLUGS) {
+    assert.ok(offer.demos.some((demo) => demo.slug === slug), `${slug} exists in the catalog`);
+    const moduleOffer = offer.getFrontEndModuleOffer(slug);
+    assert.equal(moduleOffer?.id, offer.FRONT_END_MODULE_ID);
+    assert.equal(moduleOffer?.demoSlug, slug);
+    assert.equal(moduleOffer?.priceUsd, 20);
+    assert.equal(offer.frontEndModuleTotalUsd(35, moduleOffer), 55);
+  }
+  assert.equal(offer.getFrontEndModuleSelection("fashion-2"), null);
+  assert.equal(offer.getFrontEndModuleSelection("fashion-2", "front-end-extras")?.priceUsd, 20);
+  assert.equal(offer.getFrontEndModuleOffer("myphone-tripoli"), null);
+  assert.equal(offer.getFrontEndModuleOffer("fashion-2", "booking"), null);
+  assert.equal(offer.getFrontEndModuleOffer("la-dolce-maison", "unknown"), null);
+  assert.equal(offer.frontEndModuleTotalUsd(35), 35);
+});
+
 test("every catalog model uses $35, ignoring all historical tiers and overrides", () => {
   for (const demo of [...offer.demos,
     { planId: "boutique", categoryTier: 99, priceUsd: 9999 },
@@ -109,6 +132,24 @@ test("new payment requests still use server-resolved configuration and shared pr
   assert.match(route, /resolveDemoClassification\(demo, config.pricing.plans\)/);
   assert.match(route, /resolvePlanPriceBreakdown\(plan, modelPriceUsd\)/);
   assert.match(route, /const totalUsd = grossTotalUsd/);
+  assert.match(route, /frontEndModuleId: z\.string/);
+  assert.match(route, /getFrontEndModuleSelection\(/);
+  assert.match(route, /frontEndModuleTotalUsd\(baseTotalUsd, frontEndModule\)/);
+
+  const checkout = readFileSync("src/components/checkout-dialog.tsx", "utf8");
+  assert.match(checkout, /frontEndModuleId: moduleOffer\?\.id/);
+  assert.match(checkout, /frontEndModuleTotalUsd\(planBreakdown!\.totalPriceUsd!, moduleOffer\)/);
+});
+
+test("the $35/$55 choice is available on Tarifs and the three demo cards and viewers", () => {
+  for (const path of [
+    "src/components/sections/pricing.tsx",
+    "src/components/demo-card.tsx",
+    "src/app/(site)/demos/[slug]/demo-viewer.tsx",
+    "src/components/live-site-frames.tsx",
+  ]) {
+    assert.match(readFileSync(path, "utf8"), /<DemoOfferChoices/, path);
+  }
 });
 
 test("legacy content is updated by exact defaults, without overwriting custom text", () => {

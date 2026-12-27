@@ -6,6 +6,10 @@ import { orders } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
 import { getSiteData } from "@/lib/store";
 import { resolveDemoClassification, resolvePlanPriceBreakdown } from "@/lib/classification";
+import {
+  frontEndModuleTotalUsd,
+  getFrontEndModuleSelection,
+} from "@/lib/website-offer";
 import { collectAllDemos } from "@/lib/site-types";
 import {
   createInvoice,
@@ -86,6 +90,8 @@ const createPaymentSchema = z
     planId: z.string().min(1).max(64).optional(),
     /** Site du portfolio acheté ; son éventuel prix modèle spécifique est recalculé côté serveur. */
     demoSlug: z.string().min(1).max(100).optional(),
+    /** Module front-end supplémentaire validé contre la démo côté serveur. */
+    frontEndModuleId: z.string().min(1).max(64).optional(),
     /** Jeton de suivi, exigé pour refacturer une commande protégée. */
     trackingToken: z.string().max(200).optional(),
     /** Référence d'une tranche existante à régler (2e, 3e versement…). */
@@ -1028,6 +1034,17 @@ export async function POST(req: Request) {
     });
   }
 
+  const frontEndModule = getFrontEndModuleSelection(
+    demo?.slug,
+    data.frontEndModuleId,
+  );
+  if (data.frontEndModuleId && !frontEndModule) {
+    return errorResponse("module_not_payable", 400, {
+      source: "input",
+      status: null,
+      message: `Le module front-end « ${data.frontEndModuleId} » n'est pas disponible pour ce site.`,
+    });
+  }
   const modelPriceUsd = demoClassification?.priceUsd ?? plan.priceUsd;
   if (typeof modelPriceUsd !== "number" || !Number.isFinite(modelPriceUsd) || modelPriceUsd <= 0) {
     return errorResponse("plan_not_payable", 400, {
@@ -1041,14 +1058,15 @@ export async function POST(req: Request) {
   // modifier le prix du modèle, le pourcentage ni le total facturé.
   const priceBreakdown = resolvePlanPriceBreakdown(plan, modelPriceUsd);
   const customizationUsd = priceBreakdown.customizationUsd;
-  const grossTotalUsd = priceBreakdown.totalPriceUsd;
-  if (customizationUsd == null || grossTotalUsd == null) {
+  const baseTotalUsd = priceBreakdown.totalPriceUsd;
+  if (customizationUsd == null || baseTotalUsd == null) {
     return errorResponse("customization_quote_required", 400, {
       source: "config",
       status: null,
       message: `Le taux de personnalisation de la formule « ${plan.id} » doit être renseigné dans Réglages → Tarifs avant tout paiement.`,
     });
   }
+  const grossTotalUsd = frontEndModuleTotalUsd(baseTotalUsd, frontEndModule);
 
   const count =
     data.installments && isInstallmentCount(data.installments)
@@ -1059,8 +1077,10 @@ export async function POST(req: Request) {
   // navigateur — le total est recalculé ici, à partir du prix admin.
   const totalUsd = grossTotalUsd;
   const projectName = demo?.titleEn || plan.nameEn;
-  const priceDetails = `model $${modelPriceUsd} + customization $${customizationUsd}`;
-  const planLabel = `${projectName} (${priceDetails})`.slice(0, 190);
+  const priceDetails = `model $${modelPriceUsd} + customization $${customizationUsd}${
+    frontEndModule ? ` + ${frontEndModule.nameEn} $${frontEndModule.priceUsd}` : ""
+  }`;
+  const planLabel = `${frontEndModule ? `[${frontEndModule.id}] ` : ""}${projectName} (${priceDetails})`.slice(0, 190);
 
   const usdTranches = splitAmount(totalUsd, count);
 
