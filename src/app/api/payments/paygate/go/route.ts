@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { checkRateLimit } from "@/lib/rate-limit";
+import { checkRateLimit, clientIpFromHeaders } from "@/lib/rate-limit";
 import { resolvePayGateProcessorRedirect } from "@/lib/paygate";
 import { buildFirstPartyPayGateUrl } from "@/lib/paygate-core";
 import { siteConfig } from "@/lib/config";
@@ -64,10 +64,10 @@ export async function GET(req: Request) {
     req.headers.get("x-vercel-ip-country") ||
     req.headers.get("cf-ipcountry") ||
     "XX";
-  const buyerIp =
-    req.headers.get("x-forwarded-for") ||
-    req.headers.get("x-real-ip") ||
-    "";
+  // Même extraction que les limiteurs (`x-real-ip` Railway en priorité,
+  // dernier saut valide sinon) : ne jamais transmettre au processeur le
+  // premier saut `x-forwarded-for`, forgeable par le client.
+  const buyerIp = clientIpFromHeaders(req.headers) ?? "";
 
   const resolved = await resolvePayGateProcessorRedirect({
     orderRef: ref,

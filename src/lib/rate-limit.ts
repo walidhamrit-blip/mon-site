@@ -14,9 +14,13 @@
 //    un NAT partagé n'est pas bloqué par les autres utilisateurs ;
 //  - normalisation IPv6 (forme canonique + repli IP tronquée /64 sur
 //    les préfixes résidentiels) ;
-//  - heuristique anti-spoofing sur `x-forwarded-for` : on n'accepte la
-//    valeur que si elle est cohérente (au plus 5 hops, chaque hop parse
-//    comme une IP valide) ;
+//  - identification du client résistante à la falsification d'en-tête :
+//    sur Railway, l'edge public écrase `x-real-ip`/`x-forwarded-for`
+//    (specs « public networking »), donc `x-real-ip` prime ; sur les
+//    autres proxys, on prend le DERNIER saut valide de
+//    `x-forwarded-for` (celui ajouté par le proxy le plus proche), jamais
+//    le premier — forgeable par le client quand un proxy se contente
+//    d'ajouter son observation à la chaîne ;
 //  - délai minimum entre deux requêtes pour bloquer les rafales.
 
 interface BucketEntry {
@@ -73,22 +77,55 @@ function schedulePurge(): void {
 }
 schedulePurge();
 
-/** IPv4/IPv6 unique dans `x-forwarded-for` : retourne le client original. */
-function extractClientIp(headers: Headers): string | null {
-  // Vercel ajoute `x-vercel-forwarded-for` non spoofable côté client, mais
-  // on garde `x-forwarded-for` en repli pour les autres hébergeurs.
-  const candidates = [
-    headers.get("x-vercel-forwarded-for"),
-    headers.get("x-forwarded-for"),
-    headers.get("cf-connecting-ip"),
-    headers.get("x-real-ip"),
-  ];
-  for (const raw of candidates) {
-    if (!raw) continue;
-    const first = raw.split(",")[0]?.trim();
-    if (first && isLikelyIp(first)) return first;
+/** Dernier saut valide d'une liste d'IP séparée par des virgules.
+ *
+ * En `x-forwarded-for`, chaque proxy AJOUTE son observation à droite : le
+ * premier élément peut être forgé par le client, le dernier est celui vu
+ * par le proxy le plus proche de l'application. On borne la liste traitée
+ * (les 32 derniers sauts suffisent pour trouver ce dernier élément valide)
+ * pour garder un coût constant sur une en-tête hostile.
+ */
+function lastValidIp(raw: string | null): string | null {
+  if (!raw) return null;
+  const parts = raw.split(",").slice(-32);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const candidate = parts[i]?.trim();
+    if (candidate && isLikelyIp(candidate)) return candidate;
   }
   return null;
+}
+
+/**
+ * IP du client vue par le proxy de confiance, sans normalisation.
+ *
+ * Ordre de confiance :
+ *  1. `x-vercel-forwarded-for` — en-tête propre à Vercel, défini par la
+ *     plateforme (conservé pour les déploiements hors Railway).
+ *  2. `x-real-ip` — sur Railway, l'edge public l'écrase à chaque requête
+ *     publique avec l'IP distante observée (custom domain inclus) ; un
+ *     `CF-Connecting-IP` forgé n'y devient jamais `x-real-ip` sauf si la
+ *     connexion vient réellement des plages Cloudflare publiées. C'est
+ *     l'en-tête recommandé par Railway pour le rate limiting.
+ *  3. `cf-connecting-ip` — seulement en repli (utile derrière Cloudflare
+ *     hors Railway) : passé tel quel par l'edge Railway, il ne doit jamais
+ *     primer sur `x-real-ip`.
+ *  4. `x-forwarded-for` — dernier saut valide uniquement (voir ci-dessus).
+ *
+ * Hors edge/proxy de confiance (appel direct, dev local), aucun en-tête
+ * n'est authentifiable : le comportement reste celui d'avant (clé
+ * « unknown » si rien n'est valide), sans nouvelle surface de contournement.
+ */
+export function clientIpFromHeaders(headers: Headers): string | null {
+  return (
+    lastValidIp(headers.get("x-vercel-forwarded-for")) ??
+    lastValidIp(headers.get("x-real-ip")) ??
+    lastValidIp(headers.get("cf-connecting-ip")) ??
+    lastValidIp(headers.get("x-forwarded-for"))
+  );
+}
+
+function extractClientIp(headers: Headers): string | null {
+  return clientIpFromHeaders(headers);
 }
 
 const IPV4_RE =
