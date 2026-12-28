@@ -70,7 +70,7 @@ export const BALANCE_UNKNOWN_LABELS: Record<BalanceUnknownCause, string> = {
  *
  * ⚠️ L'ordre des tests compte : une réponse `401` accompagnée de
  * « Invalid API key » contient les mots « api key » ; conclure « clé absente »
- * enverrait le propriétaire ajouter une variable dans Vercel alors qu'il faut
+ * enverrait le propriétaire ajouter une variable dans Railway alors qu'il faut
  * d'abord vérifier la clé dans le hub revendeur. Le statut HTTP passe donc
  * avant la recherche du mot « manquant ».
  */

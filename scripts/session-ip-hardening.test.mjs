@@ -6,11 +6,12 @@
  * les autres sessions ni changer le format v1 ni le TOTP.
  *
  * NEW-02 : l'IP des limiteurs ne doit jamais être le premier saut
- * `x-forwarded-for` (forgeable). Sur Railway (détecté par l'environnement),
- * seul `x-real-ip` — écrasé par l'edge public — est lu ; aucun repli sur
- * un en-tête contrôlable par le client. Les autres environnements ne sont
- * préservés que lorsqu'ils sont explicitement identifiés (Vercel) ou hors
- * production (dev local/tests).
+ * `x-forwarded-for` (forgeable). NOKHBA n'est hébergé que sur Railway :
+ * en production, seul `x-real-ip` — écrasé par l'edge public — est lu,
+ * sans aucun repli sur un en-tête contrôlable par le client et sans
+ * aucune compatibilité avec un ancien hébergeur. Hors production, seuls
+ * les comportements nécessaires aux tests locaux sont conservés
+ * (`x-real-ip` local, sinon dernier saut valide de `x-forwarded-for`).
  *
  * Aucune base réelle, aucun réseau : NEW-01 est démontré sur le cœur réel
  * de révocation avec un adaptateur mémoire (même interface que Drizzle).
@@ -275,7 +276,7 @@ const headersOf = (obj) => new Headers(obj);
 
 const ENV_KEYS = [
   "RAILWAY_ENVIRONMENT", "RAILWAY_SERVICE_ID", "RAILWAY_SERVICE_NAME", "RAILWAY_PUBLIC_DOMAIN",
-  "VERCEL_ENV", "VERCEL", "NODE_ENV",
+  "NODE_ENV",
 ];
 /** Exécute `fn` dans un environnement explicite (sync), puis restaure l'original. */
 function withEnv(overrides, fn) {
@@ -295,7 +296,6 @@ function withEnv(overrides, fn) {
   }
 }
 const onRailway = (fn) => withEnv({ RAILWAY_ENVIRONMENT: "production", NODE_ENV: "production" }, fn);
-const onVercel = (fn) => withEnv({ VERCEL_ENV: "production", NODE_ENV: "production" }, fn);
 const onGenericDev = (fn) => withEnv({ NODE_ENV: "development" }, fn);
 
 test("NEW-02 : sur Railway, x-real-ip (écrasé par l'edge) prime sur tout le reste", () => {
@@ -310,10 +310,10 @@ test("NEW-02 : sur Railway, x-real-ip (écrasé par l'edge) prime sur tout le re
   });
 });
 
-test("NEW-02 : attaque Railway — x-vercel-forwarded-for falsifié ignoré", () => {
+test("NEW-02 : attaque Railway — en-tête historique falsifié ignoré", () => {
   onRailway(() => {
-    // L'en-tête Vercel ne doit jamais primer sur Railway : NOKHBA n'y est
-    // pas hébergé et rien ne prouve qu'il y soit écrasé.
+    // Un en-tête portant le nom de l'ancien hébergeur ne doit jamais être
+    // lu : NOKHBA n'y est plus hébergé et rien ne prouve qu'il y soit écrasé.
     const headers = headersOf({
       "x-vercel-forwarded-for": "1.2.3.4",
       "x-real-ip": "5.6.7.8",
@@ -364,6 +364,9 @@ test("NEW-02 : hors production, sans x-real-ip le dernier saut valide de x-forwa
     // Tout est illisible : aucune IP (le limiteur bascule sur « unknown »).
     assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "pas-une-ip, non-plus" })), null);
     assert.equal(clientIpFromHeaders(headersOf({})), null);
+    // Hors production, seuls les comportements locaux nécessaires subsistent :
+    // pas de repli sur cf-connecting-ip.
+    assert.equal(clientIpFromHeaders(headersOf({ "cf-connecting-ip": "1.2.3.4" })), null);
   });
 });
 
@@ -375,18 +378,16 @@ test("NEW-02 : production non identifiée → x-real-ip seul, aucun repli forgea
     );
     assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "1.2.3.4" })), null);
     assert.equal(clientIpFromHeaders(headersOf({ "x-vercel-forwarded-for": "1.2.3.4" })), null);
+    assert.equal(clientIpFromHeaders(headersOf({ "cf-connecting-ip": "1.2.3.4" })), null);
   });
 });
 
-test("NEW-02 : x-vercel-forwarded-for reste prioritaire uniquement sur Vercel détecté", () => {
-  onVercel(() => {
-    const headers = headersOf({
-      "x-vercel-forwarded-for": "203.0.113.9",
-      "x-real-ip": "5.6.7.8",
-      "x-forwarded-for": "1.2.3.4",
-    });
-    assert.equal(clientIpFromHeaders(headers), "203.0.113.9");
-  });
+test("NEW-02 : aucune branche ni lecture de l'ancien hébergeur dans l'extraction", () => {
+  const rateLimit = read("src/lib/rate-limit.ts");
+  assert.doesNotMatch(rateLimit, /isVercelRuntime|x-vercel-forwarded-for|VERCEL_ENV|process\.env\.VERCEL\b/);
+  const paygate = read("src/app/api/payments/paygate/go/route.ts");
+  assert.doesNotMatch(paygate, /x-vercel-ip-country/);
+  assert.match(paygate, /cf-ipcountry/, "seule la source géographique actuelle subsiste");
 });
 
 test("NEW-02 : IPv6 — extraction complète, clé normalisée en /64 comme avant", () => {
@@ -410,7 +411,7 @@ test("NEW-02 : tourner le premier saut forgé ne contourne plus le limiteur", ()
   });
 });
 
-test("NEW-02 : sur Railway, tourner x-vercel/x-forwarded-for forgés ne contourne pas le limiteur", () => {
+test("NEW-02 : sur Railway, tourner tous les en-têtes forgés ne contourne pas le limiteur", () => {
   onRailway(() => {
     const limit = { windowMs: 60_000, max: 2, prefix: "test-new02-railway-attack" };
     const attempts = ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((spoofed) =>
@@ -446,4 +447,6 @@ test("NEW-02 : PayGate transmet l'IP robuste, jamais le x-forwarded-for brut", (
   assert.match(route, /clientIpFromHeaders\(req\.headers\)/);
   assert.doesNotMatch(route, /headers\.get\("x-forwarded-for"\)/);
   assert.doesNotMatch(route, /headers\.get\("x-real-ip"\)/);
+  assert.doesNotMatch(route, /x-vercel-ip-country/);
+  assert.match(route, /headers\.get\("cf-ipcountry"\)/);
 });

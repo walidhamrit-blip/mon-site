@@ -98,7 +98,7 @@ const WEBHOOK_TEST_HINTS: Record<string, string> = {
   duplicate:
     "Déjà reçu une fois : ce delivery_id est connu, donc la chaîne fonctionnait déjà. Relancez pour un nouvel identifiant.",
   bad_signature:
-    "Signature refusée. Le secret token de G2G et G2G_WEBHOOK_SECRET_TOKEN (côté Vercel) ne correspondent pas, ou G2G_WEBHOOK_URL diffère de l'URL déclarée chez G2G au caractère près. Régénérez un token dans G2G → Webhook → « Generate random secret token », copiez-le AVANT de sauvegarder, mettez-le dans les variables Railway puis redéployez.",
+    "Signature refusée. Le secret token de G2G et G2G_WEBHOOK_SECRET_TOKEN (côté Railway) ne correspondent pas, ou G2G_WEBHOOK_URL diffère de l'URL déclarée chez G2G au caractère près. Régénérez un token dans G2G → Webhook → « Generate random secret token », copiez-le AVANT de sauvegarder, mettez-le dans les variables Railway puis redéployez.",
   not_configured:
     "Le déploiement qui répond n'a pas les variables : après avoir ajouté G2G_WEBHOOK_SECRET_TOKEN, G2G_WEBHOOK_URL ou G2G_USER_ID, il faut redéployer (Deployments → ⋯ → Redeploy).",
   db_error:

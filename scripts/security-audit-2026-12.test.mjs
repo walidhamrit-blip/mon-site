@@ -94,10 +94,10 @@ test("le secret cron n'est jamais accepté dans l'URL", () => {
 
 test("en production, le secret de diagnostic n'est accepté que dans l'en-tête", async () => {
   const { hasServerSecret } = await import("../src/lib/server-secret.ts");
-  const saved = { secret: process.env.CRON_SECRET, env: process.env.VERCEL_ENV };
+  const saved = { secret: process.env.CRON_SECRET, env: process.env.NODE_ENV };
   process.env.CRON_SECRET = "secret-de-test-diagnostic";
   try {
-    process.env.VERCEL_ENV = "production";
+    process.env.NODE_ENV = "production";
     assert.equal(
       hasServerSecret(new Request("https://nokhba.net.ly/api/health?key=secret-de-test-diagnostic")),
       false,
@@ -112,8 +112,8 @@ test("en production, le secret de diagnostic n'est accepté que dans l'en-tête"
       true,
     );
     // Hors production, le paramètre reste utilisable pour ouvrir le
-    // diagnostic dans un navigateur (aperçu, développement).
-    process.env.VERCEL_ENV = "preview";
+    // diagnostic dans un navigateur (développement local/tests).
+    process.env.NODE_ENV = "development";
     assert.equal(
       hasServerSecret(new Request("https://preview.example/api/health?key=secret-de-test-diagnostic")),
       true,
@@ -121,8 +121,8 @@ test("en production, le secret de diagnostic n'est accepté que dans l'en-tête"
   } finally {
     if (saved.secret !== undefined) process.env.CRON_SECRET = saved.secret;
     else delete process.env.CRON_SECRET;
-    if (saved.env !== undefined) process.env.VERCEL_ENV = saved.env;
-    else delete process.env.VERCEL_ENV;
+    if (saved.env !== undefined) process.env.NODE_ENV = saved.env;
+    else delete process.env.NODE_ENV;
   }
 });
 

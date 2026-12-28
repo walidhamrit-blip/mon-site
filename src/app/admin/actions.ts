@@ -165,7 +165,6 @@ export async function login(
   const forwardedProto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   const useSecureCookie =
     forwardedProto === "https" ||
-    Boolean(process.env.VERCEL) ||
     (process.env.NODE_ENV === "production" && forwardedProto !== "http");
   // Préfixe `__Host-` sur HTTPS (Railway / reverse-proxy TLS) : impose
   // `Path=/` et `Secure`. Sur HTTP local (`next start` hors TLS), on utilise

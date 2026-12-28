@@ -61,12 +61,12 @@ export async function GET(req: Request) {
   }
 
   const buyerCountry =
-    req.headers.get("x-vercel-ip-country") ||
     req.headers.get("cf-ipcountry") ||
     "XX";
-  // Même extraction que les limiteurs (`x-real-ip` Railway en priorité,
-  // dernier saut valide sinon) : ne jamais transmettre au processeur le
-  // premier saut `x-forwarded-for`, forgeable par le client.
+  // Même extraction que les limiteurs : en production Railway, seul
+  // `x-real-ip` (écrasé par l'edge public) est lu, sans aucun repli sur un
+  // en-tête forgeable. Ne jamais transmettre au processeur le premier saut
+  // `x-forwarded-for`.
   const buyerIp = clientIpFromHeaders(req.headers) ?? "";
 
   const resolved = await resolvePayGateProcessorRedirect({

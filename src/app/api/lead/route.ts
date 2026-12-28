@@ -102,7 +102,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Webhook optionnel (Formspree, Make, Zapier…) : WEBHOOK_URL sur Vercel.
+  // Webhook optionnel (Formspree, Make, Zapier…) : WEBHOOK_URL sur Railway.
   // Validation anti-SSRF : on refuse localhost/RFC1918/loopback pour
   // éviter qu'un attaquant ayant accès aux variables d'env transforme le
   // serveur en relais vers des services internes.

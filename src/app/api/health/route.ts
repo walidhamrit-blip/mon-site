@@ -112,8 +112,8 @@ function databaseHint(message: string): string {
  * Utilisée pour localiser la cause d'un échec de création de paiement :
  *  - `database.connected:false` → `DATABASE_URL` absente ou base injoignable ;
  *  - `nowpayments.apiKeyConfigured:false` → `NOWPAYMENTS_API_KEY` absente
- *    de l'environnement qui sert cette route (Vercel : vérifier
- *    l'environnement « Production » puis redéployer) ;
+ *    de l'environnement qui sert cette route (Railway : vérifier
+ *    l'environnement « production » puis redéployer le service) ;
  *  - `nowpayments.reachable:false` → sortie réseau vers NOWPayments bloquée ;
  *  - `nowpayments.apiKeyValid:false` → la clé est refusée par
  *    l'environnement visé (`apiKeyError` = corps exact du refus) : clé
@@ -345,7 +345,7 @@ export async function GET(req: Request) {
    */
   if (process.env.LEAD_NOTIFICATION_EMAIL?.trim() && !configuredLeadRecipient()) {
     warnings.push(
-      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable sur Vercel.`,
+      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable Railway.`,
     );
   }
   if (leadRecipient === siteConfig.email) {
@@ -416,27 +416,23 @@ export async function GET(req: Request) {
       time: new Date().toISOString(),
       siteUrl: (process.env.SITE_URL?.trim() || siteConfig.url).replace(/\/+$/, ""),
       /**
-       * Environnement réel du processus. Production = Railway
-       * (`RAILWAY_ENVIRONMENT`, `RAILWAY_PUBLIC_DOMAIN`) ; les variables
-       * homonymes d'anciennes plateformes ne sont lues qu'en repli, sans que
-       * le fonctionnement en dépende.
+       * Environnement réel du processus Railway uniquement
+       * (`RAILWAY_ENVIRONMENT`, `RAILWAY_PUBLIC_DOMAIN`). Aucune variable
+       * d'un ancien hébergeur n'est lue.
        */
       host: {
         env:
           process.env.RAILWAY_ENVIRONMENT ??
-          process.env.VERCEL_ENV ??
           process.env.NODE_ENV ??
           null,
         // Le SHA du commit est volontairement omis : sur une route publique
         // il pourrait aider un attaquant à corréler des CVE framework avec
         // une version précise. On garde `deploymentUrl` (utile au debug
         // pour savoir si l'utilisateur parle au bon environnement) et
-        // `env` (production / environnement de l'hébergeur).
+        // `env` (environnement Railway du processus).
         deploymentUrl: process.env.RAILWAY_PUBLIC_DOMAIN
           ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
-          : process.env.VERCEL_URL
-            ? `https://${process.env.VERCEL_URL}`
-            : null,
+          : null,
       },
       database,
       nowpayments,

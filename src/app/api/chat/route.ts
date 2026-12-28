@@ -40,8 +40,8 @@ import {
  * appelées en `fetch` direct (Google Gemini en tête, puis n'importe quel
  * point d'entrée OpenAI compatible). Aucune passerelle de plateforme
  * d'hébergement, aucun SDK fournisseur : la route fonctionne sur Railway avec
- * zéro dépendance npm à un service de déploiement. Une clé laissée sur
- * l'ancienne passerelle (`AI_GATEWAY_API_KEY`) est volontairement ignorée.
+ * zéro dépendance npm à un service de déploiement. Aucune clé de passerelle
+ * hébergée n'est lue.
  */
 
 export const runtime = "nodejs";
@@ -227,10 +227,9 @@ function openAiCompatible(
  *                      OpenRouter, Mistral…) via CHAT_BASE_URL / CHAT_MODEL ;
  *  3. OPENAI_API_KEY — clé partagée avec le générateur SEO de l'admin.
  *
- * Il n'y a plus de 4e fournisseur : la passerelle IA de l'ancienne plateforme
- * d'hébergement (et son SDK) a été retirée. `AI_GATEWAY_API_KEY`,
- * `AI_GATEWAY_BASE_URL` et `AI_CHAT_MODEL` ne sont plus lus — si elles
- * subsistent dans un environnement, elles sont sans effet.
+ * Il n'y a pas de 4e fournisseur : aucune passerelle IA hébergée par une
+ * plateforme et aucun SDK de passerelle ne sont utilisés. Seules les trois
+ * clés ci-dessus sont lues.
  */
 function resolveProvider(): LlmProvider | null {
   const geminiKey = process.env.GEMINI_API_KEY?.trim();

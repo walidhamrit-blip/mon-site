@@ -338,19 +338,19 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(code(read("src/lib/fazercards-catalog-select.ts")), /REST_WINDOW_FLOOR = 40/);
 });
 
-test("les routes longues exploitent Vercel Pro (300 s) et le budget dédié", () => {
+test("les routes longues déclarent 300 s et le budget dédié", () => {
   // 30/11/2026 : le fournisseur liste ~1 100–1 300 catégories (291 top-ups,
-  // 400 cartes, 351 clés reportées en UNE passe de 25 s). Le plan Pro autorise
-  // 300 s par fonction : le cron quotidien et le refresh admin doivent en
-  // profiter, sinon le catalogue reste à ~la moitié du catalogue fournisseur.
+  // 400 cartes, 351 clés reportées en UNE passe de 25 s). Les routes
+  // déclarent explicitement 300 s : le cron quotidien et le refresh admin
+  // doivent en profiter, sinon le catalogue reste à ~la moitié du catalogue.
   const cron = code(read("src/app/api/cron/fazercards-catalog/route.ts"));
-  assert.match(cron, /maxDuration = 300/, "le cron doit demander 300 s (Pro)");
+  assert.match(cron, /maxDuration = 300/, "le cron doit déclarer 300 s");
   assert.match(cron, /fazercardsSyncTimeBudgetMs\(\)/,
     "le cron doit passer le budget LONG à la synchro");
   assert.match(cron, /force: true/);
 
   const route = code(read("src/app/api/fazercards/catalog/route.ts"));
-  assert.match(route, /maxDuration = 300/, "le refresh admin doit demander 300 s (Pro)");
+  assert.match(route, /maxDuration = 300/, "le refresh admin doit déclarer 300 s");
   assert.match(route, /categoriesListed/,
     "la réponse doit exposer les familles listées (diagnostic des familles reportées)");
 

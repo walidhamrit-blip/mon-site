@@ -493,24 +493,21 @@ test("bascule avec cache déjà rempli : la clé change avec le mode figé au d�
 
 test("en production, seul un snapshot public-api peut être activé", () => {
   const prod = { NODE_ENV: "production" };
-  const vercelProd = { NODE_ENV: "production", VERCEL_ENV: "production" };
-  const vercelPreview = { NODE_ENV: "production", VERCEL_ENV: "preview" };
   assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "public-api" }, prod), { ok: true });
   assert.deepEqual(
     evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, prod),
     { ok: false, reason: "seed_defaults_in_production" },
   );
   assert.deepEqual(
-    evaluateEmergencySnapshotActivation({ source: "unknown" }, vercelProd),
+    evaluateEmergencySnapshotActivation({ source: "unknown" }, prod),
     { ok: false, reason: "unknown_source_in_production" },
   );
   // Hors production : démo/CI/dev peuvent utiliser le snapshot seed.
   assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, { NODE_ENV: "development" }), { ok: true });
   assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, {}), { ok: true });
-  assert.deepEqual(evaluateEmergencySnapshotActivation({ source: "seed-defaults" }, vercelPreview), { ok: true });
-  assert.equal(isEmergencyProductionEnv(vercelProd), true);
-  assert.equal(isEmergencyProductionEnv(vercelPreview), false);
-  assert.equal(isEmergencyProductionEnv({ NODE_ENV: "production" }), true);
+  assert.equal(isEmergencyProductionEnv(prod), true);
+  assert.equal(isEmergencyProductionEnv({ NODE_ENV: "development" }), false);
+  assert.equal(isEmergencyProductionEnv({}), false);
 });
 
 test("le garde-fou est appliqué sur la lecture publique du catalogue", () => {

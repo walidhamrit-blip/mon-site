@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /**
- * Détachement de Vercel — garde-fous de non-régression.
+ * Exclusivité Railway — garde-fous de non-régression.
  *
- * Le site est hébergé et déployé par Railway. Ces tests verrouillent trois
- * choses :
- *   1. aucune configuration, dépendance ni workflow Vercel ne subsiste ;
+ * Le site est hébergé et déployé uniquement par Railway. Ces tests verrouillent :
+ *   1. aucune configuration, dépendance, workflow, variable ni en-tête
+ *      destiné à un ancien hébergeur ne subsiste dans le runtime ;
  *   2. le plan des tâches automatiques (`config/crons.json`) reste complet —
  *      en particulier `/api/cron/digital-orders` toutes les 5 minutes ;
  *   3. la chaîne de déploiement Railway (railway.toml + Dockerfile + image
@@ -15,7 +15,7 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -76,7 +76,7 @@ test("le plan de cron couvre les cinq tâches métier", () => {
   assert.equal(byPath["/api/cron/g2g-delivery"], undefined);
 });
 
-test("digital-orders conserve sa fréquence de 5 minutes hors Vercel", () => {
+test("digital-orders conserve sa fréquence de 5 minutes sur Railway", () => {
   const entry = byPath["/api/cron/digital-orders"];
   assert.equal(entry.trigger, "external-pinger");
   // La route existe, exige CRON_SECRET et n'a pas été désactivée au passage.
@@ -134,10 +134,24 @@ test("la chaîne de déploiement Railway reste en place", () => {
   assert.match(config, /STANDALONE_OUTPUT/, "le mode autonome doit rester activable");
 });
 
-test("les variables de détection hors-Vercel ne sont pas supprimées", () => {
-  // `VERCEL_ENV` n'est plus une dépendance : sa présence vaut preuve que la
-  // détection « production » garde son repli hors plateforme (audit sécurité).
-  assert.match(read("src/lib/server-secret.ts"), /VERCEL_ENV/);
-  assert.match(read("src/lib/csrf.ts"), /VERCEL_URL|RAILWAY_PUBLIC_DOMAIN|SITE_URL/);
-  assert.match(read("scripts/hosting-production.test.mjs"), /hors[- ]Vercel/);
+test("le runtime ne lit aucune variable ni aucun en-tête d'ancien hébergeur", () => {
+  const srcRoot = join(root, "src");
+  const listSourceFiles = (dir) =>
+    readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) return listSourceFiles(path);
+      return entry.isFile() && /\.(ts|tsx)$/.test(entry.name) ? [path] : [];
+    });
+  for (const file of listSourceFiles(srcRoot)) {
+    const source = readFileSync(file, "utf8");
+    assert.doesNotMatch(
+      source,
+      /process\.env\.(?:NEXT_PUBLIC_)?VERCEL|x-vercel/i,
+      `${file} ne doit pas lire de compatibilité d'ancien hébergeur`,
+    );
+  }
+  // La détection « production » et les hôtes légitimes restent explicites.
+  assert.match(read("src/lib/server-secret.ts"), /NODE_ENV === "production"/);
+  assert.match(read("src/lib/csrf.ts"), /RAILWAY_PUBLIC_DOMAIN/);
+  assert.match(read("src/lib/csrf.ts"), /SITE_URL/);
 });

@@ -17,6 +17,5 @@ covers-raw
 .cache
 *.tsbuildinfo
 next-env.d.ts
-.vercel
 npm-debug.log*
 .DS_Store

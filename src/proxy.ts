@@ -17,7 +17,7 @@ import { isTelegramMiniAppPath, TELEGRAM_SURFACE_HEADER } from "@/lib/telegram-m
  * - `X-Frame-Options: SAMEORIGIN` uniquement en production :
  *   protège contre le clickjacking externe tout en autorisant nos démos
  *   internes (`/live-demos/...`) embarquées dans `<iframe>`, et sans
- *   bloquer l'aperçu temps réel hors production (Vercel Preview / Arena).
+ *   bloquer l'aperçu temps réel hors production (local / Arena).
  * - `Permissions-Policy` : conserve `autoplay=(self)` et `fullscreen=*`
  *   pour la visionneuse interactive plein écran.
  */
@@ -80,12 +80,9 @@ export function proxy(request: NextRequest) {
   // La Mini App Telegram (`/tg`) est embarquée par web.telegram.org : sa CSP
   // `frame-ancestors` (next.config.ts) remplace X-Frame-Options sur cette
   // seule route. Partout ailleurs, l'anti-clickjacking reste SAMEORIGIN.
-  // Production = `VERCEL_ENV` sur Vercel (les Preview restent ouverts pour
-  // l'aperçu en iframe), sinon `NODE_ENV` sur un hébergement classique.
-  const hostedEnv = process.env.VERCEL_ENV?.trim();
-  const isProduction = hostedEnv
-    ? hostedEnv === "production"
-    : process.env.NODE_ENV === "production";
+  // Production Railway uniquement : `NODE_ENV=production`. Hors production
+  // (dev local/tests/aperçu), la réponse reste ouverte à l'iframe d'aperçu.
+  const isProduction = process.env.NODE_ENV === "production";
   if (isProduction && !isTelegramMiniAppPath(pathname)) {
     response.headers.set("X-Frame-Options", "SAMEORIGIN");
   }

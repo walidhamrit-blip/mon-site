@@ -35,7 +35,7 @@ function requestOrigin(req: Request): string | null {
   const origin = req.headers.get("origin")?.trim();
   if (origin && /^https?:\/\//i.test(origin)) return origin.replace(/\/+$/, "");
 
-  // 2) En-têtes de proxy (Vercel, aperçu e2b, nginx…) puis Host direct.
+  // 2) En-têtes de proxy (Railway, aperçu e2b, proxy local…) puis Host direct.
   const host =
     req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
     req.headers.get("host")?.trim();

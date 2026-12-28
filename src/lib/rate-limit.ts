@@ -1,11 +1,11 @@
 // Limiteur de débit partagé (in-memory) — côté serveur uniquement.
 //
 // Limites connues :
-//  - l'état est conservé en mémoire du processus Node : sur Vercel, chaque
-//    instance serverless a sa propre mémoire (donc la limite est *par
-//    instance* et non globale). C'est suffisant pour bloquer les abus
-//    ponctuels (force brute login, spam formulaires) ; pour une limite
-//    globale, brancher un backend Redis/Upstash.
+//  - l'état est conservé en mémoire du processus Node : sur Railway, chaque
+//    processus/réplica a sa propre mémoire (donc la limite est *par instance*
+//    et non globale). C'est suffisant pour bloquer les abus ponctuels
+//    (force brute login, spam formulaires) ; pour une limite globale,
+//    brancher un backend Redis/Upstash.
 //  - la table est purgée périodiquement (toutes les 5 minutes) pour
 //    éviter une fuite mémoire sur les instances long-lived.
 //
@@ -14,12 +14,11 @@
 //    un NAT partagé n'est pas bloqué par les autres utilisateurs ;
 //  - normalisation IPv6 (forme canonique + repli IP tronquée /64 sur
 //    les préfixes résidentiels) ;
-//  - identification du client résistante à la falsification d'en-tête,
-//    par environnement explicitement détecté (voir `clientIpFromHeaders`) :
-//    Railway → `x-real-ip` uniquement (écrasé par l'edge public, aucun
-//    repli sur un en-tête forgeable) ; Vercel → son en-tête plateforme ;
-//    production non identifiée → `x-real-ip` seul ; dev local/tests →
-//    dernier saut valide de `x-forwarded-for`, jamais le premier ;
+//  - identification du client résistante à la falsification d'en-tête
+//    (voir `clientIpFromHeaders`) : Railway/production → `x-real-ip`
+//    uniquement (écrasé par l'edge public, aucun repli sur un en-tête
+//    forgeable) ; dev local/tests → `x-real-ip` si un proxy local le pose,
+//    sinon dernier saut valide de `x-forwarded-for`, jamais le premier ;
 //  - délai minimum entre deux requêtes pour bloquer les rafales.
 
 interface BucketEntry {
@@ -99,11 +98,9 @@ function hasEnv(name: string): boolean {
 }
 
 /**
- * Environnement d'exécution explicitement identifié par la plateforme.
- * Railway pose `RAILWAY_ENVIRONMENT` (et `RAILWAY_SERVICE_ID` /
- * `RAILWAY_PUBLIC_DOMAIN` selon la configuration du service) ; Vercel pose
- * `VERCEL_ENV`/`VERCEL`. Sans l'un de ces marqueurs, on ne prétend pas
- * connaître la chaîne de proxys — d'où les replis différenciés ci-dessous.
+ * Railway est la seule plateforme de production. Elle pose notamment
+ * `RAILWAY_ENVIRONMENT` (et `RAILWAY_SERVICE_ID` /
+ * `RAILWAY_PUBLIC_DOMAIN` selon la configuration du service).
  */
 function isRailwayRuntime(): boolean {
   return (
@@ -114,45 +111,23 @@ function isRailwayRuntime(): boolean {
   );
 }
 
-function isVercelRuntime(): boolean {
-  return hasEnv("VERCEL_ENV") || hasEnv("VERCEL");
-}
-
 /**
  * IP du client vue par le proxy de confiance, sans normalisation.
  *
- * Par environnement, jamais par simple présence d'un en-tête :
- *  - Railway (détecté) : `x-real-ip` UNIQUEMENT. L'edge public Railway
- *    l'écrase à chaque requête (custom domain inclus) avec l'IP distante
- *    observée ; un `x-vercel-forwarded-for`, un `cf-connecting-ip` ou un
- *    `x-forwarded-for` forgé par le client ne doit jamais y être lu en
- *    repli. `x-real-ip` absent/illisible → `null` (le limiteur bascule sur
- *    « unknown »), plutôt qu'une IP inventée par le client.
- *  - Vercel (détecté) : `x-vercel-forwarded-for` défini par la plateforme,
- *    puis `x-real-ip`, puis dernier saut valide de `x-forwarded-for`.
- *  - Production non identifiée : `x-real-ip` seul (en-tête mono-valeur
- *    posé par les reverse-proxys usuels comme Caddy/nginx) ; aucun repli
- *    sur les chaînes forgeables.
- *  - Hors production (dev local, tests, aperçu) : `x-real-ip`, puis
- *    `cf-connecting-ip`, puis dernier saut valide de `x-forwarded-for` —
- *    le comportement historique borné, sans jamais prendre le premier saut.
+ * NOKHBA n'est hébergé que sur Railway :
+ *  - Railway détecté ou `NODE_ENV=production` : `x-real-ip` UNIQUEMENT.
+ *    L'edge public Railway l'écrase à chaque requête (custom domain
+ *    inclus) avec l'IP distante observée. Aucun autre en-tête n'est lu en
+ *    repli : `x-real-ip` absent/illisible → `null` (le limiteur bascule
+ *    sur « unknown »), plutôt qu'une IP inventée par le client.
+ *  - Hors production (dev local/tests uniquement) : `x-real-ip` si un
+ *    proxy local le pose, sinon dernier saut valide de
+ *    `x-forwarded-for` — jamais le premier saut, forgeable.
  */
 export function clientIpFromHeaders(headers: Headers): string | null {
   const realIp = lastValidIp(headers.get("x-real-ip"));
-  if (isRailwayRuntime()) return realIp;
-  if (isVercelRuntime()) {
-    return (
-      lastValidIp(headers.get("x-vercel-forwarded-for")) ??
-      realIp ??
-      lastValidIp(headers.get("x-forwarded-for"))
-    );
-  }
-  if (process.env.NODE_ENV === "production") return realIp;
-  return (
-    realIp ??
-    lastValidIp(headers.get("cf-connecting-ip")) ??
-    lastValidIp(headers.get("x-forwarded-for"))
-  );
+  if (isRailwayRuntime() || process.env.NODE_ENV === "production") return realIp;
+  return realIp ?? lastValidIp(headers.get("x-forwarded-for"));
 }
 
 function extractClientIp(headers: Headers): string | null {

@@ -150,12 +150,8 @@ export async function POST(req: Request) {
       : await createClientSubscription(parsed.data);
     if (!result.ok) {
       // Détail de la passerelle : affiché hors production seulement
-      // (diagnostic). Sur Vercel, `VERCEL_ENV` fait foi ; ailleurs,
-      // `NODE_ENV=production` (Docker, VPS, Railway…).
-      const hostedEnv = process.env.VERCEL_ENV?.trim();
-      const inProduction = hostedEnv
-        ? hostedEnv === "production"
-        : process.env.NODE_ENV === "production";
+      // (diagnostic). Production Railway = `NODE_ENV=production`.
+      const inProduction = process.env.NODE_ENV === "production";
       const showDetail = !inProduction || result.code !== "gateway_error";
       return NextResponse.json(
         { ok: false, error: result.code, message: showDetail ? result.message : undefined },
