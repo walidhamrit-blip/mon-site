@@ -22,7 +22,7 @@ export const metadata = {
  * information sur la base ou le jeton. Il distingue la déconnexion locale
  * (réussie, ce navigateur) de la révocation serveur (non confirmée).
  */
-const REVOCATION_FAILEDLT =
+const REVOCATION_FAILED_ALERT =
   "Déconnexion effectuée dans ce navigateur, mais la révocation de la session précédente n'a pas pu être confirmée. Si vous avez partagé ou exposé cette session, révoquez toutes les sessions depuis le panneau d'administration, puis reconnectez-vous.";
 
 export default async function AdminLoginPage({
@@ -64,7 +64,7 @@ export default async function AdminLoginPage({
               role="alert"
               className="mb-5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs leading-5 font-medium text-amber-900"
             >
-              {REVOCATION_FAILEDLT}
+              {REVOCATION_FAILED_ALERT}
             </div>
           )}
 
