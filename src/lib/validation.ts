@@ -18,6 +18,7 @@ import {
   isPayGateSharedDomain,
   isValidPayGateWallet,
 } from "@/lib/paygate-config";
+import { isValidWebhookUrl } from "@/lib/webhook-validate";
 
 /* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) ---------- */
 
@@ -201,23 +202,187 @@ export const payGateConfigSchema = z
 
 /* ---------- Nouvelle demande (formulaire public -> /api/lead) ---------- */
 
+/*
+ * Découverte du 20/12/2026 dans `/admin/leads` : une salve de sondes XSS
+ * stockées (marqueur `ZQ272009`, une variable `window.__zqN` par champ —
+ * `<img onerror>`, `"><svg onload>`, `</td><script>`, `</script><script>`,
+ * `{{7*7}}`…). Ces charges n'ont PAS été exécutées à l'affichage (React
+ * échappe `{value}`, les e-mails passent par `escapeHtml`, Telegram par
+ * `escapeTelegramHtml`, l'export CSV par `csvCell`) — la preuve : elles
+ * s'affichent en texte brut dans l'administration. Mais elles étaient
+ * entrées en base : les anciens schémas acceptaient n'importe quelle
+ * chaîne pour les champs « à choix », donc un POST direct contournait les
+ * `<select>` du formulaire. Les listes fermées ci-dessous (clés de
+ * `lead-fields.ts`, plus les sentinelles du formulaire d'audit) et le
+ * rejet des métacaractères HTML sur les champs libres ajoutent une
+ * défense en profondeur : la charge n'est même plus stockée. L'encodage à
+ * la sortie reste la barrière principale — ne jamais s'y substituer.
+ *
+ * Campagne du 29/11/2026 (marqueur `P3cfec0d94`, `source=p3`), même
+ * pattern sur trois autres classes : injection SQL temporelle
+ * (`pg_sleep(3)`, `SLEEP(3)`, `||…||`), injection de gabarit
+ * (`{{7*7}}`, `${7*7}`, `#{7*7}`) et SSRF vers les métadonnées cloud
+ * (`http://169.254.169.254/latest/meta-data/…` glissée dans le message du
+ * formulaire d'audit). Aucune n'a pu s'exécuter : Drizzle paramètre
+ * toutes les requêtes, aucun moteur de gabarit n'évalue ces chaînes et
+ * rien ne va chercher l'URL d'audit sur le réseau. Leurs signatures sont
+ * néanmoins rejetées ci-dessous (défense en profondeur), de même que
+ * toute URL du message pointant vers un hôte privé/link-local — la
+ * détection réutilise `isValidWebhookUrl` (mêmes règles que le webhook
+ * sortant, IP encodées normalisées par le parseur d'URL).
+ */
+export const LEAD_SECTORS = [
+  "restaurant",
+  "clinic",
+  "boutique",
+  "realestate",
+  "education",
+  "hotel",
+  "other",
+  // Sentinelle de `AuditRequestForm` (source portée par la valeur brute).
+  "audit",
+] as const;
+export const LEAD_NEEDS = [
+  "static-site",
+  "content",
+  "booking",
+  "language",
+  "vitrine",
+  "vitrine-plus",
+  "shop",
+  "redesign",
+  "audit",
+] as const;
+export const LEAD_BUDGETS = [
+  "35-50",
+  "50-100",
+  "100+",
+  "quote",
+  "under-300",
+  "300-600",
+  "600-1000",
+  "1000+",
+  // Anciennes clés encore affichées par `lead-fields.ts` (historique admin).
+  "1000-1500",
+  "1500-2500",
+  "2500-4500",
+  "4500+",
+  "à définir",
+] as const;
+export const LEAD_DEADLINES = ["urgent", "7-14", "flexible", "24-48h"] as const;
+
+/** Champs sur une ligne : ni chevrons, ni caractères de contrôle (un retour à la ligne injecterait des en-têtes dans l'objet de l'e-mail de notification). */
+const SINGLE_LINE_FORBIDDEN = /[<>]|[\u0000-\u001f\u007f]/;
+/** Message libre : on tolère « budget < 300 $ » ou « a < b », pas une balise (le HTML n'ouvre une balise que si une lettre suit immédiatement `<`) ni un gestionnaire d'événement. */
+const MESSAGE_FORBIDDEN =
+  /<[a-zA-Z/!?]|\bon(?:error|load|click|dblclick|mouse\w*|key\w*|pointer\w*|touch\w*|focus|blur|change|input|submit|toggle|animation\w*|scroll|resize)\s*=|j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t\s*:|data\s*:\s*text\/html/i;
+const MESSAGE_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+/**
+ * Signatures d'injection SQL temporelle/booléenne et d'extraction.
+ * Défense en profondeur uniquement : la vraie barrière est le
+ * paramétrage Drizzle — un filtre par signatures se contourne toujours
+ * (encodages, commentaires), il ne doit jamais porter seul la sécurité.
+ * Volontairement étroit pour épargner le client légitime qui *décrit* un
+ * problème (« je soupçonne une injection SQL » passe, `pg_sleep(` non).
+ */
+const SQL_INJECTION =
+  /pg_sleep\s*\(|\bsleep\s*\(|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bunion\s+(?:all\s+)?select\b|;\s*(?:select|insert|update|delete|drop|alter|create|truncate|exec(?:ute)?)\b|\binformation_schema\b|\bxp_cmdshell\b|\bload_file\s*\(|\binto\s+(?:out|dump)file\b|'\s*(?:or|and)\s+(?:\d+\s*=\s*\d+|'[^']*'\s*=\s*')/i;
+
+/** Syntaxes d'injection de gabarit (SSTI) — aucun moteur ne les évalue ici. */
+const TEMPLATE_INJECTION = /\{\{|\$\{|#\{/;
+
+const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/gi;
+
+/**
+ * Le message contient-il une URL vers un hôte privé, link-local ou de
+ * métadonnées cloud (SSRF stockée — ex. formulaire d'audit) ? Réutilise
+ * `isValidWebhookUrl` : le parseur WHATWG normalise les formes encodées
+ * (`2130706433`, `0x7f000001`, IPv6) avant comparaison aux plages privées.
+ * Une candidate non parsable est ignorée : aucun outil ne saura l'ouvrir.
+ */
+function messageHasPrivateUrl(message: string): boolean {
+  for (const match of message.matchAll(URL_IN_TEXT)) {
+    const candidate = match[0].replace(/[.,;:!?)\]}]+$/, "");
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    // IPv6 mappée IPv4 loopback (::ffff:127.0.0.1) — hors des plages du
+    // validateur webhook, couverte ici par prudence.
+    if (/::ffff:(7f00:|127\.)/.test(host)) return true;
+    if (!isValidWebhookUrl(candidate)) return true;
+  }
+  return false;
+}
+
+const singleLine = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(max)
+    .refine(
+      (value) =>
+        !SINGLE_LINE_FORBIDDEN.test(value) &&
+        !SQL_INJECTION.test(value) &&
+        !TEMPLATE_INJECTION.test(value),
+      "Caractères invalides.",
+    );
+
 export const leadInputSchema = z.object({
-  business: z.string().min(2).max(300),
-  sector: z.string().min(2).max(100),
-  need: z.string().min(1).max(100),
-  budget: z.string().min(1).max(100),
-  deadline: z.string().min(1).max(100),
-  name: z.string().min(2).max(200),
-  phone: z.string().min(6).max(50),
+  business: singleLine(2, 300),
+  sector: z.enum(LEAD_SECTORS),
+  need: z.enum(LEAD_NEEDS),
+  budget: z.enum(LEAD_BUDGETS),
+  deadline: z.enum(LEAD_DEADLINES),
+  name: singleLine(2, 200),
+  phone: z
+    .string()
+    .trim()
+    .min(6)
+    .max(50)
+    .refine(
+      (value) =>
+        /^[0-9\s\-().+]+$/.test(value) &&
+        value.replace(/\D/g, "").length >= 6,
+      "Numéro de téléphone invalide.",
+    ),
   email: z
     .string()
     .email("Email invalide")
     .max(200)
     .optional()
     .or(z.literal("")),
-  message: z.string().max(4000).optional(),
-  utm: z.string().max(1000).optional(),
-  locale: z.string().max(10).optional(),
+  message: z
+    .string()
+    .max(4000)
+    .refine(
+      (value) =>
+        !MESSAGE_FORBIDDEN.test(value) &&
+        !MESSAGE_CONTROL.test(value) &&
+        !SQL_INJECTION.test(value) &&
+        !TEMPLATE_INJECTION.test(value) &&
+        !messageHasPrivateUrl(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  utm: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine(
+      (value) =>
+        !/[<>"']|[\u0000-\u001f\u007f]/.test(value) &&
+        !SQL_INJECTION.test(value) &&
+        !TEMPLATE_INJECTION.test(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  locale: z.enum(["ar", "en"]).optional(),
 });
 
 export type LeadInput = z.infer<typeof leadInputSchema>;
