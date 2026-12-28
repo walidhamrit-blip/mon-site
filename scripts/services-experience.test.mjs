@@ -238,6 +238,37 @@ test("la trame du nom de marque balaie un soleil doré, sans mouvement imposé",
   assert.match(halftone, /cancelAnimationFrame\(request\)/);
 });
 
+test("les titres reçoivent une lumière dorée, sans or figé au repos", () => {
+  const css = read("src/app/services-experience.css");
+  // Or solaire en jetons, jamais une valeur écrite en dur dans le dégradé.
+  assert.match(css, /--svx-sun: #ffb31c;/);
+  assert.match(css, /--svx-sun-hot: #ffe09a;/);
+  // L'or est peint dans les lettres, sur les blocs qui portent déjà l'apparition.
+  // Le garde-fou couvre aussi `color-mix` : sans lui, un titre transparent
+  // resterait invisible sur un navigateur qui ne sait pas mélanger les couleurs.
+  assert.match(css, /@supports \(\(background-clip: text\) or \(-webkit-background-clip: text\)\) and \(background: color-mix/);
+  assert.match(css, /\.svx-title \.svx-line-in,\s*\n\s*\.svx-t-hero \.svx-word \{/);
+  // Le héros garde son entrée mot à mot en plus de la lumière.
+  assert.match(css, /animation: svx-word 1\.1s var\(--svx-ease\) both, svx-title-sun 9s linear infinite;/);
+  assert.match(css, /background-clip: text;/);
+  assert.match(css, /-webkit-text-fill-color: transparent;/);
+  assert.match(css, /animation: svx-title-sun 9s linear infinite;/);
+  // Au repos (et sans mouvement), la position ne montre que l'encre.
+  assert.match(css, /background-position: 100% 0;/);
+  assert.match(css, /@keyframes svx-title-sun \{\s*\n\s*0%, 10% \{ background-position: 100% 0; \}/);
+  // Les titres encore en attente de révélation restent en encre pleine.
+  assert.match(css, /\.svx \[data-reveal-state="wait"\]\.svx-line-in/);
+});
+
+test("les captures de réalisations sont montrées entières, sans rognage", () => {
+  const css = read("src/app/services-experience.css");
+  // `cover` rognait la capture dès que son ratio s'écartait du cadre 16/10.
+  assert.match(css, /\.svx-shot img \{ object-fit: contain;/);
+  assert.doesNotMatch(css, /\.svx-shot img \{ object-fit: cover;/);
+  // Le cadre garde son ratio : la marge éventuelle est un passe-partout, pas un trou.
+  assert.match(css, /\.svx-shot > div \{[^}]*aspect-ratio: 16 \/ 10;/);
+});
+
 /* ── Une information, un emplacement (passe éditoriale du 22/12/2026) ────── */
 
 const view = read("src/components/services-experience/services-experience.tsx");

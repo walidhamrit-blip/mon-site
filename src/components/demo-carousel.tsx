@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import Image from "next/image";
 import { AnimatePresence, m, useReducedMotion } from "framer-motion";
-import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, Maximize2, Pause, Play, X } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { imageOptimizationProps } from "@/lib/image-source";
 import { useElementInView } from "@/lib/use-element-in-view";
@@ -36,6 +37,14 @@ export function DemoCarousel({
   const resumeTimer = useRef<number | null>(null);
   const [interacting, setInteracting] = useState(false);
   const [pageVisible, setPageVisible] = useState(true);
+  // Aperçu plein écran : la capture entière, sans recadrage.
+  const [fullscreen, setFullscreen] = useState(false);
+  // Le portail n'existe qu'après l'hydratation : aucun `document` au build.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   const reducedMotion = useReducedMotion();
   const { ref, inView } = useElementInView<HTMLDivElement>(0.2);
   const count = slides.length;
@@ -49,7 +58,8 @@ export function DemoCarousel({
     !interacting &&
     !reducedMotion &&
     inView &&
-    pageVisible;
+    pageVisible &&
+    !fullscreen;
 
   useEffect(() => {
     const update = () => setPageVisible(!document.hidden);
@@ -57,6 +67,20 @@ export function DemoCarousel({
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setFullscreen(false);
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [fullscreen]);
 
   useEffect(() => {
     if (!playing || count < 2) return;
@@ -210,6 +234,15 @@ export function DemoCarousel({
             <button
               type="button"
               className={styles.control}
+              onClick={() => setFullscreen(true)}
+              aria-label={ar ? "عرض الصورة بملء الشاشة" : "View the preview fullscreen"}
+              title={ar ? "ملء الشاشة" : "Fullscreen"}
+            >
+              <Maximize2 className="h-4 w-4" aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className={styles.control}
               onClick={() => goTo(current - 1)}
               aria-label={ar ? "المثال السابق" : "Previous demo"}
               title={ar ? "السابق" : "Previous"}
@@ -246,6 +279,41 @@ export function DemoCarousel({
           </div>
         </div>
       )}
+
+      {mounted &&
+        fullscreen &&
+        createPortal(
+          <div
+            className={styles.fullscreen}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${ar ? "معاينة كاملة" : "Full preview"} — ${slide.title}`}
+            onClick={() => setFullscreen(false)}
+          >
+            <Image
+              src={slide.image}
+              alt={slide.alt}
+              fill
+              sizes="100vw"
+              quality={90}
+              className={styles.fullscreenImage}
+              {...imageOptimizationProps(slide.image)}
+            />
+            <button
+              type="button"
+              className={styles.fullscreenClose}
+              onClick={(event) => {
+                event.stopPropagation();
+                setFullscreen(false);
+              }}
+              aria-label={ar ? "إغلاق المعاينة" : "Close the full preview"}
+              autoFocus
+            >
+              <X className="h-5 w-5" aria-hidden="true" />
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
