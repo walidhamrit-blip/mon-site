@@ -70,23 +70,39 @@ export async function isAdminSessionRevokedWithStore(
 }
 
 /**
+ * Résultat détaillé d'une tentative de révocation individuelle.
+ *
+ * - `revoked` : le jeton était une session vivante et sa révocation a été
+ *   persistée ;
+ * - `not-a-live-session` : jeton invalide ou déjà expiré — rien à révoquer
+ *   côté serveur, et il ne peut de toute façon plus authentifier personne ;
+ * - `persistence-failed` : le jeton était une session vivante, mais
+ *   l'écriture de révocation n'a pas eu lieu. Une copie de ce jeton peut
+ *   donc rester utilisable dès que la base répond de nouveau : l'appelant
+ *   ne doit jamais présenter ce cas comme une révocation réussie.
+ */
+export type AdminSessionRevocationOutcome =
+  | "revoked"
+  | "not-a-live-session"
+  | "persistence-failed";
+
+/**
  * Cœur de la révocation individuelle, indépendant du support de
  * persistance. Idempotent : rappelé avec le même jeton, il réécrit la même
  * ligne. Ne fait rien pour un jeton invalide ou expiré (rien à révoquer, et
  * aucun remplissage par des chaînes forgées).
  *
- * Retourne `true` UNIQUEMENT si la ligne de révocation a été persistée.
- * Un échec d'écriture retourne `false` (avec un avertissement journal) :
- * la déconnexion ne doit jamais être présentée comme une révocation
- * réussie alors que rien n'a été enregistré.
+ * Un échec d'écriture retourne `persistence-failed` (avec un avertissement
+ * journal sans donnée sensible) : la déconnexion ne doit jamais être
+ * présentée comme une révocation réussie alors que rien n'a été enregistré.
  */
-export async function revokeAdminSessionWithStore(
+export async function revokeAdminSessionWithStoreResult(
   token: string,
   store: AdminSessionRevocationStore,
-): Promise<boolean> {
-  if (!(await verifySessionToken(token))) return false;
+): Promise<AdminSessionRevocationOutcome> {
+  if (!(await verifySessionToken(token))) return "not-a-live-session";
   const expiresAt = sessionTokenExpiresAt(token);
-  if (expiresAt === null || expiresAt <= Date.now()) return false;
+  if (expiresAt === null || expiresAt <= Date.now()) return "not-a-live-session";
   const fingerprint = await sessionTokenFingerprint(token);
   const key = revokedSessionSettingKey(fingerprint);
   try {
@@ -96,7 +112,7 @@ export async function revokeAdminSessionWithStore(
       "[admin-security] révocation de session non persistée :",
       error instanceof Error ? error.message : error,
     );
-    return false;
+    return "persistence-failed";
   }
   // Nettoyage opportuniste des révocations échues : au plus une ligne par
   // déconnexion admin, jamais sur le chemin de lecture. Un échec ici ne
@@ -109,5 +125,18 @@ export async function revokeAdminSessionWithStore(
           error instanceof Error ? error.message : error,
     );
   }
-  return true;
+  return "revoked";
+}
+
+/**
+ * Booléen historique : `true` UNIQUEMENT si la révocation a été persistée.
+ * Les appelants qui doivent distinguer « déjà mort » (sans risque) de
+ * « session vivante non révoquée » (à signaler) utilisent
+ * `revokeAdminSessionWithStoreResult`.
+ */
+export async function revokeAdminSessionWithStore(
+  token: string,
+  store: AdminSessionRevocationStore,
+): Promise<boolean> {
+  return (await revokeAdminSessionWithStoreResult(token, store)) === "revoked";
 }

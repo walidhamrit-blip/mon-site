@@ -10,13 +10,17 @@ import {
   REVOKED_SESSION_KEY_PREFIX,
   isAdminSessionRevokedWithStore,
   revokeAdminSessionWithStore,
+  revokeAdminSessionWithStoreResult,
   revokedSessionSettingKey,
+  type AdminSessionRevocationOutcome,
   type AdminSessionRevocationStore,
 } from "@/lib/admin-session-revocation";
 
 export {
   isAdminSessionRevokedWithStore,
   revokeAdminSessionWithStore,
+  revokeAdminSessionWithStoreResult,
+  type AdminSessionRevocationOutcome,
   type AdminSessionRevocationStore,
 };
 import { ACCESS_COUNTER_LIMIT, ACCESS_EVENT_LIMIT, type AccessEventRow } from "@/lib/admin-access";
@@ -182,21 +186,36 @@ export async function isAdminSessionRevoked(token: string): Promise<boolean> {
 }
 
 /**
- * Révoque la session présentée sur la base réelle. Retourne `true` si la
- * révocation a été persistée, `false` sinon (jeton invalide/expiré ou base
- * injoignable) — jamais un faux succès.
+ * Révoque la session présentée sur la base réelle, avec le résultat
+ * détaillé : distinguant « session vivante révoquée », « jeton déjà mort »
+ * (rien à faire, sans risque) et « session vivante non révoquée faute de
+ * persistance » (à signaler à l'utilisateur, jamais à masquer). Toute
+ * erreur technique (schéma ou écriture) vaut `persistence-failed` et reste
+ * journalisée sans donnée sensible.
  */
-export async function revokeAdminSession(token: string): Promise<boolean> {
+export async function revokeAdminSessionResult(
+  token: string,
+): Promise<AdminSessionRevocationOutcome> {
   try {
     await ensureSchema();
-    return await revokeAdminSessionWithStore(token, createDbAdminSessionRevocationStore());
+    return await revokeAdminSessionWithStoreResult(token, createDbAdminSessionRevocationStore());
   } catch (error) {
     console.warn(
       "[admin-security] révocation de session impossible :",
       error instanceof Error ? error.message : error,
     );
-    return false;
+    return "persistence-failed";
   }
+}
+
+/**
+ * Révoque la session présentée sur la base réelle. Retourne `true` si la
+ * révocation a été persistée, `false` sinon (jeton invalide/expiré ou base
+ * injoignable) — jamais un faux succès. Délègue à
+ * `revokeAdminSessionResult` pour ne conserver qu'une seule logique.
+ */
+export async function revokeAdminSession(token: string): Promise<boolean> {
+  return (await revokeAdminSessionResult(token)) === "revoked";
 }
 
 /** Révoque les sessions émises avant l'instant courant. */

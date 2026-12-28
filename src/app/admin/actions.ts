@@ -17,7 +17,7 @@ import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
 import { consumeTotp, totpStatus } from "@/lib/totp";
-import { adminLoginGate, recordAdminSecurityEvent, revokeAdminSession, revokeAllAdminSessions } from "@/lib/admin-security";
+import { adminLoginGate, recordAdminSecurityEvent, revokeAdminSessionResult, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -211,12 +211,24 @@ export async function logout(): Promise<void> {
   // passe. Si la base est injoignable, la révocation ne peut pas être
   // persistée, mais `isAdminAuthenticated()` échoue alors fermé : aucun
   // jeton ne passe pendant l'incident.
+  //
+  // Distinction explicite : la suppression du cookie ci-dessous n'est que la
+  // déconnexion LOCALE de ce navigateur. Si une session vivante n'a pas pu
+  // être révoquée côté serveur (`persistence-failed`), on ne présente jamais
+  // la déconnexion comme une révocation réussie : la page de connexion
+  // affiche un avertissement générique (aucun détail technique), la copie
+  // éventuelle de l'ancien jeton pouvant rester valide jusqu'à expiration.
+  // Un jeton invalide/déjà expiré (`not-a-live-session`) ne déclenche pas
+  // cet avertissement : il ne peut plus authentifier personne.
+  let revocationFailed = false;
   for (const name of cookieCandidatesForDelete()) {
     const token = store.get(name)?.value;
-    if (token) await revokeAdminSession(token);
+    if (token && (await revokeAdminSessionResult(token)) === "persistence-failed") {
+      revocationFailed = true;
+    }
   }
   for (const name of cookieCandidatesForDelete()) store.delete(name);
-  redirect("/admin/login");
+  redirect(revocationFailed ? "/admin/login?logout=revocation_failed" : "/admin/login");
 }
 
 function cookieCandidatesForDelete(): string[] {

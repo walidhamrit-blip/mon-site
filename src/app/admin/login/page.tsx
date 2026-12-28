@@ -15,10 +15,26 @@ export const metadata = {
   robots: { index: false, follow: false },
 };
 
-export default async function AdminLoginPage() {
+/**
+ * Avertissement affiché UNIQUEMENT après une déconnexion dont la révocation
+ * côté serveur n'a pas pu être persistée (panne d'écriture en base).
+ * Message volontairement générique : aucun détail technique, aucune
+ * information sur la base ou le jeton. Il distingue la déconnexion locale
+ * (réussie, ce navigateur) de la révocation serveur (non confirmée).
+ */
+const REVOCATION_FAILEDLT =
+  "Déconnexion effectuée dans ce navigateur, mais la révocation de la session précédente n'a pas pu être confirmée. Si vous avez partagé ou exposé cette session, révoquez toutes les sessions depuis le panneau d'administration, puis reconnectez-vous.";
+
+export default async function AdminLoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ logout?: string }>;
+}) {
   if (await isAdminAuthenticated()) {
     redirect("/admin");
   }
+  const { logout } = await searchParams;
+  const revocationFailed = logout === "revocation_failed";
 
   return (
     <div
@@ -42,6 +58,15 @@ export default async function AdminLoginPage() {
               Gérez vos sections, sites, applications, tarifs et demandes clients.
             </p>
           </div>
+
+          {revocationFailed && (
+            <div
+              role="alert"
+              className="mb-5 rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs leading-5 font-medium text-amber-900"
+            >
+              {REVOCATION_FAILEDLT}
+            </div>
+          )}
 
           <LoginForm totpRequired={totpStatus() === "enabled"} />
         </div>

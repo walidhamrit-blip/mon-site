@@ -40,6 +40,7 @@ const {
   REVOKED_SESSION_KEY_PREFIX,
   isAdminSessionRevokedWithStore,
   revokeAdminSessionWithStore,
+  revokeAdminSessionWithStoreResult,
 } = await import("../src/lib/admin-session-revocation.ts");
 
 /* ------------------------------------------------------------------ */
@@ -133,12 +134,17 @@ test("NEW-01 : logout révoque le jeton présenté avant d'effacer le cookie", (
   assert.ok(start > -1, "action logout trouvée");
   const body = actions.slice(start, actions.indexOf("function cookieCandidatesForDelete", start));
   const readAt = body.indexOf("store.get(name)");
-  const revokeAt = body.indexOf("revokeAdminSession(token)");
+  const revokeAt = body.indexOf("revokeAdminSessionResult(token)");
   const deleteAt = body.indexOf("store.delete(name)");
-  const redirectAt = body.indexOf('redirect("/admin/login")');
+  const failureRedirectAt = body.indexOf('redirect(revocationFailed ? "/admin/login?logout=revocation_failed" : "/admin/login")');
   assert.ok(readAt > -1 && revokeAt > readAt, "le jeton est lu puis révoqué");
   assert.ok(deleteAt > revokeAt, "cookie effacé après révocation");
-  assert.ok(redirectAt > deleteAt, "redirection en dernier");
+  assert.ok(failureRedirectAt > deleteAt, "redirection en dernier");
+  // Échec de persistance d'une session vivante : jamais présenté comme un
+  // succès de révocation ; le booléen historique seul ne suffit pas, le
+  // corps doit consommer le résultat détaillé et brancher l'avertissement.
+  assert.match(body, /=== "persistence-failed"/, "l'échec d'écriture est distingué");
+  assert.match(body, /logout=revocation_failed/, "la redirection d'échec est explicite");
   // Le garde d'authentification passe toujours par la vérification de révocation.
   const auth = read("src/lib/auth.ts");
   assert.match(auth, /isAdminSessionRevoked\(token\)/);
@@ -240,10 +246,15 @@ test("NEW-01 : échec de persistance au logout n'est jamais un faux succès", as
     false,
     "écriture impossible → retour false, pas de révocation présentée comme réussie",
   );
+  assert.equal(
+    await revokeAdminSessionWithStoreResult(token, store),
+    "persistence-failed",
+    "session vivante non révoquée → échec signalé à l'appelant",
+  );
   assert.equal(store.rows.size, 0, "aucune ligne écrite");
   store.failPut = false;
   assert.equal(await presentedSessionAccepted(token, store), true, "non révoquée tant que rien n'est persisté");
-  assert.equal(await revokeAdminSessionWithStore(token, store), true, "révocation possible une fois la base revenue");
+  assert.equal(await revokeAdminSessionWithStoreResult(token, store), "revoked", "révocation possible une fois la base revenue");
   assert.equal(await presentedSessionAccepted(token, store), false);
 });
 
@@ -266,6 +277,31 @@ test("NEW-01 : ligne de révocation illisible → révoquée ; ligne échue → 
   const before = store.rows.size;
   assert.equal(await revokeAdminSessionWithStore("v1.9999999999999.fauxjeton", store), false);
   assert.equal(store.rows.size, before);
+});
+
+test("NEW-01 : jeton invalide ou expiré → not-a-live-session, sans écriture", async () => {
+  const store = new MemoryRevocationStore();
+  assert.equal(await revokeAdminSessionWithStoreResult("v1.9999999999999.fauxjeton", store), "not-a-live-session");
+  assert.equal(store.rows.size, 0, "aucun remplissage par des chaînes forgées");
+  assert.equal(
+    await revokeAdminSessionWithStoreResult(forgeSession(Date.now() - 60_000), store),
+    "not-a-live-session",
+    "un jeton déjà expiré n'a rien à révoquer",
+  );
+  assert.equal(store.rows.size, 0);
+});
+
+test("NEW-01 : la page de connexion n'affiche l'avertissement que sur échec explicite", () => {
+  const page = read("src/app/admin/login/page.tsx");
+  assert.match(page, /searchParams: Promise<\{ logout\?: string \}>/, "paramètre de retour lu");
+  assert.match(page, /logout === "revocation_failed"/, "seule la valeur d'échec explicite avertit");
+  assert.match(page, /role="alert"/, "avertissement visible");
+  assert.match(page, /révocation de la session précédente n'a pas pu être confirmée/, "déconnexion locale ≠ révocation serveur");
+  assert.doesNotMatch(page, /revocation_failed.*redirect\("\/admin\"\)/, "l'avertissement ne force jamais une session");
+  // L'action logout cible exactement la même valeur sur échec, et le
+  // parcours normal (révocation réussie ou jeton déjà mort) ne la pose pas.
+  const actions = read("src/app/admin/actions.ts");
+  assert.match(actions, /redirect\(revocationFailed \? "\/admin\/login\?logout=revocation_failed" : "\/admin\/login"\)/);
 });
 
 /* ------------------------------------------------------------------ */
