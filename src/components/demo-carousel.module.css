@@ -71,9 +71,14 @@
 
 .stage {
   position: relative;
-  min-height: 340px;
-  max-height: 680px;
-  aspect-ratio: 16 / 9;
+  /* La scène garde EXACTEMENT le rapport des captures (16/10) et toute la
+     largeur du cadre : aucune bande vide, et la capture est visible en entier.
+     Un `max-height` cassait ce rapport — la hauteur restait bloquée à 680px
+     alors que la largeur valait 1278px, donc `cover` rognait le bas de chaque
+     aperçu. La scène peut donc être haute sur grand écran : c'est le prix d'un
+     aperçu entier et plein cadre. */
+  width: 100%;
+  aspect-ratio: 16 / 10;
   overflow: hidden;
   background: #151512;
   isolation: isolate;
@@ -85,7 +90,13 @@
   overflow: hidden;
 }
 
+/* La capture remplit TOUJOURS la scène : aucune bande vide sur les côtés,
+   quelle que soit la taille de l'image servie par l'optimiseur. */
 .image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
   object-fit: cover;
   object-position: 50% 0;
   transition: transform 0.8s var(--svx-ease, ease-out);
@@ -333,4 +344,53 @@
 
   .frame:hover .image,
   .cta:hover { transform: none; }
+}
+
+/* ── Aperçu en plein écran ──────────────────────────────────────────────────
+   La capture entière, sans recadrage, sur fond noir : `object-fit: contain` est
+   ici volontaire — on veut voir tout le site, pas remplir la fenêtre. */
+.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vw, 40px);
+  background: rgb(8 8 7 / 96%);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+}
+
+.fullscreenImage {
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 30px 90px -20px rgb(0 0 0 / 80%);
+}
+
+.fullscreenClose {
+  position: absolute;
+  inset-block-start: max(14px, env(safe-area-inset-top));
+  inset-inline-end: 14px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 12%);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.fullscreenClose:hover {
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 45%);
+}
+
+.fullscreenClose:focus-visible,
+.control:focus-visible { outline: 3px solid var(--svx-signal, var(--accent)); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreenImage { border-radius: 0; }
 }

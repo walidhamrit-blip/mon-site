@@ -51,3 +51,26 @@ test("DemoCarousel avance par minuteur quand la lecture est active", () => {
   assert.match(source, /!autoPaused/);
   assert.match(source, /inView/);
 });
+
+test("la capture remplit sa scène et s'ouvre en plein écran", () => {
+  const css = read("src/components/demo-carousel.module.css");
+  const source = read("src/components/demo-carousel.tsx");
+  // 16/10 = le format des captures : la scène ne se déforme plus, sinon `cover`
+  // rognait l'aperçu (une `max-height` bloquait la hauteur sous la largeur).
+  assert.match(css, /aspect-ratio: 16 \/ 10;/);
+  const stage = css.match(/\.stage \{[^}]*\}/);
+  assert.ok(stage, "règle .stage attendue");
+  const declarations = stage[0].replace(/\/\*[\s\S]*?\*\//g, "");
+  assert.doesNotMatch(declarations, /max-height|min-height/);
+  assert.match(declarations, /width: 100%;/);
+  assert.match(declarations, /aspect-ratio: 16 \/ 10;/);
+  // L'image couvre toujours la scène, quelle que soit la taille servie.
+  assert.match(css, /\.image \{[\s\S]*?position: absolute;[\s\S]*?inset: 0;[\s\S]*?width: 100%;[\s\S]*?height: 100%;[\s\S]*?object-fit: cover;/);
+  // Plein écran : portail sur `body`, fermeture par Échap, lecture suspendue.
+  assert.match(source, /createPortal\(/);
+  assert.match(source, /event\.key === "Escape"/);
+  assert.match(source, /document\.body\.style\.overflow = "hidden"/);
+  assert.match(source, /pageVisible &&\s*!fullscreen/);
+  assert.match(css, /\.fullscreen \{[\s\S]*?position: fixed;[\s\S]*?inset: 0;/);
+  assert.match(css, /\.fullscreenImage \{[\s\S]*?object-fit: contain;/);
+});

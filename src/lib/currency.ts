@@ -56,7 +56,7 @@ export const CURRENCY_CATALOG = {
     symbol: "$",
     labelAr: "دولار أمريكي",
     labelEn: "US Dollar",
-    shortAr: "د.أ",
+    shortAr: "USD",
     shortEn: "USD",
     decimals: 2,
   },
@@ -110,12 +110,14 @@ export const DEFAULT_ENABLED_CURRENCIES: CurrencyCode[] = [
 ];
 
 /**
- * Devise d'AFFICHAGE par défaut : USDT.
+ * Devise d'AFFICHAGE par défaut : dollar.
  *
- * Le client paie en USDT ; afficher la même unité que celle débitée évite
- * toute question de change. Le dollar reste la devise de FACTURATION.
+ * Le site facture en dollars ; c'est donc l'unité la plus lisible pour un
+ * premier visiteur. Tether (USDT, à parité) et les monnaies locales restent
+ * proposés dans le sélecteur, et un choix déjà mémorisé sur l'appareil est
+ * respecté.
  */
-export const DEFAULT_DISPLAY_CURRENCY: CurrencyCode = "USDT";
+export const DEFAULT_DISPLAY_CURRENCY: CurrencyCode = "USD";
 
 /** Taux par défaut (1 USD = X). Valeurs indicatives, ajustables dans l'admin. */
 export const DEFAULT_RATES: Record<CurrencyCode, number> = {

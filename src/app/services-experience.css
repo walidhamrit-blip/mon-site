@@ -70,6 +70,9 @@
   --svx-paper: #f3f0e8;
   --svx-ink: #0d0d0b;
   --svx-signal: #ffb800;
+  /* Or solaire des titres : chaud, saturé, presque blanc au cœur du reflet. */
+  --svx-sun: #ffb31c;
+  --svx-sun-hot: #ffe09a;
   --svx-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --svx-swing: cubic-bezier(0.76, 0, 0.24, 1);
   --svx-sheet: clamp(24px, 3.4vw, 52px);
@@ -229,6 +232,67 @@ html[dir="rtl"] :is(.svx-t-card, .svx-t-reason, .svx-t-step).svx-display { line-
 .svx-title { margin: 0; }
 .svx-line { display: block; }
 .svx-line-in { display: inline-block; max-width: 100%; }
+
+/* ── Lumière dorée sur les titres ──────────────────────────────────────────
+   Une bande de soleil traverse l'encre du titre : l'or est peint DANS les
+   lettres (`background-clip: text`), jamais dans un rectangle posé dessus.
+   Le dégradé reste majoritairement à la couleur du texte (`currentColor`),
+   donc la lisibilité et les contrastes ne changent pas ; au repos — avant et
+   après le passage, et sous `prefers-reduced-motion` — seule l'encre est
+   visible, jamais un or figé.
+
+   La découpe est posée sur le plus petit bloc qui porte déjà l'animation
+   d'apparition : les mots du héros (`.svx-word`) et les lignes des titres de
+   section (`.svx-line-in`), sinon une opacité animée sur l'enfant ne masquerait
+   plus un fond découpé par l'ancêtre. Les titres encore en attente de révélation
+   restent en encre pleine. */
+@supports ((background-clip: text) or (-webkit-background-clip: text)) and (background: color-mix(in srgb, red, blue)) {
+  .svx-title .svx-line-in,
+  .svx-t-hero .svx-word {
+    background-image: linear-gradient(
+      100deg,
+      currentColor 0%,
+      currentColor 36%,
+      color-mix(in srgb, currentColor 55%, var(--svx-sun)) 41%,
+      var(--svx-sun) 44%,
+      var(--svx-sun-hot) 48%,
+      var(--svx-sun-hot) 52%,
+      var(--svx-sun) 56%,
+      color-mix(in srgb, currentColor 55%, var(--svx-sun)) 59%,
+      currentColor 66%,
+      currentColor 100%
+    );
+    background-size: 300% 100%;
+    background-position: 100% 0;
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .svx-title .svx-line-in { animation: svx-title-sun 9s linear infinite; }
+  /* Le héros garde son entrée mot à mot : on ajoute la lumière, on ne la
+     remplace pas (même propriété `animation`, donc on déclare les deux). */
+  .svx-t-hero .svx-word {
+    animation: svx-word 1.1s var(--svx-ease) both, svx-title-sun 9s linear infinite;
+    animation-delay: calc(var(--i) * 70ms + 120ms), 0s;
+  }
+  html[dir="rtl"] .svx-title .svx-line-in { animation-name: svx-title-sun-rtl; }
+  html[dir="rtl"] .svx-t-hero .svx-word { animation-name: svx-word, svx-title-sun-rtl; }
+}
+/* En attente de révélation : encre pleine, l'apparition garde son fondu. */
+.svx [data-reveal-state="wait"].svx-line-in,
+.svx [data-reveal-state="wait"] .svx-t-hero .svx-word {
+  background-image: none;
+  -webkit-text-fill-color: currentColor;
+  animation: none;
+}
+@keyframes svx-title-sun {
+  0%, 10% { background-position: 100% 0; }
+  72%, 100% { background-position: 0% 0; }
+}
+@keyframes svx-title-sun-rtl {
+  0%, 10% { background-position: 0% 0; }
+  72%, 100% { background-position: 100% 0; }
+}
 
 .svx-accent {
   font-family: var(--svx-f-accent);
@@ -791,7 +855,7 @@ html[dir="rtl"] .svx-check-bar > span { transform-origin: 100% 50%; }
 .svx-work > li { min-width: 0; align-self: start; border-radius: 22px; }
 .svx-shot { position: relative; padding: 11px; border-radius: 22px; background: color-mix(in srgb, var(--fg) 9%, var(--bg)); transition: background-color 0.5s; }
 .svx-shot > div { position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--fg) 6%, var(--bg)); }
-.svx-shot img { object-fit: cover; object-position: 50% 0; transition: transform 0.9s var(--svx-ease); }
+.svx-shot img { object-fit: contain; object-position: 50% 50%; transition: transform 0.9s var(--svx-ease); }
 .svx-shot-arrow { position: absolute; inset-inline-end: 23px; bottom: 23px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--svx-paper); color: var(--svx-ink); box-shadow: 0 6px 18px -6px rgb(0 0 0 / 55%); transition: transform 0.5s var(--svx-ease); }
 .svx-work-line { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; margin-top: 16px; }
 .svx-work-line .svx-label { color: var(--muted); }
