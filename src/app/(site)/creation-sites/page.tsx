@@ -97,6 +97,65 @@ export default async function WebsiteCreationPage({ searchParams }: LocalePagePr
     },
   };
 
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: ar
+      ? [
+          {
+            "@type": "Question",
+            name: "كم سعر إنشاء موقع إلكتروني؟",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `يبدأ سعر الموقع التعريفي السريع من ${WEBSITE_BASE_PRICE_USD} دولار أمريكي، مع إمكانية إضافة لغات (${WEBSITE_LANGUAGE_PRICE_USD} دولار لكل لغة) أو إدارة محتوى (ابتداءً من ${WEBSITE_CONTENT_FROM_USD} دولار).`,
+            },
+          },
+          {
+            "@type": "Question",
+            name: "هل يمكن تجربة نموذج قبل الطلب؟",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "نعم، يمكنك تصفح النماذج الحقيقية في معرض المواقع واختيار القالب الأنسب لنشاطك.",
+            },
+          },
+        ]
+      : [
+          {
+            "@type": "Question",
+            name: "How much does a website cost?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `A fast showcase website starts at $${WEBSITE_BASE_PRICE_USD}, with optional extra languages ($${WEBSITE_LANGUAGE_PRICE_USD} each) and content management (from $${WEBSITE_CONTENT_FROM_USD}).`,
+            },
+          },
+          {
+            "@type": "Question",
+            name: "Can I preview a demo before ordering?",
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: "Yes, browse our live demo showcase and pick the layout that fits your business.",
+            },
+          },
+        ],
+  };
+
+  const howToSchema = {
+    "@context": "https://schema.org",
+    "@type": "HowTo",
+    name: ar ? "كيف تطلب موقعك الإلكتروني" : "How to order your website",
+    step: ar
+      ? [
+          { "@type": "HowToStep", name: "اختر نموذجاً", text: "استعرض النماذج الحقيقية واختر التصميم الأقرب لنشاطك." },
+          { "@type": "HowToStep", name: "قدّر السعر", text: "حدّد اللغات وإدارة المحتوى لمعرفة التكلفة التقديرية فوراً." },
+          { "@type": "HowToStep", name: "تواصل عبر واتساب", text: "أرسل تفاصيل مشروعك عبر واتساب للبدء في التنفيذ." },
+        ]
+      : [
+          { "@type": "HowToStep", name: "Pick a demo", text: "Browse the live showcases and pick the style that matches your brand." },
+          { "@type": "HowToStep", name: "Estimate price", text: "Choose languages and content management for an instant estimate." },
+          { "@type": "HowToStep", name: "Contact via WhatsApp", text: "Send your project details on WhatsApp to get started." },
+        ],
+  };
+
   return (
     <>
       <JsonLd
@@ -114,6 +173,8 @@ export default async function WebsiteCreationPage({ searchParams }: LocalePagePr
               : "Real website showcases, upcoming apps and an instant price estimate for your project.",
           }),
           collectionSchema,
+          faqSchema,
+          howToSchema,
         ]}
       />
       <WebsitesAppsExperience
