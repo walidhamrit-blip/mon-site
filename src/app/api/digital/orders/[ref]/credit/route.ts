@@ -10,6 +10,7 @@ import { getSiteData } from "@/lib/store";
 import { sendCreditUseRequestNotice } from "@/lib/digital-emails";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeText } from "@/lib/script-guard";
 
 /**
  * Solde d'un client, vu depuis SON suivi de commande.
@@ -34,7 +35,11 @@ const REQUEST_LIMIT = {
 } as const;
 
 const requestSchema = z.object({
-  note: z.string().max(300).optional(),
+  note: z
+    .string()
+    .max(300)
+    .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+    .optional(),
 });
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
