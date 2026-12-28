@@ -201,23 +201,119 @@ export const payGateConfigSchema = z
 
 /* ---------- Nouvelle demande (formulaire public -> /api/lead) ---------- */
 
+/*
+ * Découverte du 20/12/2026 dans `/admin/leads` : une salve de sondes XSS
+ * stockées (marqueur `ZQ272009`, une variable `window.__zqN` par champ —
+ * `<img onerror>`, `"><svg onload>`, `</td><script>`, `</script><script>`,
+ * `{{7*7}}`…). Ces charges n'ont PAS été exécutées à l'affichage (React
+ * échappe `{value}`, les e-mails passent par `escapeHtml`, Telegram par
+ * `escapeTelegramHtml`, l'export CSV par `csvCell`) — la preuve : elles
+ * s'affichent en texte brut dans l'administration. Mais elles étaient
+ * entrées en base : les anciens schémas acceptaient n'importe quelle
+ * chaîne pour les champs « à choix », donc un POST direct contournait les
+ * `<select>` du formulaire. Les listes fermées ci-dessous (clés de
+ * `lead-fields.ts`, plus les sentinelles du formulaire d'audit) et le
+ * rejet des métacaractères HTML sur les champs libres ajoutent une
+ * défense en profondeur : la charge n'est même plus stockée. L'encodage à
+ * la sortie reste la barrière principale — ne jamais s'y substituer.
+ */
+export const LEAD_SECTORS = [
+  "restaurant",
+  "clinic",
+  "boutique",
+  "realestate",
+  "education",
+  "hotel",
+  "other",
+  // Sentinelle de `AuditRequestForm` (source portée par la valeur brute).
+  "audit",
+] as const;
+export const LEAD_NEEDS = [
+  "static-site",
+  "content",
+  "booking",
+  "language",
+  "vitrine",
+  "vitrine-plus",
+  "shop",
+  "redesign",
+  "audit",
+] as const;
+export const LEAD_BUDGETS = [
+  "35-50",
+  "50-100",
+  "100+",
+  "quote",
+  "under-300",
+  "300-600",
+  "600-1000",
+  "1000+",
+  // Anciennes clés encore affichées par `lead-fields.ts` (historique admin).
+  "1000-1500",
+  "1500-2500",
+  "2500-4500",
+  "4500+",
+  "à définir",
+] as const;
+export const LEAD_DEADLINES = ["urgent", "7-14", "flexible", "24-48h"] as const;
+
+/** Champs sur une ligne : ni chevrons, ni caractères de contrôle (un retour à la ligne injecterait des en-têtes dans l'objet de l'e-mail de notification). */
+const SINGLE_LINE_FORBIDDEN = /[<>]|[\u0000-\u001f\u007f]/;
+/** Message libre : on tolère « budget < 300 $ » ou « a < b », pas une balise (le HTML n'ouvre une balise que si une lettre suit immédiatement `<`) ni un gestionnaire d'événement. */
+const MESSAGE_FORBIDDEN =
+  /<[a-zA-Z/!?]|\bon(?:error|load|click|dblclick|mouse\w*|key\w*|pointer\w*|touch\w*|focus|blur|change|input|submit|toggle|animation\w*|scroll|resize)\s*=|j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t\s*:|data\s*:\s*text\/html/i;
+const MESSAGE_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+const singleLine = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(max)
+    .refine((value) => !SINGLE_LINE_FORBIDDEN.test(value), "Caractères invalides.");
+
 export const leadInputSchema = z.object({
-  business: z.string().min(2).max(300),
-  sector: z.string().min(2).max(100),
-  need: z.string().min(1).max(100),
-  budget: z.string().min(1).max(100),
-  deadline: z.string().min(1).max(100),
-  name: z.string().min(2).max(200),
-  phone: z.string().min(6).max(50),
+  business: singleLine(2, 300),
+  sector: z.enum(LEAD_SECTORS),
+  need: z.enum(LEAD_NEEDS),
+  budget: z.enum(LEAD_BUDGETS),
+  deadline: z.enum(LEAD_DEADLINES),
+  name: singleLine(2, 200),
+  phone: z
+    .string()
+    .trim()
+    .min(6)
+    .max(50)
+    .refine(
+      (value) =>
+        /^[0-9\s\-().+]+$/.test(value) &&
+        value.replace(/\D/g, "").length >= 6,
+      "Numéro de téléphone invalide.",
+    ),
   email: z
     .string()
     .email("Email invalide")
     .max(200)
     .optional()
     .or(z.literal("")),
-  message: z.string().max(4000).optional(),
-  utm: z.string().max(1000).optional(),
-  locale: z.string().max(10).optional(),
+  message: z
+    .string()
+    .max(4000)
+    .refine(
+      (value) => !MESSAGE_FORBIDDEN.test(value) && !MESSAGE_CONTROL.test(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  utm: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine(
+      (value) => !/[<>"']|[\u0000-\u001f\u007f]/.test(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  locale: z.enum(["ar", "en"]).optional(),
 });
 
 export type LeadInput = z.infer<typeof leadInputSchema>;

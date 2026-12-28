@@ -26,7 +26,7 @@
     "test:demo-viewport": "node --test scripts/demo-viewport.test.mjs",
     "test:crypto": "node --test scripts/digital-codes-keyring.test.mjs",
     "test:health": "node --test scripts/health-access.test.mjs",
-    "test:security": "node --test scripts/admin-totp.test.mjs scripts/telegram-watch-token.test.mjs scripts/security-audit-2026-12.test.mjs scripts/security-abuse-scenarios.test.mjs scripts/secret-scan.test.mjs",
+    "test:security": "node --test scripts/admin-totp.test.mjs scripts/telegram-watch-token.test.mjs scripts/security-audit-2026-12.test.mjs scripts/security-abuse-scenarios.test.mjs scripts/lead-xss.test.mjs scripts/secret-scan.test.mjs",
     "audit:secrets": "node scripts/secret-scan.mjs",
     "test:resilience": "node --test scripts/error-boundaries.test.mjs",
     "test:ops": "node --test scripts/neon-cost.test.mjs scripts/uptime-check.test.mjs scripts/analytics.test.mjs scripts/analytics-runtime.test.mjs scripts/link-check.test.mjs scripts/audit-content.test.mjs scripts/remove-audit-service-demo.test.mjs scripts/leads-backup.test.mjs scripts/db-backup.test.mjs scripts/cron-plan.test.mjs scripts/catalog-window.test.mjs",
