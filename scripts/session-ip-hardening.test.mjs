@@ -6,15 +6,18 @@
  * les autres sessions ni changer le format v1 ni le TOTP.
  *
  * NEW-02 : l'IP des limiteurs ne doit jamais être le premier saut
- * `x-forwarded-for` (forgeable). Sur Railway, l'edge public écrase
- * `x-real-ip` avec l'IP distante observée : elle prime. Ailleurs, c'est le
- * dernier saut valide de la chaîne qui compte.
+ * `x-forwarded-for` (forgeable). Sur Railway (détecté par l'environnement),
+ * seul `x-real-ip` — écrasé par l'edge public — est lu ; aucun repli sur
+ * un en-tête contrôlable par le client. Les autres environnements ne sont
+ * préservés que lorsqu'ils sont explicitement identifiés (Vercel) ou hors
+ * production (dev local/tests).
  *
- * Aucune base, aucun réseau : la persistance DB est couverte par
- * assertions de câblage (même patron que les autres suites du dépôt).
+ * Aucune base réelle, aucun réseau : NEW-01 est démontré sur le cœur réel
+ * de révocation avec un adaptateur mémoire (même interface que Drizzle).
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -32,6 +35,11 @@ const {
 } = await import("../src/lib/session-token.ts");
 const { checkRateLimit, clientIpFromHeaders, clientIpKeyFromHeaders } =
   await import("../src/lib/rate-limit.ts");
+const {
+  REVOKED_SESSION_KEY_PREFIX,
+  isAdminSessionRevokedWithStore,
+  revokeAdminSessionWithStore,
+} = await import("../src/lib/admin-session-revocation.ts");
 
 /* ------------------------------------------------------------------ */
 /* NEW-01 — empreinte et expiration des jetons de session              */
@@ -79,34 +87,43 @@ test("NEW-01 : un changement de secret invalide les anciens jetons (attaque)", a
 /* NEW-01 — câblage : logout → révocation persistée, auth vérifie      */
 /* ------------------------------------------------------------------ */
 
-test("NEW-01 : revokeAdminSession ne persiste que l'empreinte d'un jeton valide", () => {
-  const security = read("src/lib/admin-security.ts");
-  assert.match(security, /export async function revokeAdminSession\(token: string\): Promise<boolean>/);
+test("NEW-01 : le cœur ne persiste que l'empreinte d'un jeton valide", () => {
+  const core = read("src/lib/admin-session-revocation.ts");
+  assert.match(core, /export async function revokeAdminSessionWithStore/);
   assert.ok(
-    security.indexOf("verifySessionToken(token)") < security.indexOf("insert(settings)"),
+    core.indexOf("verifySessionToken(token)") < core.indexOf("store.put("),
     "aucune ligne avant vérification de la signature (anti-remplissage)",
   );
-  assert.match(security, /sessionTokenFingerprint\(token\)/);
-  assert.match(security, /admin:session-revoked:/);
-  assert.match(security, /value: \{ v: 1, expiresAt \}/);
-  assert.doesNotMatch(security, /values\(\{ key: token/, "le jeton brut ne doit jamais être stocké");
-  assert.doesNotMatch(security, /values\(\{[^}]*token[,}]/, "aucune valeur ne doit porter le jeton brut");
-  // Nettoyage opportuniste des lignes échues, jamais sur le chemin de lecture.
-  assert.match(security, /like\(settings\.key/);
-  assert.match(security, /expiresAt/);
+  assert.match(core, /sessionTokenFingerprint\(token\)/);
+  assert.match(core, /admin:session-revoked:/);
+  assert.match(core, /store\.put\(key, \{ v: 1, expiresAt \}\)/);
+  assert.doesNotMatch(core, /put\(token/, "le jeton brut ne doit jamais être persisté");
+  // Implémentation Drizzle : upsert dans settings existant + nettoyage des échues.
+  const security = read("src/lib/admin-security.ts");
+  const storeStart = security.indexOf("export function createDbAdminSessionRevocationStore");
+  const storeEnd = security.indexOf("export async function isAdminSessionRevoked", storeStart);
+  assert.ok(storeStart > -1 && storeEnd > storeStart);
+  const storeBody = security.slice(storeStart, storeEnd);
+  assert.match(storeBody, /insert\(settings\)/);
+  assert.match(storeBody, /values\(\{ key, value, updatedAt: new Date\(\) \}\)/);
+  assert.match(storeBody, /like\(settings\.key/);
 });
 
 test("NEW-01 : isAdminSessionRevoked couvre révocation globale ET individuelle", () => {
-  const security = read("src/lib/admin-security.ts");
-  const start = security.indexOf("export async function isAdminSessionRevoked");
-  const end = security.indexOf("export async function revokeAdminSession");
-  assert.ok(start > -1 && end > start);
-  const body = security.slice(start, end);
-  assert.match(body, /adminSecurityState/, "révocation globale toujours vérifiée");
-  assert.match(body, /from\(settings\)/, "révocation individuelle vérifiée");
-  assert.match(body, /revokedSessionExpiry/, "expiration de la révocation contrôlée");
+  const core = read("src/lib/admin-session-revocation.ts");
+  const coreStart = core.indexOf("export async function isAdminSessionRevokedWithStore");
+  const coreBody = core.slice(coreStart, core.indexOf("export async function revokeAdminSessionWithStore", coreStart));
+  assert.match(coreBody, /globalRevokedAt/, "révocation globale toujours vérifiée");
+  assert.match(coreBody, /hasRevokedRow/, "révocation individuelle vérifiée");
+  assert.match(coreBody, /revokedSessionExpiry/, "expiration de la révocation contrôlée");
   // Échec fermé : une ligne illisible révoque, elle ne rouvre pas la session.
-  assert.match(body, /expiresAt === null \|\| expiresAt > Date\.now\(\)/);
+  assert.match(coreBody, /expiresAt === null \|\| expiresAt > now/);
+  const security = read("src/lib/admin-security.ts");
+  const storeStart = security.indexOf("export function createDbAdminSessionRevocationStore");
+  const storeBody = security.slice(storeStart, security.indexOf("export async function isAdminSessionRevoked", storeStart));
+  assert.match(storeBody, /adminSecurityState/, "lecture globale en base");
+  assert.match(storeBody, /from\(settings\)/, "lecture individuelle en base");
+  assert.match(security, /return isAdminSessionRevokedWithStore\(token, createDbAdminSessionRevocationStore\(\)\)/);
 });
 
 test("NEW-01 : logout révoque le jeton présenté avant d'effacer le cookie", () => {
@@ -129,54 +146,247 @@ test("NEW-01 : logout révoque le jeton présenté avant d'effacer le cookie", (
 });
 
 /* ------------------------------------------------------------------ */
+/* NEW-01 — preuve réelle sur adaptateur mémoire (aucun Neon)          */
+/* ------------------------------------------------------------------ */
+
+/** Jeton forgé avec node:crypto (interopérable Web Crypto, expirations distinctes). */
+const b64url = (buf) => buf.toString("base64").replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+function forgeSession(exp) {
+  const payload = `v1.${exp}`;
+  const sig = b64url(createHmac("sha256", process.env.SESSION_SECRET).update(payload).digest());
+  return `${payload}.${sig}`;
+}
+
+/** Adaptateur mémoire rejouant exactement l'interface Drizzle de production. */
+class MemoryRevocationStore {
+  constructor() {
+    this.rows = new Map();
+    this.globalRevokedAt = null;
+    this.failLoad = false;
+    this.failPut = false;
+    this.failCleanup = false;
+  }
+  async load(fingerprint) {
+    if (this.failLoad) throw new Error("db down (test)");
+    const key = `${REVOKED_SESSION_KEY_PREFIX}${fingerprint}`;
+    return {
+      globalRevokedAt: this.globalRevokedAt,
+      hasRevokedRow: this.rows.has(key),
+      revokedValue: this.rows.get(key),
+    };
+  }
+  async put(key, value) {
+    if (this.failPut) throw new Error("db down (test)");
+    this.rows.set(key, value);
+  }
+  async deleteExpired(now) {
+    if (this.failCleanup) throw new Error("cleanup down (test)");
+    for (const [key, value] of this.rows) {
+      if (typeof value?.expiresAt === "number" && value.expiresAt < now) this.rows.delete(key);
+    }
+  }
+}
+
+/** Décision d'authentification équivalente à `isAdminAuthenticated` (échec fermé). */
+async function presentedSessionAccepted(token, store) {
+  try {
+    return (await verifySessionToken(token)) && !(await isAdminSessionRevokedWithStore(token, store));
+  } catch {
+    return false;
+  }
+}
+
+test("NEW-01 : deux sessions, révocation de la première, rejeu refusé, seconde conservée", async () => {
+  const now = Date.now();
+  const first = forgeSession(now + 7 * 24 * 60 * 60 * 1000);
+  const second = forgeSession(now + 7 * 24 * 60 * 60 * 1000 + 60_000);
+  assert.notEqual(first, second);
+  const store = new MemoryRevocationStore();
+
+  assert.equal(await presentedSessionAccepted(first, store), true, "session 1 légitime avant révocation");
+  assert.equal(await presentedSessionAccepted(second, store), true, "session 2 légitime avant révocation");
+
+  assert.equal(await revokeAdminSessionWithStore(first, store), true, "révocation persistée");
+  assert.equal(store.rows.size, 1, "une seule ligne de révocation");
+  const [[key, value]] = [...store.rows.entries()];
+  assert.match(key, /^admin:session-revoked:[0-9a-f]{64}$/);
+  assert.ok(!key.includes(first) && !JSON.stringify(value).includes(first), "le jeton brut n'est pas stocké");
+  assert.equal(value.expiresAt, sessionTokenExpiresAt(first), "borne = expiration du jeton révoqué");
+
+  assert.equal(await presentedSessionAccepted(first, store), false, "rejeu de la session révoquée refusé");
+  assert.equal(await presentedSessionAccepted(second, store), true, "seconde session toujours valide");
+
+  // Idempotence : révoquer encore la même session ne crée aucune ligne en plus.
+  assert.equal(await revokeAdminSessionWithStore(first, store), true);
+  assert.equal(store.rows.size, 1);
+});
+
+test("NEW-01 : panne DB en lecture → aucun jeton accepté (échec fermé)", async () => {
+  const token = forgeSession(Date.now() + 60_000);
+  const store = new MemoryRevocationStore();
+  assert.equal(await presentedSessionAccepted(token, store), true, "nominal avant panne");
+  store.failLoad = true;
+  await assert.rejects(isAdminSessionRevokedWithStore(token, store), /db down/);
+  assert.equal(await presentedSessionAccepted(token, store), false, "pendant la panne, rien ne passe");
+});
+
+test("NEW-01 : échec de persistance au logout n'est jamais un faux succès", async () => {
+  const token = forgeSession(Date.now() + 120_000);
+  const store = new MemoryRevocationStore();
+  store.failPut = true;
+  assert.equal(
+    await revokeAdminSessionWithStore(token, store),
+    false,
+    "écriture impossible → retour false, pas de révocation présentée comme réussie",
+  );
+  assert.equal(store.rows.size, 0, "aucune ligne écrite");
+  store.failPut = false;
+  assert.equal(await presentedSessionAccepted(token, store), true, "non révoquée tant que rien n'est persisté");
+  assert.equal(await revokeAdminSessionWithStore(token, store), true, "révocation possible une fois la base revenue");
+  assert.equal(await presentedSessionAccepted(token, store), false);
+});
+
+test("NEW-01 : ligne de révocation illisible → révoquée ; ligne échue → ignorée", async () => {
+  const token = forgeSession(Date.now() + 180_000);
+  const store = new MemoryRevocationStore();
+  assert.equal(await revokeAdminSessionWithStore(token, store), true);
+  const key = [...store.rows.keys()][0];
+
+  store.rows.set(key, "valeur-illisible");
+  assert.equal(await isAdminSessionRevokedWithStore(token, store), true, "illisible = échec fermé");
+
+  store.rows.set(key, { expiresAt: "pas-un-nombre" });
+  assert.equal(await isAdminSessionRevokedWithStore(token, store), true, "expiration illisible = échec fermé");
+
+  store.rows.set(key, { v: 1, expiresAt: Date.now() - 1 });
+  assert.equal(await isAdminSessionRevokedWithStore(token, store), false, "révocation échue ignorée");
+
+  // Un jeton invalide ne crée aucune ligne (anti-remplissage du store).
+  const before = store.rows.size;
+  assert.equal(await revokeAdminSessionWithStore("v1.9999999999999.fauxjeton", store), false);
+  assert.equal(store.rows.size, before);
+});
+
+/* ------------------------------------------------------------------ */
 /* NEW-02 — extraction d'IP : Railway d'abord, jamais le 1er saut      */
 /* ------------------------------------------------------------------ */
 
 const headersOf = (obj) => new Headers(obj);
 
+const ENV_KEYS = [
+  "RAILWAY_ENVIRONMENT", "RAILWAY_SERVICE_ID", "RAILWAY_SERVICE_NAME", "RAILWAY_PUBLIC_DOMAIN",
+  "VERCEL_ENV", "VERCEL", "NODE_ENV",
+];
+/** Exécute `fn` dans un environnement explicite (sync), puis restaure l'original. */
+function withEnv(overrides, fn) {
+  const saved = new Map(ENV_KEYS.map((key) => [key, process.env[key]]));
+  for (const key of ENV_KEYS) delete process.env[key];
+  for (const [key, value] of Object.entries(overrides)) {
+    if (value !== undefined) process.env[key] = value;
+  }
+  try {
+    return fn();
+  } finally {
+    for (const key of ENV_KEYS) {
+      const value = saved.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+const onRailway = (fn) => withEnv({ RAILWAY_ENVIRONMENT: "production", NODE_ENV: "production" }, fn);
+const onVercel = (fn) => withEnv({ VERCEL_ENV: "production", NODE_ENV: "production" }, fn);
+const onGenericDev = (fn) => withEnv({ NODE_ENV: "development" }, fn);
+
 test("NEW-02 : sur Railway, x-real-ip (écrasé par l'edge) prime sur tout le reste", () => {
-  const headers = headersOf({
-    "x-real-ip": "5.6.7.8",
-    "x-forwarded-for": "1.2.3.4",
-    "cf-connecting-ip": "9.9.9.9",
+  onRailway(() => {
+    const headers = headersOf({
+      "x-real-ip": "5.6.7.8",
+      "x-forwarded-for": "1.2.3.4",
+      "cf-connecting-ip": "9.9.9.9",
+    });
+    assert.equal(clientIpFromHeaders(headers), "5.6.7.8");
+    assert.equal(clientIpKeyFromHeaders(headers), "5.6.7.8");
   });
-  assert.equal(clientIpFromHeaders(headers), "5.6.7.8");
-  assert.equal(clientIpKeyFromHeaders(headers), "5.6.7.8");
+});
+
+test("NEW-02 : attaque Railway — x-vercel-forwarded-for falsifié ignoré", () => {
+  onRailway(() => {
+    // L'en-tête Vercel ne doit jamais primer sur Railway : NOKHBA n'y est
+    // pas hébergé et rien ne prouve qu'il y soit écrasé.
+    const headers = headersOf({
+      "x-vercel-forwarded-for": "1.2.3.4",
+      "x-real-ip": "5.6.7.8",
+      "x-forwarded-for": "9.9.9.9",
+      "cf-connecting-ip": "8.8.8.8",
+    });
+    assert.equal(clientIpFromHeaders(headers), "5.6.7.8");
+  });
+});
+
+test("NEW-02 : sur Railway, x-real-ip absent → aucun repli sur un en-tête forgeable", () => {
+  onRailway(() => {
+    const forgedOnly = headersOf({
+      "x-vercel-forwarded-for": "1.2.3.4",
+      "x-forwarded-for": "9.9.9.9",
+      "cf-connecting-ip": "8.8.8.8",
+    });
+    assert.equal(clientIpFromHeaders(forgedOnly), null);
+    assert.equal(clientIpKeyFromHeaders(forgedOnly), null);
+    assert.equal(clientIpFromHeaders(headersOf({ "x-real-ip": "pas-une-ip" })), null);
+  });
 });
 
 test("NEW-02 : cf-connecting-ip forgé ne prime jamais sur x-real-ip", () => {
   // L'edge Railway laisse passer CF-Connecting-IP tel quel mais pose
   // x-real-ip depuis la connexion réelle : lire cf en premier rouvrirait
   // la falsification directe vers le domaine Railway.
-  const headers = headersOf({ "x-real-ip": "5.6.7.8", "cf-connecting-ip": "1.2.3.4" });
-  assert.equal(clientIpFromHeaders(headers), "5.6.7.8");
-});
-
-test("NEW-02 : sans x-real-ip, le dernier saut valide de x-forwarded-for compte", () => {
-  // Attaque : premier saut forgé par le client, IP réelle ajoutée par le proxy.
-  assert.equal(
-    clientIpFromHeaders(headersOf({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" })),
-    "5.6.7.8",
-  );
-  // Cas légitime habituel à un seul saut : inchangé.
-  assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "5.6.7.8" })), "5.6.7.8");
-  // Saut final illisible : on retombe sur le dernier saut VALIDE.
-  assert.equal(
-    clientIpFromHeaders(headersOf({ "x-forwarded-for": "5.6.7.8, pas-une-ip" })),
-    "5.6.7.8",
-  );
-  // Tout est illisible : aucune IP (le limiteur bascule sur « unknown »).
-  assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "pas-une-ip, non-plus" })), null);
-  assert.equal(clientIpFromHeaders(headersOf({})), null);
-});
-
-test("NEW-02 : x-vercel-forwarded-for reste prioritaire hors Railway", () => {
-  const headers = headersOf({
-    "x-vercel-forwarded-for": "203.0.113.9",
-    "x-real-ip": "5.6.7.8",
-    "x-forwarded-for": "1.2.3.4",
+  onRailway(() => {
+    const headers = headersOf({ "x-real-ip": "5.6.7.8", "cf-connecting-ip": "1.2.3.4" });
+    assert.equal(clientIpFromHeaders(headers), "5.6.7.8");
   });
-  assert.equal(clientIpFromHeaders(headers), "203.0.113.9");
+});
+
+test("NEW-02 : hors production, sans x-real-ip le dernier saut valide de x-forwarded-for compte", () => {
+  onGenericDev(() => {
+    // Attaque : premier saut forgé par le client, IP réelle ajoutée par le proxy.
+    assert.equal(
+      clientIpFromHeaders(headersOf({ "x-forwarded-for": "1.2.3.4, 5.6.7.8" })),
+      "5.6.7.8",
+    );
+    // Cas légitime habituel à un seul saut : inchangé.
+    assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "5.6.7.8" })), "5.6.7.8");
+    // Saut final illisible : on retombe sur le dernier saut VALIDE.
+    assert.equal(
+      clientIpFromHeaders(headersOf({ "x-forwarded-for": "5.6.7.8, pas-une-ip" })),
+      "5.6.7.8",
+    );
+    // Tout est illisible : aucune IP (le limiteur bascule sur « unknown »).
+    assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "pas-une-ip, non-plus" })), null);
+    assert.equal(clientIpFromHeaders(headersOf({})), null);
+  });
+});
+
+test("NEW-02 : production non identifiée → x-real-ip seul, aucun repli forgeable", () => {
+  withEnv({ NODE_ENV: "production" }, () => {
+    assert.equal(
+      clientIpFromHeaders(headersOf({ "x-real-ip": "5.6.7.8", "x-forwarded-for": "1.2.3.4" })),
+      "5.6.7.8",
+    );
+    assert.equal(clientIpFromHeaders(headersOf({ "x-forwarded-for": "1.2.3.4" })), null);
+    assert.equal(clientIpFromHeaders(headersOf({ "x-vercel-forwarded-for": "1.2.3.4" })), null);
+  });
+});
+
+test("NEW-02 : x-vercel-forwarded-for reste prioritaire uniquement sur Vercel détecté", () => {
+  onVercel(() => {
+    const headers = headersOf({
+      "x-vercel-forwarded-for": "203.0.113.9",
+      "x-real-ip": "5.6.7.8",
+      "x-forwarded-for": "1.2.3.4",
+    });
+    assert.equal(clientIpFromHeaders(headers), "203.0.113.9");
+  });
 });
 
 test("NEW-02 : IPv6 — extraction complète, clé normalisée en /64 comme avant", () => {
@@ -186,25 +396,49 @@ test("NEW-02 : IPv6 — extraction complète, clé normalisée en /64 comme avan
 });
 
 test("NEW-02 : tourner le premier saut forgé ne contourne plus le limiteur", () => {
-  const limit = { windowMs: 60_000, max: 2, prefix: "test-new02-attack" };
-  const attempts = ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((spoofed) =>
-    checkRateLimit(
-      limit,
-      new Request("https://internal/", {
-        headers: { "x-forwarded-for": `${spoofed}, 5.6.7.8` },
-      }),
-    ).allow,
-  );
-  assert.deepEqual(attempts, [true, true, false], "la limite suit l'IP réelle, pas le saut forgé");
+  onGenericDev(() => {
+    const limit = { windowMs: 60_000, max: 2, prefix: "test-new02-attack" };
+    const attempts = ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((spoofed) =>
+      checkRateLimit(
+        limit,
+        new Request("https://internal/", {
+          headers: { "x-forwarded-for": `${spoofed}, 5.6.7.8` },
+        }),
+      ).allow,
+    );
+    assert.deepEqual(attempts, [true, true, false], "la limite suit l'IP réelle, pas le saut forgé");
+  });
+});
+
+test("NEW-02 : sur Railway, tourner x-vercel/x-forwarded-for forgés ne contourne pas le limiteur", () => {
+  onRailway(() => {
+    const limit = { windowMs: 60_000, max: 2, prefix: "test-new02-railway-attack" };
+    const attempts = ["1.1.1.1", "2.2.2.2", "3.3.3.3"].map((spoofed) =>
+      checkRateLimit(
+        limit,
+        new Request("https://internal/", {
+          headers: {
+            "x-real-ip": "5.6.7.8",
+            "x-vercel-forwarded-for": spoofed,
+            "x-forwarded-for": spoofed,
+            "cf-connecting-ip": spoofed,
+          },
+        }),
+      ).allow,
+    );
+    assert.deepEqual(attempts, [true, true, false], "la limite suit x-real-ip, jamais les en-têtes forgés");
+  });
 });
 
 test("NEW-02 : des clients légitimes distincts gardent des quotas séparés", () => {
-  const limit = { windowMs: 60_000, max: 1, prefix: "test-new02-legit" };
-  const from = (ip) =>
-    checkRateLimit(limit, new Request("https://internal/", { headers: { "x-real-ip": ip } })).allow;
-  assert.equal(from("5.6.7.8"), true);
-  assert.equal(from("9.9.9.9"), true, "autre client, autre quota");
-  assert.equal(from("5.6.7.8"), false, "premier client épuisé");
+  onGenericDev(() => {
+    const limit = { windowMs: 60_000, max: 1, prefix: "test-new02-legit" };
+    const from = (ip) =>
+      checkRateLimit(limit, new Request("https://internal/", { headers: { "x-real-ip": ip } })).allow;
+    assert.equal(from("5.6.7.8"), true);
+    assert.equal(from("9.9.9.9"), true, "autre client, autre quota");
+    assert.equal(from("5.6.7.8"), false, "premier client épuisé");
+  });
 });
 
 test("NEW-02 : PayGate transmet l'IP robuste, jamais le x-forwarded-for brut", () => {

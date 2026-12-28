@@ -14,13 +14,12 @@
 //    un NAT partagé n'est pas bloqué par les autres utilisateurs ;
 //  - normalisation IPv6 (forme canonique + repli IP tronquée /64 sur
 //    les préfixes résidentiels) ;
-//  - identification du client résistante à la falsification d'en-tête :
-//    sur Railway, l'edge public écrase `x-real-ip`/`x-forwarded-for`
-//    (specs « public networking »), donc `x-real-ip` prime ; sur les
-//    autres proxys, on prend le DERNIER saut valide de
-//    `x-forwarded-for` (celui ajouté par le proxy le plus proche), jamais
-//    le premier — forgeable par le client quand un proxy se contente
-//    d'ajouter son observation à la chaîne ;
+//  - identification du client résistante à la falsification d'en-tête,
+//    par environnement explicitement détecté (voir `clientIpFromHeaders`) :
+//    Railway → `x-real-ip` uniquement (écrasé par l'edge public, aucun
+//    repli sur un en-tête forgeable) ; Vercel → son en-tête plateforme ;
+//    production non identifiée → `x-real-ip` seul ; dev local/tests →
+//    dernier saut valide de `x-forwarded-for`, jamais le premier ;
 //  - délai minimum entre deux requêtes pour bloquer les rafales.
 
 interface BucketEntry {
@@ -95,30 +94,62 @@ function lastValidIp(raw: string | null): string | null {
   return null;
 }
 
+function hasEnv(name: string): boolean {
+  return Boolean(process.env[name]?.trim());
+}
+
+/**
+ * Environnement d'exécution explicitement identifié par la plateforme.
+ * Railway pose `RAILWAY_ENVIRONMENT` (et `RAILWAY_SERVICE_ID` /
+ * `RAILWAY_PUBLIC_DOMAIN` selon la configuration du service) ; Vercel pose
+ * `VERCEL_ENV`/`VERCEL`. Sans l'un de ces marqueurs, on ne prétend pas
+ * connaître la chaîne de proxys — d'où les replis différenciés ci-dessous.
+ */
+function isRailwayRuntime(): boolean {
+  return (
+    hasEnv("RAILWAY_ENVIRONMENT") ||
+    hasEnv("RAILWAY_SERVICE_ID") ||
+    hasEnv("RAILWAY_SERVICE_NAME") ||
+    hasEnv("RAILWAY_PUBLIC_DOMAIN")
+  );
+}
+
+function isVercelRuntime(): boolean {
+  return hasEnv("VERCEL_ENV") || hasEnv("VERCEL");
+}
+
 /**
  * IP du client vue par le proxy de confiance, sans normalisation.
  *
- * Ordre de confiance :
- *  1. `x-vercel-forwarded-for` — en-tête propre à Vercel, défini par la
- *     plateforme (conservé pour les déploiements hors Railway).
- *  2. `x-real-ip` — sur Railway, l'edge public l'écrase à chaque requête
- *     publique avec l'IP distante observée (custom domain inclus) ; un
- *     `CF-Connecting-IP` forgé n'y devient jamais `x-real-ip` sauf si la
- *     connexion vient réellement des plages Cloudflare publiées. C'est
- *     l'en-tête recommandé par Railway pour le rate limiting.
- *  3. `cf-connecting-ip` — seulement en repli (utile derrière Cloudflare
- *     hors Railway) : passé tel quel par l'edge Railway, il ne doit jamais
- *     primer sur `x-real-ip`.
- *  4. `x-forwarded-for` — dernier saut valide uniquement (voir ci-dessus).
- *
- * Hors edge/proxy de confiance (appel direct, dev local), aucun en-tête
- * n'est authentifiable : le comportement reste celui d'avant (clé
- * « unknown » si rien n'est valide), sans nouvelle surface de contournement.
+ * Par environnement, jamais par simple présence d'un en-tête :
+ *  - Railway (détecté) : `x-real-ip` UNIQUEMENT. L'edge public Railway
+ *    l'écrase à chaque requête (custom domain inclus) avec l'IP distante
+ *    observée ; un `x-vercel-forwarded-for`, un `cf-connecting-ip` ou un
+ *    `x-forwarded-for` forgé par le client ne doit jamais y être lu en
+ *    repli. `x-real-ip` absent/illisible → `null` (le limiteur bascule sur
+ *    « unknown »), plutôt qu'une IP inventée par le client.
+ *  - Vercel (détecté) : `x-vercel-forwarded-for` défini par la plateforme,
+ *    puis `x-real-ip`, puis dernier saut valide de `x-forwarded-for`.
+ *  - Production non identifiée : `x-real-ip` seul (en-tête mono-valeur
+ *    posé par les reverse-proxys usuels comme Caddy/nginx) ; aucun repli
+ *    sur les chaînes forgeables.
+ *  - Hors production (dev local, tests, aperçu) : `x-real-ip`, puis
+ *    `cf-connecting-ip`, puis dernier saut valide de `x-forwarded-for` —
+ *    le comportement historique borné, sans jamais prendre le premier saut.
  */
 export function clientIpFromHeaders(headers: Headers): string | null {
+  const realIp = lastValidIp(headers.get("x-real-ip"));
+  if (isRailwayRuntime()) return realIp;
+  if (isVercelRuntime()) {
+    return (
+      lastValidIp(headers.get("x-vercel-forwarded-for")) ??
+      realIp ??
+      lastValidIp(headers.get("x-forwarded-for"))
+    );
+  }
+  if (process.env.NODE_ENV === "production") return realIp;
   return (
-    lastValidIp(headers.get("x-vercel-forwarded-for")) ??
-    lastValidIp(headers.get("x-real-ip")) ??
+    realIp ??
     lastValidIp(headers.get("cf-connecting-ip")) ??
     lastValidIp(headers.get("x-forwarded-for"))
   );

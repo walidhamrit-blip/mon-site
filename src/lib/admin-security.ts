@@ -7,11 +7,18 @@ import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
 import { getSiteData } from "@/lib/store";
 import { mailLeadRecipient, sendEmail } from "@/lib/mailer";
 import {
-  sessionTokenExpiresAt,
-  sessionTokenFingerprint,
-  sessionTokenIssuedAt,
-  verifySessionToken,
-} from "@/lib/session-token";
+  REVOKED_SESSION_KEY_PREFIX,
+  isAdminSessionRevokedWithStore,
+  revokeAdminSessionWithStore,
+  revokedSessionSettingKey,
+  type AdminSessionRevocationStore,
+} from "@/lib/admin-session-revocation";
+
+export {
+  isAdminSessionRevokedWithStore,
+  revokeAdminSessionWithStore,
+  type AdminSessionRevocationStore,
+};
 import { ACCESS_COUNTER_LIMIT, ACCESS_EVENT_LIMIT, type AccessEventRow } from "@/lib/admin-access";
 
 function requestFingerprint(headers: Headers): string | null {
@@ -117,98 +124,72 @@ export async function recordAdminSecurityEvent(
 }
 
 /**
- * Révocation individuelle à la déconnexion (NEW-01).
+ * Révocation individuelle à la déconnexion (NEW-01) — implémentation Drizzle.
  *
- * Le jeton v1 reste inchangé (aucune migration de format, les sessions en
- * cours survivent au déploiement). À la déconnexion, on stocke dans la
- * table `settings` EXISTANTE une ligne par jeton révoqué :
- * clé = préfixe fixe + SHA-256 du jeton, valeur = `{ v: 1, expiresAt }`
- * (l'expiration portée par le jeton). Ni le jeton ni son contenu ne sont
- * stockés. La lecture est une recherche par clé primaire — une seule
- * requête indexée, en parallèle de la requête de révocation globale déjà
- * effectuée à chaque contrôle de session.
+ * Le cœur de la vérification/révocation vit dans le module pur
+ * `admin-session-revocation.ts` (testable avec un adaptateur mémoire) ;
+ * ici ne restent que l'accès aux tables existantes et les wrappers
+ * utilisés par `auth.ts` / les Server Actions. Aucune table nouvelle :
+ * globale dans `admin_security_state`, individuelle par empreinte dans
+ * `settings` (clé primaire existante).
  */
-const REVOKED_SESSION_KEY_PREFIX = "admin:session-revoked:";
-
-function revokedSessionSettingKey(fingerprint: string): string {
-  return `${REVOKED_SESSION_KEY_PREFIX}${fingerprint}`;
-}
-
-function revokedSessionExpiry(value: unknown): number | null {
-  if (!value || typeof value !== "object") return null;
-  const expiresAt = (value as { expiresAt?: unknown }).expiresAt;
-  return typeof expiresAt === "number" && Number.isFinite(expiresAt) ? expiresAt : null;
-}
-
-/**
- * Vrai si le jeton est révoqué globalement (émis avant le dernier
- * `revokeAllAdminSessions`) ou individuellement (déconnexion de CETTE
- * session). Une ligne de révocation individuelle illisible vaut révocation
- * (échec fermé), jamais une réouverture silencieuse.
- */
-export async function isAdminSessionRevoked(token: string): Promise<boolean> {
-  const issuedAt = sessionTokenIssuedAt(token);
-  if (issuedAt === null) return true;
-  await ensureSchema();
-  const fingerprint = await sessionTokenFingerprint(token);
-  const [rows, revokedRows] = await Promise.all([
-    db
-      .select({ sessionsRevokedAt: adminSecurityState.sessionsRevokedAt })
-      .from(adminSecurityState)
-      .where(eq(adminSecurityState.id, 1))
-      .limit(1),
-    db
-      .select({ value: settings.value })
-      .from(settings)
-      .where(eq(settings.key, revokedSessionSettingKey(fingerprint)))
-      .limit(1),
-  ]);
-  const revokedAt = rows[0]?.sessionsRevokedAt;
-  if (revokedAt && issuedAt <= revokedAt.getTime()) return true;
-  const revoked = revokedRows[0];
-  if (!revoked) return false;
-  const expiresAt = revokedSessionExpiry(revoked.value);
-  return expiresAt === null || expiresAt > Date.now();
-}
-
-/**
- * Révoque la session présentée (déconnexion). Idempotent : rappelé avec le
- * même jeton, il réécrit la même ligne. Ne fait rien pour un jeton invalide
- * ou expiré (rien à révoquer, et aucun remplissage par des chaînes forgées).
- * Retourne `true` si la révocation a été persistée.
- */
-export async function revokeAdminSession(token: string): Promise<boolean> {
-  try {
-    if (!(await verifySessionToken(token))) return false;
-    const expiresAt = sessionTokenExpiresAt(token);
-    if (expiresAt === null || expiresAt <= Date.now()) return false;
-    const fingerprint = await sessionTokenFingerprint(token);
-    const key = revokedSessionSettingKey(fingerprint);
-    await ensureSchema();
-    await db
-      .insert(settings)
-      .values({ key, value: { v: 1, expiresAt }, updatedAt: new Date() })
-      .onConflictDoUpdate({
-        target: settings.key,
-        set: { value: { v: 1, expiresAt }, updatedAt: new Date() },
-      });
-    // Nettoyage opportuniste des révocations échues : au plus une ligne par
-    // déconnexion admin, jamais sur le chemin de lecture. Un échec ici ne
-    // doit pas annuler la révocation déjà persistée ci-dessus.
-    try {
+export function createDbAdminSessionRevocationStore(): AdminSessionRevocationStore {
+  return {
+    async load(fingerprint) {
+      const [rows, revokedRows] = await Promise.all([
+        db
+          .select({ sessionsRevokedAt: adminSecurityState.sessionsRevokedAt })
+          .from(adminSecurityState)
+          .where(eq(adminSecurityState.id, 1))
+          .limit(1),
+        db
+          .select({ value: settings.value })
+          .from(settings)
+          .where(eq(settings.key, revokedSessionSettingKey(fingerprint)))
+          .limit(1),
+      ]);
+      const value = rows[0]?.sessionsRevokedAt;
+      return {
+        globalRevokedAt: value ? new Date(value) : null,
+        hasRevokedRow: revokedRows.length > 0,
+        revokedValue: revokedRows[0]?.value,
+      };
+    },
+    async put(key, value) {
+      await db
+        .insert(settings)
+        .values({ key, value, updatedAt: new Date() })
+        .onConflictDoUpdate({
+          target: settings.key,
+          set: { value, updatedAt: new Date() },
+        });
+    },
+    async deleteExpired(now) {
       await db
         .delete(settings)
         .where(and(
           like(settings.key, `${REVOKED_SESSION_KEY_PREFIX}%`),
-          sql`(value->>'expiresAt')::bigint < ${Date.now()}`,
+          sql`(value->>'expiresAt')::bigint < ${now}`,
         ));
-    } catch (error) {
-      console.warn(
-        "[admin-security] nettoyage des sessions révoquées impossible :",
-        error instanceof Error ? error.message : error,
-      );
-    }
-    return true;
+    },
+  };
+}
+
+/** Vérifie la révocation globale + individuelle sur la base réelle. */
+export async function isAdminSessionRevoked(token: string): Promise<boolean> {
+  await ensureSchema();
+  return isAdminSessionRevokedWithStore(token, createDbAdminSessionRevocationStore());
+}
+
+/**
+ * Révoque la session présentée sur la base réelle. Retourne `true` si la
+ * révocation a été persistée, `false` sinon (jeton invalide/expiré ou base
+ * injoignable) — jamais un faux succès.
+ */
+export async function revokeAdminSession(token: string): Promise<boolean> {
+  try {
+    await ensureSchema();
+    return await revokeAdminSessionWithStore(token, createDbAdminSessionRevocationStore());
   } catch (error) {
     console.warn(
       "[admin-security] révocation de session impossible :",
