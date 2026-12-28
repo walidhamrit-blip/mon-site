@@ -195,36 +195,44 @@ test("la page suit la palette choisie, la signature garde son identité", () => 
   assert.match(themes, /id: "black-white"/);
 });
 
-test("la trame du nom de marque balaie une lumière, sans mouvement imposé", () => {
+test("la trame du nom de marque balaie un soleil doré, sans mouvement imposé", () => {
   const halftone = read("src/components/services-experience/halftone.tsx");
   // Le balayage est périodique et borné : une fonction pure, pas un minuteur caché.
   assert.match(halftone, /const SWEEP_PERIOD_MS = 7000;/);
   assert.match(halftone, /const SWEEP_TRAVEL = 0\.68;/);
-  assert.match(halftone, /export function sweepAt\(elapsed: number, style: SweepStyle = "tide"\): Sweep \| null \{/);
+  assert.match(
+    halftone,
+    /export function sweepAt\(elapsed: number, style: SweepStyle = DEFAULT_SWEEP_STYLE\): Sweep \| null \{/,
+  );
   // La lumière ne déborde jamais du mot : elle est découpée par le chemin des points.
-  assert.match(halftone, /ctx\.clip\(shape\);/);
-  assert.match(halftone, /ctx\.globalCompositeOperation = glowMode === "fade" \? "destination-out" : "lighter";/);
-  // Elle se lit dans la palette courante, jamais dans une couleur écrite en dur.
-  assert.match(halftone, /resolveColor\(canvas, "var\(--svx-signal, currentColor\)"\)/);
+  assert.match(halftone, /context\.clip\(shape\);/);
+  // L'or se pose sur l'encre des points : lisible sur trame sombre comme sur trame claire.
+  assert.match(halftone, /context\.globalCompositeOperation = "source-atop";/);
+  assert.match(halftone, /const SUN_STOPS: readonly SunStop\[\] = \[/);
+  assert.match(halftone, /const SUN_BLOOM: readonly SunStop\[\] = \[/);
   assert.doesNotMatch(halftone, /#ffb800|#1b2b48/);
   // Mouvement réduit : aucun balayage, la trame reste une image fixe.
   assert.match(halftone, /const sweep = reduced \? null : sweepAt\(elapsed, style\);/);
-  // Styles d'essai : une liste fermée, lue dans l'URL, et un défaut linéaire.
+  // Styles d'essai : une liste fermée, lue dans l'URL, et un défaut qui traverse la zone.
   assert.match(halftone, /export const SWEEP_STYLES = \["linear", "ease", "comet", "diagonal", "tide", "pingpong"\] as const;/);
   assert.match(halftone, /return \(SWEEP_STYLES as readonly string\[\]\)\.includes\(value\) \? \(value as SweepStyle\) : DEFAULT_SWEEP_STYLE;/);
-  // Défaut livré : l'onde (validée par le client), les autres restent des essais.
-  assert.match(halftone, /export const DEFAULT_SWEEP_STYLE: SweepStyle = "tide";/);
-  assert.match(halftone, /if \(style === "pingpong"\)/);
-  assert.match(halftone, /case "tide":/);
-  assert.match(halftone, /const angle = \(18 \* Math\.PI\) \/ 180;/);
-  // L'onde est verticale et inclinée : pas de rayon qui ne laisse que deux taches.
+  // Défaut livré : la bande entre par le début du mot et ressort par la fin.
+  assert.match(halftone, /export const DEFAULT_SWEEP_STYLE: SweepStyle = "linear";/);
+  // Bande large : jamais un filet au centre du mot, et le trajet couvre toute la zone.
+  assert.match(halftone, /const band = Math\.max\(90, width \* 0\.36\) \* \(style === "comet" \? 1\.3 : 1\);/);
+  assert.match(halftone, /const travel = width \+ band \* 2;/);
+  assert.match(halftone, /const head = -band \+ progress \* travel;/);
+  // L'onde reste disponible en essai : verticale et inclinée.
+  assert.match(halftone, /if \(style === "tide"\)/);
   assert.match(halftone, /const cy = height \* 1\.15 - progress \* height \* 1\.3;/);
   assert.match(halftone, /const tilt = Math\.sin\(progress \* Math\.PI\) \* height \* 0\.3;/);
+  // La vague du contact reçoit le même soleil, avec un halo qui éclaire le fond.
+  assert.match(halftone, /const SUN_HALO: readonly SunStop\[\] = \[/);
+  assert.match(halftone, /paintSweep\(context, path, sweep, \{ width, height, style, rtl: false, halo: true \}\);/);
   // Aucune valeur non finie ne doit atteindre le canvas : un `NaN` faisait
   // échouer `addColorStop` et coupait la boucle d'animation.
   assert.match(halftone, /const clamp01 = \(value: number\) => \(Number\.isFinite\(value\) \? Math\.min\(1, Math\.max\(0, value\)\) : 0\);/);
   assert.match(halftone, /intensity: clamp01\(Math\.sin\(Math\.PI \* linear\)\) \*\* 0\.7/);
-  assert.match(halftone, /const progress = clamp01\(sweep\.progress\);/);;
   // La boucle s'arrête hors écran et se libère au démontage.
   assert.match(halftone, /IntersectionObserver/);
   assert.match(halftone, /cancelAnimationFrame\(request\)/);
