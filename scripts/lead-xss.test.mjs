@@ -17,6 +17,12 @@
  * chiffres, `locale` limité à `ar`/`en`. Il vérifie aussi que des demandes
  * légitimes (CTA + formulaire d'audit, arabe, « budget < 300 $ ») passent.
  *
+ * Deuxième campagne couverte : `P3cfec0d94` du 29/11/2026 — SQLi
+ * temporelle (`pg_sleep`), SSTI (`{{7*7}}`…) et SSRF métadonnées cloud
+ * via le message du formulaire d'audit. Inertes à l'exécution (requêtes
+ * paramétrées, aucun moteur de gabarit, aucun fetch de l'URL d'audit),
+ * rejetées ici en défense en profondeur.
+ *
  * Exécution : npm run test:security
  */
 import { test } from "node:test";
@@ -253,4 +259,96 @@ test("locale est limité à ar|en et utm sans chevrons ni guillemets", () => {
 test("les champs à choix sont sensibles à la casse (le formulaire envoie les clés minuscules)", () => {
   assert.equal(leadInputSchema.safeParse({ ...base, sector: "Restaurant" }).success, false);
   assert.equal(leadInputSchema.safeParse({ ...base, sector: "restaurant " }).success, false);
+});
+
+/* ------------------------------------------------------------------ */
+/* Campagne `P3cfec0d94` du 29/11/2026 : SQLi temporelle, SSTI, SSRF   */
+/* ------------------------------------------------------------------ */
+
+test("les sondes SQLi temporelles (pg_sleep/SLEEP) sont rejetées", () => {
+  const probes = [
+    ["name", "y' AND SLEEP(3)--"],
+    ["business", "z'; SELECT pg_sleep(3);--"],
+    ["phone", "+218900000003'||pg_sleep(3)||'"],
+    ["message", "x'||pg_sleep(3)||'"],
+  ];
+  for (const [field, payload] of probes) {
+    const res = leadInputSchema.safeParse({ ...base, [field]: payload });
+    assert.equal(res.success, false, `${field} accepté : ${payload}`);
+    assert.ok(
+      res.error.issues.some((issue) => issue.path?.[0] === field),
+      `aucune erreur sur ${field}`,
+    );
+  }
+});
+
+test("les sondes SSTI ({{7*7}}, ${7*7}, #{7*7}) sont rejetées", () => {
+  const probes = [
+    ["name", "{{7*7}}P3cfec0d94"],
+    ["business", "{{7*7}}${7*7}${7*7}P3cfec0d94"],
+    ["message", "{{7*7}}${7*7}#{7*7}P3cfec0d94"],
+  ];
+  for (const [field, payload] of probes) {
+    assert.equal(
+      leadInputSchema.safeParse({ ...base, [field]: payload }).success,
+      false,
+      `${field} accepté : ${payload}`,
+    );
+  }
+});
+
+test("la sonde SSRF vers les métadonnées cloud est rejetée", () => {
+  const message =
+    "Site à auditer : http://169.254.169.254/latest/meta-data/iam/security-credentials/ P3cfec0d94";
+  const res = leadInputSchema.safeParse({ ...base, message });
+  assert.equal(res.success, false);
+  assert.ok(res.error.issues.some((issue) => issue.path?.[0] === "message"));
+});
+
+test("les URL privées/link-local/métadonnées du message sont rejetées, les publiques passent", () => {
+  const rejected = [
+    "http://127.0.0.1:3000/admin",
+    "http://localhost:8080/x",
+    "http://[::1]/x",
+    "http://[::ffff:127.0.0.1]/x",
+    "http://10.0.0.5/x",
+    "http://192.168.1.1/x",
+    "http://172.16.0.9/x",
+    "http://2130706433/x",
+    "http://0x7f000001/x",
+    "http://2852039166/latest/meta-data/",
+    "http://user@127.0.0.1/x",
+    "https://metadata.google.internal/computeMetadata/v1/",
+  ];
+  for (const url of rejected) {
+    assert.equal(
+      leadInputSchema.safeParse({ ...base, message: `Site à auditer : ${url}` }).success,
+      false,
+      url,
+    );
+  }
+  const accepted = [
+    "https://exemple.com",
+    "https://www.monsite.ly",
+    "http://mon-site.com/page?x=1&y=2",
+  ];
+  for (const url of accepted) {
+    assert.equal(
+      leadInputSchema.safeParse({ ...base, message: `Site à auditer : ${url}` }).success,
+      true,
+      url,
+    );
+  }
+});
+
+test("un client qui décrit un problème SQL en prose reste accepté", () => {
+  assert.equal(
+    leadInputSchema.safeParse({
+      ...base,
+      business: "شركة النور",
+      message:
+        "Je soupçonne une injection SQL sur l'ancien site, il met 3 secondes à charger (sleep) la nuit.",
+    }).success,
+    true,
+  );
 });
