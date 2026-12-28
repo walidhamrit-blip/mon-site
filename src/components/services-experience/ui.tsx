@@ -33,7 +33,7 @@ export function Eyebrow({ children, className }: { children: ReactNode; classNam
 
 type PillProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & {
   href: string;
-  tone?: "solid" | "paper" | "ghost";
+  tone?: "solid" | "paper" | "signal" | "ghost";
   small?: boolean;
   magnetic?: boolean;
   /** Mention lue par les lecteurs d'écran quand le lien ouvre un nouvel onglet. */
