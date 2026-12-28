@@ -62,7 +62,24 @@ export const SEO_AUTOPILOT_STATE: SeoAutopilotState = {
       "baselineCtr": 0,
       "baselineImpressions": 15,
       "note": "Fiche PlayStation (BE) — 8 champs SEO/éditoriaux (correctif n°3)"
+    },
+    "/codes/fzr-topup-valorant-id": {
+      "lastOptimizedAt": "2026-12-28T13:56:11.503Z",
+      "baselinePosition": 17,
+      "baselineCtr": 0,
+      "baselineImpressions": 9,
+      "note": "Auto-optimisé (quick_win_page2)"
     }
   },
-  "overrides": {}
+  "overrides": {
+    "/codes/fzr-topup-valorant-id": {
+      "titleAr": "شحن فالورانت — أكواد وبطاقات بالدولار وUSDT",
+      "descriptionAr": "اشترِ شحن فالورانت بأسعار واضحة بالدولار أو USDT في {country}: التحقق من المنطقة قبل الدفع وتسليم إلكتروني عبر البريد الإلكتروني بعد التأكيد.",
+      "titleEn": "Valorant ID — Digital Codes in USD & USDT",
+      "descriptionEn": "Buy Valorant ID with clear USD or USDT pricing in {countryEn}: region displayed before checkout and electronic code delivery by email.",
+      "triggerQuery": "شحن فالورانت",
+      "reason": "quick_win_page2",
+      "updatedAt": "2026-12-28T13:56:11.503Z"
+    }
+  }
 };
