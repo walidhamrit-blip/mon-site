@@ -147,6 +147,17 @@ export default async function AdminDigitalOrdersPage() {
   );
 }
 
+/**
+ * Sérialise une date pour le composant client sans jamais lever :
+ * `Date` → ISO, chaîne (si le pilote renvoie du texte) → telle quelle,
+ * absent → null. Évite qu'une seule ligne mal typée fasse tomber toute
+ * la section dans la frontière d'erreur.
+ */
+function isoDate(value: Date | string | null | undefined): string | null {
+  if (!value) return null;
+  return value instanceof Date ? value.toISOString() : String(value);
+}
+
 /** Aplatit la ligne pour le composant client (dates sérialisées). */
 function toRow(
   order: AdminDigitalOrder,
@@ -155,7 +166,7 @@ function toRow(
 ): AdminDigitalOrderRow {
   return {
     ref: order.ref,
-    createdAt: order.createdAt.toISOString(),
+    createdAt: isoDate(order.createdAt) ?? "",
     productTitle: order.productTitle,
     platform: order.platform,
     denominationLabel: order.denominationLabel,
@@ -182,8 +193,8 @@ function toRow(
     reloadlyUnitPrice: order.reloadlyUnitPrice,
     reloadlyTransactionId: order.reloadlyTransactionId,
     reloadlyStatus: order.reloadlyStatus,
-    deliveredAt: order.deliveredAt ? order.deliveredAt.toISOString() : null,
-    emailSentAt: order.emailSentAt ? order.emailSentAt.toISOString() : null,
+    deliveredAt: isoDate(order.deliveredAt),
+    emailSentAt: isoDate(order.emailSentAt),
     emailProviderId: order.emailProviderId,
     emailLastError: order.emailLastError,
     deliveryChannel: order.deliveryChannel ?? null,
@@ -193,7 +204,7 @@ function toRow(
     fulfillmentStatus: normalizeFulfillmentStatus(
       order.fulfillmentStatus ?? fulfillmentStatusFromLegacy(order.status),
     ),
-    nextRetryAt: order.nextRetryAt ? order.nextRetryAt.toISOString() : null,
+    nextRetryAt: isoDate(order.nextRetryAt),
     codes: order.codes,
   };
 }

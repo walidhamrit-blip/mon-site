@@ -33,9 +33,10 @@ const STATUS_TONE: Record<SubscriptionDisplayStatus, string> = {
   expired: "bg-red-50 text-red-700",
 };
 
-function frDate(value: Date | null): string {
+function frDate(value: Date | string | null): string {
   if (!value) return "—";
-  return value.toLocaleDateString("fr-FR", {
+  const d = value instanceof Date ? value : new Date(value);
+  return d.toLocaleDateString("fr-FR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
