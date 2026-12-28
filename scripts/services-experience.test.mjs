@@ -165,7 +165,7 @@ test("les polices déclarées et préchargées existent, avec leur licence", () 
 
 test("un seul en-tête et un seul pied de page sur /services", () => {
   const chrome = read("src/components/site-chrome.tsx");
-  assert.match(chrome, /new Set\(\["\/services"\]\)/);
+  assert.match(chrome, /new Set\(\[[^\]]*"\/services"[^\]]*\]\)/);
   const layout = read("src/app/(site)/layout.tsx").replace(/\s+/g, " ");
   assert.match(layout, /<SiteChrome> <Navbar [^>]*\/> <\/SiteChrome>/);
   assert.match(layout, /<SiteChrome> <PaymentMethodsRibbon.*<Footer [^>]*\/> <\/SiteChrome>/);

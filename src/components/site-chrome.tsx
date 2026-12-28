@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
  * Pages qui portent leur propre en-tête, pied de page, bandeau de paiement et
  * polices. Elles reprennent elles-mêmes les liens et fonctions communs.
  */
-const PAGES_WITH_OWN_CHROME: ReadonlySet<string> = new Set(["/services"]);
+const PAGES_WITH_OWN_CHROME: ReadonlySet<string> = new Set(["/services", "/creation-sites"]);
 
 /**
  * Éléments communs du site, absents du HTML des pages ci-dessus.
