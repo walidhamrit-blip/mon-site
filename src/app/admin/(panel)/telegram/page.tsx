@@ -119,9 +119,9 @@ export default async function AdminTelegramPage() {
       />
 
       <SupportInbox error={supportResult.error} requests={supportResult.requests.map((request) => ({
-        id: request.id, createdAt: request.createdAt.toISOString(), firstName: request.firstName,
+        id: request.id, createdAt: request.createdAt instanceof Date ? request.createdAt.toISOString() : String(request.createdAt), firstName: request.firstName,
         username: request.username, message: request.message, reply: request.reply,
-        repliedAt: request.repliedAt?.toISOString() ?? null,
+        repliedAt: request.repliedAt instanceof Date ? request.repliedAt.toISOString() : null,
       }))} />
 
       {/* Journal ------------------------------------------------------------- */}
