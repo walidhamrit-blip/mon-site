@@ -23,7 +23,7 @@ Une fois les 3 variables configurées, votre site dispose de **4 automatismes co
 4. **Pilote automatique SEO fermé (`scripts/gsc-auto-optimize.mjs` + `src/lib/seo-autopilot.ts`)** :
    - Chaque matin à 08:30 UTC, juste après le relevé Search Console, le pilote sélectionne jusqu'à **2 nouvelles pages éligibles** (Quick Wins Page 2 `≥ 8` impressions ou Page 1 CTR `< 3,5 %` `≥ 15` impressions).
    - **Verrou anti-yo-yo 18 jours** : toute page fraîchement optimisée est verrouillée pendant 18 jours dans `src/lib/seo-autopilot-data.ts` afin de laisser Google stabiliser sa position.
-   - **Validation automatique avant commit** : `typecheck` + garde-fous SERP (`title ≤ 60`, `description 50..155`, zéro promesse interdite) tournent avant tout push automatique sur `main`.
+   - **Validation automatique avant proposition** : `typecheck` + garde-fous SERP (`title ≤ 60`, `description 50..155`, zéro promesse interdite) tournent avant l'ouverture d'une **Pull Request** dédiée (branche `seo/autopilot-<date>-<run>`, fichier `src/lib/seo-autopilot-data.ts` uniquement). Aucun push direct sur `main`, qui est protégée par le ruleset « Protection permanente de main » ; la fusion reste la décision du propriétaire.
 5. **Préchauffage & Notification automatique post-déploiement (`.github/workflows/seo-index-ping.yml` / `npm run seo:index-ping`)** :
    - À chaque push sur `main`, le workflow attend la fin du déploiement Vercel, préchauffe les URLs impactées, notifie **IndexNow** (`AR` + `?lang=en` + `sitemap.xml` + `llms.txt`) et inspecte les URLs modifiées auprès de **Google Search Console**.
 
