@@ -3,6 +3,7 @@ import { z } from "zod";
 import { acceptDelivery, findDeliveryByRef } from "@/lib/deliveries";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeSingleLine } from "@/lib/script-guard";
 import { getSiteData } from "@/lib/store";
 import { sendDeliveryAcceptedEmails } from "@/lib/delivery-notifications";
 import { reviewPromptForConfig } from "@/lib/review-emails";
@@ -19,7 +20,12 @@ const ACCEPT_LIMIT = {
 const acceptSchema = z.object({
   ref: z.string().min(4).max(64),
   token: z.string().min(16).max(200),
-  name: z.string().trim().min(2).max(120),
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(120)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
 });
 
 const MESSAGES: Record<string, string> = {

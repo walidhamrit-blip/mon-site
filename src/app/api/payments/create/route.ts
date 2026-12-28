@@ -24,6 +24,10 @@ import {
 } from "@/lib/installments";
 import { siteBaseUrl } from "@/lib/site-url";
 import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
+import {
   createTrackingToken,
   newOrderReference,
   trackingAccess,
@@ -86,7 +90,11 @@ const createPaymentSchema = z
     /** Montant libre en USD (mode flex uniquement). */
     amountUsd: z.number().positive().optional(),
     /** Description libre du paiement flexible (acompte, solde…). */
-    description: z.string().max(120).optional(),
+    description: z
+      .string()
+      .max(120)
+      .refine((value) => !containsScriptLikeText(value), "Description invalide.")
+      .optional(),
     planId: z.string().min(1).max(64).optional(),
     /** Site du portfolio acheté ; son éventuel prix modèle spécifique est recalculé côté serveur. */
     demoSlug: z.string().min(1).max(100).optional(),
@@ -98,11 +106,28 @@ const createPaymentSchema = z
     orderRef: z.string().min(3).max(80).optional(),
     /** 1 = paiement total, 2 ou 3 = paiement en tranches. */
     installments: z.number().int().min(1).max(3).optional(),
-    name: z.string().max(120).optional(),
-    email: z.string().email().max(254).optional(),
-    phone: z.string().max(40).optional(),
+    name: z
+      .string()
+      .max(120)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide.")
+      .optional(),
+    email: z
+      .string()
+      .email()
+      .max(254)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide.")
+      .optional(),
+    phone: z
+      .string()
+      .max(40)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide.")
+      .optional(),
     locale: z.enum(["ar", "en"]).optional(),
-    utm: z.string().max(500).optional(),
+    utm: z
+      .string()
+      .max(500)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Origine invalide.")
+      .optional(),
     paymentMethod: z.enum(["nowpayments", "paygate", "manual"]).optional(),
     /**
      * Paiement manuel sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) :
@@ -113,10 +138,30 @@ const createPaymentSchema = z
     manualPayment: z
       .object({
         method: z.enum(MANUAL_PAYMENT_METHODS),
-        senderName: z.string().trim().min(2).max(MANUAL_PAYMENT_LIMITS.senderName),
-        senderAccount: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.senderAccount),
-        transactionRef: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.transactionRef),
-        note: z.string().trim().max(MANUAL_PAYMENT_LIMITS.note).optional(),
+        senderName: z
+          .string()
+          .trim()
+          .min(2)
+          .max(MANUAL_PAYMENT_LIMITS.senderName)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+        senderAccount: z
+          .string()
+          .trim()
+          .min(3)
+          .max(MANUAL_PAYMENT_LIMITS.senderAccount)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Compte invalide."),
+        transactionRef: z
+          .string()
+          .trim()
+          .min(3)
+          .max(MANUAL_PAYMENT_LIMITS.transactionRef)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Référence invalide."),
+        note: z
+          .string()
+          .trim()
+          .max(MANUAL_PAYMENT_LIMITS.note)
+          .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+          .optional(),
         quoteAccepted: z.boolean().optional(),
         quote: z
           .object({

@@ -19,6 +19,10 @@ import {
   isValidPayGateWallet,
 } from "@/lib/paygate-config";
 import { isValidWebhookUrl } from "@/lib/webhook-validate";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 
 /* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) ---------- */
 
@@ -271,27 +275,10 @@ export const LEAD_BUDGETS = [
 ] as const;
 export const LEAD_DEADLINES = ["urgent", "7-14", "flexible", "24-48h"] as const;
 
-/** Champs sur une ligne : ni chevrons, ni caractères de contrôle (un retour à la ligne injecterait des en-têtes dans l'objet de l'e-mail de notification). */
-const SINGLE_LINE_FORBIDDEN = /[<>]|[\u0000-\u001f\u007f]/;
-/** Message libre : on tolère « budget < 300 $ » ou « a < b », pas une balise (le HTML n'ouvre une balise que si une lettre suit immédiatement `<`) ni un gestionnaire d'événement. */
-const MESSAGE_FORBIDDEN =
-  /<[a-zA-Z/!?]|\bon(?:error|load|click|dblclick|mouse\w*|key\w*|pointer\w*|touch\w*|focus|blur|change|input|submit|toggle|animation\w*|scroll|resize)\s*=|j\s*a\s*v\s*a\s*s\s*c\s*r\s*i\s*p\s*t\s*:|v\s*b\s*s\s*c\s*r\s*i\s*p\s*t\s*:|data\s*:\s*text\/html/i;
-const MESSAGE_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
-
-/**
- * Signatures d'injection SQL temporelle/booléenne et d'extraction.
- * Défense en profondeur uniquement : la vraie barrière est le
- * paramétrage Drizzle — un filtre par signatures se contourne toujours
- * (encodages, commentaires), il ne doit jamais porter seul la sécurité.
- * Volontairement étroit pour épargner le client légitime qui *décrit* un
- * problème (« je soupçonne une injection SQL » passe, `pg_sleep(` non).
- */
-const SQL_INJECTION =
-  /pg_sleep\s*\(|\bsleep\s*\(|\bbenchmark\s*\(|\bwaitfor\s+delay\b|\bunion\s+(?:all\s+)?select\b|;\s*(?:select|insert|update|delete|drop|alter|create|truncate|exec(?:ute)?)\b|\binformation_schema\b|\bxp_cmdshell\b|\bload_file\s*\(|\binto\s+(?:out|dump)file\b|'\s*(?:or|and)\s+(?:\d+\s*=\s*\d+|'[^']*'\s*=\s*')/i;
-
-/** Syntaxes d'injection de gabarit (SSTI) — aucun moteur ne les évalue ici. */
-const TEMPLATE_INJECTION = /\{\{|\$\{|#\{/;
-
+// Écritures « script » (balises, code, SQLi, SSTI, shell…) : voir le
+// garde-fou partagé `src/lib/script-guard.ts`, appliqué à toutes les
+// saisies publiques du site. Ici s'ajoute seulement le cas SSRF propre au
+// message d'audit (URL vers un hôte privé/link-local), ci-dessous.
 const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/gi;
 
 /**
@@ -326,10 +313,7 @@ const singleLine = (min: number, max: number) =>
     .min(min)
     .max(max)
     .refine(
-      (value) =>
-        !SINGLE_LINE_FORBIDDEN.test(value) &&
-        !SQL_INJECTION.test(value) &&
-        !TEMPLATE_INJECTION.test(value),
+      (value) => !containsScriptLikeSingleLine(value),
       "Caractères invalides.",
     );
 
@@ -355,18 +339,14 @@ export const leadInputSchema = z.object({
     .string()
     .email("Email invalide")
     .max(200)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide.")
     .optional()
     .or(z.literal("")),
   message: z
     .string()
     .max(4000)
     .refine(
-      (value) =>
-        !MESSAGE_FORBIDDEN.test(value) &&
-        !MESSAGE_CONTROL.test(value) &&
-        !SQL_INJECTION.test(value) &&
-        !TEMPLATE_INJECTION.test(value) &&
-        !messageHasPrivateUrl(value),
+      (value) => !containsScriptLikeText(value) && !messageHasPrivateUrl(value),
       "Caractères invalides.",
     )
     .optional(),
@@ -376,9 +356,7 @@ export const leadInputSchema = z.object({
     .max(1000)
     .refine(
       (value) =>
-        !/[<>"']|[\u0000-\u001f\u007f]/.test(value) &&
-        !SQL_INJECTION.test(value) &&
-        !TEMPLATE_INJECTION.test(value),
+        !containsScriptLikeSingleLine(value) && !/["']/.test(value),
       "Caractères invalides.",
     )
     .optional(),

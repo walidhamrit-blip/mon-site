@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeText } from "@/lib/script-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
@@ -82,12 +83,25 @@ const RATE_LIMIT = { prefix: "chat", windowMs: 60_000, max: 20, minIntervalMs: 5
 
 const messageSchema = z.object({
   role: z.enum(["user", "assistant"]),
-  content: z.string().trim().min(1).max(MAX_MESSAGE_CHARS * 2),
+  // Aucune écriture « script » dans la conversation (voir script-guard) :
+  // l'historique est fourni par le client, il n'est pas cru sur parole.
+  content: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_MESSAGE_CHARS * 2)
+    .refine((value) => !containsScriptLikeText(value), "Message invalide."),
 });
 
 const bodySchema = z
   .object({
-    prompt: z.string().trim().min(1).max(MAX_MESSAGE_CHARS).optional(),
+    prompt: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_MESSAGE_CHARS)
+      .refine((value) => !containsScriptLikeText(value), "Message invalide.")
+      .optional(),
     messages: z.array(messageSchema).max(MAX_HISTORY * 2).optional(),
     locale: z.enum(["ar", "en", "fr"]).optional(),
   })

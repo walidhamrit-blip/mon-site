@@ -14,6 +14,10 @@ import { getSiteData } from "@/lib/store";
 import { getSubscriptionPlan } from "@/lib/subscription-plans";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 import { SUBSCRIPTION_GRACE_DAYS } from "@/lib/subscription-plans";
 import { localizedPath } from "@/lib/locale";
 
@@ -30,9 +34,22 @@ const SUBSCRIBE_LIMIT = {
 
 const subscribeSchema = z.object({
   planId: z.string().min(1).max(64),
-  email: z.email().max(254),
-  name: z.string().trim().min(2).max(80),
-  phone: z.string().trim().min(6).max(24),
+  email: z
+    .email()
+    .max(254)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide."),
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(80)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+  phone: z
+    .string()
+    .trim()
+    .min(6)
+    .max(24)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide."),
   /** Le client doit avoir pris connaissance de la règle de grâce (5 jours). */
   acceptGraceRule: z.literal(true),
   locale: z.enum(["ar", "en"]).optional(),
@@ -44,10 +61,30 @@ const subscribeSchema = z.object({
   manualPayment: z
     .object({
       method: z.enum(MANUAL_PAYMENT_METHODS),
-      senderName: z.string().trim().min(2).max(MANUAL_PAYMENT_LIMITS.senderName),
-      senderAccount: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.senderAccount),
-      transactionRef: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.transactionRef),
-      note: z.string().trim().max(MANUAL_PAYMENT_LIMITS.note).optional(),
+      senderName: z
+        .string()
+        .trim()
+        .min(2)
+        .max(MANUAL_PAYMENT_LIMITS.senderName)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+      senderAccount: z
+        .string()
+        .trim()
+        .min(3)
+        .max(MANUAL_PAYMENT_LIMITS.senderAccount)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Compte invalide."),
+      transactionRef: z
+        .string()
+        .trim()
+        .min(3)
+        .max(MANUAL_PAYMENT_LIMITS.transactionRef)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Référence invalide."),
+      note: z
+        .string()
+        .trim()
+        .max(MANUAL_PAYMENT_LIMITS.note)
+        .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+        .optional(),
       quoteAccepted: z.boolean().optional(),
       quote: z
         .object({
