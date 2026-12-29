@@ -70,13 +70,18 @@ const loadCategory = cache(async (kind: string, params: RouteSearchParams) => {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { kind } = await params;
   const query = await searchParams;
-  const { category, config, degraded, locale, seoTitle, description } = await loadCategory(kind, query);
+  const { category, config, degraded, categoryProducts, locale, seoTitle, description } =
+    await loadCategory(kind, query);
   return pageMetadata(config, {
     locale,
     path: categoryHref(category.kind),
     title: seoTitle,
     description,
-    noindex: degraded,
+    // Un rayon sans aucun produit reste ouvert (il guide le visiteur vers la
+    // recherche et le reste du catalogue) mais ne doit pas être indexé : c'est
+    // une page morte pour Google (« 0 produit »), ni sitemap ni contenu.
+    // Le jour où des fiches y reviennent, l'indexation reprend d'elle-même.
+    noindex: degraded || categoryProducts.length === 0,
   });
 }
 
@@ -102,7 +107,7 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
       "@context": "https://schema.org", "@type": "CollectionPage",
       "@id": `${localizedAbsoluteUrl(config.url, path, locale, siteLocale(config))}#collection`, url: localizedAbsoluteUrl(config.url, path, locale, siteLocale(config)),
       name, description, inLanguage: ar ? "ar" : "en",
-      ...(!degraded ? { mainEntity: {
+      ...(!degraded && categoryProducts.length > 0 ? { mainEntity: {
         "@type": "ItemList", numberOfItems: categoryProducts.length,
         itemListElement: categoryProducts.map((product, index) => ({
           "@type": "ListItem", position: index + 1,
