@@ -357,21 +357,49 @@ try {
 
   /* Panne d'écriture réelle : un trigger de test fait échouer tout INSERT
      sur settings. L'adaptateur Drizzle doit répondre persistence-failed
-     (jamais un faux succès) et n'écrit rien. Le trigger est retiré dans
-     tous les cas (finally), puis la même révocation réussit normalement. */
+     (jamais un faux succès) et n'écrit rien. Objets de test créés sans
+     remplacement possible : absence de collision vérifiée avant création,
+     création suivie explicitement, et le finally ne supprime QUE les
+     objets que cette exécution a réellement créés. Une fonction
+     préexistante de même nom interrompt le scénario sans être ni
+     modifiée ni supprimée (functionCreated reste false). */
   const sixth = forgeSession(now + SESSION_TTL - 10_000);
   const sixthKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(sixth));
   assert.equal(await presentedSessionAccepted(sixth), true, "session 6 légitime avant panne d'écriture");
-  try {
+  const failFunctionQuery =
+    "SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace " +
+    "WHERE p.proname = 'new01_fail_revocation_write' AND n.nspname = current_schema()";
+  const createFailFunction = async () => {
+    const existing = await q(failFunctionQuery);
+    assert.equal(
+      existing.rows[0].n,
+      0,
+      "collision : fonction préexistante détectée — refus sans modification",
+    );
     await q(
-      "CREATE OR REPLACE FUNCTION new01_fail_revocation_write() RETURNS trigger " +
+      "CREATE FUNCTION new01_fail_revocation_write() RETURNS trigger " +
         "AS $$ BEGIN RAISE EXCEPTION 'new01 forced write failure (test)'; END; $$ LANGUAGE plpgsql",
     );
-    await q("DROP TRIGGER IF EXISTS new01_fail_revocation_write_trg ON settings");
+    return true;
+  };
+  let functionCreated = false;
+  let triggerCreated = false;
+  try {
+    functionCreated = await createFailFunction();
+    const existingTrigger = await q(
+      "SELECT count(*)::int AS n FROM pg_trigger " +
+        "WHERE tgrelid = 'settings'::regclass AND tgname = 'new01_fail_revocation_write_trg'",
+    );
+    assert.equal(
+      existingTrigger.rows[0].n,
+      0,
+      "collision : trigger préexistant détecté — refus sans modification",
+    );
     await q(
       "CREATE TRIGGER new01_fail_revocation_write_trg BEFORE INSERT OR UPDATE ON settings " +
         "FOR EACH ROW EXECUTE FUNCTION new01_fail_revocation_write()",
     );
+    triggerCreated = true;
     assert.equal(
       await bundle.revokeAdminSessionResult(sixth),
       "persistence-failed",
@@ -381,16 +409,45 @@ try {
     assert.equal(await settingRow(sixthKey), null, "aucune ligne écrite pendant la panne");
     assert.equal(await presentedSessionAccepted(sixth), true, "non révoquée tant que rien n'est persisté");
   } finally {
-    await q("DROP TRIGGER IF EXISTS new01_fail_revocation_write_trg ON settings");
-    await q("DROP FUNCTION IF EXISTS new01_fail_revocation_write()");
+    if (triggerCreated) await q("DROP TRIGGER IF EXISTS new01_fail_revocation_write_trg ON settings");
+    if (functionCreated) await q("DROP FUNCTION IF EXISTS new01_fail_revocation_write()");
   }
-  assert.equal(await bundle.revokeAdminSessionResult(sixth), "revoked", "trigger retiré : la révocation réussit");
+  assert.equal(await bundle.revokeAdminSessionResult(sixth), "revoked", "objets de test retirés : la révocation réussit");
   assert.deepEqual((await settingRow(sixthKey)).value, {
     v: 1,
     expiresAt: bundle.sessionTokenExpiresAt(sixth),
   });
   assert.equal(await presentedSessionAccepted(sixth), false, "session 6 révoquée après restauration");
   ok("panne d'écriture réelle (trigger) : persistence-failed exact, puis révocation normale après retrait");
+
+  /* Démonstration collision : une fonction préexistante de même nom doit
+     provoquer un refus AVANT toute création, modification ou suppression,
+     et rester intacte (même oid). La fonction factice est créée puis
+     retirée par ce seul sous-scénario de démonstration. */
+  const failFunctionOid = async () => {
+    const { rows } = await q(
+      "SELECT p.oid::text AS oid FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace " +
+        "WHERE p.proname = 'new01_fail_revocation_write' AND n.nspname = current_schema()",
+    );
+    return rows;
+  };
+  let demoCreated = false;
+  try {
+    await q(
+      "CREATE FUNCTION new01_fail_revocation_write() RETURNS trigger " +
+        "AS $$ BEGIN RETURN NEW; END; $$ LANGUAGE plpgsql",
+    );
+    demoCreated = true;
+    const beforeRows = await failFunctionOid();
+    assert.equal(beforeRows.length, 1, "fonction factice de démonstration créée");
+    await assert.rejects(createFailFunction(), /collision/, "le garde-fou refuse avant toute création");
+    const afterRows = await failFunctionOid();
+    assert.equal(afterRows.length, 1, "toujours une seule fonction après le refus");
+    assert.equal(afterRows[0].oid, beforeRows[0].oid, "fonction préexistante intacte (même oid) après refus");
+  } finally {
+    if (demoCreated) await q("DROP FUNCTION IF EXISTS new01_fail_revocation_write()");
+  }
+  ok("collision préexistante : refus propre, fonction intacte, aucune suppression");
 
   /* État final cohérent. */
   assert.equal(await presentedSessionAccepted(first), false);

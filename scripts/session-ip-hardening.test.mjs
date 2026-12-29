@@ -330,6 +330,15 @@ test("NEW-01 : preuve PostgreSQL réel câblée en CI, jamais contre la producti
   // Panne d'écriture réelle par trigger de test, retiré en finally.
   assert.match(script, /new01_fail_revocation_write/);
   assert.match(script, /"persistence-failed"/);
+  // La fonction de test ne remplace jamais une fonction préexistante :
+  // collision vérifiée avant création, création suivie par drapeaux, et
+  // suppression limitée aux objets créés par l'exécution.
+  assert.doesNotMatch(script, /CREATE OR REPLACE FUNCTION/i, "aucun remplacement de fonction préexistante");
+  assert.match(script, /pg_proc/);
+  assert.match(script, /collision : fonction préexistante détectée/);
+  assert.match(script, /functionCreated/);
+  assert.match(script, /triggerCreated/);
+  assert.match(script, /fonction préexistante intacte/);
   // Chronologie globale sans date future artificielle.
   assert.match(script, /now - 90_000/);
   assert.doesNotMatch(script, /now \+ 300_000/);
