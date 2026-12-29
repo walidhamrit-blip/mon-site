@@ -152,7 +152,7 @@ export async function readStoredFazercardsCatalogStatus(): Promise<StoredFazerca
  * ── Fenêtre publique et transfert Neon ──
  * La valeur est un JSON unique relu en entier à chaque rafraîchissement du
  * cache de rendu. On n'y stocke donc que la **fenêtre publique** : les
- * `CATALOG_PUBLIC_MAX` fiches les plus demandées (600 par défaut, voir
+ * `CATALOG_PUBLIC_MAX` fiches les plus demandées (400 par défaut, voir
  * `catalog-window-core.ts`). C'est ce qui fait baisser le transfert réseau
  * facturé par Neon, dont le dépassement suspend le compute.
  *

@@ -22,13 +22,13 @@
  *   recalculent le prix côté serveur ;
  * - la création de facture NOWPayments, les commandes, les codes livrés ;
  * - l'état de panne (`digitalCatalogStatus`) : une panne ne doit pas être
- *   mémorisée (elle serait servie 5 minutes de plus après le retour de la
- *   base).
+ *   mémorisée (elle pourrait alors être servie plus longtemps après le retour
+ *   de la base).
  *
  * ── Invalidations ──
  * Toute écriture appelle `invalidateDigitalCaches()` / `invalidateSiteCaches()`
- * (voir `cache-tags.ts`). En complément, la durée de vie courte (300 s pour la
- * vitrine) borne la fenêtre de fraîcheur si une invalidation est manquée
+ * (voir `cache-tags.ts`). En complément, la durée de vie de 650 s pour la
+ * vitrine borne la fenêtre de fraîcheur si une invalidation est manquée
  * (écriture par un autre déploiement, seed, script).
  */
 
@@ -87,8 +87,8 @@ export interface SharedCatalogSnapshot {
  * Catalogue public du MODE NORMAL, partagé entre instances.
  *
  * Le tag `catalog` est purgé par les synchronisations fournisseur, les
- * écritures admin du catalogue et le cron ; la durée de vie de 300 s garantit
- * qu'une vitrine ne reste jamais plus de cinq minutes sur une version périmée
+ * écritures admin du catalogue et le cron ; la durée de vie de 650 s
+ * (10 min 50 s) borne la fenêtre de fraîcheur d'une version périmée
  * (le transfert réseau Neon se compte en GB/mois : voir cache-tags.ts).
  * Intégralement préservé : en mode normal, `getPublicCatalogCached` délègue
  * exclusivement à cette entrée `unstable_cache`.

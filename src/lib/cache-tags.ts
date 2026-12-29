@@ -40,13 +40,14 @@ export const SITE_DATA_REVALIDATE_SECONDS = 300;
  * passage au plan Launch — incident du 24–27/12/2026, /api/health en 503
  * pendant trois jours, boutique en mode secours.
  *
- * Cinq minutes divisent ce transfert par ~5. La fraîcheur réelle ne vient
- * pas d'ici : chaque écriture admin et chaque synchronisation fournisseur
- * appelle `revalidateTag(CACHE_TAGS.catalog)`, et le prix est de toute façon
- * relu en base au moment de la commande (`checkSupplierUnitPrice`) — le
- * montant facturé n'est jamais celui du cache.
+ * Le TTL de 650 secondes (10 min 50 s) réduit le transfert par rapport au
+ * réglage précédent de 300 secondes. La fraîcheur réelle ne vient pas d'ici :
+ * chaque écriture admin et chaque synchronisation fournisseur appelle
+ * `revalidateTag(CACHE_TAGS.catalog)`, et le prix est de toute façon relu en
+ * base au moment de la commande (`checkSupplierUnitPrice`) — le montant
+ * facturé n'est jamais celui du cache.
  */
-export const DIGITAL_CATALOG_REVALIDATE_SECONDS = 300;
+export const DIGITAL_CATALOG_REVALIDATE_SECONDS = 650;
 
 /**
  * Décrit l'effet d'une invalidation, pour les journaux et les tests.

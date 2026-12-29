@@ -15,7 +15,7 @@ const catalogue = (n) => Array.from({ length: n }, (_, i) => product(`p${i}`));
 
 test("sous la fenêtre, le catalogue est renvoyé tel quel (aucun effet)", () => {
   const products = catalogue(50);
-  const result = windowCatalogByDemand(products, {}, 600);
+  const result = windowCatalogByDemand(products, {}, 400);
   assert.equal(result, products, "même référence : aucun travail inutile");
 });
 
@@ -52,21 +52,21 @@ test("la fenêtre ne renvoie jamais une liste vide", () => {
   assert.equal(windowCatalogByDemand(products, {}, Number.NaN).length, 5);
 });
 
-test("la taille par défaut est 600 fiches", () => {
-  assert.equal(PUBLIC_CATALOG_MAX, 600);
-  assert.equal(windowCatalogByDemand(catalogue(1238), {}, PUBLIC_CATALOG_MAX).length, 600);
+test("la taille par défaut est 400 fiches", () => {
+  assert.equal(PUBLIC_CATALOG_MAX, 400);
+  assert.equal(windowCatalogByDemand(catalogue(1238), {}, PUBLIC_CATALOG_MAX).length, 400);
 });
 
 test("le réglage par variable d'environnement est borné", () => {
-  assert.equal(publicCatalogMax({}), 600);
+  assert.equal(publicCatalogMax({}), 400);
   assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "350" }), 350);
   assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: " 800 " }), 800);
   // Valeurs fautives : on retombe sur le défaut, jamais sur une boutique vide.
-  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "abc" }), 600);
-  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "0" }), 600);
-  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "-10" }), 600);
-  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MAX + 1) }), 600);
-  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MIN - 1) }), 600);
+  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "abc" }), 400);
+  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "0" }), 400);
+  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: "-10" }), 400);
+  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MAX + 1) }), 400);
+  assert.equal(publicCatalogMax({ CATALOG_PUBLIC_MAX: String(PUBLIC_CATALOG_MAX_MIN - 1) }), 400);
 });
 
 /* --------------------------- Fiches épinglées --------------------------- */

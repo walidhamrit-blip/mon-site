@@ -11,7 +11,7 @@
  * mode secours). Réduire la fenêtre réduit donc directement ce transfert.
  *
  * ── Pourquoi « les plus demandés » ? ──
- * 600 fiches suffisent à la vitrine. On garde celles qui se vendent
+ * 400 fiches suffisent à la vitrine. On garde celles qui se vendent
  * réellement (commandes payées enregistrées dans `digital_orders`), puis
  * l'ordre d'origine du fournisseur comme départage — l'ordre d'affichage,
  * lui, ne change pas : la fenêtre filtre, elle ne réordonne pas.
@@ -22,7 +22,7 @@
  */
 
 /** Nombre de fiches conservées dans le catalogue public par défaut. */
-export const PUBLIC_CATALOG_MAX = 600;
+export const PUBLIC_CATALOG_MAX = 400;
 
 /** Bornes de sécurité d'un réglage par variable d'environnement. */
 export const PUBLIC_CATALOG_MAX_MIN = 60;
