@@ -252,8 +252,11 @@ try {
   assert.equal(await bundle.revokeAdminSession(first), true, "enveloppe booléenne historique");
   ok("insert(settings)+onConflictDoUpdate réels : JSONB conforme, rejeu refusé, session 2 conservée");
 
-  /* 4 — lecture de l'état de révocation globale. */
-  await q("UPDATE admin_security_state SET sessions_revoked_at = to_timestamp($1::double precision / 1000.0) WHERE id = 1", [Date.now()]);
+  /* 4 — lecture de l'état de révocation globale. L'horodatage global est
+     posé APRÈS l'émission dérivée des jetons forgés (issuedAt = exp - 7 j ;
+     les expirations décalées de 60 s placent issuedAt légèrement dans le
+     futur par rapport au départ du script). */
+  await q("UPDATE admin_security_state SET sessions_revoked_at = to_timestamp($1::double precision / 1000.0) WHERE id = 1", [now + 300_000]);
   assert.equal(await bundle.isAdminSessionRevoked(second), true, "révocation globale lue en base réelle");
   assert.equal(await presentedSessionAccepted(second), false);
   await q("UPDATE admin_security_state SET sessions_revoked_at = NULL WHERE id = 1");
@@ -331,6 +334,15 @@ try {
   ok("état final : 3 révocations persistées, sessions non révoquées intactes");
 
   console.log(`NEW-01 PostgreSQL réel : ${step} scénarios OK (base de test locale/CI uniquement).`);
+} catch (error) {
+  // Diagnostic CI : annotation GitHub visible sans accès aux logs bruts.
+  // Message expurgé de toute URL de connexion, sans aucun secret.
+  const safe = String(error?.message ?? error)
+    .replace(/postgresql:\/\/[^\s"']+/gi, "postgresql://***")
+    .replace(/\s+/g, " ")
+    .slice(0, 400);
+  console.log(`::error::NEW01_PG_FAILURE step=${step} code=${error?.code ?? "-"} ${safe}`);
+  throw error;
 } finally {
   if (sqlPool) await sqlPool.end().catch(() => {});
   if (bundle) {
