@@ -1118,7 +1118,7 @@ function refreshFazercardsCatalog(
       previousFetchedAt: previous?.fetchedAt,
     });
 
-    // 4. Fenêtre publique : seules les fiches les plus demandées (600 par
+    // 4. Fenêtre publique : seules les fiches les plus demandées (400 par
     //    défaut, `CATALOG_PUBLIC_MAX`) restent publiées. Le filtre est
     //    appliqué ICI, avant la mise en mémoire ET avant l'écriture : sinon
     //    l'instance qui vient de synchroniser continuerait de servir le
