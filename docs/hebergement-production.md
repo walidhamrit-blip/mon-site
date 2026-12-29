@@ -1,9 +1,10 @@
 # Hébergement de production — Railway (sortie de la facturation serverless)
 > **Statut (25/12/2026) : la production tourne sur Railway**, domaine
 > `nokhba.net.ly` inclus, avec déploiement automatique depuis `main`
-> (`railway.toml`). Le détachement de Vercel est terminé : il ne reste aucune
-> configuration de déploiement, aucun workflow et aucune dépendance npm à
-> Vercel dans ce dépôt. Les crons sont planifiés par `config/crons.json`
+> (`railway.toml`). Railway est la seule plateforme de production : le code
+> ne lit aucune variable ni aucun en-tête d'un ancien hébergeur, et il ne
+> reste aucune configuration de déploiement, aucun workflow ni aucune
+> dépendance npm destinés à un ancien hébergement. Les crons sont planifiés par `config/crons.json`
 > (déclencheurs : `.github/workflows/cron-externe.yml` + pingeur externe).
 > Les deux guides purement Vercel sont archivés sous `docs/archives/`.
 
@@ -17,8 +18,8 @@
 > Tout ce qui est « code » est déjà prêt dans ce dépôt : serveur autonome
 > Next.js (`Dockerfile`), reverse-proxy HTTPS (`docker-compose.yml` +
 > `Caddyfile`), crons externes (`.github/workflows/cron-externe.yml`), et la
-> détection « production » ne dépend plus de Vercel (voir § 5). Il reste les
-> opérations compte/DNS ci-dessous, qui demandent vos accès.
+> détection « production » exclusivement sur `NODE_ENV=production` (voir § 5).
+> Il reste les opérations compte/DNS ci-dessous, qui demandent vos accès.
 
 ---
 
@@ -126,18 +127,18 @@ git pull && docker compose up -d --build
 
 - **Mode autonome** : `STANDALONE_OUTPUT=1` (pose par le `Dockerfile`) produit
   un serveur Node unique (`.next/standalone/server.js`) — c'est exactement ce
-  que `docker compose` exécute. Sans cette variable, Vercel/CI buildent comme
-  avant : aucun changement de comportement là-bas.
-- **« Production » indépendante de Vercel** : sur Vercel `VERCEL_ENV` fait
-  toujours foi (les Preview gardent leurs en-têtes souples) ; ailleurs,
-  `NODE_ENV=production` déclenche les mêmes protections — en-têtes
-  anti-clickjacking (`next.config.ts`, `src/proxy.ts`), secret cron refusé
-  dans les URL (`src/lib/server-secret.ts`), IndexNow et Search Console en
-  production (`src/lib/indexnow.ts`, `src/lib/google-indexing.ts`).
-  Verrouillé par `scripts/hosting-production.test.mjs`.
-- **Analytics/Speed Insights Vercel** : montés uniquement si `VERCEL_ENV`
-  est défini (donc sur Vercel). Hors Vercel, plus aucun appel `/_vercel/…`
-  en 404 (`src/app/(site)/layout.tsx`).
+  que `docker compose` exécute. Sans cette variable, les builds CI/locaux
+  restent des serveurs Next.js classiques.
+- **« Production » Railway uniquement** : `NODE_ENV=production` déclenche les
+  protections — en-têtes anti-clickjacking (`next.config.ts`, `src/proxy.ts`),
+  secret cron refusé dans les URL (`src/lib/server-secret.ts`), IndexNow et
+  Search Console en production (`src/lib/indexnow.ts`,
+  `src/lib/google-indexing.ts`). Aucune variable ni aucun en-tête d'un ancien
+  hébergeur n'est lu. Verrouillé par `scripts/hosting-production.test.mjs` et
+  `scripts/cron-plan.test.mjs`.
+- **Mesure** : aucun script de mesure d'une plateforme de déploiement n'est
+  monté dans le layout public ; les événements restent sur le contrat local
+  `window.vaq` / `trackEvent`.
 - **Crons** : les routes `/api/cron/*` acceptent déjà
   `Authorization: Bearer $CRON_SECRET` — le workflow
   `.github/workflows/cron-externe.yml` les appelle à l'identique
@@ -198,9 +199,10 @@ Puis dans un navigateur : accueil, `/services` et une fiche service,
 `CRON_SECRET`, et lancer une fois `.github/workflows/cron-externe.yml`
 manuellement (bouton *Run workflow*) pour valider chaque route.
 
-**Retour arrière** : si quelque chose cloche, remettez les lignes DNS web
-d'origine (§ 3.2) — le déploiement Vercel répondra de nouveau dès que le plan
-le permet. C'est pour cela que le code reste compatible Vercel.
+**Retour arrière** : si quelque chose cloche, redéployez le commit Railway
+précédent (ou restaurant les variables Railway du service). Ne jamais revenir
+à l'ancien hébergement : Railway est la seule plateforme de production
+(règle permanente dans `AGENTS.md`).
 
 ## 9. Phase 2 — boutique / cartes cadeaux (`/codes`)
 

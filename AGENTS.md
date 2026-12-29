@@ -18,6 +18,12 @@ Ils se trouvent dans `.agents/skills/` (et `.claude/skills/` est un lien vers ce
 > de SDK de passerelle (`ai`, `@ai-sdk/*`) ni de clé `AI_GATEWAY_*` : la passerelle
 > IA de l'ancienne plateforme a été supprimée. `scripts/cron-plan.test.mjs` le
 > vérifie.
+>
+> **Règle permanente — Railway exclusivement :** « NOKHBA utilise exclusivement
+> Railway. L'ancien hébergement est définitivement abandonné. Ne jamais
+> réintroduire de logique, variable d'environnement, en-tête HTTP, proxy de
+> confiance, configuration, workflow, dépendance ou fallback destiné à cet
+> ancien hébergement. Toute nouvelle mission doit respecter cette règle. »
 
 Avant une tâche, lis le `SKILL.md` du skill concerné et applique ses règles :
 
@@ -29,7 +35,7 @@ Avant une tâche, lis le `SKILL.md` du skill concerné et applique ses règles :
 | Audit UI / UX / accessibilité | `.agents/skills/web-design-guidelines/SKILL.md` |
 | Relire des textes, docs, contenus du site | `.agents/skills/writing-guidelines/SKILL.md` |
 | Comprendre l'hébergement, le domaine, les variables, les crons | `docs/hebergement-production.md` + `railway.toml` + `config/crons.json` |
-| Vérifier le détachement de Vercel (non-régression) | `scripts/cron-plan.test.mjs` (exécuté par `npm test`) |
+| Vérifier l'exclusivité Railway (non-régression) | `scripts/cron-plan.test.mjs` (exécuté par `npm test`) |
 
 ## Mettre à jour les skills
 

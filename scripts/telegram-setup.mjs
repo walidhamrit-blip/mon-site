@@ -82,7 +82,7 @@ async function main() {
     bad("TELEGRAM_BOT_TOKEN est vide.");
     console.log(
       "\n  1. Telegram → @BotFather → /newbot → copiez le jeton\n" +
-        "  2. Ajoutez-le dans Vercel (Production) puis redéployez,\n" +
+        "  2. Ajoutez-le dans Railway (production) puis redéployez,\n" +
         "     ou dans .env.local pour un test local.\n" +
         "  3. Relancez : npm run telegram:check\n",
     );
@@ -149,7 +149,9 @@ async function main() {
       process.exitCode = 1;
       return;
     }
-    const secret = (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").trim() || randomBytes(32).toString("hex");
+    const configuredSecret = (process.env.TELEGRAM_WEBHOOK_SECRET ?? "").trim();
+    const generatedSecret = randomBytes(32).toString("hex");
+    const secret = configuredSecret || generatedSecret;
     const set = await call("setWebhook", {
       url: `${url}/api/telegram-webhook`,
       secret_token: secret,
@@ -162,10 +164,10 @@ async function main() {
       return;
     }
     ok(`Webhook installé : ${url}/api/telegram-webhook`);
-    if (!process.env.TELEGRAM_WEBHOOK_SECRET) {
+    if (!configuredSecret) {
       console.log(
-        "\n  ⚠️  Secret généré (à coller dans Vercel → TELEGRAM_WEBHOOK_SECRET) :\n" +
-          `     ${secret}\n` +
+        "\n  ⚠️  Secret généré (à coller dans Railway → TELEGRAM_WEBHOOK_SECRET) :\n" +
+          `     ${generatedSecret}\n` +
           "     Sans lui, le webhook répond 503 et le bot reste muet.",
       );
     }

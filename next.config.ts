@@ -3,16 +3,11 @@ import type { NextConfig } from "next";
 import { OPTIMIZED_IMAGE_HOSTS } from "./src/lib/image-source";
 import { TELEGRAM_MINI_APP_PATH, telegramMiniAppCsp } from "./src/lib/telegram-mini-app-core";
 
-// « Production » selon l'hébergeur : sur Vercel, `VERCEL_ENV` fait foi
-// (un déploiement Preview a `NODE_ENV=production` mais ne doit PAS recevoir
-// les en-têtes stricts, sinon l'aperçu en iframe serait bloqué). Hors
-// Vercel (Docker, Railway, VPS…), `VERCEL_ENV` est absent et `NODE_ENV`
-// prend le relais : un serveur classique en production reçoit alors les
-// mêmes protections anti-clickjacking plutôt que le mode « aperçu ».
-const hostedEnv = process.env.VERCEL_ENV?.trim();
-const isProduction = hostedEnv
-  ? hostedEnv === "production"
-  : process.env.NODE_ENV === "production";
+// Production Railway uniquement : `NODE_ENV=production` déclenche les
+// en-têtes stricts. Hors production (dev local/tests/aperçu), les en-têtes
+// souples restent actifs pour ne pas bloquer l'aperçu en iframe. Le code
+// ne lit aucune variable d'un ancien hébergeur.
+const isProduction = process.env.NODE_ENV === "production";
 
 /**
  * En-têtes de sécurité — appliqués à toutes les réponses servies par
@@ -23,8 +18,8 @@ const isProduction = hostedEnv
  * - `X-Frame-Options: SAMEORIGIN` (production) : interdit l'embarquement
  *   en <iframe> par des sites tiers (anti-clickjacking) tout en autorisant
  *   nos propres démos embarquées en même origine (`/live-demos/...`).
- *   Omis hors production pour permettre l'aperçu temps réel (Vercel Preview
- *   Toolbar / Arena Live Preview).
+ *   Omis hors production pour permettre l'aperçu temps réel (aperçu local /
+ *   Arena Live Preview).
  * - `Referrer-Policy: strict-origin-when-cross-origin` : limite la fuite
  *   d'URL complètes vers les sites externes.
  * - `Permissions-Policy` : ferme les API navigateur sensibles non utilisées
@@ -33,7 +28,7 @@ const isProduction = hostedEnv
  * - `Content-Security-Policy` :
  *   - `default-src 'self'` ;
  *   - `script-src` : `'self' 'unsafe-inline'` (hydratation Next.js + script
- *     de thème sans clignotement `themeBootScript`) + Vercel scripts / GTM ;
+ *     de thème sans clignotement `themeBootScript`) + GTM ;
  *   - `style-src` : `'self' 'unsafe-inline'` (Tailwind v4) ;
  *   - `font-src` : `'self' data:` — les polices sont auto-hébergées
  *     (`public/fonts`), plus aucune requête vers Google Fonts ;
@@ -42,8 +37,8 @@ const isProduction = hostedEnv
  *   - `frame-src` : `'self' https:` — INDISPENSABLE pour afficher en direct
  *     tous les sites clients réels dans la galerie interactive (`DemosGallery`,
  *     `IdentityStudio`, `FullscreenLiveViewer`, `/demos/[slug]`), y compris
- *     `hala-ak1.pages.dev`, tous les `*.vercel.app`, les domaines clients
- *     personnalisés ajoutés depuis `/admin`, et NOWPayments ;
+ *     les démos externes et les domaines clients personnalisés ajoutés
+ *     depuis `/admin`, et NOWPayments ;
  *   - `frame-ancestors` : `'self'` en production (anti-clickjacking tout en
  *     autorisant `/live-demos/*`), élargi hors production pour les aperçus.
  */
@@ -117,10 +112,10 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
-  // Hébergement classique (Docker/VPS/Railway…) : produire un serveur
-  // autonome (`node .next/standalone/server.js`) quand le build est lancé
-  // avec `STANDALONE_OUTPUT=1` (voir Dockerfile). Sans cette variable — cas
-  // de Vercel et de la CI — la configuration reste exactement celle d'avant.
+  // Production Railway (Dockerfile) : produire un serveur autonome
+  // (`node .next/standalone/server.js`) quand le build est lancé avec
+  // `STANDALONE_OUTPUT=1`. Sans cette variable — builds CI/locaux non
+  // autonomes — la configuration reste celle d'un serveur Next.js classique.
   ...(process.env.STANDALONE_OUTPUT === "1"
     ? { output: "standalone" as const }
     : {}),

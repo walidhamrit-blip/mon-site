@@ -1,15 +1,13 @@
 /**
- * Production Railway — la notion de « production » ne dépend pas de
- * `VERCEL_ENV` (variable de plateforme, absente ici).
+ * Production Railway uniquement — la notion de « production » ne dépend
+ * que de `NODE_ENV=production`.
  *
- * Sur Vercel, `VERCEL_ENV` fait foi : une Preview (NODE_ENV=production) garde
- * l'accès diagnostic `?key=` et les en-têtes souples qui permettent l'aperçu
- * en iframe. Hors Vercel (Docker, VPS, Railway…), `VERCEL_ENV` est absent et
- * `NODE_ENV=production` doit fermer les mêmes portes : sinon, déployé sur un
- * serveur classique, le secret cron serait accepté dans les URL (journalisées)
- * et les pages seraient embarquables en iframe par n'importe quel site.
+ * NOKHBA n'est hébergé que sur Railway : aucune variable ni aucun en-tête
+ * d'un ancien hébergeur n'est lu. En production, le secret cron est refusé
+ * dans les URL et les en-têtes stricts sont appliqués ; hors production
+ * (dev local/tests), le diagnostic `?key=` et les aperçus restent possibles.
  *
- * Voir docs/hebergement-production.md.
+ * Voir docs/hebergement-production.md et la règle permanente dans AGENTS.md.
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +16,7 @@ import { readFileSync } from "node:fs";
 const read = (p) => readFileSync(new URL(`..${p}`, import.meta.url), "utf8");
 
 async function withEnv(overrides, fn) {
-  const keys = ["CRON_SECRET", "VERCEL_ENV", "NODE_ENV"];
+  const keys = ["CRON_SECRET", "NODE_ENV"];
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   for (const [k, v] of Object.entries(overrides)) {
     if (v === undefined) delete process.env[k];
@@ -34,20 +32,20 @@ async function withEnv(overrides, fn) {
   }
 }
 
-test("hors Vercel, NODE_ENV=production refuse le secret cron dans l'URL", async () => {
+test("Railway : NODE_ENV=production refuse le secret cron dans l'URL", async () => {
   const { hasServerSecret } = await import("../src/lib/server-secret.ts");
   await withEnv(
-    { CRON_SECRET: "secret-hors-vercel", VERCEL_ENV: undefined, NODE_ENV: "production" },
+    { CRON_SECRET: "secret-railway-test", NODE_ENV: "production" },
     () => {
       assert.equal(
-        hasServerSecret(new Request("https://nokhba.net.ly/api/health?key=secret-hors-vercel")),
+        hasServerSecret(new Request("https://nokhba.net.ly/api/health?key=secret-railway-test")),
         false,
-        "?key= doit être refusé en production, même sans VERCEL_ENV",
+        "?key= doit être refusé en production",
       );
       assert.equal(
         hasServerSecret(
           new Request("https://nokhba.net.ly/api/health", {
-            headers: { authorization: "Bearer secret-hors-vercel" },
+            headers: { authorization: "Bearer secret-railway-test" },
           }),
         ),
         true,
@@ -57,55 +55,47 @@ test("hors Vercel, NODE_ENV=production refuse le secret cron dans l'URL", async 
   );
 });
 
-test("hors Vercel, le diagnostic ?key= reste ouvert en développement", async () => {
+test("Railway : le diagnostic ?key= reste ouvert hors production (dev local/tests)", async () => {
   const { hasServerSecret } = await import("../src/lib/server-secret.ts");
   await withEnv(
-    { CRON_SECRET: "secret-hors-vercel", VERCEL_ENV: undefined, NODE_ENV: "development" },
+    { CRON_SECRET: "secret-railway-test", NODE_ENV: "development" },
     () => {
       assert.equal(
-        hasServerSecret(new Request("http://127.0.0.1:3000/api/health?key=secret-hors-vercel")),
+        hasServerSecret(new Request("http://127.0.0.1:3000/api/health?key=secret-railway-test")),
         true,
       );
     },
   );
 });
 
-test("sur Vercel, une Preview garde le diagnostic ?key= (non-régression)", async () => {
-  const { hasServerSecret } = await import("../src/lib/server-secret.ts");
-  await withEnv(
-    { CRON_SECRET: "secret-hors-vercel", VERCEL_ENV: "preview", NODE_ENV: "production" },
-    () => {
-      assert.equal(
-        hasServerSecret(new Request("https://preview.example/api/health?key=secret-hors-vercel")),
-        true,
-        "VERCEL_ENV=preview doit primer sur NODE_ENV (aperçu Vercel)",
-      );
-    },
-  );
-});
-
-test("les en-têtes stricts et IndexNow suivent NODE_ENV hors Vercel", () => {
-  for (const path of ["/next.config.ts", "/src/proxy.ts", "/src/lib/indexnow.ts"]) {
+test("les protections de production suivent NODE_ENV, sans variable d'ancien hébergeur", () => {
+  for (const path of [
+    "/next.config.ts",
+    "/src/proxy.ts",
+    "/src/lib/indexnow.ts",
+    "/src/lib/server-secret.ts",
+    "/src/lib/google-indexing.ts",
+    "/src/lib/emergency-static-core.ts",
+  ]) {
     const source = read(path);
     assert.match(
       source,
-      /VERCEL_ENV/,
-      `${path} doit lire VERCEL_ENV quand il est défini`,
+      /NODE_ENV === "production"|NODE_ENV\?\.trim\(\) === "production"|env\.NODE_ENV === "production"|env\?\.NODE_ENV\?\.trim\(\) === "production"/,
+      `${path} doit décider la production depuis NODE_ENV`,
     );
-    assert.match(
+    assert.doesNotMatch(
       source,
-      /NODE_ENV === "production"/,
-      `${path} doit retomber sur NODE_ENV=production hors Vercel`,
+      /VERCEL_ENV|process\.env\.VERCEL\b|x-vercel/i,
+      `${path} ne doit lire aucune compatibilité d'ancien hébergeur`,
     );
   }
 });
 
 test("aucun script de mesure d'une plateforme de déploiement n'est monté", () => {
-  // Détachement : le layout public ne monte plus Analytics / Speed Insights.
-  // Sur Railway, ces scripts n'auraient rien pour répondre (404 sur
-  // `/_vercel/…` à chaque page) et appelleraient un domaine tiers.
+  // Le layout public ne monte plus Analytics / Speed Insights de plateforme :
+  // sur Railway, ces scripts n'auraient rien pour répondre.
   const layout = read("/src/app/(site)/layout.tsx");
-  assert.doesNotMatch(layout, /<Analytics|<SpeedInsights|vercelAnalyticsEnabled/);
+  assert.doesNotMatch(layout, /<Analytics|<SpeedInsights/);
   assert.doesNotMatch(layout, /@vercel\//, "aucune dépendance npm à une plateforme");
   const envelope = read("/src/lib/analytics.ts");
   assert.doesNotMatch(envelope, /@vercel\//);
@@ -114,7 +104,7 @@ test("aucun script de mesure d'une plateforme de déploiement n'est monté", () 
   assert.match(envelope, /w\.vaq\.push\(\["event", \{ name, data: properties \}\]\)/);
 });
 
-test("le build autonome reste opt-in (STANDALONE_OUTPUT) pour ne rien changer sur Vercel", () => {
+test("le build autonome reste opt-in (STANDALONE_OUTPUT) pour le conteneur Railway", () => {
   const config = read("/next.config.ts");
   assert.match(config, /STANDALONE_OUTPUT === "1"/);
   assert.match(config, /output: "standalone"/);

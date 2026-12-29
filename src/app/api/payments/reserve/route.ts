@@ -82,8 +82,8 @@ function databaseDetail(error: unknown): ErrorDetail {
 
 /* Limitation par IP + empreinte UA (cf. src/lib/rate-limit.ts) : évite
  * qu'une même personne crée des dizaines de factures de 1 $.
- * Note : sur Vercel serverless, la limite s'applique par instance (la
- * mémoire n'est pas partagée entre instances) — c'est volontairement
+ * Note : sur Railway, la limite s'applique par processus/réplica (la
+ * mémoire n'est pas partagée entre réplicas) — c'est volontairement
  * plus permissif que la valeur affichée. */
 const RESERVE_LIMIT = {
   windowMs: 10 * 60 * 1000,

@@ -6,14 +6,14 @@
 // en plus que l'en-tête `Origin` (ou à défaut `Referer`) provient bien du
 // même hôte que la requête entrante (`Host` / `X-Forwarded-Host`) ou d'un
 // domaine canonique configuré (`SITE_URL`, `NEXT_PUBLIC_SITE_URL`,
-// `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL`, variante `www.` incluse).
+// `RAILWAY_PUBLIC_DOMAIN`, variante `www.` incluse).
 //
 // Ainsi :
 //  - toute requête cross-site depuis `https://attaquant.exemple` est rejetée
 //    avec HTTP 403 (`Origin` ≠ `Host` et hors domaines configurés) ;
 //  - tous les environnements légitimes du site (domaine canonique et son
-//    alias `www.`, déploiements Vercel `*.vercel.app`, previews Arena
-//    `*.e2b.app`, `localhost`) fonctionnent sans faux positif.
+//    alias `www.`, domaine public Railway, previews Arena `*.e2b.app`,
+//    `localhost`) fonctionnent sans faux positif.
 //    Les origines autorisées suivent le domaine configuré : `SITE_URL` et
 //    `NEXT_PUBLIC_SITE_URL` priment sur le domaine par défaut, il faut donc
 //    les mettre à jour en même temps qu'un changement de domaine.
@@ -66,12 +66,10 @@ function allowedHostSet(req: Request): Set<string> {
     /* req.url relative ou invalide */
   }
 
-  // 2. Domaines canoniques et URLs de déploiement Vercel.
+  // 2. Domaines canoniques et domaine public Railway.
   addUrlHost(hosts, process.env.SITE_URL);
   addUrlHost(hosts, process.env.NEXT_PUBLIC_SITE_URL);
-  addUrlHost(hosts, process.env.VERCEL_URL);
-  addUrlHost(hosts, process.env.VERCEL_BRANCH_URL);
-  addUrlHost(hosts, process.env.VERCEL_PROJECT_PRODUCTION_URL);
+  addUrlHost(hosts, process.env.RAILWAY_PUBLIC_DOMAIN);
   // Domaine canonique configuré (défaut de l'application).
   addUrlHost(hosts, siteConfig.url);
   addHostWithWwwAlias(hosts, siteConfig.domain);

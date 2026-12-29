@@ -54,12 +54,10 @@ export function emergencyCacheModeKey(
   return isEmergencyStaticMode(env) ? "emergency-static" : "normal";
 }
 
-/** « Production » au sens de l'hébergeur : même règle que `next.config.ts`. */
+/** « Production » Railway : même règle que `next.config.ts` (`NODE_ENV` seul). */
 export function isEmergencyProductionEnv(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
-  const hosted = env?.VERCEL_ENV?.trim();
-  if (hosted) return hosted === "production";
   return env?.NODE_ENV?.trim() === "production";
 }
 

@@ -23,7 +23,7 @@
  *   - site_deliveries.tracking_token_cipher (jeton de validation)
  *
  * Procédure de rotation sans coupure :
- *   1. ajouter DIGITAL_CODES_SECRET (64 caractères aléatoires) sur Vercel ;
+ *   1. ajouter DIGITAL_CODES_SECRET (64 caractères aléatoires) sur Railway ;
  *   2. redéployer — les nouveaux codes sont chiffrés avec la clé dédiée ;
  *   3. `npm run codes:rotate` (simulation), puis `--apply` ;
  *   4. vérifier `npm run codes:rotate` : « 0 ligne à migrer » ;

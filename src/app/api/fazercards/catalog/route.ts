@@ -24,7 +24,7 @@ export const dynamic = "force-dynamic";
 /**
  * `?refresh=1` déclenche une synchro complète : avec le budget LONG
  * (`fazercardsSyncTimeBudgetMs`, 120 s par défaut) elle peut couvrir la
- * quasi-totalité du catalogue — Vercel Pro autorise 300 s par fonction.
+ * quasi-totalité du catalogue — la route déclare explicitement 300 s.
  */
 export const maxDuration = 300;
 
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
     const catalog = await getFazercardsDigitalCatalog({
       force,
       // Synchro forcée (diagnostic admin) : budget LONG, comme le cron —
-      // la route autorise 300 s sur Vercel Pro. Sans `refresh=1`, la lecture
+      // la route déclare 300 s. Sans `refresh=1`, la lecture
       // reste servie depuis le cache et le budget ne sert à rien.
       timeBudgetMs: force ? fazercardsSyncTimeBudgetMs() : undefined,
     });

@@ -1,11 +1,11 @@
 // Limiteur de débit partagé (in-memory) — côté serveur uniquement.
 //
 // Limites connues :
-//  - l'état est conservé en mémoire du processus Node : sur Vercel, chaque
-//    instance serverless a sa propre mémoire (donc la limite est *par
-//    instance* et non globale). C'est suffisant pour bloquer les abus
-//    ponctuels (force brute login, spam formulaires) ; pour une limite
-//    globale, brancher un backend Redis/Upstash.
+//  - l'état est conservé en mémoire du processus Node : sur Railway, chaque
+//    processus/réplica a sa propre mémoire (donc la limite est *par instance*
+//    et non globale). C'est suffisant pour bloquer les abus ponctuels
+//    (force brute login, spam formulaires) ; pour une limite globale,
+//    brancher un backend Redis/Upstash.
 //  - la table est purgée périodiquement (toutes les 5 minutes) pour
 //    éviter une fuite mémoire sur les instances long-lived.
 //
@@ -14,9 +14,11 @@
 //    un NAT partagé n'est pas bloqué par les autres utilisateurs ;
 //  - normalisation IPv6 (forme canonique + repli IP tronquée /64 sur
 //    les préfixes résidentiels) ;
-//  - heuristique anti-spoofing sur `x-forwarded-for` : on n'accepte la
-//    valeur que si elle est cohérente (au plus 5 hops, chaque hop parse
-//    comme une IP valide) ;
+//  - identification du client résistante à la falsification d'en-tête
+//    (voir `clientIpFromHeaders`) : Railway/production → `x-real-ip`
+//    uniquement (écrasé par l'edge public, aucun repli sur un en-tête
+//    forgeable) ; dev local/tests → `x-real-ip` si un proxy local le pose,
+//    sinon dernier saut valide de `x-forwarded-for`, jamais le premier ;
 //  - délai minimum entre deux requêtes pour bloquer les rafales.
 
 interface BucketEntry {
@@ -73,22 +75,63 @@ function schedulePurge(): void {
 }
 schedulePurge();
 
-/** IPv4/IPv6 unique dans `x-forwarded-for` : retourne le client original. */
-function extractClientIp(headers: Headers): string | null {
-  // Vercel ajoute `x-vercel-forwarded-for` non spoofable côté client, mais
-  // on garde `x-forwarded-for` en repli pour les autres hébergeurs.
-  const candidates = [
-    headers.get("x-vercel-forwarded-for"),
-    headers.get("x-forwarded-for"),
-    headers.get("cf-connecting-ip"),
-    headers.get("x-real-ip"),
-  ];
-  for (const raw of candidates) {
-    if (!raw) continue;
-    const first = raw.split(",")[0]?.trim();
-    if (first && isLikelyIp(first)) return first;
+/** Dernier saut valide d'une liste d'IP séparée par des virgules.
+ *
+ * En `x-forwarded-for`, chaque proxy AJOUTE son observation à droite : le
+ * premier élément peut être forgé par le client, le dernier est celui vu
+ * par le proxy le plus proche de l'application. On borne la liste traitée
+ * (les 32 derniers sauts suffisent pour trouver ce dernier élément valide)
+ * pour garder un coût constant sur une en-tête hostile.
+ */
+function lastValidIp(raw: string | null): string | null {
+  if (!raw) return null;
+  const parts = raw.split(",").slice(-32);
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const candidate = parts[i]?.trim();
+    if (candidate && isLikelyIp(candidate)) return candidate;
   }
   return null;
+}
+
+function hasEnv(name: string): boolean {
+  return Boolean(process.env[name]?.trim());
+}
+
+/**
+ * Railway est la seule plateforme de production. Elle pose notamment
+ * `RAILWAY_ENVIRONMENT` (et `RAILWAY_SERVICE_ID` /
+ * `RAILWAY_PUBLIC_DOMAIN` selon la configuration du service).
+ */
+function isRailwayRuntime(): boolean {
+  return (
+    hasEnv("RAILWAY_ENVIRONMENT") ||
+    hasEnv("RAILWAY_SERVICE_ID") ||
+    hasEnv("RAILWAY_SERVICE_NAME") ||
+    hasEnv("RAILWAY_PUBLIC_DOMAIN")
+  );
+}
+
+/**
+ * IP du client vue par le proxy de confiance, sans normalisation.
+ *
+ * NOKHBA n'est hébergé que sur Railway :
+ *  - Railway détecté ou `NODE_ENV=production` : `x-real-ip` UNIQUEMENT.
+ *    L'edge public Railway l'écrase à chaque requête (custom domain
+ *    inclus) avec l'IP distante observée. Aucun autre en-tête n'est lu en
+ *    repli : `x-real-ip` absent/illisible → `null` (le limiteur bascule
+ *    sur « unknown »), plutôt qu'une IP inventée par le client.
+ *  - Hors production (dev local/tests uniquement) : `x-real-ip` si un
+ *    proxy local le pose, sinon dernier saut valide de
+ *    `x-forwarded-for` — jamais le premier saut, forgeable.
+ */
+export function clientIpFromHeaders(headers: Headers): string | null {
+  const realIp = lastValidIp(headers.get("x-real-ip"));
+  if (isRailwayRuntime() || process.env.NODE_ENV === "production") return realIp;
+  return realIp ?? lastValidIp(headers.get("x-forwarded-for"));
+}
+
+function extractClientIp(headers: Headers): string | null {
+  return clientIpFromHeaders(headers);
 }
 
 const IPV4_RE =

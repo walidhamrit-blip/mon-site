@@ -19,7 +19,7 @@ if (dsn) {
     .then((Sentry) => {
       Sentry.init({
         dsn,
-        environment: process.env.NEXT_PUBLIC_VERCEL_ENV ?? process.env.NODE_ENV,
+        environment: process.env.NODE_ENV,
         tracesSampleRate: 0.1,
   // Requis pour que `beforeSendTransaction` filtre réellement les URLs.
   traceLifecycle: "static",

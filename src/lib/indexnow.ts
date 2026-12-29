@@ -17,14 +17,10 @@ const ENDPOINT = "https://api.indexnow.org/indexnow";
 /**
  * Ne notifie que sur le déploiement de production — jamais en local, jamais
  * sur les déploiements preview (les URLs de preview ne correspondent pas au
- * domaine vérifié par IndexNow). Sur Vercel, `VERCEL_ENV` fait foi ; sur un
- * hébergement classique (Docker, VPS…), c'est `NODE_ENV=production`.
+ * domaine vérifié par IndexNow). Production Railway = `NODE_ENV=production`.
  */
 function isProductionHost(): boolean {
-  const hosted = process.env.VERCEL_ENV?.trim();
-  return hosted
-    ? hosted === "production"
-    : process.env.NODE_ENV === "production";
+  return process.env.NODE_ENV === "production";
 }
 
 /**

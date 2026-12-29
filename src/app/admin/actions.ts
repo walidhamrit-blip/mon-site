@@ -17,7 +17,7 @@ import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
 import { consumeTotp, totpStatus } from "@/lib/totp";
-import { adminLoginGate, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
+import { adminLoginGate, recordAdminSecurityEvent, revokeAdminSessionResult, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -165,7 +165,6 @@ export async function login(
   const forwardedProto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   const useSecureCookie =
     forwardedProto === "https" ||
-    Boolean(process.env.VERCEL) ||
     (process.env.NODE_ENV === "production" && forwardedProto !== "http");
   // Préfixe `__Host-` sur HTTPS (Railway / reverse-proxy TLS) : impose
   // `Path=/` et `Secure`. Sur HTTP local (`next start` hors TLS), on utilise
@@ -205,8 +204,31 @@ export async function emergencyRevokeAdminSessions(
 
 export async function logout(): Promise<void> {
   const store = await cookies();
+  // Révoque d'abord le jeton présenté (empreinte seule persistée en base) :
+  // une copie du cookie faite avant la déconnexion ne doit plus ouvrir de
+  // session. Les autres sessions (autres appareils) restent intactes — la
+  // révocation globale d'urgence reste un geste séparé, protégé par mot de
+  // passe. Si la base est injoignable, la révocation ne peut pas être
+  // persistée, mais `isAdminAuthenticated()` échoue alors fermé : aucun
+  // jeton ne passe pendant l'incident.
+  //
+  // Distinction explicite : la suppression du cookie ci-dessous n'est que la
+  // déconnexion LOCALE de ce navigateur. Si une session vivante n'a pas pu
+  // être révoquée côté serveur (`persistence-failed`), on ne présente jamais
+  // la déconnexion comme une révocation réussie : la page de connexion
+  // affiche un avertissement générique (aucun détail technique), la copie
+  // éventuelle de l'ancien jeton pouvant rester valide jusqu'à expiration.
+  // Un jeton invalide/déjà expiré (`not-a-live-session`) ne déclenche pas
+  // cet avertissement : il ne peut plus authentifier personne.
+  let revocationFailed = false;
+  for (const name of cookieCandidatesForDelete()) {
+    const token = store.get(name)?.value;
+    if (token && (await revokeAdminSessionResult(token)) === "persistence-failed") {
+      revocationFailed = true;
+    }
+  }
   for (const name of cookieCandidatesForDelete()) store.delete(name);
-  redirect("/admin/login");
+  redirect(revocationFailed ? "/admin/login?logout=revocation_failed" : "/admin/login");
 }
 
 function cookieCandidatesForDelete(): string[] {

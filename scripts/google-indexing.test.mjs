@@ -135,7 +135,7 @@ test("getSearchConsoleConfigStatus n'expose jamais la clé privée", () => {
     GOOGLE_INDEXING_CLIENT_EMAIL: "bot@test.iam.gserviceaccount.com",
     GOOGLE_INDEXING_PRIVATE_KEY: privateKey,
     GOOGLE_INDEXING_SITE_URL: "sc-domain:nokhba.net.ly",
-    VERCEL_ENV: "production",
+    NODE_ENV: "production",
   });
   assert.equal(status.configured, true);
   assert.equal(status.clientEmail, "bot@test.iam.gserviceaccount.com");
@@ -173,12 +173,12 @@ test("le JWT est signé en RS256 et vérifiable avec la clé publique", () => {
 });
 
 test("googleIndexingAllowed : production, override et refus par défaut", () => {
-  assert.equal(googleIndexingAllowed({ VERCEL_ENV: "production" }), true);
+  assert.equal(googleIndexingAllowed({ NODE_ENV: "production" }), true);
   assert.equal(
     googleIndexingAllowed({ GOOGLE_INDEXING_ALLOW_NON_PRODUCTION: "true" }),
     true,
   );
-  assert.equal(googleIndexingAllowed({ VERCEL_ENV: "preview" }), false);
+  assert.equal(googleIndexingAllowed({ NODE_ENV: "development" }), false);
 });
 
 test("sans configuration, la soumission est ignorée sans appel réseau", async () => {

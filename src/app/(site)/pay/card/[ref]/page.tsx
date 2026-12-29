@@ -84,7 +84,6 @@ export default async function PayGateCardPage({
 
   const reqHeaders = await headers();
   const buyerCountry =
-    reqHeaders.get("x-vercel-ip-country") ||
     reqHeaders.get("cf-ipcountry") ||
     null;
 
