@@ -48,14 +48,7 @@ export function isRealUrl(url?: string): boolean {
 // mais son site autorise désormais l'encadrement par ce site via
 // `frame-ancestors` (notre origine seule) et ne pose plus `X-Frame-Options` :
 // il s'affiche donc comme les autres.
-export const EMBED_BLOCKED_SLUGS = new Set<string>([
-  // Élara : le site live externe affiche encore le portrait d'une personne
-  // dans son hero. Pour ne pas la montrer sur Nokhba, la fiche démo n'encadre
-  // pas le site live : elle affiche le visuel statique édité (sans personne,
-  // `public/previews/elara-maison-beaute-visual.webp`). L'ouverture directe
-  // dans un nouvel onglet reste possible via le bouton dédié.
-  "elara-maison-beaute",
-]);
+export const EMBED_BLOCKED_SLUGS = new Set<string>();
 const EMBED_BLOCKED_HOST_SUFFIXES: string[] = [];
 
 export function isEmbedBlockedUrl(url?: string): boolean {
