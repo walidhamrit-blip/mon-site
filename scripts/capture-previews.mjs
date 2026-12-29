@@ -52,6 +52,15 @@ export const OUTPUT_SIZES = {
   mobile: { width: 780, height: 1386 },
 };
 
+/**
+ * Démos dont la capture est un visuel **manuel** (fichier fourni à la main,
+ * `source: "manual"`), jamais réécrit par l'automatisation. Ces visuels
+ * remplacent volontairement le rendu du site externe — par exemple pour
+ * retirer une personne de la maquette. `captureAll` les ignore systématiquement
+ * (même avec `--force`) afin de ne jamais réintroduire le contenu du site live.
+ */
+export const MANUAL_PREVIEW_SLUGS = new Set(["elara-maison-beaute"]);
+
 /* ─────────────────────────── Helpers purs ─────────────────────────── */
 
 /** Normalise une URL de projet : sans slash final, fragment ni query. */
@@ -220,6 +229,14 @@ export async function captureAll({
   const processOne = async (demo) => {
     const key = normalizePreviewUrl(demo.previewUrl);
     const base = { slug: demo.slug, url: key || String(demo.previewUrl ?? ""), title: demo.title };
+
+    // Visuel manuel : on conserve le fichier et l'entrée existants, sans
+    // jamais recapturer le site live (même avec --force).
+    if (MANUAL_PREVIEW_SLUGS.has(demo.slug)) {
+      const previousEntry = previousManifest?.projects?.[key] ?? null;
+      if (previousEntry) updates[key] = previousEntry;
+      return { ...base, outcome: "skipped", reason: "manual_preview" };
+    }
 
     if (!isCapturableUrl(demo.previewUrl)) {
       return { ...base, outcome: "skipped", reason: "url_non_capturable" };
