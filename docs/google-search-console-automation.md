@@ -98,6 +98,18 @@ Préparez ces 3 variables à partir de votre fichier JSON :
    - `GOOGLE_INDEXING_SITE_URL`
 3. Pour tester immédiatement sans attendre lundi : ouvrez l’onglet **Actions → Google Search Console Monitor → Run workflow**.
 
+### C. Secret `AUTOPILOT_TOKEN` (indispensable pour que les PR du pilote soient fusionnables)
+
+Le pilote ouvre chaque matin une **Pull Request** contenant uniquement `src/lib/seo-autopilot-data.ts` (verrous anti-yo-yo de 18 j). Or GitHub **ne déclenche aucun workflow sur une PR créée avec le `GITHUB_TOKEN` par défaut** (garde-fou anti-récursion). Conséquence constatée le 28/12/2026 : la PR #448 est restée sans CI et le ruleset « Protection permanente de main » (3 checks requis : CodeQL, Dependency Review, lint · typecheck · tests) la rendait **non fusionnable par quiconque**, le ruleset n’ayant aucun acteur de contournement.
+
+1. Créez un **jeton fine-grained** : GitHub → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → **Generate new token**.
+   - Nom : `nokhba-autopilot` · Expiration : 90 jours (maximum conseillé).
+   - *Repository access* : **Only select repositories** → `walidhamrit-blip/mon-site`.
+   - *Permissions* : **Contents → Read and write**, **Pull requests → Read and write** (le reste par défaut).
+2. Enregistrez-le comme secret : **Settings → Secrets and variables → Actions → New repository secret**, nom exact **`AUTOPILOT_TOKEN`**.
+3. Le workflow utilise `secrets.AUTOPILOT_TOKEN || secrets.GITHUB_TOKEN` : sans le secret, tout continue de fonctionner mais la PR créée reste **non fusionnable** (un `::warning::` explicite apparaît dans le run).
+4. **Rotation** : à l’expiration du jeton, la PR redeviendra non fusionnable et le run affichera l’avertissement — il suffit de régénérer le jeton et de mettre à jour le secret.
+
 ---
 
 ## Étape 5 (Optionnel) — Synchroniser aussi vers Google Sheets

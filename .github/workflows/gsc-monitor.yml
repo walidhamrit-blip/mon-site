@@ -7,6 +7,8 @@ name: Google Search Console Monitor
 #   vérifie les types & tests garde-fous, puis ouvre une **Pull Request** d'enregistrement des verrous.
 #   Jamais de push direct sur `main` : elle est protégée (PR + 3 checks requis), un push du bot
 #   y était refusé et faisait échouer le run — donc perdre le rapport du jour (correctif 28/12/2026).
+#   La PR est ouverte avec `AUTOPILOT_TOKEN` : une PR créée via `GITHUB_TOKEN` ne déclenche aucun
+#   workflow, donc les checks requis ne tournent jamais et la fusion est impossible (PR #448).
 # - Met à jour quotidiennement le ticket GitHub #269 et n'alerte Telegram hors lundi qu'en cas d'anomalie.
 
 on:
@@ -95,9 +97,17 @@ jobs:
         # refusé, et les étapes 7-8 (artefact + ticket de suivi) étaient « skipped ».
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Jeton du propriétaire pour créer la PR : les PR ouvertes avec le
+          # `GITHUB_TOKEN` par défaut ne déclenchent AUCUN workflow (garde-fou
+          # anti-récursion de GitHub), donc la CI n'y tournait pas et la PR était
+          # définitivement non fusionnable (ruleset « Protection permanente de main »).
+          GH_TOKEN: ${{ secrets.AUTOPILOT_TOKEN || secrets.GITHUB_TOKEN }}
+          AUTOPILOT_TOKEN: ${{ secrets.AUTOPILOT_TOKEN }}
         run: |
           set -u
+          if [ -z "${AUTOPILOT_TOKEN:-}" ]; then
+            echo "::warning::AUTOPILOT_TOKEN absent : la PR sera créée avec le GITHUB_TOKEN, sans CI, donc non fusionnable. Créez le secret (voir docs/google-search-console-automation.md)."
+          fi
           npm ci
           if ! npm run typecheck || ! node --test scripts/seo-autopilot.test.mjs scripts/site-identity.test.mjs scripts/website-offer.test.mjs; then
             echo "::warning::Garde-fou en échec : verrous annulés, aucune PR créée."

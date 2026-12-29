@@ -242,4 +242,10 @@ test("garde-fou : le cron ne pousse jamais directement sur main (PR obligatoire)
   assert.match(workflowSrc, /continue-on-error:\s*true/);
   assert.match(workflowSrc, /if: always\(\) && steps\.gsc\.outputs\.status == 'ok'/);
   assert.match(workflowSrc, /name: Publication de l'artefact Search Console\n\s+if: always\(\)/);
+
+  // Une PR créée avec le GITHUB_TOKEN ne déclenche aucun workflow : les checks
+  // requis ne tournent jamais et la fusion est impossible (PR #448 du 28/12/2026).
+  assert.match(workflowSrc, /GH_TOKEN: \$\{\{ secrets\.AUTOPILOT_TOKEN \|\| secrets\.GITHUB_TOKEN \}\}/);
+  assert.match(workflowSrc, /AUTOPILOT_TOKEN absent/);
+  assert.match(workflowSrc, /docs\/google-search-console-automation\.md/);
 });
