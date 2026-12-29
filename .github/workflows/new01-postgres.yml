@@ -30,6 +30,10 @@ jobs:
           --health-retries 10
     env:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+      # Attestation d'isolation : posée UNIQUEMENT sur ce service jetable.
+      # Le script refuse de démarrer sans elle (localhost ne suffit pas)
+      # et exige en plus une base vierge vérifiée avant tout DDL.
+      NEW01_EPHEMERAL_OK: "1"
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

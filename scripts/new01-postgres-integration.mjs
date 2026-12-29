@@ -14,10 +14,16 @@
  *
  * Sécurité : la base doit être un PostgreSQL LOCAL ou CI éphémère. Le
  * script refuse toute URL non-loopback, toute base autre que `test` /
- * `new01_test`, et toute exécution en NODE_ENV=production. Aucun accès
- * Neon/Railway n'est possible par construction. Le secret de session est
- * un secret de test forcé dans le processus (jetons forgés et vérifiés
- * par le même processus, jamais journalisés).
+ * `new01_test`, et toute exécution en NODE_ENV=production. Localhost seul
+ * ne prouve JAMAIS qu'une base est éphémère : l'exécution exige en plus
+ * l'attestation explicite NEW01_EPHEMERAL_OK=1 (posée uniquement par le
+ * workflow, sur son service PostgreSQL jetable) et une base VIERGE —
+ * vérifiée en lecture seule avant tout DDL (zéro table dans public).
+ * Tout refus ne modifie aucune donnée ; aucune table préexistante n'est
+ * jamais détruite. Aucun accès Neon/Railway n'est possible par
+ * construction. Le secret de session est un secret de test forcé dans
+ * le processus (jetons forgés et vérifiés par le même processus, jamais
+ * journalisés).
  */
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
@@ -191,13 +197,30 @@ try {
     );
   };
 
-  /* 1 — ensureSchema() sur base vide : tables et colonnes réelles. */
-  await q("DROP TABLE IF EXISTS settings, admin_security_state CASCADE");
-  const before = await q(
-    "SELECT count(*)::int AS n FROM information_schema.tables " +
-      "WHERE table_schema = 'public' AND table_name IN ('settings', 'admin_security_state')",
+  /* 0 — préflight lecture seule, AVANT tout DDL : attestation d'isolation
+     (NEW01_EPHEMERAL_OK=1, posée par le workflow sur son service jetable
+     uniquement) + base vierge (zéro table dans public, donc rien de
+     préexistant à risquer). Un refus ici ne modifie aucune donnée : seuls
+     des SELECT ont été émis avant lui. */
+  assert.equal(
+    process.env.NEW01_EPHEMERAL_OK,
+    "1",
+    "refus : NEW01_EPHEMERAL_OK=1 requis (attestation de base jetable locale/CI ; localhost ne suffit pas)",
   );
-  assert.equal(before.rows[0].n, 0, "les deux tables sont absentes au départ");
+  const expectedDb = decodeURIComponent(new URL(databaseUrl).pathname.replace(/^\//, ""));
+  const dbNameRow = await q("SELECT current_database() AS db");
+  assert.equal(dbNameRow.rows[0].db, expectedDb, "la base connectée est celle de l'URL validée");
+  const virgin = await q(
+    "SELECT count(*)::int AS n FROM information_schema.tables " +
+      "WHERE table_schema = 'public' AND table_type = 'BASE TABLE'",
+  );
+  assert.equal(
+    virgin.rows[0].n,
+    0,
+    "refus : base non vierge (tables préexistantes détectées) — aucune donnée modifiée",
+  );
+
+  /* 1 — ensureSchema() sur base vierge : tables et colonnes réelles. */
   await bundle.ensureSchema();
   const cols = await q(
     "SELECT table_name, column_name FROM information_schema.columns " +
@@ -218,9 +241,17 @@ try {
   assert.equal(state0.rows[0].sessions_revoked_at, null, "aucune révocation globale au départ");
   ok("ensureSchema() crée settings + admin_security_state sur une base vide");
 
+  /* Chronologie cohérente : issuedAt dérivé = expiration - 7 j. Chaque
+     expiration est décalée dans le PASSÉ (émissions entre now-240s et
+     now-10s) pour garder des jetons distincts sans jamais émettre dans le
+     futur. La révocation globale de test (now-90s) se place alors entre
+     l'émission de la session 2 (now-180s) et celle d'une session
+     post-révocation (now-45s). */
   const now = Date.now();
-  const first = forgeSession(now + 7 * 24 * 60 * 60 * 1000);
-  const second = forgeSession(now + 7 * 24 * 60 * 60 * 1000 + 60_000);
+  const SESSION_TTL = 7 * 24 * 60 * 60 * 1000;
+  const first = forgeSession(now + SESSION_TTL - 240_000);
+  const second = forgeSession(now + SESSION_TTL - 180_000);
+  const afterGlobal = forgeSession(now + SESSION_TTL - 45_000);
   const firstKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(first));
   const secondKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(second));
 
@@ -252,17 +283,20 @@ try {
   assert.equal(await bundle.revokeAdminSession(first), true, "enveloppe booléenne historique");
   ok("insert(settings)+onConflictDoUpdate réels : JSONB conforme, rejeu refusé, session 2 conservée");
 
-  /* 4 — lecture de l'état de révocation globale. L'horodatage global est
-     posé APRÈS l'émission dérivée des jetons forgés (issuedAt = exp - 7 j ;
-     les expirations décalées de 60 s placent issuedAt légèrement dans le
-     futur par rapport au départ du script). */
-  await q("UPDATE admin_security_state SET sessions_revoked_at = to_timestamp($1::double precision / 1000.0) WHERE id = 1", [now + 300_000]);
-  assert.equal(await bundle.isAdminSessionRevoked(second), true, "révocation globale lue en base réelle");
+  /* 4 — révocation globale : horodatage réel situé ENTRE deux émissions.
+     La session 2 (émise now-180s) est antérieure à la révocation globale
+     (now-90s) : révoquée. La session post-révocation (émise now-45s) lui
+     est postérieure : elle reste valide. Aucune date future n'est posée. */
+  assert.equal(await presentedSessionAccepted(afterGlobal), true, "session post-révocation légitime avant pose globale");
+  await q("UPDATE admin_security_state SET sessions_revoked_at = to_timestamp($1::double precision / 1000.0) WHERE id = 1", [now - 90_000]);
+  assert.equal(await bundle.isAdminSessionRevoked(second), true, "session antérieure à la révocation globale : révoquée");
   assert.equal(await presentedSessionAccepted(second), false);
+  assert.equal(await presentedSessionAccepted(afterGlobal), true, "session émise après la révocation globale : toujours valide");
   await q("UPDATE admin_security_state SET sessions_revoked_at = NULL WHERE id = 1");
   assert.equal(await bundle.isAdminSessionRevoked(second), false, "état global réinitialisé");
   assert.equal(await presentedSessionAccepted(second), true);
-  ok("état de révocation globale lu/écrit en base réelle");
+  assert.equal(await presentedSessionAccepted(afterGlobal), true);
+  ok("révocation globale : sessions antérieures révoquées, postérieures intactes");
 
   /* 7 — ligne JSONB illisible : échec fermé des deux façons. */
   await putSetting(firstKey, "valeur-illisible");
@@ -277,7 +311,7 @@ try {
   ok("ligne JSONB illisible : échec fermé, aucune réouverture");
 
   /* 8 — expiration ignorée à la lecture, nettoyage opportuniste à l'écriture. */
-  const third = forgeSession(now + 7 * 24 * 60 * 60 * 1000 + 120_000);
+  const third = forgeSession(now + SESSION_TTL - 120_000);
   const thirdKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(third));
   await putSetting(thirdKey, { v: 1, expiresAt: Date.now() - 1_000 });
   assert.equal(await bundle.isAdminSessionRevoked(third), false, "révocation échue ignorée à la lecture");
@@ -291,7 +325,7 @@ try {
   ok("expiration + nettoyage réels (cast ::bigint) vérifiés en SQL");
 
   /* 10 — échec du nettoyage opportuniste : la révocation écrite reste acquise. */
-  const fourth = forgeSession(now + 7 * 24 * 60 * 60 * 1000 + 180_000);
+  const fourth = forgeSession(now + SESSION_TTL - 60_000);
   const fourthKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(fourth));
   const poisonKey = `${bundle.REVOKED_SESSION_KEY_PREFIX}${"0".repeat(64)}`;
   await putSetting(poisonKey, { expiresAt: "pas-un-nombre" });
@@ -309,7 +343,7 @@ try {
   ok("nettoyage en échec (cast SQL réel) : révocation déjà persistée conservée");
 
   /* 9 — erreur de lecture DB : aucun jeton accepté (échec fermé). */
-  const fifth = forgeSession(now + 7 * 24 * 60 * 60 * 1000 + 240_000);
+  const fifth = forgeSession(now + SESSION_TTL - 30_000);
   assert.equal(await presentedSessionAccepted(fifth), true, "session 5 légitime avant panne simulée");
   await q("ALTER TABLE settings RENAME TO settings_hidden_new01_test");
   try {
@@ -321,17 +355,55 @@ try {
   assert.equal(await presentedSessionAccepted(fifth), true, "table restaurée : session 5 de nouveau lue");
   ok("erreur de lecture réelle : propagation + échec fermé de la décision d'accès");
 
+  /* Panne d'écriture réelle : un trigger de test fait échouer tout INSERT
+     sur settings. L'adaptateur Drizzle doit répondre persistence-failed
+     (jamais un faux succès) et n'écrit rien. Le trigger est retiré dans
+     tous les cas (finally), puis la même révocation réussit normalement. */
+  const sixth = forgeSession(now + SESSION_TTL - 10_000);
+  const sixthKey = bundle.revokedSessionSettingKey(await bundle.sessionTokenFingerprint(sixth));
+  assert.equal(await presentedSessionAccepted(sixth), true, "session 6 légitime avant panne d'écriture");
+  try {
+    await q(
+      "CREATE OR REPLACE FUNCTION new01_fail_revocation_write() RETURNS trigger " +
+        "AS $$ BEGIN RAISE EXCEPTION 'new01 forced write failure (test)'; END; $$ LANGUAGE plpgsql",
+    );
+    await q("DROP TRIGGER IF EXISTS new01_fail_revocation_write_trg ON settings");
+    await q(
+      "CREATE TRIGGER new01_fail_revocation_write_trg BEFORE INSERT OR UPDATE ON settings " +
+        "FOR EACH ROW EXECUTE FUNCTION new01_fail_revocation_write()",
+    );
+    assert.equal(
+      await bundle.revokeAdminSessionResult(sixth),
+      "persistence-failed",
+      "écriture SQL refusée par le trigger : échec exact, jamais un faux succès",
+    );
+    assert.equal(await bundle.revokeAdminSession(sixth), false, "enveloppe booléenne : aucune révocation annoncée");
+    assert.equal(await settingRow(sixthKey), null, "aucune ligne écrite pendant la panne");
+    assert.equal(await presentedSessionAccepted(sixth), true, "non révoquée tant que rien n'est persisté");
+  } finally {
+    await q("DROP TRIGGER IF EXISTS new01_fail_revocation_write_trg ON settings");
+    await q("DROP FUNCTION IF EXISTS new01_fail_revocation_write()");
+  }
+  assert.equal(await bundle.revokeAdminSessionResult(sixth), "revoked", "trigger retiré : la révocation réussit");
+  assert.deepEqual((await settingRow(sixthKey)).value, {
+    v: 1,
+    expiresAt: bundle.sessionTokenExpiresAt(sixth),
+  });
+  assert.equal(await presentedSessionAccepted(sixth), false, "session 6 révoquée après restauration");
+  ok("panne d'écriture réelle (trigger) : persistence-failed exact, puis révocation normale après retrait");
+
   /* État final cohérent. */
   assert.equal(await presentedSessionAccepted(first), false);
   assert.equal(await presentedSessionAccepted(second), false);
   assert.equal(await presentedSessionAccepted(fourth), false);
+  assert.equal(await presentedSessionAccepted(sixth), false);
   assert.equal(await presentedSessionAccepted(fifth), true);
   const finalCount = await q(
     "SELECT count(*)::int AS n FROM settings WHERE key LIKE $1",
     [`${bundle.REVOKED_SESSION_KEY_PREFIX}%`],
   );
-  assert.equal(finalCount.rows[0].n, 3, "3 lignes de révocation vivantes (1re, 2e, 4e session)");
-  ok("état final : 3 révocations persistées, sessions non révoquées intactes");
+  assert.equal(finalCount.rows[0].n, 4, "4 lignes de révocation vivantes (1re, 2e, 4e, 6e session)");
+  ok("état final : 4 révocations persistées, sessions non révoquées intactes");
 
   console.log(`NEW-01 PostgreSQL réel : ${step} scénarios OK (base de test locale/CI uniquement).`);
 } catch (error) {

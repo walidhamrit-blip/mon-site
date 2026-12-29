@@ -321,6 +321,18 @@ test("NEW-01 : preuve PostgreSQL réel câblée en CI, jamais contre la producti
   // Garde-fous : hôte local et base de test obligatoires.
   assert.match(script, /hôte non-local/);
   assert.match(script, /test", "new01_test"/);
+  // Harnais non destructif : aucune destruction de tables, attestation
+  // d'isolation exigée et base vierge vérifiée en lecture seule avant DDL.
+  assert.doesNotMatch(script, /DROP\s+TABLE/i, "aucune table préexistante n'est jamais détruite");
+  assert.match(script, /NEW01_EPHEMERAL_OK/);
+  assert.match(script, /base non vierge/);
+  assert.match(workflow, /NEW01_EPHEMERAL_OK: "1"/);
+  // Panne d'écriture réelle par trigger de test, retiré en finally.
+  assert.match(script, /new01_fail_revocation_write/);
+  assert.match(script, /"persistence-failed"/);
+  // Chronologie globale sans date future artificielle.
+  assert.match(script, /now - 90_000/);
+  assert.doesNotMatch(script, /now \+ 300_000/);
   // Seuls les modules périphériques sans rapport avec l'adaptateur sont
   // stubés ; @/db (Drizzle réel) ne l'est jamais.
   assert.match(script, /\^@\\\/lib\\\/telegram\$/);
