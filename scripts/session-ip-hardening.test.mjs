@@ -304,6 +304,29 @@ test("NEW-01 : la page de connexion n'affiche l'avertissement que sur échec exp
   assert.match(actions, /redirect\(revocationFailed \? "\/admin\/login\?logout=revocation_failed" : "\/admin\/login"\)/);
 });
 
+test("NEW-01 : preuve PostgreSQL réel câblée en CI, jamais contre la production", () => {
+  const workflow = read(".github/workflows/new01-postgres.yml");
+  assert.match(workflow, /image: postgres:16/, "service PostgreSQL éphémère comme sauvegardes.yml");
+  assert.match(
+    workflow,
+    /DATABASE_URL: postgresql:\/\/postgres:postgres@localhost:5432\/test/,
+    "URL de test locale uniquement",
+  );
+  assert.match(workflow, /node scripts\/new01-postgres-integration\.mjs/);
+  const script = read("scripts/new01-postgres-integration.mjs");
+  // Le véritable adaptateur Drizzle est compilé et exécuté, pas simulé.
+  assert.match(script, /createDbAdminSessionRevocationStore/);
+  assert.match(script, /revokeAdminSessionResult/);
+  assert.match(script, /isAdminSessionRevoked/);
+  // Garde-fous : hôte local et base de test obligatoires.
+  assert.match(script, /hôte non-local/);
+  assert.match(script, /test", "new01_test"/);
+  // Seuls les modules périphériques sans rapport avec l'adaptateur sont
+  // stubés ; @/db (Drizzle réel) ne l'est jamais.
+  assert.match(script, /\^@\\\/lib\\\/telegram\$/);
+  assert.doesNotMatch(script, /onResolve\(\{ filter: \/\^@\\\/db\$/, "l'adaptateur Drizzle réel n'est jamais stubé");
+});
+
 /* ------------------------------------------------------------------ */
 /* NEW-02 — extraction d'IP : Railway d'abord, jamais le 1er saut      */
 /* ------------------------------------------------------------------ */
