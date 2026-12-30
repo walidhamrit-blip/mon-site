@@ -69,6 +69,13 @@ export const SEO_AUTOPILOT_STATE: SeoAutopilotState = {
       "baselineCtr": 0,
       "baselineImpressions": 9,
       "note": "Auto-optimisé (quick_win_page2)"
+    },
+    "/codes/fzr-topup-free-fire-br": {
+      "lastOptimizedAt": "2026-12-30T16:26:49.913Z",
+      "baselinePosition": 14,
+      "baselineCtr": 0.1111,
+      "baselineImpressions": 9,
+      "note": "Auto-optimisé (quick_win_page2)"
     }
   },
   "overrides": {
@@ -80,6 +87,15 @@ export const SEO_AUTOPILOT_STATE: SeoAutopilotState = {
       "triggerQuery": "شحن فالورانت",
       "reason": "quick_win_page2",
       "updatedAt": "2026-12-29T08:43:56.288Z"
+    },
+    "/codes/fzr-topup-free-fire-br": {
+      "titleAr": "Free Fire BR — أكواد وبطاقات بالدولار وUSDT",
+      "descriptionAr": "اشترِ Free Fire BR بأسعار واضحة بالدولار أو USDT في {country}: التحقق من المنطقة قبل الدفع وتسليم إلكتروني عبر البريد الإلكتروني بعد التأكيد.",
+      "titleEn": "Free Fire BR — Digital Codes in USD & USDT",
+      "descriptionEn": "Buy Free Fire BR with clear USD or USDT pricing in {countryEn}: region displayed before checkout and electronic code delivery by email.",
+      "triggerQuery": "(toutes requêtes cumulées)",
+      "reason": "quick_win_page2",
+      "updatedAt": "2026-12-30T16:26:49.913Z"
     }
   }
 };
