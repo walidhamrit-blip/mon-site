@@ -175,9 +175,10 @@ test("digital-store : le repli seed est marqué dégradé quand le fournisseur e
 test("digital-store : la panne fournisseur se purge quand la copie revient", () => {
   // Sans ce clear, un rétablissement du fournisseur laisserait la vitrine
   // en bandeau dégradé pour toujours.
+  const liveStart = digitalStoreSource.indexOf("if (live) {");
   const liveBranch = digitalStoreSource.slice(
-    digitalStoreSource.indexOf("const live = await getLiveCatalog();"),
-    digitalStoreSource.indexOf("} else {"),
+    liveStart,
+    digitalStoreSource.indexOf("} else {", liveStart),
   );
   assert.ok(
     liveBranch.includes("clearCatalogFailure()"),

@@ -266,6 +266,14 @@ test("base muette : catalogue public refusé (fail-closed), état dégradé, auc
   assertPublicReadIsPure("base muette");
 });
 
+test("sans base configurée (CI, développement) : catalogue par défaut servi, aucune écriture", async () => {
+  delete process.env.DATABASE_URL;
+  const { digitalStore } = await coldInstance();
+  const products = await digitalStore.getDigitalCatalog({ publicOnly: true });
+  assert.ok(products.length >= 1, "aucune surcharge ne peut exister : le catalogue par défaut est servi");
+  assertPublicReadIsPure("sans base");
+});
+
 test("surcharges admin appliquées en lecture publique : une fiche masquée reste masquée", async () => {
   // 1) Catalogue sans surcharge : on récupère un identifiant réel.
   globalThis.__pub.settings[CATALOG_KEY] = storedCopy(Date.now());

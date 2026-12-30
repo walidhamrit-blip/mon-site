@@ -24,6 +24,7 @@ import {
   readDigitalOverrides,
 } from "@/lib/digital-overrides";
 import {
+  EMPTY_DIGITAL_OVERRIDES_STATE,
   applyDigitalOverrides,
   stripInternalProductFields,
 } from "@/lib/digital-overrides-core";
@@ -541,9 +542,18 @@ async function readDigitalCatalog(
     overridesState = await readDigitalOverrides({ readOnly: true });
   } catch (error) {
     if (!(error instanceof DigitalOverridesUnavailableError)) throw error;
-    console.error("[digital] surcharges indisponibles, catalogue public refusé");
-    recordOverridesFailure();
-    return [];
+    if (error.reason === "not_configured") {
+      // Aucune base configurée (CI, développement) : aucune surcharge ne peut
+      // exister, donc rien à masquer ni à re-prix. Le catalogue par défaut est
+      // servi, comme le prévoit le mode sans base. La caisse, elle, refuse
+      // toujours sans base (voir checkout et Telegram).
+      overridesState = EMPTY_DIGITAL_OVERRIDES_STATE;
+    } else {
+      // Base configurée mais illisible : fail-closed, rien n'est servi.
+      console.error("[digital] surcharges illisibles, catalogue public refusé");
+      recordOverridesFailure();
+      return [];
+    }
   }
   // Surcharges lisibles : une éventuelle panne « surcharges » antérieure est
   // levée. Les pannes catalogue sont enregistrées plus bas, dans cet appel.
