@@ -19,6 +19,7 @@ import {
   getFazercardsDigitalCatalog,
 } from "@/lib/fazercards-catalog";
 import {
+  DigitalOverridesUnavailableError,
   invalidateDigitalOverridesCache,
   readDigitalOverrides,
 } from "@/lib/digital-overrides";
@@ -110,6 +111,20 @@ function recordSupplierCatalogFailure(): void {
     message:
       "Catalogue fournisseur indisponible (copie en mémoire et copie en base introuvables) — repli sur les fiches de démonstration.",
     reason: "supplier_unavailable",
+  };
+}
+
+/**
+ * Surcharges admin illisibles (base injoignable, non configurée ou erreur SQL,
+ * sans copie en mémoire) : le catalogue public est refusé plutôt que de
+ * réafficher des fiches masquées ou d'ignorer des prix personnalisés.
+ */
+function recordOverridesFailure(): void {
+  catalogFailure = {
+    at: Date.now(),
+    message:
+      "Surcharges de la boutique illisibles (base) — catalogue indisponible par sécurité, aucun achat possible.",
+    reason: "database_unreachable",
   };
 }
 
@@ -519,6 +534,21 @@ async function readDigitalCatalog(
     return publicCatalogCache.products;
   }
 
+  // Fail-closed : sans surcharges lisibles, on ne sert ni ne vend rien.
+  // `readOnly` : un SELECT seul, aucun DDL, aucun appel fournisseur.
+  let overridesState: Awaited<ReturnType<typeof readDigitalOverrides>>;
+  try {
+    overridesState = await readDigitalOverrides({ readOnly: true });
+  } catch (error) {
+    if (!(error instanceof DigitalOverridesUnavailableError)) throw error;
+    console.error("[digital] surcharges indisponibles, catalogue public refusé");
+    recordOverridesFailure();
+    return [];
+  }
+  // Surcharges lisibles : une éventuelle panne « surcharges » antérieure est
+  // levée. Les pannes catalogue sont enregistrées plus bas, dans cet appel.
+  clearCatalogFailure();
+
   const live = await getLiveCatalog();
   let products: DigitalProduct[];
   if (live) {
@@ -538,7 +568,6 @@ async function readDigitalCatalog(
     // savait les vendre (panne constatée le 30/11/2026 : 0
     // `subscription_code` affiché). Les dédoublonnages de slug et de statut
     // public sont appliqués par `applyDigitalOverrides`.
-    const overridesState = await readDigitalOverrides({ readOnly: true });
     const alignedOwn = applyCompetitorPricing(OWN_DIGITAL_PRODUCTS, siteConfig.pricingAlignment);
     products = applyDigitalOverrides(
       withOwnProducts([...live.map(stripInternalProductFields), ...alignedOwn]),
@@ -549,7 +578,6 @@ async function readDigitalCatalog(
     const storedBase = withOwnProducts(
       (await getStoredCatalog({ publicOnly: false, readOnly: true })).map(applyGiftCardSalesPolicy),
     );
-    const overridesState = await readDigitalOverrides({ readOnly: true });
     products = applyDigitalOverrides(storedBase, overridesState, {
       publicOnly: true,
       keepInternalFields: false,

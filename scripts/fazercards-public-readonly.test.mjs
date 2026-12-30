@@ -253,11 +253,13 @@ test("absence de copie (fournisseur configuré) : repli explicitement dégradé,
   assertPublicReadIsPure("sans copie");
 });
 
-test("base muette : état dégradé « base injoignable », aucun DDL ni écriture", async () => {
+test("base muette : catalogue public refusé (fail-closed), état dégradé, aucun DDL ni écriture", async () => {
   globalThis.__pub.failRead = true;
   const { digitalStore } = await coldInstance();
   const products = await digitalStore.getDigitalCatalog({ publicOnly: true });
-  assert.ok(products.length >= 1);
+  // Surcharges illisibles : aucune fiche servie (une fiche masquée pourrait
+  // réapparaître, un prix personnalisé pourrait être ignoré).
+  assert.equal(products.length, 0);
   const status = digitalStore.digitalCatalogStatus();
   assert.equal(status.degraded, true);
   assert.equal(status.reason, "database_unreachable");
@@ -280,13 +282,27 @@ test("surcharges admin appliquées en lecture publique : une fiche masquée rest
   assertPublicReadIsPure("surcharges");
 });
 
+test("instance chaude : la copie persistée est relue au plus une fois par TTL (pas un SELECT par requête)", async () => {
+  globalThis.__pub.settings[CATALOG_KEY] = storedCopy(Date.now());
+  const { catalog } = await coldInstance();
+  for (let i = 0; i < 5; i += 1) {
+    await catalog.getFazercardsCatalog({ readOnly: true });
+  }
+  const catalogReads = globalThis.__pub.reads.filter((r) => r === "settings").length;
+  assert.ok(catalogReads <= 1, `relectures de la base : ${catalogReads} (attendu ≤ 1 par TTL)`);
+  assert.equal(globalThis.__pub.calls, 0, "aucun appel fournisseur");
+  assert.equal(globalThis.__pub.ddl, 0);
+});
+
 /* ------------------- Lecture des surcharges : aucun DDL ------------------- */
 
-test("lecture publique des surcharges : aucun DDL, même base muette", async () => {
+test("lecture publique des surcharges : aucun DDL, même base muette (indisponibilité explicite)", async () => {
   globalThis.__pub.failRead = true;
   const { overrides } = await coldInstance();
-  const state = await overrides.readDigitalOverrides({ readOnly: true });
-  assert.ok(Array.isArray(state.deletedIds));
+  await assert.rejects(
+    overrides.readDigitalOverrides({ readOnly: true }),
+    (error) => error instanceof overrides.DigitalOverridesUnavailableError,
+  );
   assert.equal(globalThis.__pub.ddl, 0);
   assert.deepEqual(globalThis.__pub.writes, []);
 });

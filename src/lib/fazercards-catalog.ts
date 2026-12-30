@@ -965,14 +965,17 @@ export function quoteFazercardsOrder(
  *     concurrentes (plusieurs visiteurs, IPN) partagent la même promesse ;
  *   • continue de servir le dernier catalogue connu si le rafraîchissement
  *     échoue (panne fournisseur, 429), jusqu'à `FAZERCARDS_CATALOG_MAX_STALE_MINUTES`
- *     (60 min par défaut) — mieux vaut vendre au prix d'il y a 20 minutes
+ *     (1440 min = 24 h par défaut) — mieux vaut vendre au prix d'il y a 20 minutes
  *     que refuser la vente ;
  *   • n'écrase jamais un catalogue valide par une synchronisation vide
  *     (clé API absente, panne totale).
  */
 
 const DEFAULT_CATALOG_TTL_SECONDS = 600;
-const DEFAULT_CATALOG_MAX_STALE_MINUTES = 60;
+// 24 h : limite d'ancienneté au-delà de laquelle une copie n'est plus
+// acceptée pour une commande (voir fazercards-checkout-gate.ts). Ne pas confondre
+// avec le TTL de cache (10 min), qui ne fait que déclencher une relecture.
+const DEFAULT_CATALOG_MAX_STALE_MINUTES = 1440;
 
 /** Durée de fraîcheur du catalogue, en millisecondes. */
 export function fazercardsCatalogTtlMs(): number {
@@ -1011,6 +1014,8 @@ let catalogCache: CatalogCacheEntry | null = null;
 let catalogInflight: Promise<FazercardsSyncResult> | null = null;
 /** Horodatage de la dernière tentative de rafraîchissement d'arrière-plan. */
 let lastRefreshAttempt = 0;
+/** Dernière relecture de la base (lecture publique), pour borner les SELECT au TTL. */
+let lastStoredReadAt = 0;
 
 /** Vide le cache (après un changement de clé API ou une synchro admin). */
 export function invalidateFazercardsCatalogCache(): void {
@@ -1179,6 +1184,10 @@ function refreshFazercardsCatalog(
 /**
  * Planifie une synchronisation APRÈS la réponse HTTP.
  *
+ * NOTE : aucun chemin public n'appelle plus le mode `noSync` (toutes les
+ * lectures publiques utilisent `readOnly`, voir `getFazercardsCatalog`). Ce
+ * code reste comme mode interne : ne pas le réutiliser pour une lecture publique.
+ *
  * Le cron catalogue est quotidien : sans cela, les prix et le stock
  * resteraient figés jusqu'au lendemain. `after()` exécute la tâche dans la
  * même invocation, une fois la réponse envoyée — l'utilisateur n'attend
@@ -1332,9 +1341,14 @@ export async function getFazercardsCatalog(
   // catalogue. Sert la copie mémoire ou la copie en base, même périmée
   // (`stale`). Sans copie exploitable, échoue explicitement.
   if (options.readOnly) {
-    if (!cache) {
+    // Une instance chaude ne garde pas indéfiniment sa copie mémoire : au plus
+    // une relecture de la base (un SELECT, jamais le fournisseur) par TTL, et
+    // on adopte la copie persistée si elle est plus récente. Sans cela, une
+    // instance pourrait refuser une commande alors que la base a une copie fraîche.
+    if (!cache || Date.now() - lastStoredReadAt >= ttlMs) {
+      lastStoredReadAt = Date.now();
       const stored = await readStoredFazercardsCatalog({ readOnly: true });
-      if (stored) {
+      if (stored && (!cache || stored.fetchedAt > cache.fetchedAt)) {
         catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
         cache = catalogCache;
       }
@@ -1366,11 +1380,9 @@ export async function getFazercardsCatalog(
       return snapshot(cache, { cached: true, stale: false });
     }
 
-    // Rendu de page : on sert TOUT DE SUITE la copie existante, puis on
-    // planifie le rafraîchissement APRÈS l'envoi de la réponse (`after`).
-    // Synchroniser ici ferait expirer la requête ; ne rien planifier
-    // figerait le catalogue entre deux passages du cron (quotidien, même en
-    // Pro : une synchro complète coûte un appel par catégorie).
+    // Mode interne `noSync` (plus utilisé par les lectures publiques, qui
+    // passent par `readOnly`) : sert la copie existante et planifie une
+    // synchro APRÈS la réponse. Ne jamais l'appeler depuis un rendu public.
     if (options.noSync) {
       scheduleBackgroundRefresh(ttlMs);
       return snapshot(cache, { cached: true, stale: true });

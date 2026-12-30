@@ -25,8 +25,11 @@ import { fazercardsConfigured } from "@/lib/fazercards";
  * ⚠️ Pourquoi pas plus souvent : une
  * synchro complète coûte un appel HTTP par catégorie (~123) plus les détails,
  * soit plusieurs dizaines de secondes de fonction. Le rafraîchissement utile
- * est déjà assuré après chaque réponse (`after()` dans le rendu) et par le
- * TTL du cache ; multiplier le cron ne ferait qu'empiler des synchros
+ * est assuré par CE cron et par le POST administrateur protégé. Le rendu
+ * public ne synchronise JAMAIS (lecture seule, aucun `after()` de synchro) :
+ * la copie peut donc avoir jusqu'à ~24 h. La caisse refuse les commandes au-delà
+ * de `FAZERCARDS_CATALOG_MAX_STALE_MINUTES` (1440 par défaut, voir
+ * fazercards-checkout-gate.ts). Multiplier le cron ferait empiler des synchros
  * concurrentes et de la facture d'invocations.
  */
 

@@ -18,6 +18,30 @@ let overridesCache: {
   readAt: number;
 } | null = null;
 
+/**
+ * Surcharges indisponibles pour une LECTURE PUBLIQUE (`readOnly`) : base non
+ * configurée, base inaccessible ou erreur SQL, sans copie valide en mémoire.
+ *
+ * Fail-closed : l'appelant ne doit ni afficher ni vendre de fiche tant que les
+ * suppressions et prix personnalisés ne sont pas vérifiés. Une absence de
+ * ligne dans `settings` n'est PAS une erreur (état vide valide).
+ */
+export class DigitalOverridesUnavailableError extends Error {
+  readonly reason: "not_configured" | "read_failed";
+
+  constructor(reason: "not_configured" | "read_failed", cause?: unknown) {
+    super(
+      reason === "not_configured"
+        ? "Surcharges du catalogue indisponibles : base non configurée."
+        : `Surcharges du catalogue indisponibles : lecture impossible (${
+            cause instanceof Error ? cause.message : String(cause)
+          }).`,
+    );
+    this.name = "DigitalOverridesUnavailableError";
+    this.reason = reason;
+  }
+}
+
 export function invalidateDigitalOverridesCache(): void {
   overridesCache = null;
 }
@@ -28,8 +52,12 @@ function dbReady(): boolean {
 
 /**
  * Lit les surcharges et fiches personnalisées de la boutique depuis `settings`.
- * Ne lève jamais en lecture : si la base n'est pas configurée ou momentanément
- * indisponible, retourne un état vide afin de ne jamais casser le rendu public.
+ *
+ * - `readOnly` (lecture publique) : fail-closed. Une ligne absente donne l'état
+ *   vide ; une base non configurée ou en erreur SQL donne la copie mémoire si
+ *   elle existe, sinon lève `DigitalOverridesUnavailableError`.
+ * - sans `readOnly` (administration, écritures) : comportement inchangé. Une
+ *   erreur de lecture renvoie la copie mémoire ou l'état vide.
  */
 export async function readDigitalOverrides(
   options: { fresh?: boolean; readOnly?: boolean } = {},
@@ -43,6 +71,10 @@ export async function readDigitalOverrides(
   }
 
   if (!dbReady()) {
+    if (options.readOnly) {
+      if (overridesCache) return overridesCache.state;
+      throw new DigitalOverridesUnavailableError("not_configured");
+    }
     return EMPTY_DIGITAL_OVERRIDES_STATE;
   }
 
@@ -62,6 +94,10 @@ export async function readDigitalOverrides(
       "[digital-overrides] lecture impossible :",
       error instanceof Error ? error.message : error,
     );
+    if (options.readOnly) {
+      if (overridesCache) return overridesCache.state;
+      throw new DigitalOverridesUnavailableError("read_failed", error);
+    }
     return overridesCache?.state ?? EMPTY_DIGITAL_OVERRIDES_STATE;
   }
 }

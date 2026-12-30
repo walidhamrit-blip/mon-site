@@ -90,7 +90,7 @@ test("la caisse utilise le catalogue en cache, pas une synchro par requête", ()
 
 test("les variables de cache sont documentées dans .env.example", () => {
   assert.match(envExample, /FAZERCARDS_CATALOG_TTL_SECONDS=600/);
-  assert.match(envExample, /FAZERCARDS_CATALOG_MAX_STALE_MINUTES=60/);
+  assert.match(envExample, /FAZERCARDS_CATALOG_MAX_STALE_MINUTES=1440/);
 });
 
 /* ------------------------------ Routage IPN ------------------------------ */

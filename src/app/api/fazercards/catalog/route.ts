@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { DigitalOverridesUnavailableError } from "@/lib/digital-overrides";
 import {
   FazercardsNoCopyError,
   fazercardsCatalogStatusLive,
@@ -103,6 +104,19 @@ export async function GET() {
       headers: { "Cache-Control": PUBLIC_CACHE },
     });
   } catch (error) {
+    if (error instanceof DigitalOverridesUnavailableError) {
+      // Surcharges admin illisibles : catalogue refusé plutôt que servi sans
+      // suppressions ni prix personnalisés. Aucune synchro déclenchée.
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "catalog_unavailable",
+          degraded: true,
+          message: "Catalogue indisponible : surcharges de la boutique illisibles.",
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     if (error instanceof FazercardsNoCopyError) {
       // Réponse dégradée explicite : aucune tentative de synchronisation.
       return NextResponse.json(

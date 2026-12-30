@@ -4,8 +4,15 @@ import {
   createFazercardsCheckout,
   FazercardsOrderError,
 } from "@/lib/fazercards-orders";
-import { getFazercardsCatalog } from "@/lib/fazercards-catalog";
-import { readDigitalOverrides } from "@/lib/digital-overrides";
+import {
+  fazercardsCatalogMaxStaleMs,
+  getFazercardsCatalog,
+} from "@/lib/fazercards-catalog";
+import {
+  DigitalOverridesUnavailableError,
+  readDigitalOverrides,
+} from "@/lib/digital-overrides";
+import { checkoutCatalogGate } from "@/lib/fazercards-checkout-gate";
 import { resolveFazercardsCheckoutProduct } from "@/lib/digital-overrides-core";
 import {
   MANUAL_PAYMENT_CURRENCIES,
@@ -245,7 +252,31 @@ export async function POST(req: Request) {
     );
   }
 
-  const overridesState = await readDigitalOverrides({ readOnly: true });
+  const staleRefusal = checkoutCatalogGate(catalog.fetchedAt, fazercardsCatalogMaxStaleMs());
+  if (staleRefusal) {
+    return NextResponse.json(
+      { ok: false, error: staleRefusal.code, message: staleRefusal.message },
+      { status: staleRefusal.status },
+    );
+  }
+
+  let overridesState;
+  try {
+    overridesState = await readDigitalOverrides({ readOnly: true });
+  } catch (error) {
+    if (error instanceof DigitalOverridesUnavailableError) {
+      console.error("[fazercards][checkout] surcharges indisponibles :", error.message);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "catalog_unavailable",
+          message: "Catalogue indisponible pour le moment. Commande refusée.",
+        },
+        { status: 503 },
+      );
+    }
+    throw error;
+  }
   const matchedProduct = resolveFazercardsCheckoutProduct(
     catalog.products,
     overridesState,
