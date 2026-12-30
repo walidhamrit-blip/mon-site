@@ -74,3 +74,31 @@ test("la capture remplit sa scène et s'ouvre en plein écran", () => {
   assert.match(css, /\.fullscreen \{[\s\S]*?position: fixed;[\s\S]*?inset: 0;/);
   assert.match(css, /\.fullscreenImage \{[\s\S]*?object-fit: contain;/);
 });
+
+test("sur mobile, la bannière montre la capture entière (aucun recadrage)", () => {
+  const css = read("src/components/demo-carousel.module.css");
+  // Régression 2026-12-30 : la scène mobile passait en 4/5 avec une hauteur
+  // minimale, alors que les captures sont en 16/10 et que l'image était en
+  // `cover`. L'aperçu était agrandi pour remplir la hauteur du cadre : on n'en
+  // voyait que la moitié en largeur sur téléphone (et il était flou).
+  const stageRules = [...css.matchAll(/\.stage\s*\{[^}]*\}/g)];
+  assert.ok(stageRules.length >= 2, "la scène doit aussi être redéclarée sur mobile");
+  for (const rule of stageRules) {
+    const declarations = rule[0].replace(/\/\*[\s\S]*?\*\//g, "");
+    // Aucune hauteur imposée : c'est elle qui cassait le rapport de la scène.
+    assert.doesNotMatch(declarations, /min-height|max-height/, "aucune hauteur imposée");
+  }
+
+  const mobile = css.match(/@media \(max-width: 700px\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(mobile, "bloc mobile attendu");
+  // L'aperçu est affiché en entier, calé en haut de la scène : plus de `cover`
+  // qui rognait la capture pour remplir un cadre plus haut que large.
+  const image = mobile[0].match(/\.image\s*\{[^}]*\}/);
+  assert.ok(image, "règle .image mobile attendue");
+  assert.match(image[0], /object-fit: contain;/);
+  assert.match(image[0], /object-position: 50% 0;/);
+  // La légende tient sous la capture : pas de détail, pas de titre à rallonge.
+  assert.match(mobile[0], /\.detail\s*\{\s*display: none;/);
+  assert.match(mobile[0], /-webkit-line-clamp: 2;/);
+  assert.match(css, /\.fullscreenImage \{[\s\S]*?object-fit: contain;/);
+});

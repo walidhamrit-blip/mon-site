@@ -28,6 +28,8 @@ import {
   mergeManifest,
   summarizeResults,
   captureAll,
+  shouldTrimMargins,
+  MANUAL_MOBILE_PREVIEW_SLUGS,
 } from "./capture-previews.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -618,4 +620,71 @@ test("getDemoCapturedAt renvoie une date exploitable par le sitemap", () => {
     manifestLib.getDemoCapturedAt({ previewUrl: "https://inconnu.example.com" }),
     null,
   );
+});
+
+/* ─────────────── Aperçus mobiles : cadrage et visuels figés ─────────────── */
+
+test("le recadrage sur le contenu ne s'applique qu'aux pages perdues dans leurs marges", () => {
+  // Capture normale : la page remplit le viewport (le trim ne retire rien).
+  assert.equal(
+    shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: { width: 780, height: 1359 } }),
+    false,
+  );
+  // Page encastrée dans une colonne : la moitié du cadre est unie.
+  assert.equal(
+    shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: { width: 475, height: 842 } }),
+    true,
+  );
+  // Métadonnées manquantes : on ne touche à rien.
+  assert.equal(shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: {} }), false);
+  assert.equal(shouldTrimMargins({}), false);
+});
+
+test("une démo au visuel mobile figé garde son aperçu mobile et suit le desktop", async () => {
+  const slug = [...MANUAL_MOBILE_PREVIEW_SLUGS][0];
+  assert.ok(slug, "au moins un visuel mobile figé");
+  const url = `https://${slug}.example.com`;
+  const previous = {
+    version: MANIFEST_VERSION,
+    generatedAt: "2026-09-01T00:00:00.000Z",
+    projects: {
+      [url]: {
+        slug,
+        desktop: `/previews/${slug}-desktop.webp`,
+        mobile: `/previews/${slug}-mobile.webp`,
+        hash: "fige000000",
+        capturedAt: "2026-09-01T00:00:00.000Z",
+        status: "ok",
+        screenshot: true,
+        source: "playwright",
+      },
+    },
+  };
+  const writes = [];
+  const frozen = Buffer.from("webp:mobile-fige");
+  const result = await captureAll({
+    demos: [{ slug, previewUrl: url, title: "Figé" }],
+    previousManifest: previous,
+    deps: {
+      capture: async () => Buffer.from("png:fresh"),
+      convert: async (buffer, size) => ({
+        buffer: Buffer.from(`webp:${size.width}x${size.height}:${buffer.toString()}`),
+        hash: "hash",
+      }),
+      previewExists: async () => true,
+      readPreview: async (path) =>
+        path === `/previews/${slug}-mobile.webp` ? frozen : null,
+      writePreview: async (path, buffer) => writes.push({ path, buffer }),
+    },
+    options: { force: true },
+    now: new Date("2026-12-30T12:00:00.000Z"),
+  });
+
+  // Seul le desktop est réécrit : le mobile figé n'est jamais recapturé.
+  assert.deepEqual(writes.map((write) => write.path), [`/previews/${slug}-desktop.webp`]);
+  const entry = result.updates[url];
+  assert.equal(entry.mobile, `/previews/${slug}-mobile.webp`, "chemin mobile conservé");
+  assert.equal(entry.desktop, `/previews/${slug}-desktop.webp`);
+  assert.match(entry.hash, /^[A-Za-z0-9_-]{10}$/, "empreinte recalculée avec le visuel figé");
+  assert.match(entry.hash, /[^-]/, "l'empreinte dépend bien du mobile figé");
 });
