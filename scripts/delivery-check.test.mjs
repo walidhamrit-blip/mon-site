@@ -35,6 +35,21 @@ test("livrée mais e-mail jamais parti → warn (pas ok)", () => {
   assert.match(verdict.detail, /domain not verified/);
 });
 
+test("D2 : horodatage antérieur + échec des codes → warn (pas ok)", () => {
+  // Ligne « empoisonnée » historique : `email_sent_at` posé par l'e-mail
+  // « code en cours » FazerCards (aucun code dedans), puis échec de
+  // l'e-mail des codes. Ne doit jamais être lu comme une livraison
+  // e-mail réussie.
+  const verdict = deliveryVerdict({
+    ...base,
+    emailSentAt: "2026-11-07T12:00:01.000Z",
+    emailLastError: "resend : HTTP 403 — domain not verified",
+  });
+  assert.equal(verdict.level, "warn");
+  assert.equal(verdict.code, "delivered_no_email");
+  assert.match(verdict.detail, /HTTP 403/);
+});
+
 test("« Livré » sans code stocké → fail (faux positif du badge)", () => {
   const verdict = deliveryVerdict({ ...base, hasCodesCipher: false });
   assert.equal(verdict.level, "fail");
@@ -175,6 +190,19 @@ test("livrée hors système mais client non prévenu → warn", () => {
   assert.equal(verdict.level, "warn");
   assert.equal(verdict.code, "off_platform_no_email");
   assert.match(verdict.detail, /403/);
+});
+
+test("D2 : hors système, horodatage + dernier échec → warn (pas ok)", () => {
+  const verdict = deliveryVerdict({
+    ...base,
+    hasCodesCipher: false,
+    deliveryChannel: "whatsapp",
+    emailSentAt: "2026-11-07T12:00:01.000Z",
+    emailLastError: "resend : HTTP 403",
+  });
+  assert.equal(verdict.level, "warn");
+  assert.equal(verdict.code, "off_platform_no_email");
+  assert.match(verdict.detail, /HTTP 403/);
 });
 
 test("« Livré » sans code ET sans canal reste une incohérence", () => {
