@@ -8,6 +8,7 @@ import {
 import { trackingTokenFromRequest } from "@/lib/order-tracking";
 import { getSiteData } from "@/lib/store";
 import { sendCreditUseRequestNotice } from "@/lib/digital-emails";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { containsScriptLikeText } from "@/lib/script-guard";
@@ -116,7 +117,12 @@ export async function POST(req: Request, context: { params: Promise<{ ref: strin
           siteUrl: config.url,
           siteEmail: config.email,
         });
-        if (!notice.ok) console.warn("[credit] notification admin non envoyée :", notice.error);
+        if (!notice.ok) {
+          console.warn(
+            "[credit] notification admin non envoyée :",
+            adminNoticeFailureDetail(notice),
+          );
+        }
       }
     } catch (error) {
       console.warn(

@@ -40,6 +40,7 @@ import {
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { localizedPath } from "@/lib/locale";
 
@@ -357,7 +358,7 @@ export async function POST(req: Request) {
       return errorResponse("save_failed", 500, databaseDetail(error));
     }
 
-    await sendManualPaymentReviewNotice(
+    const notice = await sendManualPaymentReviewNotice(
       {
         ref,
         productTitle: `Réservation — ${demo.titleEn}${categoryLabel ? ` (${categoryLabel})` : ""}`,
@@ -374,7 +375,14 @@ export async function POST(req: Request) {
         "[reservation] notification admin impossible :",
         errorMessage(error),
       );
+      return null;
     });
+    if (notice && !notice.ok) {
+      console.warn(
+        "[reservation] notification admin non envoyée :",
+        adminNoticeFailureDetail(notice),
+      );
+    }
 
     return NextResponse.json(
       {

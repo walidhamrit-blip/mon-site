@@ -47,6 +47,7 @@ import {
 import { createInvoice } from "@/lib/nowpayments";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
 import {
+  adminNoticeFailureDetail,
   deliveryEmailStatusFromResult,
   type DigitalDeliveryEmailStatus,
 } from "@/lib/digital-email-log-core";
@@ -879,7 +880,7 @@ export async function createFazercardsCheckout(
     // la zone admin. L'échec d'e-mail ne supprime jamais la commande reçue.
     const created = await loadFazercardsOrder(ref);
     if (created) {
-      await sendPhoneCardReviewNotice(
+      const notice = await sendPhoneCardReviewNotice(
         created,
         preparedPhoneCard.operator,
         preparedPhoneCard.cardValueLyd,
@@ -891,7 +892,16 @@ export async function createFazercardsCheckout(
           "[phone-card] notification admin impossible :",
           error instanceof Error ? error.message : error,
         );
+        return null;
       });
+      // D4 : `.catch` ne voit que les exceptions — un refus/échec du
+      // fournisseur (`ok:false`) est journalisé avec son verdict réel.
+      if (notice && !notice.ok) {
+        console.warn(
+          "[phone-card] notification admin non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     }
 
     return {
@@ -928,14 +938,21 @@ export async function createFazercardsCheckout(
 
     const created = await loadFazercardsOrder(ref);
     if (created) {
-      await sendManualPaymentReviewNotice(created, preparedManualPayment, config.name, config.url, config.email).catch(
+      const notice = await sendManualPaymentReviewNotice(created, preparedManualPayment, config.name, config.url, config.email).catch(
         (error: unknown) => {
           console.warn(
             "[manual-payment] notification admin impossible :",
             error instanceof Error ? error.message : error,
           );
+          return null;
         },
       );
+      if (notice && !notice.ok) {
+        console.warn(
+          "[manual-payment] notification admin non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     }
 
     return {
@@ -1589,13 +1606,21 @@ async function flagManual(
   if (!alreadyManual || order.lastError !== reason.slice(0, 800)) {
     try {
       const { config } = await getSiteData();
-      await sendDigitalManualNotice(
+      const notice = await sendDigitalManualNotice(
         { ...order, status: "manual", lastError: reason },
         reason,
         config.name,
         config.url,
         config.email,
       );
+      // D4 : un échec fournisseur (`ok:false`, sans exception) est
+      // journalisé avec son verdict réel au lieu d'être avalé.
+      if (!notice.ok) {
+        console.warn(
+          "[fazercards] notification manuelle non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     } catch (error) {
       console.warn("[fazercards] notification manuelle non envoyée :", error);
     }
