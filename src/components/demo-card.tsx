@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpRight, ExternalLink } from "lucide-react";
+import { ArrowUpRight, ExternalLink, Eye, Heart } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
 import { Price } from "@/components/price";
@@ -30,6 +30,8 @@ export function DemoCard({
   commonPrice,
   priority = false,
   solo = false,
+  onQuickPreview,
+  favorite,
 }: {
   demo: Demo;
   /** Prix déjà détaillé ailleurs sur la page ; signalé seulement s'il diffère. */
@@ -37,6 +39,15 @@ export function DemoCard({
   priority?: boolean;
   /** Carte unique de sa liste : image et texte côte à côte. */
   solo?: boolean;
+  /**
+   * Aperçu rapide sur place (page /demos refondue) : quand il est fourni,
+   * l'image et le bouton principal ouvrent l'aperçu sans quitter la page ;
+   * le titre reste le lien vers la fiche détaillée. Absent sur
+   * /creation-sites : comportement inchangé.
+   */
+  onQuickPreview?: () => void;
+  /** Bouton favori optionnel (page /demos uniquement). */
+  favorite?: { active: boolean; onToggle: () => void };
 }) {
   const config = useSiteConfig();
   const { locale } = useI18n();
@@ -47,6 +58,38 @@ export function DemoCard({
     ? config.pricing.plans.find((candidate) => candidate.id === classification.planId)
     : null;
   const frontEndModule = getFrontEndModuleOffer(demo.slug);
+  const title = ar ? demo.title : demo.titleEn;
+  const media = (
+    <>
+      <ProjectPreview demo={demo} priority={priority} />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
+      <span className="absolute top-2.5 start-2.5 inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black">
+        <span
+          className="h-1.5 w-1.5 shrink-0 rounded-full"
+          style={{ backgroundColor: demo.color || "var(--accent)" }}
+          aria-hidden="true"
+        />
+        {ar ? demo.sectorAr : demo.sectorEn}
+      </span>
+      {live && (
+        <span className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-black text-white shadow">
+          <span className="h-1.5 w-1.5 rounded-full bg-white" />
+          {ar ? "حي" : "LIVE"}
+        </span>
+      )}
+      {onQuickPreview && (
+        <span
+          className="pointer-events-none absolute inset-0 grid place-items-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-within:opacity-100"
+          aria-hidden="true"
+        >
+          <span className="inline-flex min-h-11 translate-y-3 items-center gap-2 rounded-full bg-[var(--accent)] px-5 text-sm font-bold text-[var(--accent-foreground)] transition-transform duration-300 group-hover:translate-y-0 group-focus-within:translate-y-0">
+            <Eye className="h-4 w-4" aria-hidden="true" />
+            {ar ? "معاينة حية" : "Live preview"}
+          </span>
+        </span>
+      )}
+    </>
+  );
 
   return (
     <article
@@ -54,24 +97,65 @@ export function DemoCard({
         solo ? "flex-col lg:col-span-2 lg:flex-row" : "flex-col"
       }`}
     >
-      <Link
-        href={`/demos/${demo.slug}`}
-        className={`relative block shrink-0 overflow-hidden bg-[var(--secondary)] ${
+      <div
+        className={`relative shrink-0 overflow-hidden bg-[var(--secondary)] ${
           solo ? "aspect-[16/10] lg:aspect-auto lg:w-[52%]" : "aspect-[16/9]"
         }`}
       >
-        <ProjectPreview demo={demo} priority={priority} />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent" />
-        <span className="absolute top-2.5 start-2.5 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black">
-          {ar ? demo.sectorAr : demo.sectorEn}
-        </span>
-        {live && (
-          <span className="absolute top-2.5 end-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-700 px-2 py-1 text-[10px] font-black text-white shadow">
-            <span className="h-1.5 w-1.5 rounded-full bg-white" />
-            {ar ? "حي" : "LIVE"}
-          </span>
+        {onQuickPreview ? (
+          <button
+            type="button"
+            onClick={onQuickPreview}
+            aria-label={`${ar ? "معاينة حية" : "Live preview"}: ${title}`}
+            className="relative block h-full w-full cursor-pointer text-start"
+          >
+            {media}
+          </button>
+        ) : (
+          <Link
+            href={`/demos/${demo.slug}`}
+            className="relative block h-full w-full"
+          >
+            {media}
+          </Link>
         )}
-      </Link>
+        {favorite && (
+          <button
+            type="button"
+            onClick={favorite.onToggle}
+            aria-pressed={favorite.active}
+            aria-label={
+              favorite.active
+                ? ar
+                  ? "أزل من المفضلة"
+                  : "Remove from favourites"
+                : ar
+                  ? "أضف إلى المفضلة"
+                  : "Add to favourites"
+            }
+            title={
+              favorite.active
+                ? ar
+                  ? "أزل من المفضلة"
+                  : "Remove from favourites"
+                : ar
+                  ? "أضف إلى المفضلة"
+                  : "Add to favourites"
+            }
+            className={`absolute bottom-2.5 end-2.5 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-full border shadow-sm transition-transform hover:scale-105 ${
+              favorite.active
+                ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-foreground)]"
+                : "border-[var(--border)] bg-white/90 text-black"
+            }`}
+          >
+            <Heart
+              className="h-5 w-5"
+              fill={favorite.active ? "currentColor" : "none"}
+              aria-hidden="true"
+            />
+          </button>
+        )}
+      </div>
 
       <div className="flex flex-1 flex-col p-3.5">
         <div className="flex items-start justify-between gap-2">
@@ -98,6 +182,9 @@ export function DemoCard({
             {ar ? "السعر النهائي حسب الطلب" : "Final price on request"}
           </p>
         )}
+        <p className="mt-1.5 line-clamp-2 text-xs leading-5 text-[var(--muted-foreground)]">
+          {ar ? demo.description : demo.descriptionEn}
+        </p>
 
         <div className="mt-auto pt-3">
           {plan && (
@@ -119,13 +206,24 @@ export function DemoCard({
           )}
 
           <div className="mt-2 flex items-center gap-2 border-t border-[var(--border)]/70 pt-2">
-            <Link
-              href={`/demos/${demo.slug}`}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
-            >
-              {ar ? "معاينة الموقع" : "View site"}
-              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+            {onQuickPreview ? (
+              <button
+                type="button"
+                onClick={onQuickPreview}
+                className="inline-flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                {ar ? "معاينة حية" : "Live preview"}
+              </button>
+            ) : (
+              <Link
+                href={`/demos/${demo.slug}`}
+                className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[var(--primary)] px-3 text-xs font-bold text-[var(--primary-foreground)] hover:opacity-90 transition-opacity"
+              >
+                {ar ? "معاينة الموقع" : "View site"}
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+            )}
             {live && (
               <a
                 href={demo.previewUrl}
