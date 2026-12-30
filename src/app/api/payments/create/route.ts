@@ -1,3 +1,4 @@
+import { purchaseMinimumUsd } from "@/lib/purchase-minimum";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { and, eq, ne } from "drizzle-orm";
@@ -267,7 +268,8 @@ async function createFlexibleManualOrder(
     });
   }
 
-  const minUsd = Number(flex.minUsd) > 0 ? Number(flex.minUsd) : 1;
+  // Règle de sécurité : jamais sous MIN_PURCHASE_USD, même si la configuration l'abaisse.
+  const minUsd = Math.max(Number(flex.minUsd) > 0 ? Number(flex.minUsd) : 1, purchaseMinimumUsd());
   const maxUsd = Number(flex.maxUsd) > 0 ? Number(flex.maxUsd) : 5000;
   const amount = Math.round(Number(data.amountUsd) * 100) / 100;
   if (!Number.isFinite(amount) || amount < minUsd || amount > maxUsd) {
@@ -738,7 +740,8 @@ async function createFlexibleOrder(
     });
   }
 
-  const minUsd = Number(flex.minUsd) > 0 ? Number(flex.minUsd) : 1;
+  // Règle de sécurité : jamais sous MIN_PURCHASE_USD, même si la configuration l'abaisse.
+  const minUsd = Math.max(Number(flex.minUsd) > 0 ? Number(flex.minUsd) : 1, purchaseMinimumUsd());
   const maxUsd = Number(flex.maxUsd) > 0 ? Number(flex.maxUsd) : 5000;
 
   const amount = Math.round(Number(data.amountUsd) * 100) / 100;
