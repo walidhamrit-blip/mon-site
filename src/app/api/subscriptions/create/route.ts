@@ -10,6 +10,7 @@ import {
   MANUAL_PAYMENT_METHODS,
 } from "@/lib/manual-payment-core";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { getSiteData } from "@/lib/store";
 import { getSubscriptionPlan } from "@/lib/subscription-plans";
 import { checkRateLimit } from "@/lib/rate-limit";
@@ -163,7 +164,7 @@ export async function POST(req: Request) {
       // Prévient l'administrateur qu'un versement attend sa vérification.
       const { config } = await getSiteData();
       const plan = getSubscriptionPlan(parsed.data.planId);
-      await sendManualPaymentReviewNotice(
+      const notice = await sendManualPaymentReviewNotice(
         {
           ref: result.ref,
           productTitle: `Abonnement — ${plan?.name ?? parsed.data.planId}`,
@@ -180,7 +181,14 @@ export async function POST(req: Request) {
           "[subscriptions] notification admin impossible :",
           error instanceof Error ? error.message : error,
         );
+        return null;
       });
+      if (notice && !notice.ok) {
+        console.warn(
+          "[subscriptions] notification admin non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     }
 
     const params = new URLSearchParams({

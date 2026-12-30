@@ -92,6 +92,23 @@ export function deliveryEmailStatusFromResult(
 }
 
 /**
+ * Détail d'échec d'une alerte e-mail administrateur, pour journalisation
+ * par les appelants (D4) : verdict D3 + fournisseur + motif. `null`
+ * quand l'envoi est accepté ou sans résultat (rien à signaler). Un
+ * échec ambigu (transport, HTTP 5xx, fournisseur absent) reste libellé
+ * `unknown` — jamais présenté comme un refus confirmé du fournisseur.
+ */
+export function adminNoticeFailureDetail(
+  result: DigitalEmailResult | null | undefined,
+): string | null {
+  if (!result || result.ok) return null;
+  const verdict = deliveryEmailStatusFromResult(result);
+  const provider = result.provider?.trim() || "?";
+  const error = result.error?.trim() || "échec d'envoi";
+  return `${verdict} (${provider}) : ${error}`;
+}
+
+/**
  * Verdict à partir de l'état enregistré sur la commande. Un motif
  * d'échec prime sur tout horodatage antérieur (même sémantique que
  * `digitalEmailOutcomePatch` : le dernier verdict fait foi) — mais seul

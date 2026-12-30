@@ -51,6 +51,7 @@ async function compile(entry, name) {
 
 const mailer = await compile("lib/mailer.ts", "mailer");
 const emailLogCore = await compile("lib/digital-email-log-core.ts", "digital-email-log-core");
+const digitalEmailsModule = await compile("lib/digital-emails.ts", "digital-emails");
 
 test.after(() => rmSync(outDir, { recursive: true, force: true }));
 
@@ -433,6 +434,269 @@ test("D3 : les livraisons auto propagent le verdict e-mail dans leur résultat",
   const mailerSource = readFileSync(join(srcRoot, "lib/mailer.ts"), "utf8");
   assert.match(mailerSource, /providerRefused: response\.status >= 400/);
   assert.match(mailerSource, /smtpErrorIsExplicitRefusal\(error\)/);
+});
+
+test("D4 : adminNoticeFailureDetail expose le verdict réel, jamais un succès ni un faux refus", () => {
+  const detail = (r) => emailLogCore.adminNoticeFailureDetail(r);
+  // Rien à signaler quand l'envoi est accepté (ou sans résultat).
+  assert.equal(detail(null), null);
+  assert.equal(detail(undefined), null);
+  assert.equal(detail({ ok: true, provider: "resend", id: "msg_1" }), null);
+  // Refus explicite et vérifiable.
+  assert.equal(
+    detail({ ok: false, provider: "resend", error: "HTTP 403 — domain not verified", providerRefused: true }),
+    "refused (resend) : HTTP 403 — domain not verified",
+  );
+  assert.match(
+    detail({ ok: false, provider: "smtp", error: "550 mailbox unavailable" }),
+    /^refused \(smtp\) : 550/,
+  );
+  // Ambiguïtés → unknown, JAMAIS refused (transport, 5xx, absence).
+  assert.match(
+    detail({ ok: false, provider: "resend", error: "HTTP 500", providerRefused: false }),
+    /^unknown \(resend\) : HTTP 500$/,
+  );
+  assert.match(
+    detail({ ok: false, provider: "resend", error: "fetch failed" }),
+    /^unknown \(resend\) : fetch failed$/,
+  );
+  assert.match(
+    detail({ ok: false, provider: "smtp", error: "read ECONNRESET" }),
+    /^unknown \(smtp\) : read ECONNRESET$/,
+  );
+  assert.match(
+    detail({ ok: false, provider: "none", error: "destinataire absent", providerRefused: false }),
+    /^unknown \(none\) : destinataire absent$/,
+  );
+  assert.match(detail({ ok: false, provider: "resend" }), /^unknown \(resend\) : échec d'envoi$/);
+  assert.match(detail({ ok: false }), /^unknown \(\?\) : échec d'envoi$/);
+});
+
+test("D4 : les alertes admin propagent l'étiquette fournisseur sans avaler l'échec (simulé)", async () => {
+  // `fetch` Resend stubbé : aucun envoi réel, aucune base.
+  const originalFetch = globalThis.fetch;
+  const manualOrder = {
+    ref: "NK-TEST-D4",
+    productTitle: "Carte test",
+    denominationLabel: "5 USD",
+    quantity: 1,
+    totalUsd: "5.00",
+    recipientName: "Cliente Test",
+    recipientEmail: "cliente@exemple.com",
+    recipientPhone: "0912345678",
+    region: "ly",
+    fulfillment: "auto",
+    reloadlyTransactionId: null,
+    reloadlyStatus: null,
+  };
+  const sendManual = () =>
+    digitalEmailsModule.sendDigitalManualNotice(
+      manualOrder,
+      "motif de test",
+      "NOKHBA",
+      "https://nokhba.net.ly",
+      "agence@exemple.com",
+    );
+  const withFetch = async (impl, fn) => {
+    globalThis.fetch = impl;
+    try {
+      return await fn();
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  };
+  const detailOf = (r) => emailLogCore.adminNoticeFailureDetail(r);
+  try {
+    await withEnv(
+      { RESEND_API_KEY: "re_test_simule", EMAIL_FROM: "expediteur@exemple.com" },
+      async () => {
+        // Succès : accepté, rien à journaliser.
+        const ok = await withFetch(
+          async () => ({ ok: true, status: 200, json: async () => ({ id: "msg_simule" }) }),
+          sendManual,
+        );
+        assert.equal(ok.ok, true);
+        assert.notEqual(ok.providerRefused, true);
+        assert.equal(detailOf(ok), null);
+
+        // HTTP 403 explicite → refus certain, propagé tel quel.
+        const refused = await withFetch(
+          async () => ({ ok: false, status: 403, text: async () => "domain is not verified" }),
+          sendManual,
+        );
+        assert.equal(refused.ok, false);
+        assert.equal(refused.providerRefused, true);
+        assert.match(detailOf(refused), /^refused \(resend\) : HTTP 403/);
+
+        // Timeout : inconnu, jamais un refus confirmé.
+        const timeout = await withFetch(async () => {
+          throw new TypeError("fetch failed", {
+            cause: new Error("The operation was aborted due to timeout"),
+          });
+        }, sendManual);
+        assert.equal(timeout.ok, false);
+        assert.equal(timeout.providerRefused, false);
+        assert.match(detailOf(timeout), /^unknown \(resend\) : /);
+
+        // HTTP 500 : ambigu par défaut.
+        const serverError = await withFetch(
+          async () => ({ ok: false, status: 500, text: async () => "Internal Server Error" }),
+          sendManual,
+        );
+        assert.equal(serverError.providerRefused, false);
+        assert.match(detailOf(serverError), /^unknown \(resend\) : HTTP 500/);
+
+        // Les autres alertes propagent la même étiquette (crédit, paiement manuel).
+        const creditRefused = await withFetch(
+          async () => ({ ok: false, status: 403, text: async () => "forbidden" }),
+          () =>
+            digitalEmailsModule.sendCreditUseRequestNotice({
+              orderRef: "NK-TEST-D4",
+              amountLyd: "10",
+              balanceLyd: "25",
+              clientName: "Cliente Test",
+              clientEmail: "cliente@exemple.com",
+              clientPhone: "0912345678",
+              productTitle: "Carte test",
+              clientNote: null,
+              siteName: "NOKHBA",
+              siteUrl: "https://nokhba.net.ly",
+              siteEmail: "agence@exemple.com",
+            }),
+        );
+        assert.equal(creditRefused.ok, false);
+        assert.equal(creditRefused.providerRefused, true);
+
+        const paymentTimeout = await withFetch(async () => {
+          throw new TypeError("fetch failed");
+        }, () =>
+          digitalEmailsModule.sendManualPaymentReviewNotice(
+            { ref: "NK-TEST-D4", productTitle: "Carte test" },
+            {
+              method: "bank_transfer",
+              targetAccount: "compte-test",
+              targetBeneficiary: null,
+              senderName: "Cliente Test",
+              senderAccount: "0912345678",
+              transactionRef: "TX-TEST",
+              note: null,
+              quote: { payAmount: 10, payCurrency: "USD", amountUsd: 5, payRate: 2, feePercent: 0 },
+            },
+            "NOKHBA",
+            "https://nokhba.net.ly",
+            "agence@exemple.com",
+          ),
+        );
+        assert.equal(paymentTimeout.ok, false);
+        assert.equal(paymentTimeout.providerRefused, false);
+        assert.match(detailOf(paymentTimeout), /^unknown \(resend\) : /);
+
+        // Exception inattendue (objet malformé) : elle remonte à l'appelant,
+        // dont le catch journalise — jamais transformée en succès.
+        await withFetch(
+          async () => ({ ok: true, status: 200, json: async () => ({ id: "msg_simule" }) }),
+          async () => {
+            await assert.rejects(
+              digitalEmailsModule.sendDigitalManualNotice(
+                { ...manualOrder, region: undefined },
+                "motif de test",
+                "NOKHBA",
+                "https://nokhba.net.ly",
+                "agence@exemple.com",
+              ),
+              TypeError,
+            );
+          },
+        );
+      },
+    );
+
+    // Fournisseur absent : échec de configuration, aucun appel, jamais un refus.
+    await withEnv(
+      { RESEND_API_KEY: undefined, SMTP_HOST: undefined, EMAIL_FROM: "expediteur@exemple.com" },
+      async () => {
+        let fetchCalled = false;
+        const none = await withFetch(
+          async () => {
+            fetchCalled = true;
+            throw new Error("ne doit pas être appelé sans fournisseur");
+          },
+          sendManual,
+        );
+        assert.equal(none.ok, false);
+        assert.equal(none.provider, "none");
+        assert.equal(none.providerRefused, false);
+        assert.match(detailOf(none), /^unknown \(none\) : /);
+        assert.equal(fetchCalled, false);
+      },
+    );
+
+    // Destinataire admin absent : échec explicite, pas un refus fournisseur.
+    const previousLead = process.env.LEAD_NOTIFICATION_EMAIL;
+    delete process.env.LEAD_NOTIFICATION_EMAIL;
+    try {
+      await withEnv({ EMAIL_FROM: undefined }, async () => {
+        const absent = await digitalEmailsModule.sendDigitalManualNotice(
+          manualOrder,
+          "motif de test",
+          "NOKHBA",
+          "https://nokhba.net.ly",
+          undefined,
+        );
+        assert.equal(absent.ok, false);
+        assert.equal(absent.provider, "none");
+        assert.equal(absent.error, "destinataire absent");
+        assert.equal(absent.providerRefused, false);
+        assert.match(detailOf(absent), /^unknown \(none\) : destinataire absent$/);
+      });
+    } finally {
+      if (previousLead === undefined) delete process.env.LEAD_NOTIFICATION_EMAIL;
+      else process.env.LEAD_NOTIFICATION_EMAIL = previousLead;
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("D4 : les appelants des alertes admin journalisent l'échec au lieu de l'avaler", () => {
+  const read = (rel) => readFileSync(join(srcRoot, rel), "utf8");
+
+  const digitalOrders = read("lib/digital-orders.ts");
+  assert.match(digitalOrders, /const notice = await sendDigitalManualNotice\(/);
+  assert.match(digitalOrders, /adminNoticeFailureDetail\(notice\)/);
+
+  const fazercards = read("lib/fazercards-orders.ts");
+  assert.match(fazercards, /const notice = await sendDigitalManualNotice\(/);
+  assert.match(fazercards, /const notice = await sendPhoneCardReviewNotice\(/);
+  assert.match(fazercards, /const notice = await sendManualPaymentReviewNotice\(/);
+  assert.ok((fazercards.match(/adminNoticeFailureDetail\(notice\)/g) ?? []).length >= 3);
+  // Les catch d'exception inattendue restent en place : journalisation,
+  // flux métier jamais interrompu par l'alerte.
+  assert.match(fazercards, /notification admin impossible/);
+  assert.match(fazercards, /notification manuelle non envoyée/);
+
+  const reserve = read("app/api/payments/reserve/route.ts");
+  assert.match(reserve, /const notice = await sendManualPaymentReviewNotice\(/);
+  assert.match(reserve, /adminNoticeFailureDetail\(notice\)/);
+  assert.match(reserve, /notification admin impossible/);
+
+  const subscriptions = read("app/api/subscriptions/create/route.ts");
+  assert.match(subscriptions, /const notice = await sendManualPaymentReviewNotice\(/);
+  assert.match(subscriptions, /adminNoticeFailureDetail\(notice\)/);
+
+  const credit = read("app/api/digital/orders/[ref]/credit/route.ts");
+  assert.match(credit, /adminNoticeFailureDetail\(notice\)/);
+
+  const security = read("lib/admin-security.ts");
+  assert.match(security, /const mailResult = await sendEmail\(/);
+  assert.match(security, /adminNoticeFailureDetail\(mailResult\)/);
+
+  // L'étiquette « refus explicite » suit les 4 wrappers d'alerte admin
+  // en plus des 2 wrappers livraison de D3.
+  const digitalEmailsSource = read("lib/digital-emails.ts");
+  assert.ok(
+    (digitalEmailsSource.match(/providerRefused: result\.providerRefused/g) ?? []).length >= 6,
+  );
 });
 
 test("la commande mémorise l'identifiant du message et le motif d'échec", () => {

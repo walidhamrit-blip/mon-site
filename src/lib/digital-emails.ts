@@ -204,7 +204,7 @@ export async function sendDigitalManualNotice(
   siteEmail?: string,
 ): Promise<DigitalEmailResult> {
   const to = adminRecipient(siteEmail);
-  if (!to) return { ok: false, provider: "none", error: "destinataire absent" };
+  if (!to) return { ok: false, provider: "none", error: "destinataire absent", providerRefused: false };
 
   const adminUrl = siteLink(siteUrl, "/admin/digital/orders");
   const subject = `⚠️ Livraison manuelle requise — ${order.ref} (${order.productTitle})`;
@@ -252,7 +252,12 @@ export async function sendDigitalManualNotice(
     </div>`;
 
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /** Alerte interne : une carte téléphonique attend une vérification humaine. */
@@ -265,7 +270,7 @@ export async function sendPhoneCardReviewNotice(
   siteEmail?: string,
 ): Promise<DigitalEmailResult> {
   const to = adminRecipient(siteEmail);
-  if (!to) return { ok: false, provider: "none", error: "destinataire absent" };
+  if (!to) return { ok: false, provider: "none", error: "destinataire absent", providerRefused: false };
   const adminUrl = siteLink(siteUrl, "/admin/digital/orders");
   const subject = `📱 Carte téléphonique à vérifier — ${order.ref}`;
   const text = [
@@ -298,7 +303,12 @@ export async function sendPhoneCardReviewNotice(
       <p><a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#C6A664;color:#111;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none">Vérifier la carte</a></p>
     </div>`;
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /**
@@ -321,7 +331,7 @@ export async function sendCreditUseRequestNotice(input: {
   siteEmail?: string;
 }): Promise<DigitalEmailResult> {
   const to = adminRecipient(input.siteEmail);
-  if (!to) return { ok: false, provider: "none", error: "destinataire absent" };
+  if (!to) return { ok: false, provider: "none", error: "destinataire absent", providerRefused: false };
   const adminUrl = siteLink(input.siteUrl, "/admin/soldes");
   const subject = `💳 Demande d’utilisation de solde — ${input.orderRef}`;
   const text = [
@@ -359,7 +369,12 @@ export async function sendCreditUseRequestNotice(input: {
       <p><a href="${escapeHtml(adminUrl)}" style="display:inline-block;background:#C6A664;color:#111;font-weight:700;padding:12px 22px;border-radius:999px;text-decoration:none">Traiter la demande</a></p>
     </div>`;
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /**
@@ -719,7 +734,7 @@ export async function sendManualPaymentReviewNotice(
   siteEmail?: string,
 ): Promise<DigitalEmailResult> {
   const to = adminRecipient(siteEmail);
-  if (!to) return { ok: false, provider: "none", error: "destinataire absent" };
+  if (!to) return { ok: false, provider: "none", error: "destinataire absent", providerRefused: false };
   const adminUrl = siteLink(siteUrl, "/admin/paiements-manuels");
   const methodLabel =
     MANUAL_PAYMENT_METHOD_LABELS[
@@ -776,7 +791,12 @@ export async function sendManualPaymentReviewNotice(
     </div>`;
 
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /**

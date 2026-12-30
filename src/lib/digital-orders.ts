@@ -93,6 +93,7 @@ import {
 } from "@/lib/digital-offplatform-core";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
 import {
+  adminNoticeFailureDetail,
   deliveryEmailStatusFromResult,
   type DigitalDeliveryEmailStatus,
 } from "@/lib/digital-email-log-core";
@@ -527,13 +528,21 @@ async function flagManual(
 
   try {
     const { config } = await getSiteData();
-    await sendDigitalManualNotice(
+    const notice = await sendDigitalManualNotice(
       { ...order, status: "manual", lastError: reason },
       reason,
       config.name,
       config.url,
       config.email,
     );
+    // D4 : le mailer ne lance jamais — un `ok:false` doit être journalisé
+    // avec son verdict réel, jamais avalé en silence.
+    if (!notice.ok) {
+      console.warn(
+        "[digital] notification manuelle non envoyée :",
+        adminNoticeFailureDetail(notice),
+      );
+    }
   } catch (error) {
     console.warn(
       "[digital] notification manuelle non envoyée :",

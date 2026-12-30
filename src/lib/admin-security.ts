@@ -6,6 +6,7 @@ import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { sendTelegramMessage, telegramConfig } from "@/lib/telegram";
 import { getSiteData } from "@/lib/store";
 import { mailLeadRecipient, sendEmail } from "@/lib/mailer";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import {
   REVOKED_SESSION_KEY_PREFIX,
   isAdminSessionRevokedWithStore,
@@ -338,12 +339,20 @@ export async function alertAdminPaymentAbuse(input: {
     const { config } = await getSiteData();
     if (config.email) {
       const recipient = mailLeadRecipient(config.email);
-      await sendEmail({
+      const mailResult = await sendEmail({
         to: recipient,
         subject: "Alerte sécurité : identité bloquée après refus de paiements",
         text: message,
         html: `<p>${message.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")}</p>`,
       });
+      // D4 : le mailer ne lance jamais — l'échec doit être journalisé
+      // avec son verdict réel, pas avalé.
+      if (!mailResult.ok) {
+        console.warn(
+          "[admin-security] alerte e-mail non envoyée :",
+          adminNoticeFailureDetail(mailResult),
+        );
+      }
     }
   } catch (error) {
     console.warn("[admin-security] alerte blocage paiement impossible :", error instanceof Error ? error.message : error);
