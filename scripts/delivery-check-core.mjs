@@ -204,15 +204,18 @@ export function deliveryVerdict(order = {}) {
     if (!hasCodesCipher) {
       if (offPlatform) {
         const label = offPlatformLabel(offPlatform);
-        if (!emailSentAt) {
+        // D2 : un échec d'envoi prime sur tout horodatage antérieur. Une
+        // ligne « email_sent_at + email_last_error » ne prouve pas que le
+        // client a reçu la confirmation — la dernière tentative a échoué.
+        if (!emailSentAt || emailLastError) {
           return {
             level: "warn",
             code: "off_platform_no_email",
             headline: `LIVRÉ hors système (${label}) — client NON prévenu`,
             detail:
               "Le code a été transmis hors du site et la commande est marquée livrée, " +
-              "mais aucun e-mail de confirmation n'est parti : le client n'a aucune trace " +
-              "écrite." +
+              "mais l'e-mail de confirmation n'est pas confirmé : la dernière tentative " +
+              "a échoué et le client n'a pas de trace écrite fiable." +
               (emailLastError ? ` Dernière erreur : ${emailLastError}` : ""),
             actions: [
               "Vérifier que le client a bien reçu le code par ce canal.",
@@ -249,15 +252,23 @@ export function deliveryVerdict(order = {}) {
       };
     }
 
-    if (!emailSentAt) {
+    // D2 : un échec d'envoi des codes prime sur tout horodatage antérieur.
+    // Les lignes anciennes peuvent porter un `email_sent_at` posé par
+    // l'e-mail « code en cours » (sans codes) de FazerCards, suivi d'un
+    // échec de l'e-mail des codes : les lire comme « livré » masquerait une
+    // remise jamais confirmée. Seul un e-mail de codes accepté — et sans
+    // échec plus récent — valide l'envoi.
+    if (!emailSentAt || emailLastError) {
       return {
         level: "warn",
         code: "delivered_no_email",
         headline: "CODE EN BASE — e-mail des codes NON parti",
         detail:
           "Le code est livré et consultable sur /codes/commande, mais l'envoi " +
-          "e-mail n'a jamais réussi. Le client ne le verra que s'il ouvre son " +
-          "lien de suivi." +
+          "e-mail des codes n'est pas confirmé : la dernière tentative a échoué " +
+          "(un horodatage antérieur — par exemple d'un e-mail « code en cours » " +
+          "sans codes — ne vaut pas preuve de remise des codes). " +
+          "Le client ne le verra que s'il ouvre son lien de suivi." +
           (emailLastError ? ` Dernière erreur : ${emailLastError}` : ""),
         actions: [
           "Dans /admin/digital/orders : « Renvoyer l'e-mail ».",

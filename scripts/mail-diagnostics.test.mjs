@@ -50,6 +50,7 @@ async function compile(entry, name) {
 }
 
 const mailer = await compile("lib/mailer.ts", "mailer");
+const emailLogCore = await compile("lib/digital-email-log-core.ts", "digital-email-log-core");
 
 test.after(() => rmSync(outDir, { recursive: true, force: true }));
 
@@ -119,10 +120,74 @@ test("adresse invalide : refus immédiat, sans appel réseau", async () => {
   });
 });
 
+test("journal : seul un succès pose l'horodatage, avec l'identifiant fourni", () => {
+  const sentAt = new Date("2026-11-07T12:00:05.000Z");
+  const patch = emailLogCore.digitalEmailOutcomePatch(
+    { ok: true, provider: "resend", id: "msg_simule" },
+    sentAt,
+  );
+  assert.deepEqual(patch, {
+    emailSentAt: sentAt,
+    emailProviderId: "msg_simule",
+    emailLastError: null,
+  });
+});
+
+test("D2 : un échec efface tout horodatage antérieur, jamais relu comme envoyé", () => {
+  // Séquence simulée, sans base ni réseau : un succès (même fantaisiste,
+  // p. ex. un ancien e-mail « code en cours » journalisé par erreur) puis
+  // l'échec de l'e-mail des codes. Le patch d'échec doit écraser l'état
+  // succès — sinon delivery-check lirait « livré ».
+  const success = emailLogCore.digitalEmailOutcomePatch(
+    { ok: true, provider: "resend", id: "msg_avant" },
+    new Date("2026-11-07T12:00:01.000Z"),
+  );
+  const failure = emailLogCore.digitalEmailOutcomePatch(
+    { ok: false, provider: "resend", error: "HTTP 403 — domain not verified" },
+    new Date("2026-11-07T12:05:00.000Z"),
+  );
+  assert.equal(failure.emailSentAt, null);
+  assert.equal(failure.emailProviderId, null);
+  assert.match(failure.emailLastError, /^resend : HTTP 403/);
+  const finalState = { ...success, ...failure };
+  assert.equal(finalState.emailSentAt, null);
+  assert.ok(finalState.emailLastError.length <= 500);
+});
+
+test("D2 : l'e-mail « code en cours » FazerCards n'alimente jamais le journal des codes", () => {
+  const source = readFileSync(join(srcRoot, "lib/fazercards-orders.ts"), "utf8");
+  const start = source.indexOf("const email = await sendDigitalCodePendingEmail(");
+  assert.ok(start >= 0, "appel pending introuvable");
+  const end = source.indexOf('outcome: "awaiting_codes"', start);
+  assert.ok(end > start, "fin du bloc pending introuvable");
+  const pendingBlock = source.slice(start, end);
+  assert.doesNotMatch(
+    pendingBlock,
+    /recordDigitalEmailOutcome/,
+    "le pending ne doit jamais poser email_sent_at",
+  );
+  assert.match(pendingBlock, /if \(!email\.ok\)/, "échec du pending journalisé en log");
+  // Le chemin des codes, lui, continue de passer par le journal.
+  const codesStart = source.indexOf("const email = await sendDigitalCodesEmail(", start);
+  assert.ok(codesStart > start, "appel codes introuvable");
+  const codesBlock = source.slice(codesStart, codesStart + 500);
+  assert.match(codesBlock, /recordDigitalEmailOutcome\(loaded\.id, email\)/);
+});
+
+test("D2 : le journal applicatif délègue au patch pur", () => {
+  const journal = readFileSync(join(srcRoot, "lib/digital-email-log.ts"), "utf8");
+  assert.match(journal, /digitalEmailOutcomePatch\(result\)/);
+  assert.match(journal, /digital-email-log-core/);
+});
+
 test("la commande mémorise l'identifiant du message et le motif d'échec", () => {
   const source = readFileSync(join(srcRoot, "lib/digital-orders.ts"), "utf8");
   // Le suivi vit dans un module partagé (Reloadly ET FazerCards l'utilisent).
-  const journal = readFileSync(join(srcRoot, "lib/digital-email-log.ts"), "utf8");
+  // Depuis D2, la traduction verdict → patch est dans le core pur importé
+  // par le journal : les deux fichiers composent le même suivi.
+  const journal =
+    readFileSync(join(srcRoot, "lib/digital-email-log.ts"), "utf8") +
+    readFileSync(join(srcRoot, "lib/digital-email-log-core.ts"), "utf8");
   assert.match(journal, /emailProviderId/);
   assert.match(journal, /emailLastError/);
   assert.match(source, /from "@\/lib\/digital-email-log"/);

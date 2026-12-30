@@ -1318,6 +1318,12 @@ export async function deliverPaidFazercardsOrder(
       // Première attente : le client doit savoir que son paiement est reçu et
       // que le code arrive. Sans cet e-mail, il n'avait AUCUNE nouvelle entre
       // le paiement et la livraison (jusqu'à plusieurs heures).
+      //
+      // D2 : cet e-mail ne contient AUCUN code — son verdict ne doit donc
+      // jamais alimenter le journal des codes (`recordDigitalEmailOutcome`
+      // pose `email_sent_at`). Seul l'e-mail contenant les codes, plus bas,
+      // peut valider leur envoi. Ici on journalise seulement un échec
+      // éventuel du message « en cours » lui-même.
       if (attemptNumber <= 1) {
         try {
           const { config } = await getSiteData();
@@ -1328,7 +1334,12 @@ export async function deliverPaidFazercardsOrder(
             config.email,
             telegramOrderUrlFromEnv(loaded.ref, signTelegramWatchToken(loaded.ref)),
           );
-          await recordDigitalEmailOutcome(loaded.id, email);
+          if (!email.ok) {
+            console.warn(
+              "[fazercards] e-mail « code en cours » non envoyé :",
+              email.error,
+            );
+          }
         } catch (error) {
           console.warn("[fazercards] e-mail « code en cours » non envoyé :", error);
         }
