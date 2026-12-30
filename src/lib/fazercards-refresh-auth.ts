@@ -12,8 +12,10 @@
 //     ne suffit pas : c'est le cookie que le navigateur envoie automatiquement,
 //     donc la protection CSRF repose sur la vérification d'origine.
 //
-// Toute autre requête est refusée. Une session valide sans preuve d'origine
-// valide reçoit 403 (tentative CSRF probable), le reste 401.
+// Une origine EXPLICITEMENT étrangère (Origin/Referer d'un autre site) est
+// refusée en 403 quelle que soit la preuve présentée : aucun appelant légitime
+// (cron serveur à serveur) n'en envoie, et un navigateur en envoie une en
+// cross-site. Une session valide sans preuve d'origine reçoit 403, le reste 401.
 //
 // Module sans dépendance Next (testable par `node --test`) : les appelants
 // fournissent les verdicts déjà calculés.
@@ -25,6 +27,8 @@ export interface CatalogRefreshEvidence {
   adminSession: boolean;
   /** Origine/Referer de même site (vérification CSRF). */
   sameOrigin: boolean;
+  /** Origine/Referer explicitement étrangère au site : refus prioritaire. */
+  foreignOrigin: boolean;
 }
 
 export type CatalogRefreshDecision =
@@ -34,10 +38,12 @@ export type CatalogRefreshDecision =
 /**
  * Décide si une demande de synchronisation manuelle est autorisée.
  *
- * Invariant (vérifié par les tests) : `allowed` ⇔ `cronSecret` OU
- * (`adminSession` ET `sameOrigin`). Aucune autre combinaison n'ouvre la synchro.
+ * Invariant (vérifié par les tests) : `allowed` ⇔ NOT `foreignOrigin` ET
+ * (`cronSecret` OU (`adminSession` ET `sameOrigin`)). Aucune autre combinaison
+ * n'ouvre la synchro.
  */
 export function decideCatalogRefresh(evidence: CatalogRefreshEvidence): CatalogRefreshDecision {
+  if (evidence.foreignOrigin) return { allowed: false, status: 403, error: "csrf_rejected" };
   if (evidence.cronSecret) return { allowed: true, via: "cron-secret" };
   if (evidence.adminSession && evidence.sameOrigin) {
     return { allowed: true, via: "admin-session" };

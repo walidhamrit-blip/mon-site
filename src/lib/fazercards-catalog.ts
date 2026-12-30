@@ -1284,6 +1284,17 @@ function snapshot(
 }
 
 /**
+ * Lecture stricte (`readOnly`) sans aucune copie exploitable : réponse
+ * dégradée explicite. Jamais de synchronisation dans ce cas.
+ */
+export class FazercardsNoCopyError extends Error {
+  constructor() {
+    super("Catalogue FazerCards indisponible (aucune copie lisible).");
+    this.name = "FazercardsNoCopyError";
+  }
+}
+
+/**
  * Catalogue FazerCards, servi depuis le cache quand il est frais.
  *
  * @param options.maxAgeMs  âge maximal accepté sans appel réseau (défaut :
@@ -1308,11 +1319,33 @@ export async function getFazercardsCatalog(
     maxAgeMs?: number;
     force?: boolean;
     noSync?: boolean;
+    readOnly?: boolean;
     timeBudgetMs?: number;
   } = {},
 ): Promise<FazercardsCatalogSnapshot> {
   const ttlMs = options.maxAgeMs ?? fazercardsCatalogTtlMs();
   let cache = catalogCache;
+
+  // Lecture STRICTE (`readOnly`, GET public) : aucun appel fournisseur, aucun
+  // `after()`, aucun rattrapage d'instance froide, aucune écriture du
+  // catalogue. Sert la copie mémoire ou la copie en base, même périmée
+  // (`stale`). Sans copie exploitable, échoue explicitement.
+  if (options.readOnly) {
+    if (!cache) {
+      const stored = await readStoredFazercardsCatalog();
+      if (stored) {
+        catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
+        cache = catalogCache;
+      }
+    }
+    if (!cache || cache.result.products.length === 0) {
+      throw new FazercardsNoCopyError();
+    }
+    return snapshot(cache, {
+      cached: true,
+      stale: Date.now() - cache.fetchedAt >= ttlMs,
+    });
+  }
 
   // Rien en mémoire (instance neuve) : on lit la copie partagée en base
   // AVANT d'envisager une synchronisation complète. C'est ce qui rend le
@@ -1530,6 +1563,7 @@ export async function getFazercardsDigitalCatalog(
     maxAgeMs?: number;
     force?: boolean;
     noSync?: boolean;
+    readOnly?: boolean;
     timeBudgetMs?: number;
   } = {},
 ): Promise<{

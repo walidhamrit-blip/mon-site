@@ -96,6 +96,21 @@ function isOriginAllowed(rawHeader: string, allowedHosts: Set<string>): boolean 
  *  - sinon appel serveur-à-serveur autorisé uniquement avec
  *    `X-Requested-By: <INTERNAL_API_SECRET>`.
  */
+/**
+ * Origine EXPLICITEMENT étrangère au site (Origin, sinon Referer). Une requête
+ * sans aucun en-tête d'origine n'est pas « étrangère » : elle n'a simplement
+ * pas de preuve (voir `enforceSameOrigin`). Un navigateur envoie toujours
+ * Origin sur une requête cross-site ; un appel serveur à serveur n'en envoie pas.
+ */
+export function hasForeignOrigin(req: Request): boolean {
+  const allowedHosts = allowedHostSet(req);
+  const origin = req.headers.get("origin")?.trim();
+  if (origin) return !isOriginAllowed(origin, allowedHosts);
+  const referer = req.headers.get("referer")?.trim();
+  if (referer) return !isOriginAllowed(referer, allowedHosts);
+  return false;
+}
+
 export function enforceSameOrigin(req: Request): boolean {
   const allowedHosts = allowedHostSet(req);
 

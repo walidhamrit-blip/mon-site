@@ -1,29 +1,33 @@
 import { NextResponse } from "next/server";
 import {
+  FazercardsNoCopyError,
   fazercardsCatalogStatusLive,
   fazercardsSyncTimeBudgetMs,
   getFazercardsDigitalCatalog,
 } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
 import { isAdminAuthenticated } from "@/lib/auth";
-import { enforceSameOrigin } from "@/lib/csrf";
+import { enforceSameOrigin, hasForeignOrigin } from "@/lib/csrf";
 import { hasCronSecret } from "@/lib/server-secret";
 import { decideCatalogRefresh } from "@/lib/fazercards-refresh-auth";
 
 /**
  * Catalogue public servi par FazerCards (source de vérité de la boutique).
  *
- * • GET : LECTURE SEULE, publique. Ne déclenche jamais de synchronisation
- *   (`noSync`), quel que soit le paramètre `refresh`. Sert le cache mémoire
- *   ou la copie en base, même périmée.
+ * • GET : LECTURE STRICTE, publique. Aucun appel fournisseur, aucune tâche
+ *   `after()`, aucun rattrapage d'instance froide, aucune écriture du
+ *   catalogue, quel que soit le paramètre `refresh` (ignoré). Sert la copie
+ *   mémoire ou la copie en base, même périmée (`stale: true`). Sans copie
+ *   exploitable : 503 `catalog_unavailable` avec `degraded: true`.
  *
  * • POST : rafraîchissement manuel (synchronisation complète). Protégé :
  *   - `Authorization: Bearer <CRON_SECRET>` (automatisation), ou
  *   - session administrateur valide ET origine du même site (protection CSRF :
  *     `enforceSameOrigin`). Un GET ne peut donc jamais synchroniser, même
  *     depuis une page tierce qui forcerait la visite d'un administrateur.
- *   Refus : 401 (pas de preuve), 403 (session sans origine valide).
- *   Voir `fazercards-refresh-auth.ts`.
+ *   Refus : 403 si l'origine est explicitement étrangère (quelle que soit la
+ *   preuve), 403 si la session est valide sans origine vérifiée, 401 sans
+ *   preuve. Voir `fazercards-refresh-auth.ts`.
  *
  * Aucune donnée sensible : ni solde, ni coût fournisseur, ni secret.
  */
@@ -79,7 +83,7 @@ function catalogBody(catalog: PublicCatalog, status: CatalogStatus) {
   };
 }
 
-/** Lecture publique : jamais de synchronisation déclenchée par la requête. */
+/** Lecture publique stricte : voir `readOnly` dans `getFazercardsCatalog`. */
 export async function GET() {
   if (!fazercardsConfigured()) {
     return NextResponse.json(
@@ -93,12 +97,24 @@ export async function GET() {
   }
 
   try {
-    const catalog = await getFazercardsDigitalCatalog({ noSync: true });
+    const catalog = await getFazercardsDigitalCatalog({ readOnly: true });
     const status = await fazercardsCatalogStatusLive();
     return NextResponse.json(catalogBody(catalog, status), {
       headers: { "Cache-Control": PUBLIC_CACHE },
     });
   } catch (error) {
+    if (error instanceof FazercardsNoCopyError) {
+      // Réponse dégradée explicite : aucune tentative de synchronisation.
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "catalog_unavailable",
+          degraded: true,
+          message: "Aucune copie du catalogue disponible pour le moment.",
+        },
+        { status: 503, headers: { "Cache-Control": "no-store" } },
+      );
+    }
     console.error(
       "[fazercards][catalogue] échec :",
       error instanceof Error ? error.message : error,
@@ -127,6 +143,7 @@ export async function POST(req: Request) {
     cronSecret: hasCronSecret(req),
     adminSession: await isAdminAuthenticated(),
     sameOrigin: enforceSameOrigin(req),
+    foreignOrigin: hasForeignOrigin(req),
   });
   if (!decision.allowed) {
     return NextResponse.json(
