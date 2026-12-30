@@ -319,7 +319,7 @@ export async function GET(req: Request) {
   if (fazercardsCheck.configured && fazercards.storedCatalog.status !== "ok") {
     warnings.push(
       fazercards.storedCatalog.status === "missing"
-        ? "Copie du catalogue fournisseur introuvable en base : chaque instance froide doit resynchroniser (rattrapage automatique, sinon la vitrine retombe sur les fiches de démonstration). Lancez /api/fazercards/catalog?refresh=1 pour la réécrire."
+        ? "Copie du catalogue fournisseur introuvable en base : chaque instance froide doit resynchroniser (rattrapage automatique, sinon la vitrine retombe sur les fiches de démonstration). Lancez « Synchroniser maintenant » dans Admin → Digital → FazerCards pour la réécrire."
         : `Copie du catalogue fournisseur illisible (base) : ${fazercards.storedCatalog.message ?? "erreur inconnue"}`,
     );
   }

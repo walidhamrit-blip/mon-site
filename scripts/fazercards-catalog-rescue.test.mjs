@@ -206,7 +206,7 @@ test("/api/health expose l'état de la copie persistée et prévient", () => {
     "un avertissement doit accompagner une copie absente/illisible",
   );
   assert.ok(
-    healthSource.includes("/api/fazercards/catalog?refresh=1"),
+    healthSource.includes("Synchroniser maintenant"),
     "l'avertissement doit indiquer le remède",
   );
 });

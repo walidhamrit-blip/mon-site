@@ -555,7 +555,7 @@ async function readDigitalCatalog(
     // catalogue sain. On le déclare dégradé — pas de mémo 2 min (condition
     // ci-dessous), pas d'ItemList/Store annoncés à Google, bandeau visible —
     // jusqu'à ce qu'une synchro (rattrapage d'instance froide, cron,
-    // `?refresh=1`) ramène la copie fournisseur.
+    // POST admin) ramène la copie fournisseur.
     if (fazercardsConfigured()) {
       recordSupplierCatalogFailure();
     }

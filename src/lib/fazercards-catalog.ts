@@ -410,7 +410,7 @@ function catalogTimeBudgetMs(): number {
 
 /**
  * Budget de temps des LONGUES synchronisations — cron quotidien et refresh
- * admin (`/api/fazercards/catalog?refresh=1`).
+ * admin (POST `/api/fazercards/catalog`).
  *
  * Ces deux routes tournent avec `maxDuration = 300` (fenêtre bornée par le
  * code, quel que soit l'hébergeur) : elles
@@ -1247,7 +1247,7 @@ async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
  * Sans cela, `/codes` reste servi depuis le cache ISR (pré-généré au build
  * avec le catalogue de repli) : une synchronisation réussie ne changeait
  * donc RIEN pour le visiteur. La revalidation est appelée après chaque
- * synchro (cron, `?refresh=1`, rafraîchissement d'arrière-plan).
+ * synchro (cron, POST admin, rafraîchissement d'arrière-plan).
  *
  * Best effort : hors contexte de requête Next (script, test), l'appel lève
  * et on l'ignore.

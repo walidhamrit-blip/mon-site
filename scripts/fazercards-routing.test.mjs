@@ -307,8 +307,8 @@ test("les fiches produit ne sont plus pré-générées au build", () => {
 test("l'API catalogue public n'expose jamais le coût d'achat", () => {
   const route = read("src/app/api/fazercards/catalog/route.ts");
   const flat = code(route);
-  assert.match(flat, /getFazercardsDigitalCatalog\(\{[\s\S]*?force,[\s\S]*?timeBudgetMs:[\s\S]*?\}\)/,
-    "le refresh admin doit passer le budget LONG aux synchros forcées");
+  assert.match(flat, /getFazercardsDigitalCatalog\(\{[\s\S]*?force: true,[\s\S]*?timeBudgetMs:[\s\S]*?\}\)/,
+    "le refresh admin (POST) doit passer le budget LONG aux synchros forcées");
   assert.doesNotMatch(flat, /supplierCostUsd/, "le coût fournisseur reste interne");
   assert.match(flat, /supplier_not_configured/);
 });

@@ -1,54 +1,49 @@
 // Garde du rafraîchissement manuel du catalogue FazerCards — logique PURE.
 //
-// `GET /api/fazercards/catalog?refresh=1` déclenche une synchronisation
-// complète (un appel fournisseur par catégorie, écriture en base). Seul un
-// appelant AUTORISÉ peut la déclencher : porteur de `CRON_SECRET` (en-tête
-// `Authorization: Bearer`) ou administrateur authentifié.
+// La synchronisation FazerCards (un appel fournisseur par catégorie, écriture
+// en base) n'est déclenchable QUE par `POST /api/fazercards/catalog`, jamais
+// par GET. Deux preuves sont acceptées, indépendantes :
 //
-// Invariant de sécurité (vérifié par les tests) :
-//   force === refreshRequested && authorized
-// L'autorisation est calculée par l'appelant SANS dépendre du paramètre
-// `refresh` : la demande de l'utilisateur ne peut donc pas conditionner la
-// vérification elle-même. Elle ne fait que choisir entre lecture et synchro,
-// et une synchro exige toujours `authorized === true`.
+//  1. `CRON_SECRET` en en-tête `Authorization: Bearer` (automatisation). Un
+//     en-tête personnalisé n'est jamais envoyé automatiquement par un
+//     navigateur : pas de risque CSRF.
+//  2. une session administrateur valide ET une origine vérifiée
+//     (`Origin`/`Referer` du même site, `enforceSameOrigin`). La session seule
+//     ne suffit pas : c'est le cookie que le navigateur envoie automatiquement,
+//     donc la protection CSRF repose sur la vérification d'origine.
 //
-// Lecture publique (sans `refresh=1`) : jamais de synchro (`noSync`).
+// Toute autre requête est refusée. Une session valide sans preuve d'origine
+// valide reçoit 403 (tentative CSRF probable), le reste 401.
 //
-// Module sans dépendance Next (testable par `node --test`).
+// Module sans dépendance Next (testable par `node --test`) : les appelants
+// fournissent les verdicts déjà calculés.
 
-export interface FazercardsCatalogReadPlan {
-  /** `true` : la requête demande une resynchronisation forcée. */
-  refreshRequested: boolean;
-  /** `true` : répondre 401 (refresh demandé sans autorisation). */
-  reject: boolean;
-  /** Paramètre `force` à transmettre au catalogue : vrai SEULEMENT si autorisé. */
-  force: boolean;
-  /** Paramètre `noSync` : vrai dès que la synchro n'est pas autorisée. */
-  noSync: boolean;
+export interface CatalogRefreshEvidence {
+  /** `CRON_SECRET` valide présenté en Bearer. */
+  cronSecret: boolean;
+  /** Session administrateur valide (cookie). */
+  adminSession: boolean;
+  /** Origine/Referer de même site (vérification CSRF). */
+  sameOrigin: boolean;
 }
+
+export type CatalogRefreshDecision =
+  | { allowed: true; via: "cron-secret" | "admin-session" }
+  | { allowed: false; status: 401 | 403; error: "unauthorized" | "csrf_rejected" };
 
 /**
- * Décide de la conduite à tenir pour une requête de catalogue.
+ * Décide si une demande de synchronisation manuelle est autorisée.
  *
- * @param refreshRequested vrai si le paramètre `refresh` vaut `1`
- * @param authorized vrai si l'appelant possède `CRON_SECRET` valide ou une
- *   session administrateur valide. Doit être calculé par l'appelant
- *   indépendamment de `refreshRequested`.
+ * Invariant (vérifié par les tests) : `allowed` ⇔ `cronSecret` OU
+ * (`adminSession` ET `sameOrigin`). Aucune autre combinaison n'ouvre la synchro.
  */
-export function planFazercardsCatalogRead(
-  refreshRequested: boolean,
-  authorized: boolean,
-): FazercardsCatalogReadPlan {
-  const force = refreshRequested && authorized;
-  return {
-    refreshRequested,
-    reject: refreshRequested && !authorized,
-    force,
-    noSync: !force,
-  };
-}
-
-/** Valeur du paramètre `refresh` qui demande une synchro (stricte : `1`). */
-export function isRefreshRequested(refreshParam: string | null): boolean {
-  return refreshParam === "1";
+export function decideCatalogRefresh(evidence: CatalogRefreshEvidence): CatalogRefreshDecision {
+  if (evidence.cronSecret) return { allowed: true, via: "cron-secret" };
+  if (evidence.adminSession && evidence.sameOrigin) {
+    return { allowed: true, via: "admin-session" };
+  }
+  if (evidence.adminSession) {
+    return { allowed: false, status: 403, error: "csrf_rejected" };
+  }
+  return { allowed: false, status: 401, error: "unauthorized" };
 }
