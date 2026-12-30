@@ -363,7 +363,7 @@ test("les pages boutique transmettent le mode et la date du snapshot (URLs incha
   // et ses URLs produits viennent du snapshot via la lecture publique.
   const sitemap = read("src/app/sitemap.ts");
   assert.match(sitemap, /getSiteDataCachedShared as getSiteDataCached/);
-  assert.match(sitemap, /const catalog = await getDigitalCatalog\(\{ publicOnly: true \}\);/);
+  assert.match(sitemap, /const snapshot = await getPublicCatalogCached\(\);/);
   // Les URLs publiques et le rendu dynamique restent ceux du mode normal.
   for (const source of [codesPage, productPage, categoryPage]) {
     assert.match(source, /export const dynamic = "force-dynamic";/);

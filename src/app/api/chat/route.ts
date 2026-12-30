@@ -2,8 +2,8 @@ import { z } from "zod";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { containsScriptLikeText } from "@/lib/script-guard";
 import { checkRateLimit } from "@/lib/rate-limit";
-import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
-import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
+import { getPublicCatalogCached, getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
+import { digitalCatalogStatus } from "@/lib/digital-store";
 import {
   actionsFromText,
   answerLocally,
@@ -130,13 +130,18 @@ async function loadKnowledge(): Promise<SiteKnowledge> {
   ) {
     return knowledgeCache.value;
   }
-  let products: Awaited<ReturnType<typeof getDigitalCatalog>> = [];
+  // Catalogue public partagé (cache `digital-catalog`, 650 s) : pas de relecture
+  // Neon à chaque renouvellement du résumé de l'assistant.
+  let products: Awaited<ReturnType<typeof getPublicCatalogCached>>["products"] = [];
+  let snapshotDegraded = false;
   try {
-    products = await getDigitalCatalog({ publicOnly: true });
+    const snapshot = await getPublicCatalogCached();
+    products = snapshot.products;
+    snapshotDegraded = snapshot.degraded;
   } catch (error) {
     console.error("[/api/chat] catalogue digital indisponible :", error instanceof Error ? error.message : error);
   }
-  const degraded = digitalCatalogStatus().degraded;
+  const degraded = snapshotDegraded || digitalCatalogStatus().degraded;
   const value = buildSiteKnowledge({ config: site.config, content: site.content, digitalProducts: products, degraded });
   // Un repli dû à une panne n'est pas mémorisé : dès que la base revient,
   // l'assistant doit le voir immédiatement.

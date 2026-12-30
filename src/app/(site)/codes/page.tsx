@@ -105,7 +105,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
    */
   /**
    * Catalogue lu depuis le cache de DONNÉES partagé (`unstable_cache`, tag
-   * `digital-catalog`, TTL 60 s) : une instance froide ne relit plus Neon ni
+   * `digital-catalog`, TTL 650 s) : une instance froide ne relit plus Neon ni
    * ne reconstruit les ~280 fiches à chaque visite — c'est le TTFB qui
    * baisse, et le quota de calcul Neon avec lui.
    *
