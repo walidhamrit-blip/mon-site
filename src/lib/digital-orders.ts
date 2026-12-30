@@ -92,6 +92,10 @@ import {
   validateOffPlatformDelivery,
 } from "@/lib/digital-offplatform-core";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
+import {
+  deliveryEmailStatusFromResult,
+  type DigitalDeliveryEmailStatus,
+} from "@/lib/digital-email-log-core";
 import { reviewPromptForConfig } from "@/lib/review-emails";
 import { isFazercardsProductRef } from "@/lib/fazercards-catalog";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
@@ -420,6 +424,17 @@ export interface DigitalDeliveryResult {
   ref: string;
   message?: string;
   /**
+   * Verdict réel de l'e-mail de livraison (D3), quand la livraison a
+   * abouti : `"accepted"` (fournisseur a accepté), `"refused"`
+   * (fournisseur a refusé — le code reste livré), `"unknown"` (aucun
+   * verdict vérifiable). Absent sur les autres issues et quand aucun
+   * e-mail n'a été tenté par cet appel : à traiter comme inconnu,
+   * jamais comme un envoi réussi.
+   */
+  emailStatus?: DigitalDeliveryEmailStatus;
+  /** Motif du refus fournisseur, quand `emailStatus === "refused"`. */
+  emailError?: string;
+  /**
    * Classe de l'échec, quand il y en a un — renseignée par les chemins
    * FazerCards / Reloadly pour que la file de livraison distingue un
    * incident réseau (`transient`, on réessaie) d'un refus métier
@@ -724,6 +739,8 @@ export async function deliverPaidDigitalOrder(
       outcome: routed.outcome,
       ref: routed.ref,
       ...(routed.message ? { message: routed.message } : {}),
+      ...(routed.emailStatus ? { emailStatus: routed.emailStatus } : {}),
+      ...(routed.emailError ? { emailError: routed.emailError } : {}),
       ...(routed.errorClass ? { errorClass: routed.errorClass } : {}),
     };
   }
@@ -921,6 +938,11 @@ export async function deliverPaidDigitalOrder(
 
     const delivered = updated[0] ?? order;
     const { config } = await getSiteData();
+    // D3 : le verdict e-mail réel accompagne le résultat — la livraison
+    // du code ne doit jamais être présentée comme un envoi réussi sans
+    // preuve du fournisseur. Exception ici = verdict inconnu.
+    let emailStatus: DigitalDeliveryEmailStatus = "unknown";
+    let emailError: string | undefined;
     try {
       const email = await sendDigitalCodesEmail(
         delivered,
@@ -931,6 +953,8 @@ export async function deliverPaidDigitalOrder(
         reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
         telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
       );
+      emailStatus = deliveryEmailStatusFromResult(email);
+      if (!email.ok) emailError = email.error;
       await recordDigitalEmailOutcome(order.id, email);
     } catch (error) {
       console.warn(
@@ -944,7 +968,12 @@ export async function deliverPaidDigitalOrder(
     // silencieux en cas d'échec — l'e-mail reste la source de vérité.
     await notifyTelegramOrderDelivered(delivered.ref, config.url, config.name);
 
-    return { outcome: "delivered", ref: order.ref };
+    return {
+      outcome: "delivered",
+      ref: order.ref,
+      emailStatus,
+      ...(emailError ? { emailError } : {}),
+    };
   } catch (error) {
     const message = reloadlyErrorMessage(error);
     console.error(`[digital] livraison ${order.ref} impossible :`, message);

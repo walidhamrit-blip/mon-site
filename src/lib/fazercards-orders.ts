@@ -46,6 +46,10 @@ import {
 } from "@/lib/digital-codes";
 import { createInvoice } from "@/lib/nowpayments";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
+import {
+  deliveryEmailStatusFromResult,
+  type DigitalDeliveryEmailStatus,
+} from "@/lib/digital-email-log-core";
 import { reviewPromptForConfig } from "@/lib/review-emails";
 import { createTrackingToken, newOrderReference } from "@/lib/order-tracking";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
@@ -180,6 +184,14 @@ export interface FazercardsDeliveryResult {
   outcome: FazercardsDeliveryOutcome;
   ref: string;
   message?: string;
+  /**
+   * Verdict réel de l'e-mail de livraison (D3) quand la livraison a
+   * abouti ; absent = inconnu/non vérifiable, jamais un succès d'envoi
+   * présumé. Voir `DigitalDeliveryResult` dans `digital-orders.ts`.
+   */
+  emailStatus?: DigitalDeliveryEmailStatus;
+  /** Motif du refus fournisseur, quand `emailStatus === "refused"`. */
+  emailError?: string;
   /** Classe de l'échec (file de livraison : retry vs revue manuelle). */
   errorClass?: DeliveryErrorClass;
 }
@@ -1373,6 +1385,10 @@ export async function deliverPaidFazercardsOrder(
         .returning();
       const deliveredTopup = updatedTopup[0] ?? { ...loaded, status: "delivered" };
 
+      // D3 : verdict e-mail réel joint au résultat (inconnu si l'envoi
+      // ou son enregistrement lève une exception).
+      let emailStatus: DigitalDeliveryEmailStatus = "unknown";
+      let emailError: string | undefined;
       try {
         const { config } = await getSiteData();
         const email = await sendDigitalTopupDeliveredEmail(
@@ -1382,12 +1398,19 @@ export async function deliverPaidFazercardsOrder(
           config.email,
           reviewPromptForConfig(config, { kind: "digital", orderRef: deliveredTopup.ref }),
         );
+        emailStatus = deliveryEmailStatusFromResult(email);
+        if (!email.ok) emailError = email.error;
         await recordDigitalEmailOutcome(loaded.id, email);
       } catch (error) {
         console.warn("[fazercards] e-mail recharge non envoyé :", error);
       }
 
-      return { outcome: "delivered", ref: loaded.ref };
+      return {
+        outcome: "delivered",
+        ref: loaded.ref,
+        emailStatus,
+        ...(emailError ? { emailError } : {}),
+      };
     }
 
     // Chiffre et stocke les codes.
@@ -1410,8 +1433,13 @@ export async function deliverPaidFazercardsOrder(
     const delivered = updated[0] ?? { ...loaded, status: "delivered" };
 
     // Envoie l'e-mail au client.
+    // D3 : le verdict réel de cet envoi accompagne le résultat — un
+    // refus ne transforme pas la livraison réussie en échec d'achat, et
+    // une exception avant verdict reste « inconnu », jamais « envoyé ».
     let siteName = "Nokhba";
     let siteUrl = siteBaseUrl();
+    let emailStatus: DigitalDeliveryEmailStatus = "unknown";
+    let emailError: string | undefined;
     try {
       const { config } = await getSiteData();
       siteName = config.name;
@@ -1425,6 +1453,8 @@ export async function deliverPaidFazercardsOrder(
         reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
         telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
       );
+      emailStatus = deliveryEmailStatusFromResult(email);
+      if (!email.ok) emailError = email.error;
       await recordDigitalEmailOutcome(loaded.id, email);
     } catch (error) {
       console.warn("[fazercards] e-mail codes non envoyé :", error);
@@ -1434,7 +1464,12 @@ export async function deliverPaidFazercardsOrder(
     // Reloadly) : le client abonné reçoit ses codes dans le chat.
     await notifyTelegramOrderDelivered(delivered.ref, siteUrl, siteName);
 
-    return { outcome: "delivered", ref: loaded.ref };
+    return {
+      outcome: "delivered",
+      ref: loaded.ref,
+      emailStatus,
+      ...(emailError ? { emailError } : {}),
+    };
   } catch (error) {
     const reason = isFazercardsError(error)
       ? fazercardsErrorMessage(error)

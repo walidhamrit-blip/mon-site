@@ -180,6 +180,85 @@ test("D2 : le journal applicatif délègue au patch pur", () => {
   assert.match(journal, /digital-email-log-core/);
 });
 
+test("D3 : le verdict e-mail se classe depuis le résultat fournisseur", () => {
+  // Résultats simulés — aucun appel réseau.
+  assert.equal(
+    emailLogCore.deliveryEmailStatusFromResult({ ok: true, provider: "resend", id: "msg_1" }),
+    "accepted",
+  );
+  assert.equal(
+    emailLogCore.deliveryEmailStatusFromResult({ ok: false, provider: "resend", error: "HTTP 403" }),
+    "refused",
+  );
+  assert.equal(emailLogCore.deliveryEmailStatusFromResult(null), "unknown");
+  assert.equal(emailLogCore.deliveryEmailStatusFromResult(undefined), "unknown");
+});
+
+test("D3 : le verdict e-mail se relit depuis l'enregistrement, dernier échec prime", () => {
+  const at = new Date("2026-11-07T12:00:05.000Z");
+  const success = emailLogCore.digitalEmailOutcomePatch(
+    { ok: true, provider: "resend", id: "msg_1" },
+    at,
+  );
+  assert.equal(emailLogCore.deliveryEmailStatusFromRecord(success), "accepted");
+
+  const failure = emailLogCore.digitalEmailOutcomePatch(
+    { ok: false, provider: "resend", error: "HTTP 403 — domain not verified" },
+    at,
+  );
+  assert.equal(emailLogCore.deliveryEmailStatusFromRecord(failure), "refused");
+
+  // Ligne historique : horodatage présent ET motif d'échec → refus (D2+D3).
+  assert.equal(
+    emailLogCore.deliveryEmailStatusFromRecord({
+      emailSentAt: at,
+      emailLastError: "resend : HTTP 403",
+    }),
+    "refused",
+  );
+  assert.equal(
+    emailLogCore.deliveryEmailStatusFromRecord({ emailSentAt: null, emailLastError: null }),
+    "unknown",
+  );
+  assert.equal(emailLogCore.deliveryEmailStatusFromRecord(null), "unknown");
+});
+
+test("D3 : les formules admin distinguent les trois verdicts sans jamais affirmer la réception", () => {
+  assert.match(emailLogCore.deliveryEmailStatusClause("accepted"), /accepté par le fournisseur/);
+  const refused = emailLogCore.deliveryEmailStatusClause("refused", "HTTP 403");
+  assert.match(refused, /refusé par le fournisseur/);
+  assert.match(refused, /HTTP 403/);
+  assert.match(emailLogCore.deliveryEmailStatusClause("unknown"), /inconnu \(non vérifiable\)/);
+  assert.match(emailLogCore.deliveryEmailStatusClause(undefined), /non vérifiable/);
+  for (const status of ["accepted", "refused", "unknown", undefined]) {
+    assert.doesNotMatch(
+      emailLogCore.deliveryEmailStatusClause(status, "HTTP 403"),
+      /client a reçu|reçu par le client|envoyé au client/,
+    );
+  }
+});
+
+test("D3 : retryDigitalDeliveryAction n'annonce l'envoi que sur verdict du fournisseur", () => {
+  const actions = readFileSync(join(srcRoot, "app/admin/actions.ts"), "utf8");
+  const start = actions.indexOf("export async function retryDigitalDeliveryAction");
+  const end = actions.indexOf("export async function resendDigitalEmailAction", start);
+  assert.ok(start >= 0 && end > start);
+  const block = actions.slice(start, end);
+  assert.match(block, /result\.emailStatus/);
+  assert.doesNotMatch(block, /e-mail envoyé au client/);
+  assert.doesNotMatch(block, /le client a reçu/);
+});
+
+test("D3 : les livraisons auto propagent le verdict e-mail dans leur résultat", () => {
+  const fazercards = readFileSync(join(srcRoot, "lib/fazercards-orders.ts"), "utf8");
+  // Codes FazerCards et recharge : capture du verdict puis retour dédié.
+  assert.ok((fazercards.match(/deliveryEmailStatusFromResult\(email\)/g) ?? []).length >= 2);
+  assert.match(fazercards, /emailStatus,\s*\n\s*\.\.\.\(emailError/);
+  const digitalOrders = readFileSync(join(srcRoot, "lib/digital-orders.ts"), "utf8");
+  assert.match(digitalOrders, /deliveryEmailStatusFromResult\(email\)/);
+  assert.match(digitalOrders, /routed\.emailStatus/);
+});
+
 test("la commande mémorise l'identifiant du message et le motif d'échec", () => {
   const source = readFileSync(join(srcRoot, "lib/digital-orders.ts"), "utf8");
   // Le suivi vit dans un module partagé (Reloadly ET FazerCards l'utilisent).

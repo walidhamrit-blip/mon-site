@@ -28,6 +28,64 @@ export interface DigitalEmailOutcomePatch {
 }
 
 /**
+ * Verdict réel de l'e-mail de livraison, tel que les messages admin
+ * doivent le présenter (D3) :
+ *
+ * - `"accepted"` : le fournisseur a accepté le message (preuve : verdict
+ *   `ok` du fournisseur, ou `emailSentAt` sans erreur enregistrée) ;
+ * - `"refused"` : le fournisseur a refusé l'envoi (verdict `ok:false`,
+ *   ou dernier motif d'échec enregistré) ;
+ * - `"unknown"` : aucun verdict vérifiable (tentative non faite ou non
+ *   journalisée). Ne doit jamais être présenté comme un envoi réussi.
+ */
+export type DigitalDeliveryEmailStatus = "accepted" | "refused" | "unknown";
+
+/** Verdict à partir du résultat direct du fournisseur. */
+export function deliveryEmailStatusFromResult(
+  result: DigitalEmailResult | null | undefined,
+): DigitalDeliveryEmailStatus {
+  if (!result) return "unknown";
+  return result.ok ? "accepted" : "refused";
+}
+
+/**
+ * Verdict à partir de l'état enregistré sur la commande. Un motif
+ * d'échec prime sur tout horodatage antérieur (même sémantique que
+ * `digitalEmailOutcomePatch` : le dernier verdict fait foi).
+ */
+export function deliveryEmailStatusFromRecord(
+  record: { emailSentAt?: unknown; emailLastError?: unknown } | null | undefined,
+): DigitalDeliveryEmailStatus {
+  if (!record) return "unknown";
+  if (typeof record.emailLastError === "string" && record.emailLastError.trim()) {
+    return "refused";
+  }
+  const sentAt = record.emailSentAt;
+  if (sentAt instanceof Date || (typeof sentAt === "string" && sentAt.trim())) {
+    return "accepted";
+  }
+  return "unknown";
+}
+
+/**
+ * Formule admin pour un verdict e-mail. Ne dit jamais « le client a
+ * reçu » : `"accepted"` signifie seulement accepté par le fournisseur.
+ */
+export function deliveryEmailStatusClause(
+  status: DigitalDeliveryEmailStatus | undefined,
+  error?: string,
+): string {
+  switch (status) {
+    case "accepted":
+      return "e-mail accepté par le fournisseur";
+    case "refused":
+      return `e-mail refusé par le fournisseur${error?.trim() ? ` (${error.trim()})` : ""}`;
+    default:
+      return "résultat de l'envoi de l'e-mail inconnu (non vérifiable)";
+  }
+}
+
+/**
  * Traduit le verdict du fournisseur en patch de la ligne commande.
  * `sentAt` est injectable pour les tests (aucune horloge réelle requise).
  */

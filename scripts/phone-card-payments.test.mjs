@@ -206,6 +206,45 @@ test("message après acceptation : toujours actionnable, jamais muet", () => {
   assert.match(phoneCardAutoDeliveryMessage("not_found", ref), /Aucune commande/);
 });
 
+test("D3 : livré ≠ e-mail envoyé — succès, refus et inconnu se distinguent", () => {
+  const ref = "DGC-TEST";
+  // Aucun verdict fourni (défaut) = inconnu, jamais un envoi affirmé.
+  const unknown = phoneCardAutoDeliveryMessage("delivered", ref);
+  assert.match(unknown, /livré automatiquement/);
+  assert.match(unknown, /inconnu \(non vérifiable\)/);
+  assert.doesNotMatch(unknown, /client a reçu|e-mail envoyé au client/);
+
+  const unknownExplicit = phoneCardAutoDeliveryMessage("delivered", ref, undefined, {
+    status: "unknown",
+  });
+  assert.match(unknownExplicit, /non vérifiable/);
+  assert.doesNotMatch(unknownExplicit, /client a reçu/);
+
+  // Accepté par le fournisseur : dit tel quel, sans prétendre la réception.
+  const accepted = phoneCardAutoDeliveryMessage("delivered", ref, undefined, {
+    status: "accepted",
+  });
+  assert.match(accepted, /livré automatiquement/);
+  assert.match(accepted, /e-mail accepté par le fournisseur/);
+  assert.doesNotMatch(accepted, /client a reçu/);
+
+  // Refusé : le code EST livré (pas un échec d'achat), le renvoi est demandé.
+  const refused = phoneCardAutoDeliveryMessage("delivered", ref, undefined, {
+    status: "refused",
+    error: "HTTP 403 — domain not verified",
+  });
+  assert.match(refused, /livré automatiquement/);
+  assert.match(refused, /e-mail refusé par le fournisseur/);
+  assert.match(refused, /HTTP 403/);
+  assert.match(refused, /renvoyez l'e-mail/);
+  assert.doesNotMatch(refused, /client a reçu|fournisseur a refusé l'achat/);
+
+  // En attente de codes : aucun code envoyé, aucune prévention affirmée.
+  const awaiting = phoneCardAutoDeliveryMessage("awaiting_codes", ref);
+  assert.match(awaiting, /aucun code n'a encore été envoyé/);
+  assert.doesNotMatch(awaiting, /prévenu par e-mail|client a reçu/);
+});
+
 test("le code secret reste dans l'admin et jamais dans le suivi ou les e-mails", () => {
   const publicOrder = read("src/lib/digital-orders.ts");
   const publicShape = publicOrder.slice(
