@@ -79,9 +79,13 @@ function parseStored(value: unknown): StoredFazercardsCatalog | null {
  * est indisponible ou si la valeur est absente/illisible : l'appelant
  * décide alors de synchroniser ou de retomber sur le catalogue historique.
  */
-export async function readStoredFazercardsCatalog(): Promise<StoredFazercardsCatalog | null> {
+export async function readStoredFazercardsCatalog(
+  options: { readOnly?: boolean } = {},
+): Promise<StoredFazercardsCatalog | null> {
   try {
-    await ensureSchema();
+    // Lecture publique (`readOnly`) : AUCUN DDL. Si le schéma manque, la
+    // requête échoue et l'appelant retombe sur un état dégradé.
+    if (!options.readOnly) await ensureSchema();
     const rows = await db
       .select({ value: settings.value })
       .from(settings)
@@ -118,9 +122,11 @@ export interface StoredFazercardsCatalogStatus {
  * « base injoignable » que pour « aucune copie », et le warn serveur restait
  * invisible. Ici les trois cas sont distingués.
  */
-export async function readStoredFazercardsCatalogStatus(): Promise<StoredFazercardsCatalogStatus> {
+export async function readStoredFazercardsCatalogStatus(
+  options: { readOnly?: boolean } = {},
+): Promise<StoredFazercardsCatalogStatus> {
   try {
-    await ensureSchema();
+    if (!options.readOnly) await ensureSchema();
     const rows = await db
       .select({ value: settings.value })
       .from(settings)

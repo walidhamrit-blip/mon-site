@@ -4,8 +4,15 @@ import {
   createFazercardsCheckout,
   FazercardsOrderError,
 } from "@/lib/fazercards-orders";
-import { getFazercardsCatalog } from "@/lib/fazercards-catalog";
-import { readDigitalOverrides } from "@/lib/digital-overrides";
+import {
+  fazercardsCatalogMaxStaleMs,
+  getFazercardsCatalog,
+} from "@/lib/fazercards-catalog";
+import {
+  DigitalOverridesUnavailableError,
+  readDigitalOverrides,
+} from "@/lib/digital-overrides";
+import { checkoutCatalogGate } from "@/lib/fazercards-checkout-gate";
 import { resolveFazercardsCheckoutProduct } from "@/lib/digital-overrides-core";
 import {
   MANUAL_PAYMENT_CURRENCIES,
@@ -225,13 +232,14 @@ export async function POST(req: Request) {
   );
   if (pendingResponse) return pendingResponse;
 
-  // Catalogue FazerCards : servi depuis le cache (10 min par défaut, voir
-  // FAZERCARDS_CATALOG_TTL_SECONDS). Une synchro unique est partagée par
-  // toutes les requêtes concurrentes ; en cas de panne fournisseur, le
-  // dernier catalogue connu reste servi jusqu'à 60 min.
+  // Catalogue FazerCards : LECTURE SEULE. Une visite de caisse ne déclenche
+  // jamais de synchronisation fournisseur ; la dernière copie disponible est
+  // servie (même périmée). Les prix sont recalculés côté serveur à partir de
+  // cette copie. La copie est rafraîchie par le cron quotidien et par le POST
+  // administrateur.
   let catalog;
   try {
-    catalog = await getFazercardsCatalog();
+    catalog = await getFazercardsCatalog({ readOnly: true });
   } catch (error) {
     console.error("[fazercards][checkout] synchronisation catalogue :", error);
     return NextResponse.json(
@@ -244,7 +252,31 @@ export async function POST(req: Request) {
     );
   }
 
-  const overridesState = await readDigitalOverrides();
+  const staleRefusal = checkoutCatalogGate(catalog.fetchedAt, fazercardsCatalogMaxStaleMs());
+  if (staleRefusal) {
+    return NextResponse.json(
+      { ok: false, error: staleRefusal.code, message: staleRefusal.message },
+      { status: staleRefusal.status },
+    );
+  }
+
+  let overridesState;
+  try {
+    overridesState = await readDigitalOverrides({ readOnly: true });
+  } catch (error) {
+    if (error instanceof DigitalOverridesUnavailableError) {
+      console.error("[fazercards][checkout] surcharges indisponibles :", error.message);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "catalog_unavailable",
+          message: "Catalogue indisponible pour le moment. Commande refusée.",
+        },
+        { status: 503 },
+      );
+    }
+    throw error;
+  }
   const matchedProduct = resolveFazercardsCheckoutProduct(
     catalog.products,
     overridesState,

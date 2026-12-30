@@ -410,7 +410,7 @@ function catalogTimeBudgetMs(): number {
 
 /**
  * Budget de temps des LONGUES synchronisations — cron quotidien et refresh
- * admin (`/api/fazercards/catalog?refresh=1`).
+ * admin (POST `/api/fazercards/catalog`).
  *
  * Ces deux routes tournent avec `maxDuration = 300` (fenêtre bornée par le
  * code, quel que soit l'hébergeur) : elles
@@ -965,14 +965,17 @@ export function quoteFazercardsOrder(
  *     concurrentes (plusieurs visiteurs, IPN) partagent la même promesse ;
  *   • continue de servir le dernier catalogue connu si le rafraîchissement
  *     échoue (panne fournisseur, 429), jusqu'à `FAZERCARDS_CATALOG_MAX_STALE_MINUTES`
- *     (60 min par défaut) — mieux vaut vendre au prix d'il y a 20 minutes
+ *     (1440 min = 24 h par défaut) — mieux vaut vendre au prix d'il y a 20 minutes
  *     que refuser la vente ;
  *   • n'écrase jamais un catalogue valide par une synchronisation vide
  *     (clé API absente, panne totale).
  */
 
 const DEFAULT_CATALOG_TTL_SECONDS = 600;
-const DEFAULT_CATALOG_MAX_STALE_MINUTES = 60;
+// 24 h : limite d'ancienneté au-delà de laquelle une copie n'est plus
+// acceptée pour une commande (voir fazercards-checkout-gate.ts). Ne pas confondre
+// avec le TTL de cache (10 min), qui ne fait que déclencher une relecture.
+const DEFAULT_CATALOG_MAX_STALE_MINUTES = 1440;
 
 /** Durée de fraîcheur du catalogue, en millisecondes. */
 export function fazercardsCatalogTtlMs(): number {
@@ -1011,6 +1014,8 @@ let catalogCache: CatalogCacheEntry | null = null;
 let catalogInflight: Promise<FazercardsSyncResult> | null = null;
 /** Horodatage de la dernière tentative de rafraîchissement d'arrière-plan. */
 let lastRefreshAttempt = 0;
+/** Dernière relecture de la base (lecture publique), pour borner les SELECT au TTL. */
+let lastStoredReadAt = 0;
 
 /** Vide le cache (après un changement de clé API ou une synchro admin). */
 export function invalidateFazercardsCatalogCache(): void {
@@ -1033,7 +1038,8 @@ export async function fazercardsCatalogStatusLive(): Promise<
 > {
   if (!catalogCache) {
     try {
-      const stored = await readStoredFazercardsCatalog();
+      // Diagnostic public : lecture seule, aucun DDL (voir `readOnly`).
+      const stored = await readStoredFazercardsCatalog({ readOnly: true });
       if (stored) {
         catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
       }
@@ -1178,6 +1184,10 @@ function refreshFazercardsCatalog(
 /**
  * Planifie une synchronisation APRÈS la réponse HTTP.
  *
+ * NOTE : aucun chemin public n'appelle plus le mode `noSync` (toutes les
+ * lectures publiques utilisent `readOnly`, voir `getFazercardsCatalog`). Ce
+ * code reste comme mode interne : ne pas le réutiliser pour une lecture publique.
+ *
  * Le cron catalogue est quotidien : sans cela, les prix et le stock
  * resteraient figés jusqu'au lendemain. `after()` exécute la tâche dans la
  * même invocation, une fois la réponse envoyée — l'utilisateur n'attend
@@ -1247,7 +1257,7 @@ async function resyncColdInstance(timeBudgetMs?: number): Promise<boolean> {
  * Sans cela, `/codes` reste servi depuis le cache ISR (pré-généré au build
  * avec le catalogue de repli) : une synchronisation réussie ne changeait
  * donc RIEN pour le visiteur. La revalidation est appelée après chaque
- * synchro (cron, `?refresh=1`, rafraîchissement d'arrière-plan).
+ * synchro (cron, POST admin, rafraîchissement d'arrière-plan).
  *
  * Best effort : hors contexte de requête Next (script, test), l'appel lève
  * et on l'ignore.
@@ -1284,19 +1294,31 @@ function snapshot(
 }
 
 /**
+ * Lecture stricte (`readOnly`) sans aucune copie exploitable : réponse
+ * dégradée explicite. Jamais de synchronisation dans ce cas.
+ */
+export class FazercardsNoCopyError extends Error {
+  constructor() {
+    super("Catalogue FazerCards indisponible (aucune copie lisible).");
+    this.name = "FazercardsNoCopyError";
+  }
+}
+
+/**
  * Catalogue FazerCards, servi depuis le cache quand il est frais.
  *
  * @param options.maxAgeMs  âge maximal accepté sans appel réseau (défaut :
  *                          `FAZERCARDS_CATALOG_TTL_SECONDS`).
  * @param options.force     force une resynchronisation (cron / admin).
- * @param options.noSync    **ne jamais synchroniser** : sert la copie
- *                          mémoire ou en base, même périmée, et échoue s'il
- *                          n'y en a aucune. C'est le mode du RENDU des
- *                          pages : une synchronisation complète (~123
- *                          appels HTTP) dépasse le temps d'exécution d'une
- *                          fonction serverless, ce qui faisait expirer les
- *                          pages (repli silencieux sur le catalogue
- *                          historique, ou erreur 500 sur les fiches).
+ * @param options.noSync    MODE INTERNE, SANS APPELANT PUBLIC. Ne pas le
+ *                          réintroduire pour le rendu ni pour une lecture
+ *                          publique : celles-ci passent par `readOnly`
+ *                          (aucune synchro, aucun rattrapage). Ce mode sert
+ *                          la copie mémoire ou en base, même périmée, et
+ *                          échoue s'il n'y en a aucune. Il peut encore
+ *                          programmer une synchro APRÈS la réponse et, sans
+ *                          copie, un rattrapage court throttlé : il n'est
+ *                          donc PAS « sans aucune synchro ».
  * @param options.timeBudgetMs budget des synchronisations forcées (cron /
  *                          refresh admin) : voir `fazercardsSyncTimeBudgetMs`.
  *                          Sans lui, le défaut prudent (25 s) s'applique —
@@ -1308,11 +1330,38 @@ export async function getFazercardsCatalog(
     maxAgeMs?: number;
     force?: boolean;
     noSync?: boolean;
+    readOnly?: boolean;
     timeBudgetMs?: number;
   } = {},
 ): Promise<FazercardsCatalogSnapshot> {
   const ttlMs = options.maxAgeMs ?? fazercardsCatalogTtlMs();
   let cache = catalogCache;
+
+  // Lecture STRICTE (`readOnly`, GET public) : aucun appel fournisseur, aucun
+  // `after()`, aucun rattrapage d'instance froide, aucune écriture du
+  // catalogue. Sert la copie mémoire ou la copie en base, même périmée
+  // (`stale`). Sans copie exploitable, échoue explicitement.
+  if (options.readOnly) {
+    // Une instance chaude ne garde pas indéfiniment sa copie mémoire : au plus
+    // une relecture de la base (un SELECT, jamais le fournisseur) par TTL, et
+    // on adopte la copie persistée si elle est plus récente. Sans cela, une
+    // instance pourrait refuser une commande alors que la base a une copie fraîche.
+    if (!cache || Date.now() - lastStoredReadAt >= ttlMs) {
+      lastStoredReadAt = Date.now();
+      const stored = await readStoredFazercardsCatalog({ readOnly: true });
+      if (stored && (!cache || stored.fetchedAt > cache.fetchedAt)) {
+        catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
+        cache = catalogCache;
+      }
+    }
+    if (!cache || cache.result.products.length === 0) {
+      throw new FazercardsNoCopyError();
+    }
+    return snapshot(cache, {
+      cached: true,
+      stale: Date.now() - cache.fetchedAt >= ttlMs,
+    });
+  }
 
   // Rien en mémoire (instance neuve) : on lit la copie partagée en base
   // AVANT d'envisager une synchronisation complète. C'est ce qui rend le
@@ -1332,11 +1381,9 @@ export async function getFazercardsCatalog(
       return snapshot(cache, { cached: true, stale: false });
     }
 
-    // Rendu de page : on sert TOUT DE SUITE la copie existante, puis on
-    // planifie le rafraîchissement APRÈS l'envoi de la réponse (`after`).
-    // Synchroniser ici ferait expirer la requête ; ne rien planifier
-    // figerait le catalogue entre deux passages du cron (quotidien, même en
-    // Pro : une synchro complète coûte un appel par catégorie).
+    // Mode interne `noSync` (plus utilisé par les lectures publiques, qui
+    // passent par `readOnly`) : sert la copie existante et planifie une
+    // synchro APRÈS la réponse. Ne jamais l'appeler depuis un rendu public.
     if (options.noSync) {
       scheduleBackgroundRefresh(ttlMs);
       return snapshot(cache, { cached: true, stale: true });
@@ -1530,6 +1577,7 @@ export async function getFazercardsDigitalCatalog(
     maxAgeMs?: number;
     force?: boolean;
     noSync?: boolean;
+    readOnly?: boolean;
     timeBudgetMs?: number;
   } = {},
 ): Promise<{
@@ -1540,7 +1588,7 @@ export async function getFazercardsDigitalCatalog(
   errors: string[];
 }> {
   const catalog = await getFazercardsCatalog(options);
-  const overridesState = await readDigitalOverrides();
+  const overridesState = await readDigitalOverrides({ readOnly: options.readOnly === true });
   const overriddenIds = new Set([
     ...Object.keys(overridesState.overrides),
     ...overridesState.customProducts.map((item) => item.id),
@@ -1571,6 +1619,6 @@ export async function getFazercardsDigitalCatalog(
 export async function getFazercardsDigitalProduct(
   slug: string,
 ): Promise<DigitalProduct | null> {
-  const { products } = await getFazercardsDigitalCatalog();
+  const { products } = await getFazercardsDigitalCatalog({ readOnly: true });
   return products.find((product) => product.slug === slug) ?? null;
 }

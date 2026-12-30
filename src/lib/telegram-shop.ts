@@ -27,14 +27,21 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { digitalOrders, orders } from "@/db/schema";
 import { getDigitalCatalog } from "@/lib/digital-store";
-import { getFazercardsCatalog } from "@/lib/fazercards-catalog";
+import {
+  fazercardsCatalogMaxStaleMs,
+  getFazercardsCatalog,
+} from "@/lib/fazercards-catalog";
 import { createFazercardsCheckout, FazercardsOrderError } from "@/lib/fazercards-orders";
 import { fazercardsMinOrderUsd } from "@/lib/fazercards";
 import { isNowPaymentsError } from "@/lib/nowpayments";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { resolveLivePayGateConfig } from "@/lib/paygate";
 import { payGateReady } from "@/lib/paygate-core";
-import { readDigitalOverrides } from "@/lib/digital-overrides";
+import {
+  DigitalOverridesUnavailableError,
+  readDigitalOverrides,
+} from "@/lib/digital-overrides";
+import { checkoutCatalogGate } from "@/lib/fazercards-checkout-gate";
 import {
   shopBrandRegionsView,
   shopBrandsOfKind,
@@ -797,8 +804,27 @@ async function completeCheckout(
     // est recalculé côté serveur à partir du catalogue fournisseur, exactement
     // comme depuis la boutique web. `paymentMethod: "nowpayments"` : la
     // facture hébergée crypto, chemin principal du bot.
-    const catalog = await getFazercardsCatalog();
-    const overridesState = await readDigitalOverrides();
+    // Lecture seule : une action du bot ne synchronise jamais le fournisseur.
+    const catalog = await getFazercardsCatalog({ readOnly: true });
+    // Refus AVANT toute création de facture ou de commande (voir
+    // fazercards-checkout-gate.ts). Aucun appel fournisseur pour contourner.
+    const staleRefusal = checkoutCatalogGate(catalog.fetchedAt, fazercardsCatalogMaxStaleMs());
+    if (staleRefusal) {
+      throw new FazercardsOrderError(staleRefusal.code, staleRefusal.status, staleRefusal.message);
+    }
+    let overridesState;
+    try {
+      overridesState = await readDigitalOverrides({ readOnly: true });
+    } catch (error) {
+      if (error instanceof DigitalOverridesUnavailableError) {
+        throw new FazercardsOrderError(
+          "catalog_unavailable",
+          503,
+          "Catalogue indisponible : surcharges illisibles. Commande refusée.",
+        );
+      }
+      throw error;
+    }
     // Conserve l'identifiant canonique `fzr-*` : le slug public peut être
     // personnalisé par les surcharges admin, la livraison route par id.
     const matchedProduct = resolveFazercardsCheckoutProduct(

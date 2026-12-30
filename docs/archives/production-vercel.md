@@ -196,7 +196,7 @@ Le catalogue synchronisé est donc stocké dans la table `settings`
   Hobby refuse un cron plus fréquent que quotidien et **fait échouer le
   déploiement** ; un `*/10` avait bloqué un déploiement de ce projet.)
 - après un déploiement, la première synchro peut être forcée à la main :
-  `curl -s https://nokhba.net.ly/api/fazercards/catalog?refresh=1 > /dev/null`.
+  `curl -s -X POST -H "Authorization: Bearer $CRON_SECRET" https://nokhba.net.ly/api/fazercards/catalog > /dev/null` (le rafraîchissement est un POST ; le GET est une lecture seule).
 
 Sans copie en base (premier déploiement), la vitrine sert le catalogue
 historique jusqu'au premier passage du cron.
@@ -244,7 +244,7 @@ Deux corrections liées, visibles par le client :
 Vérification après déploiement : `GET /api/health` → bloc
 `fazercards.catalog` expose maintenant `categories` (catégories listées par
 famille) et `rotation` (position de la fenêtre), puis
-`GET /api/fazercards/catalog?refresh=1` pour forcer une synchro immédiate.
+`POST /api/fazercards/catalog` (session administrateur ou `CRON_SECRET`) pour forcer une synchro immédiate.
 
 ### Mettre la clé FazerCards en production — ordre exact
 

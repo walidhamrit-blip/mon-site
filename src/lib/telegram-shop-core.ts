@@ -1368,6 +1368,8 @@ export type ShopCheckoutFailureReason =
   | "supplier_balance_insufficient"
   | "supplier_not_configured"
   | "payment_gateway_error"
+  | "catalog_stale"
+  | "catalog_unavailable"
   | "unexpected_error";
 
 export const SHOP_FAILURE_REASON_LABELS: Record<ShopCheckoutFailureReason, string> = {
@@ -1377,6 +1379,8 @@ export const SHOP_FAILURE_REASON_LABELS: Record<ShopCheckoutFailureReason, strin
   supplier_balance_insufficient: "Solde fournisseur insuffisant",
   supplier_not_configured: "Fournisseur non configuré",
   payment_gateway_error: "Passerelle crypto (NOWPayments)",
+  catalog_stale: "Catalogue trop ancien (> limite de fraîcheur)",
+  catalog_unavailable: "Catalogue ou surcharges indisponibles",
   unexpected_error: "Erreur serveur inattendue",
 };
 
@@ -1404,6 +1408,10 @@ export function classifyShopCheckoutError(input: {
       return { reason: "supplier_balance_insufficient", alertAdmin: true };
     case "supplier_not_configured":
       return { reason: "supplier_not_configured", alertAdmin: true };
+    case "catalog_stale":
+      return { reason: "catalog_stale", alertAdmin: true };
+    case "catalog_unavailable":
+      return { reason: "catalog_unavailable", alertAdmin: true };
     default:
       if (input.isNowPayments) {
         return { reason: "payment_gateway_error", alertAdmin: true };
@@ -1463,6 +1471,8 @@ export function shopCheckoutErrorView(input: ShopCheckoutErrorViewInput): ShopVi
       break;
     case "supplier_balance_insufficient":
     case "supplier_not_configured":
+    case "catalog_stale":
+    case "catalog_unavailable":
     case "unexpected_error":
       text = copy.unavailable;
       break;
@@ -1473,6 +1483,8 @@ export function shopCheckoutErrorView(input: ShopCheckoutErrorViewInput): ShopVi
     reason === "supplier_balance_insufficient" ||
     reason === "supplier_not_configured" ||
     reason === "payment_gateway_error" ||
+    reason === "catalog_stale" ||
+    reason === "catalog_unavailable" ||
     reason === "unexpected_error" ||
     reason === "above_limit";
 

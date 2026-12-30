@@ -175,9 +175,10 @@ test("digital-store : le repli seed est marqué dégradé quand le fournisseur e
 test("digital-store : la panne fournisseur se purge quand la copie revient", () => {
   // Sans ce clear, un rétablissement du fournisseur laisserait la vitrine
   // en bandeau dégradé pour toujours.
+  const liveStart = digitalStoreSource.indexOf("if (live) {");
   const liveBranch = digitalStoreSource.slice(
-    digitalStoreSource.indexOf("const live = await getLiveCatalog();"),
-    digitalStoreSource.indexOf("} else {"),
+    liveStart,
+    digitalStoreSource.indexOf("} else {", liveStart),
   );
   assert.ok(
     liveBranch.includes("clearCatalogFailure()"),
@@ -198,7 +199,7 @@ test("digital-store : le mémo 2 min n'est pas écrit pour un repli dégradé", 
 
 test("/api/health expose l'état de la copie persistée et prévient", () => {
   assert.ok(
-    healthSource.includes("storedCatalog: await readStoredFazercardsCatalogStatus()"),
+    healthSource.includes("storedCatalog: await readStoredFazercardsCatalogStatus({ readOnly: true })"),
     "la santé doit inclure la copie persistée",
   );
   assert.ok(
@@ -206,7 +207,7 @@ test("/api/health expose l'état de la copie persistée et prévient", () => {
     "un avertissement doit accompagner une copie absente/illisible",
   );
   assert.ok(
-    healthSource.includes("/api/fazercards/catalog?refresh=1"),
+    healthSource.includes("Synchroniser maintenant"),
     "l'avertissement doit indiquer le remède",
   );
 });

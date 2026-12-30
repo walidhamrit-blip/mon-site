@@ -279,7 +279,8 @@ export async function GET(req: Request) {
     // de servir le catalogue sans resynchroniser. `missing`/`error` ici +
     // `catalog.products: 0` sur une autre route = exactement le scénario du
     // 05/12/2026 (vitrine rendant les fiches de démonstration).
-    storedCatalog: await readStoredFazercardsCatalogStatus(),
+    // Diagnostic public : lecture seule, aucun DDL.
+    storedCatalog: await readStoredFazercardsCatalogStatus({ readOnly: true }),
     error: fazercardsCheck.error,
   };
 
@@ -319,7 +320,7 @@ export async function GET(req: Request) {
   if (fazercardsCheck.configured && fazercards.storedCatalog.status !== "ok") {
     warnings.push(
       fazercards.storedCatalog.status === "missing"
-        ? "Copie du catalogue fournisseur introuvable en base : chaque instance froide doit resynchroniser (rattrapage automatique, sinon la vitrine retombe sur les fiches de démonstration). Lancez /api/fazercards/catalog?refresh=1 pour la réécrire."
+        ? "Copie du catalogue fournisseur introuvable en base. La lecture publique ne déclenche aucun rattrapage : la vitrine retombe sur les fiches de démonstration jusqu'à la prochaine synchronisation. Lancez « Synchroniser maintenant » dans Admin → Digital → FazerCards, ou attendez le cron autorisé."
         : `Copie du catalogue fournisseur illisible (base) : ${fazercards.storedCatalog.message ?? "erreur inconnue"}`,
     );
   }

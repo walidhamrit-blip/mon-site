@@ -73,8 +73,8 @@ export async function POST(request: Request) {
   try {
     // Catalogue brut + surcharges admin : résout par id, slug d'origine ou slug personnalisé.
     const [{ products }, overridesState] = await Promise.all([
-      getFazercardsCatalog({ noSync: true }),
-      readDigitalOverrides(),
+      getFazercardsCatalog({ readOnly: true }),
+      readDigitalOverrides({ readOnly: true }),
     ]);
     const product = resolveFazercardsCheckoutProduct(
       products,
