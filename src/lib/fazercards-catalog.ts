@@ -1310,14 +1310,15 @@ export class FazercardsNoCopyError extends Error {
  * @param options.maxAgeMs  âge maximal accepté sans appel réseau (défaut :
  *                          `FAZERCARDS_CATALOG_TTL_SECONDS`).
  * @param options.force     force une resynchronisation (cron / admin).
- * @param options.noSync    **ne jamais synchroniser** : sert la copie
- *                          mémoire ou en base, même périmée, et échoue s'il
- *                          n'y en a aucune. C'est le mode du RENDU des
- *                          pages : une synchronisation complète (~123
- *                          appels HTTP) dépasse le temps d'exécution d'une
- *                          fonction serverless, ce qui faisait expirer les
- *                          pages (repli silencieux sur le catalogue
- *                          historique, ou erreur 500 sur les fiches).
+ * @param options.noSync    MODE INTERNE, SANS APPELANT PUBLIC. Ne pas le
+ *                          réintroduire pour le rendu ni pour une lecture
+ *                          publique : celles-ci passent par `readOnly`
+ *                          (aucune synchro, aucun rattrapage). Ce mode sert
+ *                          la copie mémoire ou en base, même périmée, et
+ *                          échoue s'il n'y en a aucune. Il peut encore
+ *                          programmer une synchro APRÈS la réponse et, sans
+ *                          copie, un rattrapage court throttlé : il n'est
+ *                          donc PAS « sans aucune synchro ».
  * @param options.timeBudgetMs budget des synchronisations forcées (cron /
  *                          refresh admin) : voir `fazercardsSyncTimeBudgetMs`.
  *                          Sans lui, le défaut prudent (25 s) s'applique —
