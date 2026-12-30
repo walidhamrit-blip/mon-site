@@ -27,7 +27,8 @@ export default async function AdminDigitalPage() {
   let liveFetchedAt: string | null = null;
   if (fazercardsConfigured()) {
     try {
-      const live = await getFazercardsDigitalCatalog({ noSync: true });
+      // Lecture seule : ouvrir la page ne déclenche aucune synchronisation.
+      const live = await getFazercardsDigitalCatalog({ readOnly: true });
       liveProducts = live.products;
       liveStale = live.stale;
       liveFetchedAt = live.fetchedAt ?? null;

@@ -1033,7 +1033,8 @@ export async function fazercardsCatalogStatusLive(): Promise<
 > {
   if (!catalogCache) {
     try {
-      const stored = await readStoredFazercardsCatalog();
+      // Diagnostic public : lecture seule, aucun DDL (voir `readOnly`).
+      const stored = await readStoredFazercardsCatalog({ readOnly: true });
       if (stored) {
         catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
       }
@@ -1332,7 +1333,7 @@ export async function getFazercardsCatalog(
   // (`stale`). Sans copie exploitable, échoue explicitement.
   if (options.readOnly) {
     if (!cache) {
-      const stored = await readStoredFazercardsCatalog();
+      const stored = await readStoredFazercardsCatalog({ readOnly: true });
       if (stored) {
         catalogCache = { result: stored.result, fetchedAt: stored.fetchedAt };
         cache = catalogCache;
@@ -1574,7 +1575,7 @@ export async function getFazercardsDigitalCatalog(
   errors: string[];
 }> {
   const catalog = await getFazercardsCatalog(options);
-  const overridesState = await readDigitalOverrides();
+  const overridesState = await readDigitalOverrides({ readOnly: options.readOnly === true });
   const overriddenIds = new Set([
     ...Object.keys(overridesState.overrides),
     ...overridesState.customProducts.map((item) => item.id),
@@ -1605,6 +1606,6 @@ export async function getFazercardsDigitalCatalog(
 export async function getFazercardsDigitalProduct(
   slug: string,
 ): Promise<DigitalProduct | null> {
-  const { products } = await getFazercardsDigitalCatalog();
+  const { products } = await getFazercardsDigitalCatalog({ readOnly: true });
   return products.find((product) => product.slug === slug) ?? null;
 }

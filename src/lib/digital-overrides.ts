@@ -32,7 +32,7 @@ function dbReady(): boolean {
  * indisponible, retourne un état vide afin de ne jamais casser le rendu public.
  */
 export async function readDigitalOverrides(
-  options: { fresh?: boolean } = {},
+  options: { fresh?: boolean; readOnly?: boolean } = {},
 ): Promise<DigitalProductOverridesState> {
   if (
     !options.fresh &&
@@ -47,7 +47,8 @@ export async function readDigitalOverrides(
   }
 
   try {
-    await ensureSchema();
+    // Lecture publique (`readOnly`) : aucun DDL, uniquement un SELECT.
+    if (!options.readOnly) await ensureSchema();
     const rows = await db
       .select()
       .from(settings)

@@ -198,7 +198,7 @@ test("digital-store : le mémo 2 min n'est pas écrit pour un repli dégradé", 
 
 test("/api/health expose l'état de la copie persistée et prévient", () => {
   assert.ok(
-    healthSource.includes("storedCatalog: await readStoredFazercardsCatalogStatus()"),
+    healthSource.includes("storedCatalog: await readStoredFazercardsCatalogStatus({ readOnly: true })"),
     "la santé doit inclure la copie persistée",
   );
   assert.ok(

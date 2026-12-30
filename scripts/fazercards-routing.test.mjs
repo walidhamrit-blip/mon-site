@@ -84,7 +84,7 @@ test("une synchronisation vide n'écrase jamais un catalogue valide", () => {
 
 test("la caisse utilise le catalogue en cache, pas une synchro par requête", () => {
   const flat = code(checkout);
-  assert.match(flat, /getFazercardsCatalog\(\)/);
+  assert.match(flat, /getFazercardsCatalog\(\{ readOnly: true \}\)/);
   assert.doesNotMatch(flat, /syncFazercardsCatalog\(\)/);
 });
 
@@ -262,7 +262,7 @@ test("le catalogue public vient du fournisseur quand la clé est configurée", (
   const flat = code(store);
   assert.match(flat, /async function getLiveCatalog\(\): Promise<DigitalProduct\[\] \| null>/);
   assert.match(flat, /if \(!fazercardsConfigured\(\)\) return null;/);
-  assert.match(flat, /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(flat, /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
   // L'admin reste sur la base : une fiche fournisseur n'est pas éditable.
   assert.match(flat, /if \(!publicOnly\) return getStoredCatalog\(\{ publicOnly: false \}\);/);
   // Le build ne dépend jamais de l'API tierce.
@@ -277,7 +277,7 @@ test("la vitrine n'est jamais pré-générée avec le catalogue de repli", () =>
   assert.match(page, /export const dynamic = "force-dynamic";/);
   assert.doesNotMatch(page, /export const revalidate = 60;/);
   // Le rendu reste sans appel réseau : `noSync` sert la copie persistée.
-  assert.match(code(store), /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(code(store), /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
 });
 
 test("les fiches converties portent leur fournisseur", () => {
@@ -515,15 +515,15 @@ test("une instance neuve lit la base avant de synchroniser", () => {
   );
 });
 
-test("le rendu des pages ne synchronise jamais (sinon timeout -> 500)", () => {
+test("le rendu des pages lit en lecture seule, sans synchronisation (sinon timeout -> 500)", () => {
   assert.match(
     code(store),
-    /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/,
+    /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/,
     "la vitrine doit lire la copie persistée",
   );
   const flat = code(catalog);
-  // noSync sert la copie périmée immédiatement, en planifiant le
-  // rafraîchissement APRÈS la réponse (jamais pendant).
+  // Mode interne `noSync` (plus appelé par aucune page) : il servait la copie
+  // périmée en planifiant le rafraîchissement APRÈS la réponse.
   assert.match(flat, /if \(options\.noSync\) \{ scheduleBackgroundRefresh\(ttlMs\); return snapshot\(cache, \{ cached: true, stale: true \}\); \}/);
   // …et échoue proprement s'il n'y a aucune copie (repli catalogue historique).
   assert.match(flat, /Catalogue FazerCards indisponible \(aucune copie en cache\)/);
@@ -657,7 +657,7 @@ test("l'admin peut clôturer une recharge sans inventer de code", () => {
 test("l'admin affiche le catalogue FazerCards, pas seulement les fiches de la base", () => {
   const adminPage = code(read("src/app/admin/(panel)/digital/page.tsx"));
   // Le panneau lit la MÊME source que la boutique publique…
-  assert.match(adminPage, /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(adminPage, /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
   assert.match(adminPage, /<FazercardsCatalogPanel/);
   // L'ancien éditeur et la synchronisation ne font plus partie du parcours actif.
   assert.doesNotMatch(adminPage, /DigitalEditor|ReloadlySync|reloadlyMode/);

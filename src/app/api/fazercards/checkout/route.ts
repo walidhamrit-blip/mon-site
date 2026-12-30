@@ -225,13 +225,14 @@ export async function POST(req: Request) {
   );
   if (pendingResponse) return pendingResponse;
 
-  // Catalogue FazerCards : servi depuis le cache (10 min par défaut, voir
-  // FAZERCARDS_CATALOG_TTL_SECONDS). Une synchro unique est partagée par
-  // toutes les requêtes concurrentes ; en cas de panne fournisseur, le
-  // dernier catalogue connu reste servi jusqu'à 60 min.
+  // Catalogue FazerCards : LECTURE SEULE. Une visite de caisse ne déclenche
+  // jamais de synchronisation fournisseur ; la dernière copie disponible est
+  // servie (même périmée). Les prix sont recalculés côté serveur à partir de
+  // cette copie. La copie est rafraîchie par le cron quotidien et par le POST
+  // administrateur.
   let catalog;
   try {
-    catalog = await getFazercardsCatalog();
+    catalog = await getFazercardsCatalog({ readOnly: true });
   } catch (error) {
     console.error("[fazercards][checkout] synchronisation catalogue :", error);
     return NextResponse.json(
@@ -244,7 +245,7 @@ export async function POST(req: Request) {
     );
   }
 
-  const overridesState = await readDigitalOverrides();
+  const overridesState = await readDigitalOverrides({ readOnly: true });
   const matchedProduct = resolveFazercardsCheckoutProduct(
     catalog.products,
     overridesState,

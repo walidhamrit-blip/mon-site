@@ -380,11 +380,15 @@ function withSupplier(products: DigitalProduct[]): DigitalProduct[] {
  *   n'apparaissent jamais sur le site public.
  */
 async function getStoredCatalog(
-  options: { publicOnly?: boolean } = {},
+  options: { publicOnly?: boolean; readOnly?: boolean } = {},
 ): Promise<DigitalProduct[]> {
-  const { publicOnly = true } = options;
+  const { publicOnly = true, readOnly = false } = options;
   try {
-    await measureTelegram("db_catalog_init", () => ensureSeeded());
+    // Lecture publique (`readOnly`) : jamais de seed (DDL + INSERT) pendant
+    // une visite. Le seed reste réservé à l'administration.
+    if (!readOnly) {
+      await measureTelegram("db_catalog_init", () => ensureSeeded());
+    }
     const rows = await measureTelegram("db_products", () => db
       .select()
       .from(digitalProducts)
@@ -450,7 +454,7 @@ async function getLiveCatalog(): Promise<DigitalProduct[] | null> {
     // Rendu de page : jamais de synchronisation complète ici (elle dépasse
     // le temps d'exécution d'une fonction serverless). On lit la copie en
     // cache/base, rafraîchie par le cron.
-    const { products, stale } = await getFazercardsDigitalCatalog({ noSync: true });
+    const { products, stale } = await getFazercardsDigitalCatalog({ readOnly: true });
     if (stale) {
       console.warn("[digital] catalogue fournisseur servi depuis un cache périmé");
     }
@@ -534,7 +538,7 @@ async function readDigitalCatalog(
     // savait les vendre (panne constatée le 30/11/2026 : 0
     // `subscription_code` affiché). Les dédoublonnages de slug et de statut
     // public sont appliqués par `applyDigitalOverrides`.
-    const overridesState = await readDigitalOverrides();
+    const overridesState = await readDigitalOverrides({ readOnly: true });
     const alignedOwn = applyCompetitorPricing(OWN_DIGITAL_PRODUCTS, siteConfig.pricingAlignment);
     products = applyDigitalOverrides(
       withOwnProducts([...live.map(stripInternalProductFields), ...alignedOwn]),
@@ -543,9 +547,9 @@ async function readDigitalCatalog(
     );
   } else {
     const storedBase = withOwnProducts(
-      (await getStoredCatalog({ publicOnly: false })).map(applyGiftCardSalesPolicy),
+      (await getStoredCatalog({ publicOnly: false, readOnly: true })).map(applyGiftCardSalesPolicy),
     );
-    const overridesState = await readDigitalOverrides();
+    const overridesState = await readDigitalOverrides({ readOnly: true });
     products = applyDigitalOverrides(storedBase, overridesState, {
       publicOnly: true,
       keepInternalFields: false,
@@ -596,7 +600,7 @@ export async function getAdminBoutiqueCatalog(): Promise<AdminBoutiqueCatalogDat
 
   if (fazercardsConfigured()) {
     try {
-      const fzr = await getFazercardsCatalog({ noSync: true });
+      const fzr = await getFazercardsCatalog({ readOnly: true });
       if (fzr.products.length > 0) {
         baseProducts = fzr.products.map((p, idx) => fazercardsProductToDigital(p, idx));
         source = "fazercards";

@@ -279,7 +279,8 @@ export async function GET(req: Request) {
     // de servir le catalogue sans resynchroniser. `missing`/`error` ici +
     // `catalog.products: 0` sur une autre route = exactement le scénario du
     // 05/12/2026 (vitrine rendant les fiches de démonstration).
-    storedCatalog: await readStoredFazercardsCatalogStatus(),
+    // Diagnostic public : lecture seule, aucun DDL.
+    storedCatalog: await readStoredFazercardsCatalogStatus({ readOnly: true }),
     error: fazercardsCheck.error,
   };
 

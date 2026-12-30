@@ -797,8 +797,9 @@ async function completeCheckout(
     // est recalculé côté serveur à partir du catalogue fournisseur, exactement
     // comme depuis la boutique web. `paymentMethod: "nowpayments"` : la
     // facture hébergée crypto, chemin principal du bot.
-    const catalog = await getFazercardsCatalog();
-    const overridesState = await readDigitalOverrides();
+    // Lecture seule : une action du bot ne synchronise jamais le fournisseur.
+    const catalog = await getFazercardsCatalog({ readOnly: true });
+    const overridesState = await readDigitalOverrides({ readOnly: true });
     // Conserve l'identifiant canonique `fzr-*` : le slug public peut être
     // personnalisé par les surcharges admin, la livraison route par id.
     const matchedProduct = resolveFazercardsCheckoutProduct(
