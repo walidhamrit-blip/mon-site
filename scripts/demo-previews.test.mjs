@@ -324,6 +324,42 @@ test("une capture récente est ignorée sauf avec --force", async () => {
   assert.equal(writes.length, 2);
 });
 
+test("un visuel manuel n'est jamais recapturé, même avec --force", async () => {
+  const previous = {
+    version: 1,
+    generatedAt: "2026-12-29T00:00:00.000Z",
+    projects: {
+      "https://elara.pages.dev": {
+        slug: "elara-maison-beaute",
+        desktop: "/previews/elara-maison-beaute-desktop.webp",
+        mobile: "/previews/elara-maison-beaute-mobile.webp",
+        hash: "manualhash00",
+        capturedAt: "2026-12-29T00:00:00.000Z",
+        status: "ok",
+        screenshot: false,
+        source: "manual",
+      },
+    },
+  };
+  const manual = [
+    { slug: "elara-maison-beaute", previewUrl: "https://elara.pages.dev/", title: "Élara" },
+  ];
+  const { deps, writes } = fakeDeps();
+  const { results, updates, manifest } = await captureAll({
+    demos: manual,
+    previousManifest: previous,
+    deps,
+    options: { force: true },
+    now: new Date("2026-12-30T00:00:00.000Z"),
+  });
+  assert.equal(results[0].outcome, "skipped");
+  assert.equal(results[0].reason, "manual_preview");
+  assert.equal(writes.length, 0);
+  // l'entrée manuelle (hash + visuel) est conservée intacte dans le manifeste
+  assert.equal(updates["https://elara.pages.dev"].hash, "manualhash00");
+  assert.equal(manifest.projects["https://elara.pages.dev"].source, "manual");
+});
+
 test("--only limite le run sans supprimer les autres entrées du manifeste", async () => {
   const previous = {
     version: 1,
