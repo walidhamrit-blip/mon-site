@@ -306,20 +306,50 @@
   .frame:hover .image { transform: scale(1.025); }
 }
 
+/* ── Mobile ────────────────────────────────────────────────────────────────
+   Régression 2026-12-30 : la scène passait en 4/5 avec `min-height: 460px`
+   pendant que la capture, elle, est en 16/10 et `object-fit: cover`. Pour
+   remplir la hauteur, l'image était agrandie à 736 px de large dans un cadre
+   de 358 px : on n'en voyait donc que la moitié en largeur (« la bannière
+   n'affiche que la moitié de l'image »), et elle était floue puisque `sizes`
+   n'annonçait que 92vw.
+
+   Désormais la capture est affichée EN ENTIER (`contain`), calée en haut de
+   la scène : le bas de la scène devient la zone de légende, sur le fond
+   sombre du cadre. Plus aucun rognage, plus de chevauchement texte/image. */
 @media (max-width: 700px) {
   .stage {
-    min-height: 460px;
-    max-height: none;
+    /* Scène plus haute que la capture : l'aperçu occupe le haut, la légende
+       vit dessous, dans la zone sombre. */
     aspect-ratio: 4 / 5;
+  }
+
+  .image {
+    object-fit: contain;
+    object-position: 50% 0;
   }
 
   .caption {
     max-width: 100%;
-    padding: 22px;
+    padding: 14px 16px;
   }
 
-  .title { font-size: clamp(25px, 8vw, 38px); }
-  .detail { -webkit-line-clamp: 3; }
+  .badges { gap: 6px; margin-bottom: 6px; }
+  .featured,
+  .sector { min-height: 22px; padding: 3px 8px; font-size: 9px; }
+  /* Deux lignes maximum : la légende ne doit jamais remonter sur l'aperçu.
+     Le titre complet reste lisible dans la barre du navigateur simulé. */
+  .title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: clamp(17px, 4.8vw, 22px);
+    line-height: 1.2;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* Le détail (deux à trois lignes) n'a plus la place sous la capture. */
+  .detail { display: none; }
+  .cta { min-height: 40px; margin-top: 10px; padding: 8px 14px; font-size: 12px; }
   .browser { gap: 9px; padding-inline: 12px; }
   .browserCounter { display: none; }
   .controls { justify-content: center; }
@@ -328,8 +358,8 @@
 }
 
 @media (max-width: 380px) {
-  .stage { min-height: 430px; }
-  .caption { padding: 18px; }
+  .caption { padding: 12px; }
+  .title { font-size: 16px; }
   .counter { min-width: 58px; }
   .controlButtons { gap: 1px; }
 }
