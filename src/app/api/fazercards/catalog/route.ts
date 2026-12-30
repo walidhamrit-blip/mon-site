@@ -7,7 +7,10 @@ import {
 import { fazercardsConfigured } from "@/lib/fazercards";
 import { isAdminAuthenticated } from "@/lib/auth";
 import { hasCronSecret } from "@/lib/server-secret";
-import { planFazercardsCatalogRead } from "@/lib/fazercards-refresh-auth";
+import {
+  isRefreshRequested,
+  planFazercardsCatalogRead,
+} from "@/lib/fazercards-refresh-auth";
 
 /**
  * Catalogue public servi par FazerCards (source de vérité de la boutique).
@@ -40,12 +43,16 @@ export async function GET(req: Request) {
   // 401 même si la clé fournisseur est absente. Le rafraîchissement manuel
   // (`refresh=1`) exige CRON_SECRET (Bearer) ou une session administrateur ;
   // la lecture publique ne synchronise jamais.
+  // L'autorisation est calculée SANS dépendre du paramètre `refresh` : la
+  // demande de l'utilisateur ne conditionne jamais la vérification elle-même.
+  // Elle ne fait que choisir entre lecture publique et synchro (voir
+  // `planFazercardsCatalogRead` : force = demandé ET autorisé).
   const url = new URL(req.url);
-  const refreshParam = url.searchParams.get("refresh");
-  const cronSecret = hasCronSecret(req);
-  // Le cookie admin n'est lu que si un rafraîchissement est demandé.
-  const admin = refreshParam === "1" && !cronSecret ? await isAdminAuthenticated() : false;
-  const plan = planFazercardsCatalogRead(refreshParam, { cronSecret, admin });
+  const authorized = hasCronSecret(req) || (await isAdminAuthenticated());
+  const plan = planFazercardsCatalogRead(
+    isRefreshRequested(url.searchParams.get("refresh")),
+    authorized,
+  );
   if (plan.reject) {
     return NextResponse.json(
       { ok: false, error: "unauthorized" },
