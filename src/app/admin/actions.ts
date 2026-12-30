@@ -54,6 +54,7 @@ import { denominationUnitPrice, type DigitalProduct } from "@/lib/digital-types"
 import { computeSalePrice } from "@/lib/digital-order-core";
 import { getGiftCardProduct, reloadlyConfigured } from "@/lib/reloadly";
 import { mailDiagnostics, sendTestEmail } from "@/lib/mailer";
+import { deliveryEmailStatusClause } from "@/lib/digital-email-log-core";
 import { applyDigitalSync, type SyncApplyResult, type SyncRequest } from "@/lib/digital-sync";
 import { applyCatalogRecalc } from "@/lib/digital-audit";
 import {
@@ -969,10 +970,27 @@ export async function retryDigitalDeliveryAction(ref: string): Promise<ActionRes
     });
     revalidatePath("/admin/digital/orders");
     switch (result.outcome) {
-      case "delivered":
-        return { ok: true, message: `Commande ${orderRef} livrée — e-mail envoyé au client.` };
+      case "delivered": {
+        // D3 : livraison du code et envoi de l'e-mail sont deux verdicts
+        // distincts. On ne dit « accepté » que sur preuve du fournisseur ;
+        // un refus laisse `ok: true` (le code EST livré) mais le nomme et
+        // demande le renvoi ; l'inconnu ne prétend rien.
+        const emailStatus = deliveryEmailStatusClause(result.emailStatus, result.emailError);
+        return {
+          ok: true,
+          message:
+            result.emailStatus === "refused"
+              ? `Commande ${orderRef} livrée, mais ${emailStatus} — le code est livré, renvoyez l'e-mail au client.`
+              : result.emailStatus === "accepted"
+                ? `Commande ${orderRef} livrée — ${emailStatus}.`
+                : `Commande ${orderRef} livrée — ${emailStatus} : vérifiez « E-mail codes » dans le tableau des commandes avant d'affirmer l'envoi au client.`,
+        };
+      }
       case "already_delivered":
-        return { ok: true, message: `Commande ${orderRef} déjà livrée.` };
+        return {
+          ok: true,
+          message: `Commande ${orderRef} déjà livrée — aucun nouvel envoi tenté lors de cette relance, statut de l'e-mail non vérifié ici.`,
+        };
       case "awaiting_codes":
         return {
           ok: false,
@@ -1128,7 +1146,10 @@ export async function reviewPhoneCardPaymentAction(
     if (decision === "approved" && autoDeliver) {
       try {
         const delivery = await deliverApprovedPhoneCardOrder(ref);
-        deliveryMessage = ` ${phoneCardAutoDeliveryMessage(delivery.outcome, ref, delivery.message)}`;
+        deliveryMessage = ` ${phoneCardAutoDeliveryMessage(delivery.outcome, ref, delivery.message, {
+          status: delivery.emailStatus,
+          error: delivery.emailError,
+        })}`;
       } catch (error) {
         deliveryMessage = ` Livraison automatique impossible : ${dbIssue(error)} Saisissez le code manuellement.`;
       }

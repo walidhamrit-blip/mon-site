@@ -24,6 +24,8 @@ export interface DigitalEmailResult {
   ok: boolean;
   provider: string;
   error?: string;
+  /** Refus explicite du fournisseur, quand le mailer peut le prouver (D3). */
+  providerRefused?: boolean;
 }
 
 function emailAddressFrom(value: string | undefined): string {
@@ -185,7 +187,12 @@ export async function sendDigitalCodesEmail(
     </div>`;
 
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /** Alerte interne : la commande est payée mais doit être livrée à la main. */
@@ -537,7 +544,12 @@ export async function sendDigitalTopupDeliveredEmail(
     </div>`;
 
   const result = await sendEmail({ to, subject, text, html });
-  return { ok: result.ok, provider: result.provider, error: result.error };
+  return {
+    ok: result.ok,
+    provider: result.provider,
+    error: result.error,
+    providerRefused: result.providerRefused,
+  };
 }
 
 /** Champs acheteur mémorisés sur la commande (player_id, server_id…). */
