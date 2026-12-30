@@ -87,7 +87,7 @@
     "@types/react-dom": "19.3.0",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
-    "eslint": "9.39.4",
+    "eslint": "10.17.0",
     "eslint-config-next": "^16.5.3",
     "playwright": "^1.66.1",
     "postcss": "^8.5.35",
