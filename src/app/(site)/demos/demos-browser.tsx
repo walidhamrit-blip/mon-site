@@ -2,13 +2,14 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { ProjectPreview } from "@/components/project-preview";
+import { useSiteConfig } from "@/components/site-provider";
 import type { Demo } from "@/lib/site-types";
 
 function hostnameOf(demo: Demo): string {
   try {
     return new URL(demo.previewUrl).hostname;
   } catch {
-    return "nokhba.net.ly";
+    return "";
   }
 }
 
@@ -26,6 +27,16 @@ export function DemosBrowser({
   eager?: boolean;
   children?: ReactNode;
 }) {
+  const config = useSiteConfig();
+  // Repli : le domaine configuré du site (jamais de domaine en dur ici —
+  // voir scripts/site-identity.test.mjs).
+  let siteHost = "";
+  try {
+    siteHost = new URL(config.url).hostname;
+  } catch {
+    /* URL du site inexploitable : barre sans nom d'hôte */
+  }
+  const host = hostnameOf(demo) || siteHost;
   return (
     <div
       className="dmx-browser"
@@ -35,7 +46,7 @@ export function DemosBrowser({
         <i />
         <i />
         <i />
-        <span>{hostnameOf(demo)}</span>
+        <span>{host}</span>
       </div>
       <div className="dmx-browser-view">
         <ProjectPreview demo={demo} priority={eager} />
