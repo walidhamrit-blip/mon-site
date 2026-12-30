@@ -5,6 +5,9 @@ import {
   getFazercardsDigitalCatalog,
 } from "@/lib/fazercards-catalog";
 import { fazercardsConfigured } from "@/lib/fazercards";
+import { isAdminAuthenticated } from "@/lib/auth";
+import { hasCronSecret } from "@/lib/server-secret";
+import { planFazercardsCatalogRead } from "@/lib/fazercards-refresh-auth";
 
 /**
  * Catalogue public servi par FazerCards (source de vérité de la boutique).
@@ -16,7 +19,11 @@ import { fazercardsConfigured } from "@/lib/fazercards";
  *
  * Aucune donnée sensible : ni solde, ni coût fournisseur, ni identifiant
  * interne. `?refresh=1` force une resynchronisation (throttlé par le cache :
- * les appels concurrents partagent la même synchro).
+ * les appels concurrents partagent la même synchro). Ce rafraîchissement
+ * manuel exige `CRON_SECRET` (en-tête Bearer) ou une session administrateur ;
+ * sans autorisation, la route répond 401 et ne synchronise rien
+ * (voir `fazercards-refresh-auth.ts`). La lecture publique n'appelle jamais
+ * la synchro (`noSync`).
  */
 
 export const runtime = "nodejs";
@@ -29,6 +36,23 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
 export async function GET(req: Request) {
+  // Garde d'abord, avant toute autre réponse : un refresh non autorisé reçoit
+  // 401 même si la clé fournisseur est absente. Le rafraîchissement manuel
+  // (`refresh=1`) exige CRON_SECRET (Bearer) ou une session administrateur ;
+  // la lecture publique ne synchronise jamais.
+  const url = new URL(req.url);
+  const refreshParam = url.searchParams.get("refresh");
+  const cronSecret = hasCronSecret(req);
+  // Le cookie admin n'est lu que si un rafraîchissement est demandé.
+  const admin = refreshParam === "1" && !cronSecret ? await isAdminAuthenticated() : false;
+  const plan = planFazercardsCatalogRead(refreshParam, { cronSecret, admin });
+  if (plan.reject) {
+    return NextResponse.json(
+      { ok: false, error: "unauthorized" },
+      { status: 401, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   if (!fazercardsConfigured()) {
     return NextResponse.json(
       {
@@ -40,15 +64,15 @@ export async function GET(req: Request) {
     );
   }
 
-  const url = new URL(req.url);
-  const force = url.searchParams.get("refresh") === "1";
+  const force = plan.force;
 
   try {
     const catalog = await getFazercardsDigitalCatalog({
       force,
-      // Synchro forcée (diagnostic admin) : budget LONG, comme le cron —
-      // la route déclare 300 s. Sans `refresh=1`, la lecture
-      // reste servie depuis le cache et le budget ne sert à rien.
+      // Lecture publique : jamais de synchro déclenchée par l'appelant
+      // (`noSync`). Synchro forcée autorisée : budget LONG, comme le cron —
+      // la route déclare 300 s.
+      noSync: plan.noSync,
       timeBudgetMs: force ? fazercardsSyncTimeBudgetMs() : undefined,
     });
     // Diagnostic : familles LISTÉES par le fournisseur et position de la
