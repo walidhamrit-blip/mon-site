@@ -77,8 +77,8 @@ test("le catalogue public est mémorisé brièvement, jamais un repli de panne",
 test("le sitemap retire les fiches produit pendant une panne", () => {
   const flat = code(sitemap);
   // La lecture d'abord (c'est elle qui enregistre la panne), le verdict ensuite.
-  assert.match(flat, /const catalog = await getDigitalCatalog\(\{ publicOnly: true \}\);/);
-  assert.match(flat, /const digitalProducts = \(digitalCatalogStatus\(\)\.degraded \? \[\] : catalog\)/);
+  assert.match(flat, /const snapshot = await getPublicCatalogCached\(\);/);
+  assert.match(flat, /const digitalProducts = \(snapshot\.degraded \|\| digitalCatalogStatus\(\)\.degraded\s*\? \[\]\s*: snapshot\.products\s*\)/);
 });
 
 test("le formulaire de contact n'échoue plus avant d'avoir envoyé l'e-mail", () => {

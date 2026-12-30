@@ -1,10 +1,10 @@
 import { categorySitemapPaths } from "@/lib/digital-categories";
 import type { MetadataRoute } from "next";
 import { getAllKnownDemos } from "@/lib/store";
-import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
+import { getPublicCatalogCached, getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { blogArticles } from "@/lib/blog-articles";
 import { getDemoCapturedAt, getDemoPreviewImages } from "@/lib/preview-manifest";
-import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
+import { digitalCatalogStatus } from "@/lib/digital-store";
 import { comparisonIds } from "@/lib/comparisons";
 import { lowestPriceUsd } from "@/lib/digital-types";
 import { languageAlternates, type Locale } from "@/lib/locale";
@@ -144,11 +144,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // lecture qui l'enregistre. Pendant une panne, la liste est vide : un
   // sitemap ne doit pas proposer au crawl des 404, ni faire croire que la
   // boutique vend 8 fiches de démonstration.
-  const catalog = await getDigitalCatalog({ publicOnly: true });
+  // Catalogue public partagé (cache de données `digital-catalog`, 650 s) :
+  // le sitemap ne relit plus Neon à chaque passage de robot. L'état de panne
+  // est celui stocké avec le snapshot, combiné à l'état courant.
+  const snapshot = await getPublicCatalogCached();
   const categoryRoutes: MetadataRoute.Sitemap = categorySitemapPaths().map((path) => ({
     url: `${base}${path}`, changeFrequency: "daily", priority: 0.8,
   }));
-  const digitalProducts = (digitalCatalogStatus().degraded ? [] : catalog).filter(
+  const digitalProducts = (snapshot.degraded || digitalCatalogStatus().degraded
+    ? []
+    : snapshot.products
+  ).filter(
     // On ne soumet au crawl que les fiches qui ont un contenu transactionnel
     // réel : vendables, ou au moins dotées d'un prix. Une fiche vide
     // « bientôt disponible » reste accessible par le rayon, mais n'est pas
