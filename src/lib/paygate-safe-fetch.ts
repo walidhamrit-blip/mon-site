@@ -36,23 +36,37 @@ for (const [subnet, prefix] of [
   blockedIpv4Addresses.addSubnet(subnet, prefix, "ipv4");
 }
 for (const [subnet, prefix] of [
-  ["::", 128],
-  ["::1", 128],
-  ["::", 96],
-  ["::ffff:0:0", 96],
-  ["64:ff9b::", 96],
-  ["64:ff9b:1::", 48],
-  ["100::", 64],
+  // Seul 2000::/3 est de l'unicast global IPv6. Tout le reste est
+  // réservé, local, multicast ou non routable publiquement.
+  ["::", 3], // 0000::/3 : réservé, NAT64 et préfixe dummy 100:0:0:1::/64
+  ["4000::", 3], // inclut aussi les SID SRv6 5f00::/16
+  ["6000::", 3],
+  ["8000::", 3],
+  ["a000::", 3],
+  ["c000::", 3],
+  ["e000::", 3],
+  // Plages spéciales à refuser aussi dans 2000::/3 : protocole IETF,
+  // documentation et Teredo/6to4.
   ["2001::", 23],
   ["2001:db8::", 32],
   ["2002::", 16],
   ["3fff::", 20],
-  ["fc00::", 7],
-  ["fe80::", 10],
-  ["fec0::", 10],
-  ["ff00::", 8],
 ] as const) {
   blockedIpv6Addresses.addSubnet(subnet, prefix, "ipv6");
+}
+
+// Exceptions volontairement limitées aux services publics dont le registre
+// IANA confirme la joignabilité globale. Les autres plages spéciales de
+// 2001::/23 (Teredo, ORCHID, DETs, benchmarking…) restent bloquées.
+const allowedIpv6Addresses = new BlockList();
+for (const [subnet, prefix] of [
+  ["2001:1::1", 128],
+  ["2001:1::2", 128],
+  ["2001:1::3", 128],
+  ["2001:3::", 32],
+  ["2001:4:112::", 48],
+] as const) {
+  allowedIpv6Addresses.addSubnet(subnet, prefix, "ipv6");
 }
 
 const blockedHostnames = new Set([
@@ -90,6 +104,7 @@ export function isPublicPayGateAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) return false;
   try {
+    if (family === 6 && allowedIpv6Addresses.check(address, "ipv6")) return true;
     return family === 6
       ? !blockedIpv6Addresses.check(address, "ipv6")
       : !blockedIpv4Addresses.check(address, "ipv4");

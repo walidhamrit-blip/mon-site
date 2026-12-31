@@ -1074,12 +1074,38 @@ test("SSRF : refuse les IP littérales, les hôtes internes et les plages reserv
     "fe80::1",
     "::ffff:127.0.0.1",
     "::ffff:8.8.8.8",
+    "2001::1",
+    "2001:1::4",
+    "2001:2::1",
+    "2001:10::1",
+    "2001:20::1",
+    "2001:30::1",
     "2001:db8::1",
     "2002::1",
+    "100:0:0:1::1",
+    "4000::1",
+    "5f00::1",
+    "6000::1",
+    "8000::1",
+    "c000::1",
+    "e000::1",
   ]) {
     assert.equal(isPublicPayGateAddress(address), false, address);
   }
-  for (const address of [SAMPLE_PUBLIC_IPV4, SAMPLE_PUBLIC_IPV6, "8.8.8.8", "1.1.1.1"]) {
+  for (const address of [
+    SAMPLE_PUBLIC_IPV4,
+    SAMPLE_PUBLIC_IPV6,
+    "8.8.8.8",
+    "1.1.1.1",
+    "2001:1::1",
+    "2001:1::2",
+    "2001:1::3",
+    "2001:3::1",
+    "2001:4:112::1",
+    "2620:4f:8000::1",
+    "2606:4700::1111",
+    "3fff:1000::1",
+  ]) {
     assert.equal(isPublicPayGateAddress(address), true, address);
   }
 
