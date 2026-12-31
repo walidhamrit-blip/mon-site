@@ -244,11 +244,10 @@ export async function createPayGateCardSession(input: {
       cache: "no-store",
     });
   } catch (error) {
-    throw new PayGateError(
-      "paygate_unreachable",
-      502,
-      `Impossible de joindre PayGate.to : ${error instanceof Error ? error.message : String(error)}`,
-    );
+    // Détail réseau interne (URL, DNS, cause de l'échec) journalisé côté
+    // serveur, mais jamais exposé au client : message générique uniquement.
+    console.error("[paygate] wallet.php injoignable :", error instanceof Error ? error.message : error);
+    throw new PayGateError("paygate_unreachable", 502, "Impossible de joindre le service de paiement.");
   }
 
   if (res.status >= 300 && res.status < 400) {

@@ -144,7 +144,7 @@ export async function POST(req: Request) {
         {
           ok: false,
           error: "gateway_error",
-          message: `Paiement indisponible : ${error.message}`,
+          message: "Paiement indisponible pour le moment.",
         },
         { status: 502 },
       );

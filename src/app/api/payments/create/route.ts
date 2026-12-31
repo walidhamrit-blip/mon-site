@@ -206,19 +206,27 @@ function errorMessage(error: unknown): string {
 
 /** Détail standard pour une erreur NOWPayments. */
 function gatewayDetail(error: unknown): ErrorDetail {
+  // En production, le message brut de la passerelle n'est jamais renvoyé
+  // au client (fuite d'information). Le détail complet reste côté serveur
+  // dans les logs. Hors production, il est utile pour le diagnostic local.
+  const inProduction = process.env.NODE_ENV === "production";
   return {
     source: "nowpayments",
     status: isNowPaymentsError(error) ? error.status : null,
-    message: errorMessage(error),
+    message: inProduction ? "Paiement temporairement indisponible." : errorMessage(error),
   };
 }
 
 /** Détail standard pour une erreur de base de données. */
 function databaseDetail(error: unknown): ErrorDetail {
+  // En production, le message brut de la base (qui peut contenir des
+  // fragments de chaîne de connexion ou des détails de schéma) n'est jamais
+  // renvoyé au client. Le détail complet reste côté serveur dans les logs.
+  const inProduction = process.env.NODE_ENV === "production";
   return {
     source: "database",
     status: null,
-    message: errorMessage(error),
+    message: inProduction ? "Enregistrement impossible pour le moment." : errorMessage(error),
   };
 }
 

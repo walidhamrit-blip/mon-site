@@ -11,7 +11,7 @@
  * fournisseur. Une panne de lecture ne doit pas vider la boutique.
  */
 
-import { and, gte, sql } from "drizzle-orm";
+import { and, gte, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { digitalOrders } from "@/db/schema";
 
@@ -33,9 +33,10 @@ export async function readProductDemandCounts(): Promise<Record<string, number>>
       .where(
         and(
           gte(digitalOrders.createdAt, since),
-          sql`${digitalOrders.status} = any(${sql.raw(
-            `ARRAY[${PAID_STATUSES.map((s) => `'${s}'`).join(",")}]::text[]`,
-          )})`,
+          // `inArray` paramétrise la liste : aucun `sql.raw` ni
+          // interpolation de texte — la requête reste immunisée contre
+          // l'injection même si la liste de statuts évolue.
+          inArray(digitalOrders.status, [...PAID_STATUSES]),
         ),
       )
       .groupBy(digitalOrders.productId);

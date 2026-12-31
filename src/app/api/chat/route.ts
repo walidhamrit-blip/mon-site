@@ -357,10 +357,11 @@ export async function POST(req: Request): Promise<Response> {
     };
     return json({ ...reply, provider: provider.name });
   } catch (error) {
-    // Détail côté serveur uniquement ; le visiteur reçoit la réponse locale.
+    // Détail côté serveur uniquement ; le visiteur reçoit la réponse locale
+    // sans aucun détail interne (pas de message LLM/passerelle exposé).
     const message = error instanceof Error ? (error.name === "AbortError" ? `timeout après ${LLM_TIMEOUT_MS} ms` : error.message) : String(error);
     console.error(`[/api/chat] échec LLM (${provider.name}, ${provider.model}) : ${message}`);
-    return json({ ...local, provider: provider.name, fallback: message.slice(0, 80) });
+    return json({ ...local, provider: provider.name, fallback: "llm_error" });
   } finally {
     clearTimeout(timer);
   }
