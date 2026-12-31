@@ -17,7 +17,7 @@ import { BlogClient } from "./blog-client";
 const HUB_FAQS = [
   {
     qAr: "ما الذي تنشره مدونة نخبة؟",
-    qEn: "What does the Nukhba blog publish?",
+    qEn: "What does the Nokhba blog publish?",
     aAr: "أدلة عملية بالإنجليزية والعربية لأصحاب الأعمال حول العالم — أولها دليل الدفع بـ USDT بالصور، ثم تكلفة المواقع بالدولار، اختيار الوكالة، إطلاق متجر إلكتروني، والظهور في محركات الذكاء الاصطناعي.",
     aEn: "Practical English and Arabic guides for business owners worldwide — starting with the USDT photo payment guide, then website costs in USD, choosing an agency, launching an online store, and AI search visibility.",
   },
@@ -25,7 +25,7 @@ const HUB_FAQS = [
     qAr: "هل المحتوى مجاني بالكامل؟",
     qEn: "Is the content completely free?",
     aAr: "نعم، دون تسجيل أو بريد إلكتروني. الأسعار المذكورة هي أسعار نخبة المعلنة بالدولار، وتُحدَّث عند تغيّرها.",
-    aEn: "Yes, with no sign-up or email required. Quoted prices are Nukhba's published USD rates and are updated when they change.",
+    aEn: "Yes, with no sign-up or email required. Quoted prices are Nokhba's published USD rates and are updated when they change.",
   },
   {
     qAr: "هل يمكن إعادة نشر المقالات؟",
@@ -45,7 +45,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "أدلة نخبة — الدفع بـ USDT، تكلفة المواقع وخطة النمو"
-        : "Nukhba Guides — Pay with USDT, Website Costs & Growth Playbooks",
+        : "Nokhba Guides — Pay with USDT, Website Costs & Growth Playbooks",
     description:
       locale === "ar"
         ? "أدلة عملية بالعربية والإنجليزية: الدفع بالعملات الرقمية USDT خطوة بخطوة بالصور، تكلفة المواقع الحقيقية بالدولار، اختيار الوكالة، إطلاق متجر، والظهور في محركات الذكاء الاصطناعي."
@@ -101,7 +101,7 @@ export default async function BlogPage({ searchParams }: LocalePageProps) {
             locale,
             name: ar
               ? "أدلة نخبة — الدفع بـ USDT، تكلفة المواقع وخطة النمو"
-              : "Nukhba Guides — Crypto Payments, Website Costs & Growth",
+              : "Nokhba Guides — Crypto Payments, Website Costs & Growth",
             description: ar
               ? "أدلة عملية بالعربية والإنجليزية: الدفع بـ USDT خطوة بخطوة بالصور، تكلفة المواقع بالدولار، اختيار الوكالة، إطلاق المتجر، والظهور في محركات الذكاء الاصطناعي."
               : "Practical English and Arabic guides: the USDT photo payment guide first, then USD website pricing, agency selection, e-commerce launch and AI search visibility.",

@@ -1,8 +1,10 @@
 import { getSiteData } from "@/lib/store";
 import type { PricingPlanData } from "@/lib/site-types";
 import { SectionsStudio } from "./sections-studio";
+import { requireAdmin } from "@/lib/auth";
 
 export default async function AdminSectionsPage() {
+  await requireAdmin();
   const { config, content } = await getSiteData();
 
   return (

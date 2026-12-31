@@ -76,7 +76,7 @@ export async function traceTelegram<T>(
     try { return await work(trace); }
     catch (error) { failed = true; throw error; }
     finally {
-      if (process.env.TELEGRAM_PERF_LOG === "1" || process.env.VERCEL_ENV === "preview") {
+      if (process.env.TELEGRAM_PERF_LOG === "1") {
         console.info(JSON.stringify({
           source: "telegram.performance", scope,
           durationMs: round(performance.now() - trace.started), failed,

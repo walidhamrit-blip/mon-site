@@ -74,14 +74,16 @@ test("chaque offre est traitée indépendamment (une panne ne bloque pas les aut
 
 test("le cron est protégé par CRON_SECRET", () => {
   assert.match(CRON, /process\.env\.CRON_SECRET/);
-  assert.match(CRON, /Bearer/);
+  // Comparaison à temps constante centralisée (audit sécurité 2026-12).
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.doesNotMatch(CRON, /get\("authorization"\)\s*!==/);
   assert.match(CRON, /syncG2gStockAndPrice\(\)/);
 });
 
-test("le cron est configuré dans vercel.json quotidiennement", () => {
-  const vercel = read("vercel.json");
-  assert.match(vercel, /"path": "\/api\/cron\/g2g-stock-price"/);
-  assert.match(vercel, /"0 6 \* \* \*"/);
+test("le cron est planifié quotidiennement au plan de cron", () => {
+  const plan = read("config/crons.json");
+  assert.match(plan, /"path": "\/api\/cron\/g2g-stock-price"/);
+  assert.match(plan, /"0 6 \* \* \*"/);
 });
 
 test("le cron a maxDuration = 60", () => {

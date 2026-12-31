@@ -1,4 +1,9 @@
 import { measureTelegram } from "@/lib/telegram-performance";
+import { getEmergencyCatalogSnapshot } from "@/lib/emergency-catalog";
+import {
+  evaluateEmergencySnapshotActivation,
+  isEmergencyStaticMode,
+} from "@/lib/emergency-static-core";
 import { applyGiftCardSalesPolicy } from "@/lib/digital-sales-policy";
 import { applyCompetitorPricing } from "@/lib/competitor-pricing";
 import { siteConfig } from "@/lib/config";
@@ -14,13 +19,16 @@ import {
   getFazercardsDigitalCatalog,
 } from "@/lib/fazercards-catalog";
 import {
+  DigitalOverridesUnavailableError,
   invalidateDigitalOverridesCache,
   readDigitalOverrides,
 } from "@/lib/digital-overrides";
 import {
+  EMPTY_DIGITAL_OVERRIDES_STATE,
   applyDigitalOverrides,
   stripInternalProductFields,
 } from "@/lib/digital-overrides-core";
+import { findDigitalProductBySlug } from "@/lib/digital-product-identity";
 import {
   PUBLIC_DIGITAL_STATUSES,
   denominationMinQuantity,
@@ -54,6 +62,8 @@ const DEFAULT_DIGITAL_PRODUCT_IMAGES = new Map(
 interface CatalogFailure {
   at: number;
   message: string;
+  /** Cause racine de la panne courante. */
+  reason: "database_unreachable" | "supplier_unavailable";
 }
 
 let catalogFailure: CatalogFailure | null = null;
@@ -61,7 +71,7 @@ let catalogFailure: CatalogFailure | null = null;
 export interface DigitalCatalogStatus {
   /** Vrai quand une base est configurée mais qu'elle ne répond plus. */
   degraded: boolean;
-  reason: "database_unreachable" | null;
+  reason: "database_unreachable" | "supplier_unavailable" | null;
   message: string | null;
   /** Horodatage ISO du premier échec encore en cours. */
   since: string | null;
@@ -80,6 +90,42 @@ function recordCatalogFailure(error: unknown): void {
   catalogFailure = {
     at: catalogFailure?.at ?? Date.now(),
     message: error instanceof Error ? error.message : String(error),
+    reason: "database_unreachable",
+  };
+}
+
+/**
+ * Fournisseur configuré mais copie introuvable (ni mémoire, ni base, et
+ * rattrapage refusé/throttlé) : le repli sur les fiches de démonstration
+ * n'est PAS un catalogue sain. Constat du 05/12/2026 : ce repli était servi
+ * et mis en cache comme un catalogue normal — 11 fiches annoncées à Google
+ * (ItemList) sans aucun bandeau, pendant des heures.
+ *
+ * La panne base (déjà enregistrée) reste prioritaire : c'est elle la cause
+ * racine quand `getStoredCatalog` a aussi échoué.
+ */
+function recordSupplierCatalogFailure(): void {
+  if (!databaseConfigured()) return;
+  if (catalogFailure) return;
+  catalogFailure = {
+    at: Date.now(),
+    message:
+      "Catalogue fournisseur indisponible (copie en mémoire et copie en base introuvables) — repli sur les fiches de démonstration.",
+    reason: "supplier_unavailable",
+  };
+}
+
+/**
+ * Surcharges admin illisibles (base injoignable, non configurée ou erreur SQL,
+ * sans copie en mémoire) : le catalogue public est refusé plutôt que de
+ * réafficher des fiches masquées ou d'ignorer des prix personnalisés.
+ */
+function recordOverridesFailure(): void {
+  catalogFailure = {
+    at: Date.now(),
+    message:
+      "Surcharges de la boutique illisibles (base) — catalogue indisponible par sécurité, aucun achat possible.",
+    reason: "database_unreachable",
   };
 }
 
@@ -94,7 +140,7 @@ export function digitalCatalogStatus(): DigitalCatalogStatus {
   }
   return {
     degraded: true,
-    reason: "database_unreachable",
+    reason: catalogFailure.reason,
     message: catalogFailure.message,
     since: new Date(catalogFailure.at).toISOString(),
   };
@@ -350,11 +396,15 @@ function withSupplier(products: DigitalProduct[]): DigitalProduct[] {
  *   n'apparaissent jamais sur le site public.
  */
 async function getStoredCatalog(
-  options: { publicOnly?: boolean } = {},
+  options: { publicOnly?: boolean; readOnly?: boolean } = {},
 ): Promise<DigitalProduct[]> {
-  const { publicOnly = true } = options;
+  const { publicOnly = true, readOnly = false } = options;
   try {
-    await measureTelegram("db_catalog_init", () => ensureSeeded());
+    // Lecture publique (`readOnly`) : jamais de seed (DDL + INSERT) pendant
+    // une visite. Le seed reste réservé à l'administration.
+    if (!readOnly) {
+      await measureTelegram("db_catalog_init", () => ensureSeeded());
+    }
     const rows = await measureTelegram("db_products", () => db
       .select()
       .from(digitalProducts)
@@ -420,7 +470,7 @@ async function getLiveCatalog(): Promise<DigitalProduct[] | null> {
     // Rendu de page : jamais de synchronisation complète ici (elle dépasse
     // le temps d'exécution d'une fonction serverless). On lit la copie en
     // cache/base, rafraîchie par le cron.
-    const { products, stale } = await getFazercardsDigitalCatalog({ noSync: true });
+    const { products, stale } = await getFazercardsDigitalCatalog({ readOnly: true });
     if (stale) {
       console.warn("[digital] catalogue fournisseur servi depuis un cache périmé");
     }
@@ -457,6 +507,26 @@ async function readDigitalCatalog(
   const { publicOnly = true } = options;
   if (!publicOnly) return getStoredCatalog({ publicOnly: false });
 
+  // Mode statique de secours (voir docs/mode-statique-secours.md) : quand
+  // `NOKHBA_EMERGENCY_STATIC_MODE=1` est explicitement activé, la lecture
+  // PUBLIQUE sert le snapshot versionné codé en dur — avant le mémo, avant
+  // le fournisseur et avant toute requête Neon ou surcharge en base.
+  // Le chemin administration (`publicOnly: false`, ci-dessus) et toutes les
+  // écritures restent inchangés ; mode désactivé => branche inerte.
+  if (isEmergencyStaticMode()) {
+    const snapshot = getEmergencyCatalogSnapshot();
+    // Garde-fou production : un snapshot seed/démonstration ne doit jamais
+    // être servi comme le catalogue réel en production (échec explicite
+    // plutôt qu'un faux catalogue). Voir evaluateEmergencySnapshotActivation.
+    const activation = evaluateEmergencySnapshotActivation(snapshot);
+    if (!activation.ok) {
+      throw new Error(
+        `[emergency-static] activation refusée en production (source du snapshot : "${snapshot.source}"). Régénérez le catalogue réel avec \`npm run catalog:export-static\` (BASE_URL=<URL publique du site>) avant d'activer NOKHBA_EMERGENCY_STATIC_MODE.`,
+      );
+    }
+    return snapshot.products;
+  }
+
   // Mémo court : `/codes` est rendu à chaque requête, et sans lui chaque
   // visite (donc chaque passage de robot) relisait la base. Les écritures
   // invalident explicitement le mémo (voir `clearPublicCatalogCache`).
@@ -465,9 +535,36 @@ async function readDigitalCatalog(
     return publicCatalogCache.products;
   }
 
+  // Fail-closed : sans surcharges lisibles, on ne sert ni ne vend rien.
+  // `readOnly` : un SELECT seul, aucun DDL, aucun appel fournisseur.
+  let overridesState: Awaited<ReturnType<typeof readDigitalOverrides>>;
+  try {
+    overridesState = await readDigitalOverrides({ readOnly: true });
+  } catch (error) {
+    if (!(error instanceof DigitalOverridesUnavailableError)) throw error;
+    if (error.reason === "not_configured") {
+      // Aucune base configurée (CI, développement) : aucune surcharge ne peut
+      // exister, donc rien à masquer ni à re-prix. Le catalogue par défaut est
+      // servi, comme le prévoit le mode sans base. La caisse, elle, refuse
+      // toujours sans base (voir checkout et Telegram).
+      overridesState = EMPTY_DIGITAL_OVERRIDES_STATE;
+    } else {
+      // Base configurée mais illisible : fail-closed, rien n'est servi.
+      console.error("[digital] surcharges illisibles, catalogue public refusé");
+      recordOverridesFailure();
+      return [];
+    }
+  }
+  // Surcharges lisibles : une éventuelle panne « surcharges » antérieure est
+  // levée. Les pannes catalogue sont enregistrées plus bas, dans cet appel.
+  clearCatalogFailure();
+
   const live = await getLiveCatalog();
   let products: DigitalProduct[];
   if (live) {
+    // La copie fournisseur répond : la panne éventuelle (base OU fournisseur)
+    // est terminée, le repli ne doit plus être déclaré dégradé.
+    clearCatalogFailure();
     // Les fiches maison (recharge Steam par identifiant…) n'existent pas chez
     // le fournisseur : elles sont alignées ici, fusionnées au catalogue live,
     // puis passées aux surcharges admin (masquage, prix manuel). Les fiches
@@ -481,7 +578,6 @@ async function readDigitalCatalog(
     // savait les vendre (panne constatée le 30/11/2026 : 0
     // `subscription_code` affiché). Les dédoublonnages de slug et de statut
     // public sont appliqués par `applyDigitalOverrides`.
-    const overridesState = await readDigitalOverrides();
     const alignedOwn = applyCompetitorPricing(OWN_DIGITAL_PRODUCTS, siteConfig.pricingAlignment);
     products = applyDigitalOverrides(
       withOwnProducts([...live.map(stripInternalProductFields), ...alignedOwn]),
@@ -490,14 +586,21 @@ async function readDigitalCatalog(
     );
   } else {
     const storedBase = withOwnProducts(
-      (await getStoredCatalog({ publicOnly: false })).map(applyGiftCardSalesPolicy),
+      (await getStoredCatalog({ publicOnly: false, readOnly: true })).map(applyGiftCardSalesPolicy),
     );
-    const overridesState = await readDigitalOverrides();
     products = applyDigitalOverrides(storedBase, overridesState, {
       publicOnly: true,
       keepInternalFields: false,
     });
     products = applyCompetitorPricing(products, siteConfig.pricingAlignment);
+    // Fournisseur configuré mais copie introuvable : ce repli n'est pas un
+    // catalogue sain. On le déclare dégradé — pas de mémo 2 min (condition
+    // ci-dessous), pas d'ItemList/Store annoncés à Google, bandeau visible —
+    // jusqu'à ce qu'une synchro (rattrapage d'instance froide, cron,
+    // POST admin) ramène la copie fournisseur.
+    if (fazercardsConfigured()) {
+      recordSupplierCatalogFailure();
+    }
   }
   // On ne mémorise pas un repli dû à une panne : dès que la base revient,
   // la page doit le voir tout de suite plutôt qu'au bout de deux minutes.
@@ -535,7 +638,7 @@ export async function getAdminBoutiqueCatalog(): Promise<AdminBoutiqueCatalogDat
 
   if (fazercardsConfigured()) {
     try {
-      const fzr = await getFazercardsCatalog({ noSync: true });
+      const fzr = await getFazercardsCatalog({ readOnly: true });
       if (fzr.products.length > 0) {
         baseProducts = fzr.products.map((p, idx) => fazercardsProductToDigital(p, idx));
         source = "fazercards";
@@ -587,7 +690,7 @@ export async function getDigitalProductBySlug(
   slug: string,
 ): Promise<DigitalProduct | null> {
   const catalog = await getDigitalCatalog({ publicOnly: true });
-  return catalog.find((product) => product.slug === slug) ?? null;
+  return findDigitalProductBySlug(catalog, slug);
 }
 
 /** Fiche unique par identifiant interne (admin). */

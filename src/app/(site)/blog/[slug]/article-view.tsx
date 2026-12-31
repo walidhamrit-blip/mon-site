@@ -84,7 +84,7 @@ export function ArticleView({
     whatsapp,
     ar
       ? `مرحبا نخبة 👋 قرأت دليل «${article.h1Ar}» وأريد عرض سعر لمشروعي.`
-      : `Hello Nukhba 👋 I read your guide “${article.h1En}” and I'd like a quote for my project.`,
+      : `Hello Nokhba 👋 I read your guide “${article.h1En}” and I'd like a quote for my project.`,
   );
 
   return (

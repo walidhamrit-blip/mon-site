@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowUpRight, Package, ShieldCheck } from "lucide-react";
 import type { DigitalProduct } from "@/lib/digital-types";
 import { MARGIN_TIERS, MIN_RETAIL_USD } from "@/lib/fazercards-pricing";
+import { FazercardsRefreshButton } from "./fazercards-refresh-button";
 
 /**
  * Panneau du catalogue FazerCards dans l'administration.
@@ -71,6 +72,7 @@ export function FazercardsCatalogPanel({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <FazercardsRefreshButton />
           <Link
             href="/admin/digital/products"
             className="inline-flex items-center gap-1.5 rounded-lg bg-stone-900 px-3 py-2 text-[12px] font-bold text-white hover:bg-stone-800"
@@ -100,8 +102,8 @@ export function FazercardsCatalogPanel({
       {stale && !error && (
         <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] leading-5 text-amber-900">
           Copie servie depuis le cache : les prix peuvent dater de la dernière
-          synchronisation. Utilisez <code>/api/fazercards/catalog?refresh=1</code>{" "}
-          pour forcer une mise à jour.
+          synchronisation. Utilisez « Synchroniser maintenant » pour forcer une
+          mise à jour.
         </div>
       )}
 

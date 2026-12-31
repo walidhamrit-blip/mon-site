@@ -16,7 +16,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
   return pageMetadata(config, {
     path: "/abonnements/suivi",
     locale,
-    title: locale === "ar" ? "متابعة الاشتراك — نخبة" : "Subscription Tracking — Nukhba",
+    title: locale === "ar" ? "متابعة الاشتراك — نخبة" : "Subscription Tracking — Nokhba",
     description: locale === "ar"
       ? "تابع حالة اشتراكك وموعد التجديد وفترة السماح."
       : "Track your subscription status, renewal date and grace period.",

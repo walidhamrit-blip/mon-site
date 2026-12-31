@@ -28,6 +28,8 @@ import {
   mergeManifest,
   summarizeResults,
   captureAll,
+  shouldTrimMargins,
+  MANUAL_MOBILE_PREVIEW_SLUGS,
 } from "./capture-previews.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
@@ -324,6 +326,42 @@ test("une capture récente est ignorée sauf avec --force", async () => {
   assert.equal(writes.length, 2);
 });
 
+test("un visuel manuel n'est jamais recapturé, même avec --force", async () => {
+  const previous = {
+    version: 1,
+    generatedAt: "2026-12-29T00:00:00.000Z",
+    projects: {
+      "https://elara.pages.dev": {
+        slug: "elara-maison-beaute",
+        desktop: "/previews/elara-maison-beaute-desktop.webp",
+        mobile: "/previews/elara-maison-beaute-mobile.webp",
+        hash: "manualhash00",
+        capturedAt: "2026-12-29T00:00:00.000Z",
+        status: "ok",
+        screenshot: false,
+        source: "manual",
+      },
+    },
+  };
+  const manual = [
+    { slug: "elara-maison-beaute", previewUrl: "https://elara.pages.dev/", title: "Élara" },
+  ];
+  const { deps, writes } = fakeDeps();
+  const { results, updates, manifest } = await captureAll({
+    demos: manual,
+    previousManifest: previous,
+    deps,
+    options: { force: true },
+    now: new Date("2026-12-30T00:00:00.000Z"),
+  });
+  assert.equal(results[0].outcome, "skipped");
+  assert.equal(results[0].reason, "manual_preview");
+  assert.equal(writes.length, 0);
+  // l'entrée manuelle (hash + visuel) est conservée intacte dans le manifeste
+  assert.equal(updates["https://elara.pages.dev"].hash, "manualhash00");
+  assert.equal(manifest.projects["https://elara.pages.dev"].source, "manual");
+});
+
 test("--only limite le run sans supprimer les autres entrées du manifeste", async () => {
   const previous = {
     version: 1,
@@ -497,8 +535,8 @@ test("le manifeste committé est valide et couvre les captures existantes", () =
 });
 
 test("findPreviewEntry / previewSrc gèrent l'anti-cache et les absences", () => {
-  const expected = onDiskManifest.projects["https://al-manhaj-company.vercel.app"];
-  const entry = manifestLib.findPreviewEntry("https://al-manhaj-company.vercel.app/");
+  const expected = onDiskManifest.projects["https://al-manhaj-company.pages.dev"];
+  const entry = manifestLib.findPreviewEntry("https://al-manhaj-company.pages.dev/");
   assert.ok(entry);
   assert.equal(entry.slug, "al-manhaj-company");
   assert.match(entry.hash, /^[A-Za-z0-9_-]{10}$/);
@@ -519,9 +557,9 @@ test("findPreviewEntry / previewSrc gèrent l'anti-cache et les absences", () =>
 });
 
 test("getDemoPreview privilégie le manifeste puis retombe sur l'image du portfolio", () => {
-  const expected = onDiskManifest.projects["https://hala-dun.vercel.app"];
+  const expected = onDiskManifest.projects["https://hala-ak1.pages.dev"];
   const known = manifestLib.getDemoPreview(
-    { previewUrl: "https://hala-dun.vercel.app", image: "https://cdn/x.jpg" },
+    { previewUrl: "https://hala-ak1.pages.dev", image: "https://cdn/x.jpg" },
     "desktop",
   );
   assert.equal(known.src, `${expected.desktop}?v=${expected.hash}`);
@@ -538,7 +576,7 @@ test("getDemoPreview privilégie le manifeste puis retombe sur l'image du portfo
 
 test("getDemoPreviewImages renvoie des chemins uniques sans query", () => {
   const images = manifestLib.getDemoPreviewImages({
-    previewUrl: "https://m-et-outillage-modele-3.vercel.app",
+    previewUrl: "https://ripo-teck-outillage.pages.dev",
   });
   assert.ok(images.length >= 1);
   for (const img of images) {
@@ -563,9 +601,9 @@ test("getDemoPreviewImages renvoie des chemins uniques sans query", () => {
 });
 
 test("getProjectPreview (carrousel) lit le manifeste", () => {
-  const expected = onDiskManifest.projects["https://al-manhaj-company.vercel.app"];
+  const expected = onDiskManifest.projects["https://al-manhaj-company.pages.dev"];
   const demo = {
-    previewUrl: "https://al-manhaj-company.vercel.app/",
+    previewUrl: "https://al-manhaj-company.pages.dev/",
     image: "https://cdn/x.jpg",
   };
   const desktop = projectPreview(demo, "desktop");
@@ -575,11 +613,78 @@ test("getProjectPreview (carrousel) lit le manifeste", () => {
 
 test("getDemoCapturedAt renvoie une date exploitable par le sitemap", () => {
   const date = manifestLib.getDemoCapturedAt({
-    previewUrl: "https://al-manhaj-company.vercel.app",
+    previewUrl: "https://al-manhaj-company.pages.dev",
   });
   assert.ok(date instanceof Date && !Number.isNaN(date.getTime()));
   assert.equal(
     manifestLib.getDemoCapturedAt({ previewUrl: "https://inconnu.example.com" }),
     null,
   );
+});
+
+/* ─────────────── Aperçus mobiles : cadrage et visuels figés ─────────────── */
+
+test("le recadrage sur le contenu ne s'applique qu'aux pages perdues dans leurs marges", () => {
+  // Capture normale : la page remplit le viewport (le trim ne retire rien).
+  assert.equal(
+    shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: { width: 780, height: 1359 } }),
+    false,
+  );
+  // Page encastrée dans une colonne : la moitié du cadre est unie.
+  assert.equal(
+    shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: { width: 475, height: 842 } }),
+    true,
+  );
+  // Métadonnées manquantes : on ne touche à rien.
+  assert.equal(shouldTrimMargins({ source: { width: 780, height: 1386 }, trimmed: {} }), false);
+  assert.equal(shouldTrimMargins({}), false);
+});
+
+test("une démo au visuel mobile figé garde son aperçu mobile et suit le desktop", async () => {
+  const slug = [...MANUAL_MOBILE_PREVIEW_SLUGS][0];
+  assert.ok(slug, "au moins un visuel mobile figé");
+  const url = `https://${slug}.example.com`;
+  const previous = {
+    version: MANIFEST_VERSION,
+    generatedAt: "2026-09-01T00:00:00.000Z",
+    projects: {
+      [url]: {
+        slug,
+        desktop: `/previews/${slug}-desktop.webp`,
+        mobile: `/previews/${slug}-mobile.webp`,
+        hash: "fige000000",
+        capturedAt: "2026-09-01T00:00:00.000Z",
+        status: "ok",
+        screenshot: true,
+        source: "playwright",
+      },
+    },
+  };
+  const writes = [];
+  const frozen = Buffer.from("webp:mobile-fige");
+  const result = await captureAll({
+    demos: [{ slug, previewUrl: url, title: "Figé" }],
+    previousManifest: previous,
+    deps: {
+      capture: async () => Buffer.from("png:fresh"),
+      convert: async (buffer, size) => ({
+        buffer: Buffer.from(`webp:${size.width}x${size.height}:${buffer.toString()}`),
+        hash: "hash",
+      }),
+      previewExists: async () => true,
+      readPreview: async (path) =>
+        path === `/previews/${slug}-mobile.webp` ? frozen : null,
+      writePreview: async (path, buffer) => writes.push({ path, buffer }),
+    },
+    options: { force: true },
+    now: new Date("2026-12-30T12:00:00.000Z"),
+  });
+
+  // Seul le desktop est réécrit : le mobile figé n'est jamais recapturé.
+  assert.deepEqual(writes.map((write) => write.path), [`/previews/${slug}-desktop.webp`]);
+  const entry = result.updates[url];
+  assert.equal(entry.mobile, `/previews/${slug}-mobile.webp`, "chemin mobile conservé");
+  assert.equal(entry.desktop, `/previews/${slug}-desktop.webp`);
+  assert.match(entry.hash, /^[A-Za-z0-9_-]{10}$/, "empreinte recalculée avec le visuel figé");
+  assert.match(entry.hash, /[^-]/, "l'empreinte dépend bien du mobile figé");
 });

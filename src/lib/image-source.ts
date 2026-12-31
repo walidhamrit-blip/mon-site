@@ -20,20 +20,22 @@
 export const OPTIMIZED_IMAGE_HOSTS = [
   "images.unsplash.com",
   "images.pexels.com",
-  // Sites clients déployés sur Vercel, nommés un par un : `**.vercel.app`
-  // suffisait à proxifier n'importe quel déploiement Vercel tiers.
-  "demo-cabinet-medecin.vercel.app",
-  "al-manhaj-company.vercel.app",
-  "m-et-outillage-modele-3.vercel.app",
-  "tulin-magazin.vercel.app",
-  "pizzeria-demo1.vercel.app",
-  "demo-meubles.vercel.app",
-  "hala-dun.vercel.app",
-  "demo-jouets.vercel.app",
-  "al-massa.vercel.app",
-  "al-bay.vercel.app",
-  "alssadaka-sanitary.vercel.app",
-  "smartphine-demo.vercel.app",
+  // Sites clients déployés, nommés un par un (Cloudflare Pages pour les
+  // démos migrées, Vercel pour les dernières non migrées) : un wildcard
+  // `**.pages.dev` / `**.vercel.app` proxifierait n'importe quel site tiers.
+  "al-manhaj-company.pages.dev",
+  "ripo-teck-outillage.pages.dev",
+  "tulin-magazin.pages.dev",
+  "pizzeria-demo1.pages.dev",
+  "demo-meubles.pages.dev",
+  "hala-ak1.pages.dev",
+  "demo-jouets.pages.dev",
+  "al-bay.pages.dev",
+  "myphone-tripoli.pages.dev",
+  // La Dolce Maison (Worker Cloudflare + assets R2, domaine officiel du
+  // client) : visuel du catalogue utilisé comme image de la fiche démo
+  // (Open Graph, cartes de secteur).
+  "dolce.org.ly",
 ] as const;
 
 const OPTIMIZED = new Set<string>(OPTIMIZED_IMAGE_HOSTS);

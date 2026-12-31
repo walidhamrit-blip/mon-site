@@ -15,10 +15,10 @@ jobs:
 
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Installation Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
 
@@ -37,7 +37,7 @@ jobs:
           LEAD_NOTIFICATION_EMAIL: ${{ vars.LEAD_NOTIFICATION_EMAIL }}
 
       - name: Publication du rapport
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: geo-citations-report
           path: reports/

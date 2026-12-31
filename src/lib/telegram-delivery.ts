@@ -26,6 +26,7 @@ import { and, eq, isNull, sql } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { digitalOrders, telegramOrderWatches } from "@/db/schema";
 import { decryptDigitalCodes, digitalCodesKeyRing } from "@/lib/digital-codes";
+import { verifyTelegramWatchToken } from "@/lib/telegram-watch-token";
 
 import {
   findOrderForBot,
@@ -42,10 +43,20 @@ import {
 
 export type WatchResult =
   | { ok: true; ref: string; alreadyWatching: boolean }
-  | { ok: false; error: "order_not_found" | "bot_unavailable" | "invalid_ref" | "not_digital" };
+  | { ok: false; error: "order_not_found" | "bot_unavailable" | "invalid_ref" | "not_digital" | "unauthorized" };
 
 /**
  * Enregistre (ou retrouve) l'abonnement d'un chat à une commande.
+ *
+ * Autorisation obligatoire (le message de livraison contient les CODES) :
+ *  - `watchToken` : jeton HMAC signé par la page de suivi, transmis dans le
+ *    lien `t.me/…?start=order-<ref>-<jeton>` ; ou
+ *  - le chat est celui qui a créé la commande depuis la boutique Telegram
+ *    (`digital_orders.telegram_chat_id`) — aucune preuve supplémentaire
+ *    n'est alors nécessaire, c'est le même compte.
+ *
+ * Sans l'un des deux, l'abonnement est refusé : une référence de commande
+ * n'est pas un secret (elle figure dans les URL de suivi et les e-mails).
  *
  * `ON CONFLICT DO NOTHING` + contrainte UNIQUE `(order_ref, chat_id)` : un
  * double clic, un double `/prevenir` ou un rejeu du webhook Telegram ne crée
@@ -55,6 +66,7 @@ export async function watchOrderFromTelegram(
   chatId: string,
   rawRef: string,
   language: TelegramLocale,
+  watchToken?: string | null,
 ): Promise<WatchResult> {
   if (!telegramConfigured()) return { ok: false, error: "bot_unavailable" };
 
@@ -65,16 +77,39 @@ export async function watchOrderFromTelegram(
   if (!order) return { ok: false, error: "order_not_found" };
   if (order.kind !== "digital") return { ok: false, error: "not_digital" };
 
-  await ensureSchema();
-  const inserted = await db
-    .insert(telegramOrderWatches)
-    .values({ orderRef: ref, chatId, language })
-    .onConflictDoNothing({
-      target: [telegramOrderWatches.orderRef, telegramOrderWatches.chatId],
-    })
-    .returning({ id: telegramOrderWatches.id });
+  // Preuve de propriété : jeton signé (lien de la page de suivi) ou chat
+  // ayant créé la commande. Un tiers ne connaissant que la référence ne
+  // peut pas abonner son propre chat et recevoir les codes du client.
+  const signed = verifyTelegramWatchToken(ref, watchToken);
+  if (!signed) {
+    let ownsOrder = false;
+    try {
+      await ensureSchema();
+      const [row] = await db
+        .select({ telegramChatId: digitalOrders.telegramChatId })
+        .from(digitalOrders)
+        .where(eq(digitalOrders.ref, ref))
+        .limit(1);
+      ownsOrder = Boolean(chatId && row?.telegramChatId && row.telegramChatId === chatId);
+    } catch {
+      ownsOrder = false;
+    }
+    if (!ownsOrder) return { ok: false, error: "unauthorized" };
+  }
 
-  return { ok: true, ref, alreadyWatching: inserted.length === 0 };
+  await ensureSchema();
+  // `verified: true` marque l'abonnement comme autorisé. Un ancien abonnement
+  // (créé avant le contrôle de preuve) est réparé s'il appartient à ce chat :
+  // il ne recevra de code qu'à partir de cette validation explicite.
+  await db
+    .insert(telegramOrderWatches)
+    .values({ orderRef: ref, chatId, language, verified: true })
+    .onConflictDoUpdate({
+      target: [telegramOrderWatches.orderRef, telegramOrderWatches.chatId],
+      set: { verified: true, language },
+    });
+
+  return { ok: true, ref, alreadyWatching: false };
 }
 
 /**
@@ -159,6 +194,9 @@ export async function notifyTelegramOrderDelivered(
         and(
           eq(telegramOrderWatches.orderRef, normalized),
           isNull(telegramOrderWatches.notifiedAt),
+          // Aucun code n'est jamais envoyé à un abonnement non autorisé
+          // (lignes antérieures au contrôle de preuve, import, base copiée…).
+          eq(telegramOrderWatches.verified, true),
         ),
       )
       .returning({

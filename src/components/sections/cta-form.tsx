@@ -96,7 +96,7 @@ export function CTAForm() {
 
   const whatsappMsg = locale === "ar"
     ? `مرحبا نخبة 👋\nأريد عرض سعر لموقع.\nالنشاط: ${watch("business") || "—"}\nالقطاع: ${watch("sector")}\nالباقة: ${watch("need")}\nالميزانية: ${watch("budget")}\nالهاتف: ${watch("phone") || "—"}`
-    : `Hello Nukhba 👋 I want a quote.\nBusiness: ${watch("business") || "—"}\nSector: ${watch("sector")}\nNeed: ${watch("need")}\nBudget: ${watch("budget")}\nPhone: ${watch("phone") || "—"}`;
+    : `Hello Nokhba 👋 I want a quote.\nBusiness: ${watch("business") || "—"}\nSector: ${watch("sector")}\nNeed: ${watch("need")}\nBudget: ${watch("budget")}\nPhone: ${watch("phone") || "—"}`;
 
   return (
     <section id="lead-form" className="section">
@@ -108,7 +108,9 @@ export function CTAForm() {
               <div className="absolute -top-20 -end-20 w-[500px] h-[500px] rounded-full blur-[60px] bg-[var(--accent)]" />
             </div>
             <div className="relative">
-              <div className="inline-flex px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold tracking-widest">
+              {/* Pastille opaque : le halo d'accent éclaircit la surface et ferait
+                  tomber le contraste du texte sous 4,5:1 sur les palettes dorées. */}
+              <div className="inline-flex px-3 py-1 rounded-full bg-[var(--primary)] border border-white/25 text-xs font-bold tracking-widest">
                 {locale === "ar" ? "استشارة مجانية" : "FREE CONSULT"}
               </div>
               <h2 className="mt-4 text-[clamp(1.75rem,1.2rem+1.9vw,2.6rem)] font-black leading-[1.04] tracking-[-0.025em]">
@@ -300,7 +302,7 @@ export function CTAForm() {
                 </div>
                 <h3 className="mt-4 text-xl font-black">{locale === "ar" ? "تم الإرسال بنجاح!" : "Sent successfully!"}</h3>
                 <p className="mt-2 text-sm text-[var(--muted-foreground)] max-w-[32ch] mx-auto">
-                  {locale === "ar" ? "سنرد عليك عبر واتساب خلال أوقات العمل. شكراً لثقتك بنخبة." : "We'll reply on WhatsApp during opening hours. Thanks for trusting Nukhba."}
+                  {locale === "ar" ? "سنرد عليك عبر واتساب خلال أوقات العمل. شكراً لثقتك بنخبة." : "We'll reply on WhatsApp during opening hours. Thanks for trusting Nokhba."}
                 </p>
                 <a href={whatsappLink(siteConfig.whatsapp, whatsappMsg)} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex h-11 px-5 rounded-full bg-[#0B6B3A] text-white font-bold items-center gap-2">
                   {locale === "ar" ? "متابعة على واتساب" : "Continue on WhatsApp"}

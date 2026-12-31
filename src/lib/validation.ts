@@ -2,6 +2,7 @@ import { z } from "zod";
 import { LEAD_STATUSES } from "@/lib/site-types";
 import { DIGITAL_KINDS, DIGITAL_STATUSES } from "@/lib/digital-types";
 import { DEFAULT_THEME_ID } from "@/lib/themes";
+import { isValidDemoPublicationDate } from "@/lib/demo-order";
 import {
   MANUAL_PAYMENT_CURRENCIES,
   MANUAL_PAYMENT_LIMITS,
@@ -19,6 +20,11 @@ import {
   isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
 } from "@/lib/paygate-config";
+import { isValidWebhookUrl } from "@/lib/webhook-validate";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 
 /* ---------- Paiements manuels sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) ---------- */
 
@@ -236,23 +242,161 @@ export const payGateConfigSchema = z
 
 /* ---------- Nouvelle demande (formulaire public -> /api/lead) ---------- */
 
+/*
+ * Découverte du 20/12/2026 dans `/admin/leads` : une salve de sondes XSS
+ * stockées (marqueur `ZQ272009`, une variable `window.__zqN` par champ —
+ * `<img onerror>`, `"><svg onload>`, `</td><script>`, `</script><script>`,
+ * `{{7*7}}`…). Ces charges n'ont PAS été exécutées à l'affichage (React
+ * échappe `{value}`, les e-mails passent par `escapeHtml`, Telegram par
+ * `escapeTelegramHtml`, l'export CSV par `csvCell`) — la preuve : elles
+ * s'affichent en texte brut dans l'administration. Mais elles étaient
+ * entrées en base : les anciens schémas acceptaient n'importe quelle
+ * chaîne pour les champs « à choix », donc un POST direct contournait les
+ * `<select>` du formulaire. Les listes fermées ci-dessous (clés de
+ * `lead-fields.ts`, plus les sentinelles du formulaire d'audit) et le
+ * rejet des métacaractères HTML sur les champs libres ajoutent une
+ * défense en profondeur : la charge n'est même plus stockée. L'encodage à
+ * la sortie reste la barrière principale — ne jamais s'y substituer.
+ *
+ * Campagne du 29/11/2026 (marqueur `P3cfec0d94`, `source=p3`), même
+ * pattern sur trois autres classes : injection SQL temporelle
+ * (`pg_sleep(3)`, `SLEEP(3)`, `||…||`), injection de gabarit
+ * (`{{7*7}}`, `${7*7}`, `#{7*7}`) et SSRF vers les métadonnées cloud
+ * (`http://169.254.169.254/latest/meta-data/…` glissée dans le message du
+ * formulaire d'audit). Aucune n'a pu s'exécuter : Drizzle paramètre
+ * toutes les requêtes, aucun moteur de gabarit n'évalue ces chaînes et
+ * rien ne va chercher l'URL d'audit sur le réseau. Leurs signatures sont
+ * néanmoins rejetées ci-dessous (défense en profondeur), de même que
+ * toute URL du message pointant vers un hôte privé/link-local — la
+ * détection réutilise `isValidWebhookUrl` (mêmes règles que le webhook
+ * sortant, IP encodées normalisées par le parseur d'URL).
+ */
+export const LEAD_SECTORS = [
+  "restaurant",
+  "clinic",
+  "boutique",
+  "realestate",
+  "education",
+  "hotel",
+  "other",
+  // Sentinelle de `AuditRequestForm` (source portée par la valeur brute).
+  "audit",
+] as const;
+export const LEAD_NEEDS = [
+  "static-site",
+  "content",
+  "booking",
+  "language",
+  "vitrine",
+  "vitrine-plus",
+  "shop",
+  "redesign",
+  "audit",
+] as const;
+export const LEAD_BUDGETS = [
+  "35-50",
+  "50-100",
+  "100+",
+  "quote",
+  "under-300",
+  "300-600",
+  "600-1000",
+  "1000+",
+  // Anciennes clés encore affichées par `lead-fields.ts` (historique admin).
+  "1000-1500",
+  "1500-2500",
+  "2500-4500",
+  "4500+",
+  "à définir",
+] as const;
+export const LEAD_DEADLINES = ["urgent", "7-14", "flexible", "24-48h"] as const;
+
+// Écritures « script » (balises, code, SQLi, SSTI, shell…) : voir le
+// garde-fou partagé `src/lib/script-guard.ts`, appliqué à toutes les
+// saisies publiques du site. Ici s'ajoute seulement le cas SSRF propre au
+// message d'audit (URL vers un hôte privé/link-local), ci-dessous.
+const URL_IN_TEXT = /https?:\/\/[^\s<>"']+/gi;
+
+/**
+ * Le message contient-il une URL vers un hôte privé, link-local ou de
+ * métadonnées cloud (SSRF stockée — ex. formulaire d'audit) ? Réutilise
+ * `isValidWebhookUrl` : le parseur WHATWG normalise les formes encodées
+ * (`2130706433`, `0x7f000001`, IPv6) avant comparaison aux plages privées.
+ * Une candidate non parsable est ignorée : aucun outil ne saura l'ouvrir.
+ */
+function messageHasPrivateUrl(message: string): boolean {
+  for (const match of message.matchAll(URL_IN_TEXT)) {
+    const candidate = match[0].replace(/[.,;:!?)\]}]+$/, "");
+    let parsed: URL;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      continue;
+    }
+    const host = parsed.hostname.toLowerCase();
+    // IPv6 mappée IPv4 loopback (::ffff:127.0.0.1) — hors des plages du
+    // validateur webhook, couverte ici par prudence.
+    if (/::ffff:(7f00:|127\.)/.test(host)) return true;
+    if (!isValidWebhookUrl(candidate)) return true;
+  }
+  return false;
+}
+
+const singleLine = (min: number, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(min)
+    .max(max)
+    .refine(
+      (value) => !containsScriptLikeSingleLine(value),
+      "Caractères invalides.",
+    );
+
 export const leadInputSchema = z.object({
-  business: z.string().min(2).max(300),
-  sector: z.string().min(2).max(100),
-  need: z.string().min(1).max(100),
-  budget: z.string().min(1).max(100),
-  deadline: z.string().min(1).max(100),
-  name: z.string().min(2).max(200),
-  phone: z.string().min(6).max(50),
+  business: singleLine(2, 300),
+  sector: z.enum(LEAD_SECTORS),
+  need: z.enum(LEAD_NEEDS),
+  budget: z.enum(LEAD_BUDGETS),
+  deadline: z.enum(LEAD_DEADLINES),
+  name: singleLine(2, 200),
+  phone: z
+    .string()
+    .trim()
+    .min(6)
+    .max(50)
+    .refine(
+      (value) =>
+        /^[0-9\s\-().+]+$/.test(value) &&
+        value.replace(/\D/g, "").length >= 6,
+      "Numéro de téléphone invalide.",
+    ),
   email: z
     .string()
     .email("Email invalide")
     .max(200)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide.")
     .optional()
     .or(z.literal("")),
-  message: z.string().max(4000).optional(),
-  utm: z.string().max(1000).optional(),
-  locale: z.string().max(10).optional(),
+  message: z
+    .string()
+    .max(4000)
+    .refine(
+      (value) => !containsScriptLikeText(value) && !messageHasPrivateUrl(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  utm: z
+    .string()
+    .trim()
+    .max(1000)
+    .refine(
+      (value) =>
+        !containsScriptLikeSingleLine(value) && !/["']/.test(value),
+      "Caractères invalides.",
+    )
+    .optional(),
+  locale: z.enum(["ar", "en"]).optional(),
 });
 
 export type LeadInput = z.infer<typeof leadInputSchema>;
@@ -277,6 +421,12 @@ export const demoSchema = z.object({
   features: z.array(z.string().max(200)).max(20),
   featuresEn: z.array(z.string().max(200)).max(20),
   previewUrl: z.string().max(1000),
+  /** Date éditoriale du projet, au format AAAA-MM-JJ. */
+  publishedAt: z
+    .string()
+    .max(10)
+    .refine(isValidDemoPublicationDate, "Date de publication invalide (AAAA-MM-JJ)")
+    .optional(),
   /** Formule utilisée pour classer le site (catégorie + prix). */
   planId: z.string().max(60).optional(),
   /** Numéro de catégorie affiché (1, 2, 3…). */
@@ -832,8 +982,8 @@ export const siteConfigSchema = z.object({
     registrationNumber: "",
     registrationAuthority: "",
     publisherName: "",
-    hostName: "Vercel Inc.",
-    hostWebsite: "https://vercel.com",
+    hostName: "Railway",
+    hostWebsite: "https://railway.com",
   }),
 });
 

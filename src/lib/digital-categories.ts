@@ -71,7 +71,7 @@ export const digitalCategories = [
       },
       {
         qAr: "هل أحتاج إلى إنشاء حساب في متجر نخبة للشراء؟",
-        qEn: "Do I need a store account on Nukhba to buy a gift card?",
+        qEn: "Do I need a store account on Nokhba to buy a gift card?",
         aAr: "لا، يمكنك اختيار البطاقة والفئة السعرية وإتمام الدفع مباشرةً بالبريد الإلكتروني فقط دون تسجيل حساب مسبق.",
         aEn: "No store account is required. Pick your card and denomination, enter your delivery email and complete payment in USD/USDT.",
       },
@@ -189,7 +189,7 @@ export const digitalCategories = [
         qAr: "ماذا أفعل إذا ظهر خطأ أثناء تفعيل المفتاح؟",
         qEn: "What should I do if an activation error appears?",
         aAr: "تأكّد أولاً من مطابقة إصدار البرنامج والمنطقة، وإذا استمر الخطأ تواصل مع دعم نخبة خلال 48 ساعة مرفقاً لقطة شاشة كاملة للتحقق والاستبدال عند ثبوت الخلل.",
-        aEn: "First verify that your installed software edition and region match the listing. If an issue persists, contact Nukhba support within 48 hours with a full screenshot so we can verify and replace a faulty key.",
+        aEn: "First verify that your installed software edition and region match the listing. If an issue persists, contact Nokhba support within 48 hours with a full screenshot so we can verify and replace a faulty key.",
       },
     ],
   },
@@ -232,7 +232,7 @@ export const digitalCategories = [
         qAr: "هل يتجدد الاشتراك تلقائياً أو يطلب بطاقة بنكية عند التفعيل؟",
         qEn: "Will a prepaid subscription code charge me automatically when it expires?",
         aAr: "في معظم المنصات تعمل الأكواد مسبقة الدفع على تمديد الاشتراك للمدة المحددة دون سحب تلقائي؛ بعض الخدمات قد تطلب حساباً مفعّلاً في نفس الدولة فقط.",
-        aEn: "No. Prepaid membership codes grant access for the exact purchased term without recurring billing on Nukhba.",
+        aEn: "No. Prepaid membership codes grant access for the exact purchased term without recurring billing on Nokhba.",
       },
       {
         qAr: "هل يمكن إضافة كود اشتراك جديد قبل انتهاء اشتراكي الحالي؟",

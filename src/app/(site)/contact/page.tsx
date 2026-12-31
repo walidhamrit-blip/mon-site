@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { absoluteUrl, breadcrumbJsonLd, pageMetadata, siteLocale } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { ContactClient } from "./contact-client";
@@ -17,11 +17,11 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "تواصل مع نخبة في {city} — واتساب وعرض سعر مجاني"
-        : "Contact Nukhba ({cityEn}) — Free Quote & WhatsApp",
+        : "Contact Nokhba ({cityEn}) — Free Quote & WhatsApp",
     description:
       locale === "ar"
         ? `تواصل مباشرة عبر واتساب أو الهاتف أو البريد في {city}: عرض سعر مجاني لتصميم موقعك أو متجرك بـ${WEBSITE_BASE_PRICE_USD}$ ودعم فوري لطلبات البطاقات والأكواد الرقمية.`
-        : `Message Nukhba in {cityEn} on WhatsApp, phone or email: get a free quote for your $${WEBSITE_BASE_PRICE_USD} website or online store and fast support for digital code orders.`,
+        : `Message Nokhba in {cityEn} on WhatsApp, phone or email: get a free quote for your $${WEBSITE_BASE_PRICE_USD} website or online store and fast support for digital code orders.`,
     keywords: [
       "تواصل وكالة تصميم مواقع {city}",
       "شركة ويب {country} واتساب",
@@ -48,7 +48,7 @@ export default async function ContactPage({ searchParams }: LocalePageProps) {
             "@context": "https://schema.org",
             "@type": "ContactPage",
             "@id": `${localizedAbsoluteUrl(config.url, "/contact", locale, siteLocale(config))}#contactpage`,
-            name: ar ? "تواصل مع نخبة" : "Contact Nukhba",
+            name: ar ? "تواصل مع نخبة" : "Contact Nokhba",
             url: localizedAbsoluteUrl(config.url, "/contact", locale, siteLocale(config)),
             description: ar
               ? "واتساب، هاتف وبريد إلكتروني — استشارة مجانية لمشروع موقعك في طرابلس."

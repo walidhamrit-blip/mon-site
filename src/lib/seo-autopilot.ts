@@ -127,7 +127,7 @@ export function validateAutopilotOverride(
     ["titleAr", override.titleAr],
     ["titleEn", override.titleEn],
   ] as const) {
-    const brandHits = ((title ?? "").match(/nukhba|نخبة/gi) || []).length;
+    const brandHits = ((title ?? "").match(/nokhba|nukhba|نخبة/gi) || []).length;
     if (brandHits > 1) {
       errors.push(`${name}_duplicate_brand`);
     }

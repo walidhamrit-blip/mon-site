@@ -6,6 +6,9 @@ import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl, localizedPath } from "@/lib/locale";
 import { notFound, permanentRedirect } from "next/navigation";
 import { digitalCatalogStatus } from "@/lib/digital-store";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
+import { findDigitalProductBySlug } from "@/lib/digital-product-identity";
 import {
   productPageFallback,
   resolveLegacyDigitalSlugRedirect,
@@ -54,7 +57,7 @@ export const maxDuration = 60;
  */
 async function productFromSharedCatalog(slug: string) {
   const { products } = await getPublicCatalogCached();
-  return products.find((product) => product.slug === slug) ?? null;
+  return findDigitalProductBySlug(products, slug);
 }
 
 export async function generateMetadata({
@@ -136,6 +139,11 @@ export default async function DigitalProductPage({
   }
 
   const market = resolveMarket(config.market);
+  // Région active transmise par la vitrine (`/codes?region=SA`). Lue ici une
+  // fois : elle décide des montants proposés par la fiche et le dialogue.
+  const resolvedParams = await searchParams;
+  const activeRegion =
+    typeof resolvedParams?.region === "string" ? resolvedParams.region : "all";
   const locale = await pageLocale(config, searchParams);
   const ar = locale === "ar";
   const canonical = localizedAbsoluteUrl(config.url, `/codes/${product.slug}`, locale, siteLocale(config));
@@ -206,7 +214,19 @@ export default async function DigitalProductPage({
         ]}
       />
       {category && <nav aria-label={ar ? "فئة المنتج" : "Product category"} className="site-container px-4 pt-4 sm:px-6 lg:px-8"><Link href={categoryHref(category.kind)} className="text-sm underline">{ar ? category.ar : category.en}</Link></nav>}
-      <DigitalProductDetails product={product} displayName={localeTitle} related={related} />
+      <DigitalProductDetails
+        product={product}
+        displayName={localeTitle}
+        related={related}
+        // Mode statique de secours : détecté côté serveur, transmis en prop.
+        // Désactivé (défaut), la fiche rend exactement le parcours normal.
+        staticMode={isEmergencyStaticMode()}
+        catalogGeneratedAt={getEmergencyCatalogGeneratedAt()}
+        // Contexte régional transmis depuis la vitrine (`/codes?region=SA`
+        // → `/codes/<slug>?region=SA`) : la fiche et le dialogue d'achat ne
+        // doivent pas proposer une coupure d'un autre pays.
+        region={activeRegion}
+      />
     </>
   );
 }

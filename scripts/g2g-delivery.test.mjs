@@ -78,14 +78,18 @@ test("l'échec de livraison reprogramme avec backoff plutôt qu'un échec imméd
 test("le cron est protégé par CRON_SECRET", () => {
   assert.match(CRON, /process\.env\.CRON_SECRET/);
   assert.match(CRON, /CRON_SECRET/);
-  assert.match(CRON, /Bearer \$\{secret\}/);
+  // Comparaison à temps constant centralisée (audit sécurité 2026-12) :
+  // aucune comparaison `!==` du secret ne doit réapparaître dans la route.
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.doesNotMatch(CRON, /get\("authorization"\)\s*!==/);
   assert.match(CRON, /processG2gDeliveryQueue\(/);
 });
 
-test("le cron est configuré dans vercel.json à la minute", () => {
-  const vercel = read("vercel.json");
-  assert.match(vercel, /"path": "\/api\/cron\/g2g-delivery"/);
-  assert.match(vercel, /"\* \* \* \* \*"/);
+test("le cron G2G reste suspendu au plan, le handler protégé reste disponible", () => {
+  const plan = JSON.parse(read("config/crons.json"));
+  assert.equal(plan.crons.some((cron) => cron.path === "/api/cron/g2g-delivery"), false);
+  assert.match(CRON, /hasCronSecret\(req\)/);
+  assert.match(CRON, /processG2gDeliveryQueue\(/);
 });
 
 test("le webhook ne livre pas en concurrence avec le cron", () => {

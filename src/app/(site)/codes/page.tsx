@@ -9,6 +9,8 @@ import {
 } from "@/lib/catalog-filters";
 import type { Metadata } from "next";
 import { digitalCatalogStatus, getDigitalCatalog } from "@/lib/digital-store";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -25,6 +27,7 @@ import {
 import { resolveMarket } from "@/lib/market";
 import { storeFaqs } from "@/lib/digital-seo";
 import { lowestPriceUsd } from "@/lib/digital-types";
+import { toCatalogItems } from "@/lib/digital-catalog-item";
 import { TrustpilotBadge } from "@/components/trustpilot-badge";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
@@ -102,7 +105,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
    */
   /**
    * Catalogue lu depuis le cache de DONNÉES partagé (`unstable_cache`, tag
-   * `digital-catalog`, TTL 60 s) : une instance froide ne relit plus Neon ni
+   * `digital-catalog`, TTL 650 s) : une instance froide ne relit plus Neon ni
    * ne reconstruit les ~280 fiches à chaque visite — c'est le TTFB qui
    * baisse, et le quota de calcul Neon avec lui.
    *
@@ -111,6 +114,18 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
    * `checkSupplierUnitPrice`), et le prix est recalculé côté serveur.
    */
   const products = sortByDemand(snapshot.products);
+  /**
+   * Charge utile de la GRILLE : projection allégée, calculée une fois.
+   *
+   * `products` (fiches complètes) sert au rendu serveur — JSON-LD, prix
+   * minimum, filtres validés. Le composant client `DigitalStoreView`, lui,
+   * n'affiche qu'une carte : identité, visuel, régions et montants. Lui
+   * passer la fiche entière ferait sérialiser dans le payload RSC tous les
+   * contenus SEO/GEO bilingues (`seo.faqs`, `geoSummary`, `redeemSteps`…),
+   * invisibles et jamais lus par la grille. Voir
+   * `@/lib/digital-catalog-item` pour la liste exacte des champs conservés.
+   */
+  const catalogItems = toCatalogItems(products);
   /**
    * Filtres initiaux lus dans l'adresse (`?kind=&platform=&region=&price=&sort=&q=`),
    * validés contre le catalogue : un lien partagé ouvre la vitrine déjà
@@ -170,7 +185,7 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
     "@id": `${localizedAbsoluteUrl(config.url, "/codes", locale, siteLocale(config))}#collection`,
     name: ar
       ? "بطاقات الهدايا وأكواد الألعاب والبرامج — نخبة"
-      : "Gift cards, game keys and software codes — Nukhba",
+      : "Gift cards, game keys and software codes — Nokhba",
     url: localizedAbsoluteUrl(config.url, "/codes", locale, siteLocale(config)),
     inLanguage: ar ? market.locale : "en",
     isPartOf: { "@id": absoluteUrl(config, "#website") },
@@ -223,14 +238,19 @@ export default async function CodesPage({ searchParams }: LocalePageProps) {
           ], locale),
           collectionSchema,
           storeSchema,
-          faqSchema,
+          // FAQ masquée en panne dégradée comme en mode secours (voir
+          // DigitalStoreView) : son JSON-LD ne doit décrire que du contenu
+          // visible.
+          ...(degraded || isEmergencyStaticMode() ? [] : [faqSchema]),
         ]}
       />
 
       <DigitalStoreView
-        products={products}
+        products={catalogItems}
         degraded={degraded}
         initialFilters={initialFilters}
+        staticMode={isEmergencyStaticMode()}
+        catalogGeneratedAt={getEmergencyCatalogGeneratedAt()}
         trustBadge={<TrustpilotBadge config={config} locale={locale} height="24px" />}
         telegramBot={process.env.TELEGRAM_BOT_USERNAME}
       />

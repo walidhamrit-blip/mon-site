@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { getAllKnownDemos, getSiteDataCached } from "@/lib/store";
+import { getAllKnownDemos } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import {
   breadcrumbJsonLd,
   demoJsonLd,
@@ -52,7 +53,7 @@ export async function generateMetadata({
     keywords:
       locale === "ar"
         ? [demo.sectorAr, demo.sectorEn, "تصميم مواقع {city}", "نخبة"]
-        : [demo.sectorEn, demo.sectorAr, "web design {cityEn}", "Nukhba"],
+        : [demo.sectorEn, demo.sectorAr, "web design {cityEn}", "Nokhba"],
   });
 }
 

@@ -1,5 +1,10 @@
 /**
- * Mesure du funnel — enveloppe typée autour de Vercel Web Analytics.
+ * Mesure du funnel — enveloppe typée, indépendante de l'hébergeur.
+ *
+ * Le site est auto-hébergé (Railway) : aucun script de mesure tiers n'est
+ * chargé. `trackEvent()` met les événements en file sur `window.vaq` et les
+ * remet au script de mesure qui exposerait `window.va` — le contrat est
+ * conservé, la dépendance à une plateforme externe est supprimée.
  *
  * Règles :
  *  - aucun événement n'est envoyé côté serveur (le module ne fait rien sans
@@ -9,7 +14,6 @@
  *    commande, même par erreur d'appel ;
  *  - une erreur de mesure ne casse jamais un clic : tout est encapsulé.
  */
-import { track } from "@vercel/analytics";
 
 /** Propriétés autorisées. Toute autre clé est ignorée à l'exécution. */
 const PROP_KEYS = new Set(["path", "id", "source", "kind"]);
@@ -37,10 +41,15 @@ function clean(value: string): string {
  * cas d'échec : la mesure ne doit jamais dégrader le parcours.
  */
 type AnalyticsWindow = Window & {
-  /** File d'attente officielle de Vercel, rejouée au chargement du script. */
+  /** File d'attente des événements, rejouée quand un script les consomme. */
   vaq?: unknown[];
   va?: (...args: unknown[]) => void;
 };
+
+/** Contrat d'appel du script de mesure : `va("event", { name, data })`. */
+function track(name: string, properties: Record<string, string>): void {
+  (window as AnalyticsWindow).va?.("event", { name, data: properties });
+}
 
 export function trackEvent(event: AnalyticsEvent): void {
   if (typeof window === "undefined") return;
@@ -62,13 +71,13 @@ export function trackEvent(event: AnalyticsEvent): void {
       return;
     }
 
-    // `<Analytics />` installe `window.va` dans un effet qui s'exécute APRÈS
-    // les effets des pages : un événement de montage (`service_view`,
+    // Un script de mesure installe `window.va` dans un effet qui s'exécute
+    // APRÈS les effets des pages : un événement de montage (`service_view`,
     // `checkout_start`) partirait avant, et `track()` le perdrait sans bruit.
-    // On remplit donc la file officielle `vaq`, rejouée par le script Vercel.
+    // On remplit donc la file `vaq`, rejouée au chargement du script.
     w.vaq = w.vaq ?? [];
     w.vaq.push(["event", { name, data: properties }]);
   } catch {
-    // Bloqueur de publicité, réseau coupé, Analytics désactivé : on continue.
+    // Bloqueur de publicité, réseau coupé, mesure désactivée : on continue.
   }
 }

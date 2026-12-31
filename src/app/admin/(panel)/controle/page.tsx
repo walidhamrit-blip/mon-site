@@ -38,6 +38,7 @@ import {
 import { getSiteData } from "@/lib/store";
 import { collectAllDemos } from "@/lib/site-types";
 import { ServicesHealthPanel } from "../services-health-panel";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -145,6 +146,7 @@ function Section({
 }
 
 export default async function AdminControlPage() {
+  await requireAdmin();
   const { config, content } = await getSiteData();
 
   let dbError: string | null = null;

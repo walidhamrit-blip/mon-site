@@ -52,7 +52,43 @@ export const OUTPUT_SIZES = {
   mobile: { width: 780, height: 1386 },
 };
 
+/**
+ * Démos dont la capture est un visuel **manuel** (fichier fourni à la main,
+ * `source: "manual"`), jamais réécrit par l'automatisation. Ces visuels
+ * remplacent volontairement le rendu du site externe — par exemple pour
+ * retirer une personne de la maquette. `captureAll` les ignore systématiquement
+ * (même avec `--force`) afin de ne jamais réintroduire le contenu du site live.
+ */
+export const MANUAL_PREVIEW_SLUGS = new Set(["elara-maison-beaute"]);
+
+/**
+ * Démos dont **seule** la capture mobile est fournie à la main.
+ *
+ * Le site client s'affiche au format téléphone comme une page encastrée dans
+ * une colonne (grandes marges unies à gauche et en bas) : la capture honnête
+ * du viewport donne un aperçu qui n'occupe qu'une partie du cadre, avec du
+ * blanc autour. On garde donc un visuel mobile recadré à la main, tout en
+ * laissant la capture desktop suivre le site en continu.
+ */
+export const MANUAL_MOBILE_PREVIEW_SLUGS = new Set(["toy-store-tripoly"]);
+
 /* ─────────────────────────── Helpers purs ─────────────────────────── */
+
+/**
+ * Faut-il recadrer la capture sur son contenu ?
+ *
+ * `trim()` de sharp retire la marge unie qui entoure une page. Sur une capture
+ * normale (site plein cadre), il ne retire presque rien : on garde alors
+ * l'original pour ne pas changer le cadrage existant. Quand il retire beaucoup
+ * (page perdue dans son fond, colonne étroite), on repart du contenu recadré :
+ * l'aperçu remplit enfin son cadre au lieu de flotter dans du blanc.
+ */
+export function shouldTrimMargins({ source, trimmed }, { minCoverage = 0.9 } = {}) {
+  if (!source?.width || !source?.height || !trimmed?.width || !trimmed?.height) return false;
+  const widthRatio = trimmed.width / source.width;
+  const heightRatio = trimmed.height / source.height;
+  return widthRatio < minCoverage || heightRatio < minCoverage;
+}
 
 /** Normalise une URL de projet : sans slash final, fragment ni query. */
 export function normalizePreviewUrl(url) {
@@ -195,6 +231,7 @@ export async function captureAll({
     convert = async (buffer) => ({ buffer, hash: shortHash(buffer) }),
     writePreview = async () => {},
     previewExists = async () => true,
+    readPreview = async () => null,
   } = deps;
 
   const {
@@ -220,6 +257,14 @@ export async function captureAll({
   const processOne = async (demo) => {
     const key = normalizePreviewUrl(demo.previewUrl);
     const base = { slug: demo.slug, url: key || String(demo.previewUrl ?? ""), title: demo.title };
+
+    // Visuel manuel : on conserve le fichier et l'entrée existants, sans
+    // jamais recapturer le site live (même avec --force).
+    if (MANUAL_PREVIEW_SLUGS.has(demo.slug)) {
+      const previousEntry = previousManifest?.projects?.[key] ?? null;
+      if (previousEntry) updates[key] = previousEntry;
+      return { ...base, outcome: "skipped", reason: "manual_preview" };
+    }
 
     if (!isCapturableUrl(demo.previewUrl)) {
       return { ...base, outcome: "skipped", reason: "url_non_capturable" };
@@ -275,12 +320,23 @@ export async function captureAll({
         previousEntry.desktop !== previousEntry.mobile
           ? { desktop: previousEntry.desktop, mobile: previousEntry.mobile }
           : null;
-      const files = reusable ?? previewFileNames(slug);
+      const files = reusable ? { ...reusable } : previewFileNames(slug);
 
       const desktopPng = await capture({ url: key, variant: "desktop", viewport: VIEWPORTS.desktop });
       const desktop = await convert(desktopPng, OUTPUT_SIZES.desktop);
-      const mobilePng = await capture({ url: key, variant: "mobile", viewport: VIEWPORTS.mobile });
-      const mobile = await convert(mobilePng, OUTPUT_SIZES.mobile);
+
+      // Visuel mobile figé à la main : on relit le fichier committé au lieu de
+      // le réécrire, et l'entrée garde son chemin publié.
+      const frozenMobile = MANUAL_MOBILE_PREVIEW_SLUGS.has(demo.slug) && previousEntry?.mobile;
+      if (frozenMobile) files.mobile = previousEntry.mobile;
+      const frozenBuffer = frozenMobile ? await readPreview(previousEntry.mobile) : null;
+
+      const mobile = frozenBuffer
+        ? { buffer: frozenBuffer }
+        : await convert(
+            await capture({ url: key, variant: "mobile", viewport: VIEWPORTS.mobile }),
+            OUTPUT_SIZES.mobile,
+          );
 
       const newHash = hashBuffers(desktop.buffer, mobile.buffer);
 
@@ -303,7 +359,7 @@ export async function captureAll({
       }
 
       await writePreview(files.desktop, desktop.buffer);
-      await writePreview(files.mobile, mobile.buffer);
+      if (!frozenBuffer) await writePreview(files.mobile, mobile.buffer);
 
       updates[key] = {
         slug: previousEntry?.slug && reusable ? previousEntry.slug : slug,
@@ -514,6 +570,11 @@ async function main() {
       await mkdir(dirname(target), { recursive: true });
       await writeFile(target, buffer);
     },
+    // Relit un visuel figé à la main (voir `MANUAL_MOBILE_PREVIEW_SLUGS`).
+    readPreview: async (relativePath) => {
+      const source = join(ROOT, "public", relativePath.replace(/^\//, ""));
+      return existsSync(source) ? readFile(source) : null;
+    },
   };
 
   let browser = null;
@@ -527,7 +588,21 @@ async function main() {
     }
     const sharp = await loadSharp();
     deps.convert = async (pngBuffer, size) => {
-      const buffer = await sharp(pngBuffer)
+      // Certains sites s'affichent comme encastrés dans une colonne : la
+      // capture du viewport est alors une page perdue au milieu de marges
+      // unies. On recadre sur le contenu avant de remplir le cadre, sinon
+      // l'aperçu mobile n'occupe qu'une partie du téléphone.
+      let input = pngBuffer;
+      try {
+        const source = await sharp(pngBuffer).metadata();
+        const trimmed = await sharp(pngBuffer)
+          .trim({ threshold: 12 })
+          .toBuffer({ resolveWithObject: true });
+        if (shouldTrimMargins({ source, trimmed: trimmed.info })) input = trimmed.data;
+      } catch {
+        // Recadrage best-effort : en cas d'échec, on garde la capture brute.
+      }
+      const buffer = await sharp(input)
         .resize(size.width, size.height, { fit: "cover", position: "top" })
         .webp({ quality: WEBP_QUALITY })
         .toBuffer();

@@ -6,7 +6,7 @@ import { emergencyRevokeAdminSessions, login, type ActionResult } from "@/app/ad
 
 const initialState: ActionResult = { ok: false };
 
-export function LoginForm() {
+export function LoginForm({ totpRequired }: { totpRequired: boolean }) {
   const [state, formAction, pending] = useActionState(login, initialState);
   const [revokeState, revokeAction, revokePending] = useActionState(emergencyRevokeAdminSessions, initialState);
 
@@ -34,6 +34,29 @@ export function LoginForm() {
           />
         </div>
       </div>
+
+      {totpRequired && (
+        <div>
+          <label
+            htmlFor="code"
+            className="block text-xs font-semibold uppercase tracking-wider text-stone-600 mb-2"
+          >
+            Code à 6 chiffres
+          </label>
+          <input
+            id="code"
+            name="code"
+            type="text"
+            required
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            pattern="[0-9 ]{6,7}"
+            maxLength={7}
+            placeholder="123456"
+            className="w-full h-11 rounded-xl bg-[#FAF9F6] border border-stone-300 px-3.5 text-sm tracking-[0.3em] text-stone-900 placeholder:text-stone-400 focus:outline-none focus:bg-white focus:border-[#B8923F] focus:ring-2 focus:ring-[#C6A664]/20"
+          />
+        </div>
+      )}
 
       {state.error && (
         <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs font-medium text-red-700">

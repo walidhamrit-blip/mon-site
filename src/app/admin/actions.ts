@@ -16,7 +16,8 @@ import { pingAllPublicPages } from "@/lib/indexnow";
 import { sectorSeo } from "@/lib/sectors";
 import { siteConfig } from "@/lib/config";
 import { checkRateLimitHeaders } from "@/lib/rate-limit";
-import { isAdminLoginBlocked, recordAdminSecurityEvent, revokeAllAdminSessions } from "@/lib/admin-security";
+import { consumeTotp, totpStatus } from "@/lib/totp";
+import { adminLoginGate, recordAdminSecurityEvent, revokeAdminSessionResult, revokeAllAdminSessions } from "@/lib/admin-security";
 import {
   boutiqueProductSchema,
   contentSchemas,
@@ -53,6 +54,7 @@ import { denominationUnitPrice, type DigitalProduct } from "@/lib/digital-types"
 import { computeSalePrice } from "@/lib/digital-order-core";
 import { getGiftCardProduct, reloadlyConfigured } from "@/lib/reloadly";
 import { mailDiagnostics, sendTestEmail } from "@/lib/mailer";
+import { deliveryEmailStatusClause } from "@/lib/digital-email-log-core";
 import { applyDigitalSync, type SyncApplyResult, type SyncRequest } from "@/lib/digital-sync";
 import { applyCatalogRecalc } from "@/lib/digital-audit";
 import {
@@ -84,7 +86,7 @@ function dbIssue(error: unknown): string {
   const msg = error instanceof Error ? error.message : String(error);
   console.error("[admin]", msg);
   if (/DATABASE_URL|ECONNREFUSED|ENOTFOUND|connect|password|SASL/i.test(msg)) {
-    return "Base de données inaccessible — vérifiez DATABASE_URL sur Vercel.";
+    return "Base de données inaccessible — vérifiez DATABASE_URL sur Railway (Variables du service).";
   }
   return `Échec de l'enregistrement : ${msg.slice(0, 200)}`;
 }
@@ -109,6 +111,10 @@ export async function saveFazercardsReplenishmentRule(input: unknown): Promise<A
 /* ---------------- Connexion / déconnexion ---------------- */
 
 const LOGIN_LIMIT = { windowMs: 15 * 60 * 1000, max: 10, prefix: "login" } as const;
+// Verrouillage persistant indisponible (base injoignable) : on ne peut plus
+// compter les échecs entre instances, donc la limite en mémoire devient la
+// seule protection et elle est resserrée (3 essais / 15 min au lieu de 10).
+const LOGIN_LIMIT_DEGRADED = { windowMs: 15 * 60 * 1000, max: 3, prefix: "login-degrade" } as const;
 
 export async function login(
   _prev: ActionResult,
@@ -118,11 +124,12 @@ export async function login(
   // n'est pas confondu avec d'autres utilisateurs : la clé composite
   // (voir src/lib/rate-limit.ts) garde la limite par empreinte UA aussi.
   const h = await headers();
-  if (await isAdminLoginBlocked(h)) {
+  const gate = await adminLoginGate(h);
+  if (gate === "blocked") {
     await recordAdminSecurityEvent("login_rate_limited", h, "Blocage persistant après plusieurs échecs");
     return { ok: false, error: "Accès temporairement bloqué après plusieurs échecs. Réessayez dans 15 minutes." };
   }
-  const decision = checkRateLimitHeaders(LOGIN_LIMIT, h);
+  const decision = checkRateLimitHeaders(gate === "unavailable" ? LOGIN_LIMIT_DEGRADED : LOGIN_LIMIT, h);
   if (!decision.allow) {
     await recordAdminSecurityEvent("login_rate_limited", h, "Limite de connexion atteinte");
     return {
@@ -135,12 +142,22 @@ export async function login(
   if (result === "unconfigured") {
     return {
       ok: false,
-      error: "ADMIN_PASSWORD n'est pas configuré sur Vercel (Settings → Environment Variables).",
+      error: "ADMIN_PASSWORD n'est pas configuré sur Railway (Variables du service).",
     };
   }
   if (result !== "ok") {
     await recordAdminSecurityEvent("login_failed", h, "Mot de passe invalide");
     return { ok: false, error: "Mot de passe incorrect." };
+  }
+
+  // Second facteur : les échecs comptent dans le même blocage persistant.
+  const totp = totpStatus();
+  if (totp === "misconfigured") {
+    return { ok: false, error: "ADMIN_TOTP_SECRET est invalide : corrigez ou supprimez cette variable." };
+  }
+  if (totp === "enabled" && !consumeTotp(String(formData.get("code") ?? ""))) {
+    await recordAdminSecurityEvent("login_failed", h, "Code de double authentification invalide");
+    return { ok: false, error: "Code à 6 chiffres incorrect ou déjà utilisé." };
   }
 
   await recordAdminSecurityEvent("login_success", h, "Connexion admin réussie");
@@ -149,9 +166,8 @@ export async function login(
   const forwardedProto = h.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
   const useSecureCookie =
     forwardedProto === "https" ||
-    Boolean(process.env.VERCEL) ||
     (process.env.NODE_ENV === "production" && forwardedProto !== "http");
-  // Préfixe `__Host-` sur HTTPS (Vercel / reverse-proxy TLS) : impose
+  // Préfixe `__Host-` sur HTTPS (Railway / reverse-proxy TLS) : impose
   // `Path=/` et `Secure`. Sur HTTP local (`next start` hors TLS), on utilise
   // le cookie sans préfixe `__Host-` pour éviter un rejet navigateur.
   const cookieName = useSecureCookie ? `__Host-${ADMIN_COOKIE}` : ADMIN_COOKIE;
@@ -189,8 +205,31 @@ export async function emergencyRevokeAdminSessions(
 
 export async function logout(): Promise<void> {
   const store = await cookies();
+  // Révoque d'abord le jeton présenté (empreinte seule persistée en base) :
+  // une copie du cookie faite avant la déconnexion ne doit plus ouvrir de
+  // session. Les autres sessions (autres appareils) restent intactes — la
+  // révocation globale d'urgence reste un geste séparé, protégé par mot de
+  // passe. Si la base est injoignable, la révocation ne peut pas être
+  // persistée, mais `isAdminAuthenticated()` échoue alors fermé : aucun
+  // jeton ne passe pendant l'incident.
+  //
+  // Distinction explicite : la suppression du cookie ci-dessous n'est que la
+  // déconnexion LOCALE de ce navigateur. Si une session vivante n'a pas pu
+  // être révoquée côté serveur (`persistence-failed`), on ne présente jamais
+  // la déconnexion comme une révocation réussie : la page de connexion
+  // affiche un avertissement générique (aucun détail technique), la copie
+  // éventuelle de l'ancien jeton pouvant rester valide jusqu'à expiration.
+  // Un jeton invalide/déjà expiré (`not-a-live-session`) ne déclenche pas
+  // cet avertissement : il ne peut plus authentifier personne.
+  let revocationFailed = false;
+  for (const name of cookieCandidatesForDelete()) {
+    const token = store.get(name)?.value;
+    if (token && (await revokeAdminSessionResult(token)) === "persistence-failed") {
+      revocationFailed = true;
+    }
+  }
   for (const name of cookieCandidatesForDelete()) store.delete(name);
-  redirect("/admin/login");
+  redirect(revocationFailed ? "/admin/login?logout=revocation_failed" : "/admin/login");
 }
 
 function cookieCandidatesForDelete(): string[] {
@@ -525,15 +564,15 @@ const LEAD_SECTOR_TO_DEMO_SECTOR: Record<string, string> = {
 
 // Images placeholder par secteur (Unsplash optimisé)
 const SECTOR_IMAGES: Record<string, string> = {
-  medical: "https://demo-cabinet-medecin.vercel.app/images/doctor.jpg",
+  medical: "https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=1200&q=80",
   restaurant: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80",
-  beauty: "https://hala-dun.vercel.app/images/hero-perfume.jpg",
+  beauty: "https://hala-ak1.pages.dev/images/hero-perfume.jpg",
   furniture: "https://images.unsplash.com/photo-1618221195710-dd6b41faaea6?auto=format&fit=crop&w=1200&q=85",
   toys: "https://images.unsplash.com/photo-1596461404969-9ae70f2830c1?q=80&w=1200&auto=format&fit=crop",
   appliances: "https://images.pexels.com/photos/6585763/pexels-photo-6585763.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
-  electronics: "https://smartphine-demo.vercel.app/images/hero-phone.jpg",
-  hardware: "https://m-et-outillage-modele-3.vercel.app/images/hero1.jpg",
-  stationery: "https://al-manhaj-company.vercel.app/images/new/landscape-01.jpg",
+  electronics: "https://myphone-tripoli.pages.dev/images/hero-phone.jpg",
+  hardware: "https://ripo-teck-outillage.pages.dev/images/hero1.jpg",
+  stationery: "https://al-manhaj-company.pages.dev/images/new/landscape-01.jpg",
   sanitary: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&q=80",
   other: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=800&q=80&auto=format&fit=crop",
 };
@@ -586,7 +625,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
     // Contenu de la fiche
     const business = lead.business?.trim() || lead.name?.trim() || "Projet livré";
     const title = `${business} — موقع من إنجاز نخبة`;
-    const titleEn = `${business} — website by Nukhba`;
+    const titleEn = `${business} — website by Nokhba`;
     const needLabelAr =
       lead.need === "vitrine"
         ? "موقع واجهة"
@@ -601,7 +640,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
     const description =
       `موقع ${business} في طرابلس — ${needLabelAr} أنجزته وكالة نخبة لصالح ${lead.name} (${lead.business}). القطاع: ${lead.sector}، الميزانية: ${budgetLabel}، المدة: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
     const descriptionEn =
-      `${business} website in Tripoli — ${lead.need} delivered by Nukhba for ${lead.name} (${lead.business}). Sector: ${lead.sector}, Budget: ${budgetLabel}, Deadline: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
+      `${business} website in Tripoli — ${lead.need} delivered by Nokhba for ${lead.name} (${lead.business}). Sector: ${lead.sector}, Budget: ${budgetLabel}, Deadline: ${deadlineLabel}. ${lead.message ? lead.message.slice(0, 200) : ""}`.slice(0, 480);
 
     const image = SECTOR_IMAGES[demoSectorId] ?? SECTOR_IMAGES.other;
     const color = sectorInfo ? (existingDemos.find((d) => d.sector === demoSectorId)?.color ?? "#C6A664") : "#C6A664";
@@ -649,7 +688,7 @@ export async function generateDemoFromLead(leadId: number): Promise<GenerateDemo
       `هل تمنحنا دقيقة لتقييم تجربتك على خرائط Google؟ رأيك يساعدنا كثيرًا ويثبت جودة عملنا لعملاء جدد في طرابلس 🙏\n` +
       `⭐ اترك رأيك هنا: ${googleReviewUrl}\n\n` +
       `سننشر أيضًا شهادتك (بموافقتك) على موقعنا مع before/after. شكرًا مقدمًا!\n` +
-      `— فريق نخبة | Nukhba Premium Web Agency`;
+      `— فريق نخبة | Nokhba Premium Web Agency`;
 
     const phoneDigits = lead.phone.replace(/[^0-9]/g, "");
     const whatsappUrl = `https://wa.me/${phoneDigits}?text=${encodeURIComponent(whatsappMessage)}`;
@@ -804,7 +843,7 @@ export async function sendTestEmailAction(to: string): Promise<MailTestResult> {
       provider: diagnostics.provider,
       from: diagnostics.from,
       error:
-        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) en Production sur Vercel, puis redéployez.",
+        "Aucun fournisseur d'e-mail configuré : ajoutez RESEND_API_KEY (ou SMTP_HOST / SMTP_PORT / SMTP_USER / SMTP_PASS) dans les Variables Railway, puis redéployez.",
     };
   }
   if (!address) {
@@ -931,10 +970,27 @@ export async function retryDigitalDeliveryAction(ref: string): Promise<ActionRes
     });
     revalidatePath("/admin/digital/orders");
     switch (result.outcome) {
-      case "delivered":
-        return { ok: true, message: `Commande ${orderRef} livrée — e-mail envoyé au client.` };
+      case "delivered": {
+        // D3 : livraison du code et envoi de l'e-mail sont deux verdicts
+        // distincts. On ne dit « accepté » que sur preuve du fournisseur ;
+        // un refus laisse `ok: true` (le code EST livré) mais le nomme et
+        // demande le renvoi ; l'inconnu ne prétend rien.
+        const emailStatus = deliveryEmailStatusClause(result.emailStatus, result.emailError);
+        return {
+          ok: true,
+          message:
+            result.emailStatus === "refused"
+              ? `Commande ${orderRef} livrée, mais ${emailStatus} — le code est livré, renvoyez l'e-mail au client.`
+              : result.emailStatus === "accepted"
+                ? `Commande ${orderRef} livrée — ${emailStatus}.`
+                : `Commande ${orderRef} livrée — ${emailStatus} : vérifiez « E-mail codes » dans le tableau des commandes avant d'affirmer l'envoi au client.`,
+        };
+      }
       case "already_delivered":
-        return { ok: true, message: `Commande ${orderRef} déjà livrée.` };
+        return {
+          ok: true,
+          message: `Commande ${orderRef} déjà livrée — aucun nouvel envoi tenté lors de cette relance, statut de l'e-mail non vérifié ici.`,
+        };
       case "awaiting_codes":
         return {
           ok: false,
@@ -1090,7 +1146,10 @@ export async function reviewPhoneCardPaymentAction(
     if (decision === "approved" && autoDeliver) {
       try {
         const delivery = await deliverApprovedPhoneCardOrder(ref);
-        deliveryMessage = ` ${phoneCardAutoDeliveryMessage(delivery.outcome, ref, delivery.message)}`;
+        deliveryMessage = ` ${phoneCardAutoDeliveryMessage(delivery.outcome, ref, delivery.message, {
+          status: delivery.emailStatus,
+          error: delivery.emailError,
+        })}`;
       } catch (error) {
         deliveryMessage = ` Livraison automatique impossible : ${dbIssue(error)} Saisissez le code manuellement.`;
       }

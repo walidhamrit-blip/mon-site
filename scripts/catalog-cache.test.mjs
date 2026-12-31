@@ -44,9 +44,11 @@ test("les tags décrivent des données, pas des pages", () => {
   assert.equal(CACHE_TAGS.catalog, "digital-catalog");
 });
 
-test("les durées de vie restent courtes (borne de sécurité)", () => {
-  // Le prix affiché ne doit jamais dater de plus d'une minute.
-  assert.ok(DIGITAL_CATALOG_REVALIDATE_SECONDS <= 60);
+test("les durées de vie respectent les bornes configurées", () => {
+  // Le catalogue public est revalidé toutes les 650 s (10 min 50 s) pour
+  // réduire le transfert Neon. Le prix affiché peut donc être plus ancien,
+  // mais le montant facturé reste relu en base au moment de la commande.
+  assert.equal(DIGITAL_CATALOG_REVALIDATE_SECONDS, 650);
   assert.ok(SITE_DATA_REVALIDATE_SECONDS <= 300);
 });
 
@@ -69,7 +71,9 @@ test("le plan d'invalidation couvre tags ET chemins", () => {
 
 test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
   const flat = code(catalogCache);
-  assert.match(flat, /export const getPublicCatalogCached = unstable_cache\(/);
+  // Mode normal : l'entrée cachée partagée est inchangée (tag, TTL, état de
+  // panne voyageant avec la donnée).
+  assert.match(flat, /const getPublicCatalogCachedNormal = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.catalog\]/);
   assert.match(flat, /revalidate: DIGITAL_CATALOG_REVALIDATE_SECONDS/);
   // L'état de panne est renvoyé AVEC la donnée : il ne peut pas se
@@ -77,6 +81,12 @@ test("le catalogue public passe par unstable_cache, avec tag et TTL", () => {
   assert.match(flat, /degraded: digitalCatalogStatus\(\)\.degraded/);
   assert.match(flat, /export const getSiteDataCachedShared = unstable_cache\(/);
   assert.match(flat, /tags: \[CACHE_TAGS\.site\]/);
+  // Mode secours (revue finale #401) : le snapshot embarqué (plusieurs Mo,
+  // au-delà de la limite de 2 Mo du Data Cache) est servi directement,
+  // sans écriture d'entrée trop volumineuse ni requête Neon ; le mode
+  // normal délègue ensuite à l'entrée cachée ci-dessus.
+  assert.match(flat, /if \(isEmergencyStaticMode\(\)\) \{ return \{ products: getEmergencyStaticCatalog\(\), degraded: false \}; \}/);
+  assert.match(flat, /return getPublicCatalogCachedNormal\(\);/);
 });
 
 test("les pages catalogue lisent le cache partagé, pas la base à chaque visite", () => {
@@ -84,7 +94,6 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
     ["/codes", codesPage],
     ["/codes/[slug]", productPage],
     ["/codes/category/[kind]", categoryPage],
-    ["/", homePage],
   ]) {
     assert.match(source, /getPublicCatalogCached\(\)/, `${name} doit lire le cache partagé`);
     assert.doesNotMatch(
@@ -93,6 +102,13 @@ test("les pages catalogue lisent le cache partagé, pas la base à chaque visite
       `${name} ne doit plus appeler getDigitalCatalog directement au rendu`,
     );
   }
+  // Refonte 2026-12-21 : l'accueil ne lit plus le catalogue vivant (la
+  // boutique n'y est qu'un lien « Nos produits numériques » en tout dernier,
+  // sans vitrine produits). Il continue de lire le cache partagé des données
+  // du site, mais jamais le catalogue public.
+  assert.match(homePage, /getSiteDataCachedShared/);
+  assert.doesNotMatch(code(homePage), /getPublicCatalogCached\(\)/);
+  assert.doesNotMatch(code(homePage), /getDigitalCatalog\(/);
   // La fiche produit ne relit plus le catalogue via getDigitalProductBySlug
   // (seul le commentaire d'en-tête en parle encore, pour expliquer le choix).
   assert.doesNotMatch(code(productPage), /getDigitalProductBySlug/);
@@ -107,7 +123,8 @@ test("l'état de panne affiché reste celui de la lecture", () => {
     code(categoryPage),
     /const degraded = snapshot\.degraded \|\| digitalCatalogStatus\(\)\.degraded;/,
   );
-  assert.match(code(homePage), /const degraded = catalogDegraded \|\| digitalCatalogStatus\(\)\.degraded;/);
+  // L'accueil ne lit plus le catalogue (refonte 2026-12-21) : aucun état de
+  // panne catalogue à y afficher.
 });
 
 test("le panier revérifie le stock et le prix en base, en temps réel", () => {

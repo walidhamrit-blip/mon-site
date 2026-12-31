@@ -40,7 +40,7 @@ export async function loadSearchConsoleAction(
       ok: false,
       snapshot,
       message:
-        "Identifiants Search Console absents : renseignez GOOGLE_INDEXING_CLIENT_EMAIL et GOOGLE_INDEXING_PRIVATE_KEY sur Vercel (Production), puis redéployez.",
+        "Identifiants Search Console absents : renseignez GOOGLE_INDEXING_CLIENT_EMAIL et GOOGLE_INDEXING_PRIVATE_KEY sur le service Railway (Variables), puis redéployez.",
     };
   }
   if (snapshot.status === "error") {

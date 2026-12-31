@@ -24,6 +24,16 @@ export interface MailResult {
   ok: boolean;
   id?: string;
   error?: string;
+  /**
+   * `true` uniquement quand le fournisseur a **explicitement refusé**
+   * le message (réponse HTTP 4xx de Resend, réponse SMTP 5xx) : le
+   * refus est certain et vérifiable. `false` sur les issues ambiguës —
+   * HTTP 5xx, timeout, erreur réseau/connexion interrompue, fournisseur
+   * ou clé absents — où le résultat réel peut rester inconnu (le
+   * message a pu être accepté avant l'interruption). Absent = non
+   * renseigné, à traiter comme ambigu.
+   */
+  providerRefused?: boolean;
 }
 
 import { domainFromOrigin, resolveSiteOrigin } from "@/lib/site-identity";
@@ -35,6 +45,34 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * Une erreur SMTP prouve-t-elle un refus explicite du serveur ?
+ *
+ * Oui seulement pour une réponse permanente 5xx (`responseCode` de
+ * nodemailer, ou texte de réponse commençant par 5xx) : boîte inconnue,
+ * authentification rejetée, relais refusé… Non pour une réponse 4xx
+ * (différé temporaire : le serveur demande de réessayer, l'issue finale
+ * est incertaine) et non pour les interruptions de connexion
+ * (`ECONNRESET`, `ETIMEDOUT`, `ESOCKET`, DNS…) où le serveur a pu
+ * accepter le message avant la coupure — résultat inconnu, pas refusé.
+ * Défaut prudent : `false`.
+ */
+export function smtpErrorIsExplicitRefusal(error: unknown): boolean {
+  if (error && typeof error === "object") {
+    const candidate = error as {
+      responseCode?: unknown;
+      response?: unknown;
+    };
+    if (typeof candidate.responseCode === "number") {
+      return candidate.responseCode >= 500 && candidate.responseCode < 600;
+    }
+    if (typeof candidate.response === "string") {
+      return /^\s*5\d\d\b/.test(candidate.response);
+    }
+  }
+  return /^\s*5\d\d\b/.test(errorMessage(error).trim());
+}
+
 /** Expéditeur par défaut — à surcharger avec EMAIL_FROM (domaine vérifié). */
 export function mailFromAddress(): string {
   const explicit = process.env.EMAIL_FROM?.trim();
@@ -44,7 +82,7 @@ export function mailFromAddress(): string {
   const domain = (
     process.env.EMAIL_DOMAIN?.trim() || domainFromOrigin(resolveSiteOrigin())
   ).replace(/^https?:\/\//, "");
-  return `Nukhba <no-reply@${domain}>`;
+  return `Nokhba <no-reply@${domain}>`;
 }
 
 /**
@@ -103,7 +141,13 @@ export function isMailConfigured(): boolean {
 async function sendWithResend(message: OutgoingEmail): Promise<MailResult> {
   const apiKey = process.env.RESEND_API_KEY?.trim();
   if (!apiKey) {
-    return { provider: "resend", ok: false, error: "RESEND_API_KEY manquant" };
+    // Configuration absente : ce n'est pas un refus du fournisseur.
+    return {
+      provider: "resend",
+      ok: false,
+      error: "RESEND_API_KEY manquant",
+      providerRefused: false,
+    };
   }
   try {
     const response = await fetch(RESEND_ENDPOINT, {
@@ -131,6 +175,10 @@ async function sendWithResend(message: OutgoingEmail): Promise<MailResult> {
         provider: "resend",
         ok: false,
         error: `HTTP ${response.status} — ${detail.slice(0, 200)}`,
+        // HTTP 4xx = refus explicite et déterministe de l'API (validation,
+        // authentification, domaine…). HTTP 5xx = panne/ambiguïté côté
+        // fournisseur : le message a pu être accepté, on ne tranche pas.
+        providerRefused: response.status >= 400 && response.status < 500,
       };
     }
 
@@ -139,14 +187,28 @@ async function sendWithResend(message: OutgoingEmail): Promise<MailResult> {
     } | null;
     return { provider: "resend", ok: true, id: payload?.id };
   } catch (error) {
-    return { provider: "resend", ok: false, error: errorMessage(error) };
+    // Timeout (AbortSignal), réseau coupé, DNS… : `fetch` n'a pas reçu
+    // de réponse exploitable — le message a pu partir. Inconnu, jamais
+    // présenté comme un refus confirmé.
+    return {
+      provider: "resend",
+      ok: false,
+      error: errorMessage(error),
+      providerRefused: false,
+    };
   }
 }
 
 async function sendWithSmtp(message: OutgoingEmail): Promise<MailResult> {
   const host = process.env.SMTP_HOST?.trim();
   if (!host) {
-    return { provider: "smtp", ok: false, error: "SMTP_HOST manquant" };
+    // Configuration absente : pas un refus du serveur SMTP.
+    return {
+      provider: "smtp",
+      ok: false,
+      error: "SMTP_HOST manquant",
+      providerRefused: false,
+    };
   }
   try {
     // Import dynamique : nodemailer n'est chargé que si le SMTP est utilisé.
@@ -176,7 +238,14 @@ async function sendWithSmtp(message: OutgoingEmail): Promise<MailResult> {
 
     return { provider: "smtp", ok: true, id: info.messageId };
   } catch (error) {
-    return { provider: "smtp", ok: false, error: errorMessage(error) };
+    return {
+      provider: "smtp",
+      ok: false,
+      error: errorMessage(error),
+      // Réponse SMTP 5xx explicite = refus certain ; interruption de
+      // connexion/timeout = résultat inconnu (voir le helper).
+      providerRefused: smtpErrorIsExplicitRefusal(error),
+    };
   }
 }
 
@@ -222,7 +291,12 @@ export function mailDiagnostics(): MailDiagnostics {
 export async function sendTestEmail(to: string): Promise<MailResult> {
   const address = to.trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(address)) {
-    return { provider: activeMailProvider(), ok: false, error: "Adresse de destination invalide." };
+    return {
+      provider: activeMailProvider(),
+      ok: false,
+      error: "Adresse de destination invalide.",
+      providerRefused: false,
+    };
   }
   const diagnostics = mailDiagnostics();
   const text = [
@@ -238,7 +312,7 @@ export async function sendTestEmail(to: string): Promise<MailResult> {
   ].join("\n");
   return sendEmail({
     to: address,
-    subject: "Test d'envoi — Nukhba codes & cartes cadeaux",
+    subject: "Test d'envoi — Nokhba codes & cartes cadeaux",
     text,
     html: `<p>Test d'envoi — boutique des codes &amp; cartes cadeaux.</p>
 <ul>
@@ -260,5 +334,7 @@ export async function sendEmail(message: OutgoingEmail): Promise<MailResult> {
     provider: "none",
     ok: false,
     error: "aucun fournisseur d'e-mail configuré (RESEND_API_KEY ou SMTP_HOST)",
+    // Aucun fournisseur contacté : jamais un refus de fournisseur.
+    providerRefused: false,
   };
 }

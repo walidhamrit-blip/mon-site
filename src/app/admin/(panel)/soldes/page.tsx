@@ -7,6 +7,7 @@ import {
 import { displayLyd } from "@/lib/client-credits-core";
 import { listCreditRequests, type AdminCreditRequest } from "@/lib/client-credit-requests";
 import { ClientCreditsManager } from "./client-credits-manager";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -23,6 +24,7 @@ export const metadata = {
  * suivis ici, mouvement par mouvement, jusqu'à utilisation ou remboursement.
  */
 export default async function AdminClientCreditsPage() {
+  await requireAdmin();
   let credits: Awaited<ReturnType<typeof listClientCredits>> = [];
   let movements: Awaited<ReturnType<typeof listCreditMovements>> = [];
   let requests: AdminCreditRequest[] = [];
@@ -61,7 +63,7 @@ export default async function AdminClientCreditsPage() {
 
       {dbError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur Vercel.
+          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur le service Railway.
           <p className="mt-1 text-xs text-red-700">{dbError}</p>
         </div>
       ) : (

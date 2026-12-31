@@ -18,7 +18,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "تطبيقات الجوال والويب القادمة — نخبة"
-        : "Mobile & Web Apps Coming Soon — Nukhba",
+        : "Mobile & Web Apps Coming Soon — Nokhba",
     description:
       locale === "ar"
         ? "تطبيقات الجوال والويب في طرابلس قيد التحضير — حلول ذكية للمتاجر والعيادات والمطاعم على iOS وAndroid والويب مع تسجيل للإطلاق المبكر."
@@ -27,9 +27,9 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
       "تطبيقات جوال ليبيا",
       "برمجة تطبيقات طرابلس",
       "تطبيقات متاجر وعيادات",
-      "Nukhba mobile apps Libya",
+      "Nokhba mobile apps Libya",
       "web apps Tripoli",
-      "Nukhba apps coming soon",
+      "Nokhba apps coming soon",
     ],
   });
 }

@@ -6,6 +6,10 @@ import { orders } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
 import { getSiteData } from "@/lib/store";
 import { resolveDemoClassification, resolvePlanPriceBreakdown } from "@/lib/classification";
+import {
+  frontEndModuleTotalUsd,
+  getFrontEndModuleSelection,
+} from "@/lib/website-offer";
 import { collectAllDemos } from "@/lib/site-types";
 import {
   createInvoice,
@@ -19,6 +23,10 @@ import {
   trancheRef,
 } from "@/lib/installments";
 import { siteBaseUrl } from "@/lib/site-url";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 import {
   createTrackingToken,
   newOrderReference,
@@ -82,21 +90,44 @@ const createPaymentSchema = z
     /** Montant libre en USD (mode flex uniquement). */
     amountUsd: z.number().positive().optional(),
     /** Description libre du paiement flexible (acompte, solde…). */
-    description: z.string().max(120).optional(),
+    description: z
+      .string()
+      .max(120)
+      .refine((value) => !containsScriptLikeText(value), "Description invalide.")
+      .optional(),
     planId: z.string().min(1).max(64).optional(),
     /** Site du portfolio acheté ; son éventuel prix modèle spécifique est recalculé côté serveur. */
     demoSlug: z.string().min(1).max(100).optional(),
+    /** Module front-end supplémentaire validé contre la démo côté serveur. */
+    frontEndModuleId: z.string().min(1).max(64).optional(),
     /** Jeton de suivi, exigé pour refacturer une commande protégée. */
     trackingToken: z.string().max(200).optional(),
     /** Référence d'une tranche existante à régler (2e, 3e versement…). */
     orderRef: z.string().min(3).max(80).optional(),
     /** 1 = paiement total, 2 ou 3 = paiement en tranches. */
     installments: z.number().int().min(1).max(3).optional(),
-    name: z.string().max(120).optional(),
-    email: z.string().email().max(254).optional(),
-    phone: z.string().max(40).optional(),
+    name: z
+      .string()
+      .max(120)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide.")
+      .optional(),
+    email: z
+      .string()
+      .email()
+      .max(254)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide.")
+      .optional(),
+    phone: z
+      .string()
+      .max(40)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide.")
+      .optional(),
     locale: z.enum(["ar", "en"]).optional(),
-    utm: z.string().max(500).optional(),
+    utm: z
+      .string()
+      .max(500)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Origine invalide.")
+      .optional(),
     paymentMethod: z.enum(["nowpayments", "paygate", "manual"]).optional(),
     /**
      * Paiement manuel sans passerelle (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna) :
@@ -107,10 +138,30 @@ const createPaymentSchema = z
     manualPayment: z
       .object({
         method: z.enum(MANUAL_PAYMENT_METHODS),
-        senderName: z.string().trim().min(2).max(MANUAL_PAYMENT_LIMITS.senderName),
-        senderAccount: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.senderAccount),
-        transactionRef: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.transactionRef),
-        note: z.string().trim().max(MANUAL_PAYMENT_LIMITS.note).optional(),
+        senderName: z
+          .string()
+          .trim()
+          .min(2)
+          .max(MANUAL_PAYMENT_LIMITS.senderName)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+        senderAccount: z
+          .string()
+          .trim()
+          .min(3)
+          .max(MANUAL_PAYMENT_LIMITS.senderAccount)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Compte invalide."),
+        transactionRef: z
+          .string()
+          .trim()
+          .min(3)
+          .max(MANUAL_PAYMENT_LIMITS.transactionRef)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Référence invalide."),
+        note: z
+          .string()
+          .trim()
+          .max(MANUAL_PAYMENT_LIMITS.note)
+          .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+          .optional(),
         quoteAccepted: z.boolean().optional(),
         quote: z
           .object({
@@ -932,7 +983,7 @@ export async function POST(req: Request) {
       source: "config",
       status: null,
       message:
-        "NOWPAYMENTS_API_KEY absente du serveur (variable d'environnement non définie, ou non appliquée à l'environnement Production — après ajout sur Vercel, redéployer)",
+        "NOWPAYMENTS_API_KEY absente du serveur (variable d'environnement non définie, ou non appliquée à l'environnement Railway — après ajout dans les variables Railway, redéployer le service)",
     });
   }
 
@@ -1028,6 +1079,17 @@ export async function POST(req: Request) {
     });
   }
 
+  const frontEndModule = getFrontEndModuleSelection(
+    demo?.slug,
+    data.frontEndModuleId,
+  );
+  if (data.frontEndModuleId && !frontEndModule) {
+    return errorResponse("module_not_payable", 400, {
+      source: "input",
+      status: null,
+      message: `Le module front-end « ${data.frontEndModuleId} » n'est pas disponible pour ce site.`,
+    });
+  }
   const modelPriceUsd = demoClassification?.priceUsd ?? plan.priceUsd;
   if (typeof modelPriceUsd !== "number" || !Number.isFinite(modelPriceUsd) || modelPriceUsd <= 0) {
     return errorResponse("plan_not_payable", 400, {
@@ -1041,14 +1103,15 @@ export async function POST(req: Request) {
   // modifier le prix du modèle, le pourcentage ni le total facturé.
   const priceBreakdown = resolvePlanPriceBreakdown(plan, modelPriceUsd);
   const customizationUsd = priceBreakdown.customizationUsd;
-  const grossTotalUsd = priceBreakdown.totalPriceUsd;
-  if (customizationUsd == null || grossTotalUsd == null) {
+  const baseTotalUsd = priceBreakdown.totalPriceUsd;
+  if (customizationUsd == null || baseTotalUsd == null) {
     return errorResponse("customization_quote_required", 400, {
       source: "config",
       status: null,
       message: `Le taux de personnalisation de la formule « ${plan.id} » doit être renseigné dans Réglages → Tarifs avant tout paiement.`,
     });
   }
+  const grossTotalUsd = frontEndModuleTotalUsd(baseTotalUsd, frontEndModule);
 
   const count =
     data.installments && isInstallmentCount(data.installments)
@@ -1059,8 +1122,10 @@ export async function POST(req: Request) {
   // navigateur — le total est recalculé ici, à partir du prix admin.
   const totalUsd = grossTotalUsd;
   const projectName = demo?.titleEn || plan.nameEn;
-  const priceDetails = `model $${modelPriceUsd} + customization $${customizationUsd}`;
-  const planLabel = `${projectName} (${priceDetails})`.slice(0, 190);
+  const priceDetails = `model $${modelPriceUsd} + customization $${customizationUsd}${
+    frontEndModule ? ` + ${frontEndModule.nameEn} $${frontEndModule.priceUsd}` : ""
+  }`;
+  const planLabel = `${frontEndModule ? `[${frontEndModule.id}] ` : ""}${projectName} (${priceDetails})`.slice(0, 190);
 
   const usdTranches = splitAmount(totalUsd, count);
 

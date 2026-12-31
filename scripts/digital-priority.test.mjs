@@ -298,10 +298,9 @@ test("la grille affiche tout le catalogue sans faire exploser le rendu", () => {
   // Choix produit : aucune pagination. Le coût est contenu autrement.
   assert.match(catalogComponent, /contentVisibility: "auto"/);
   assert.match(catalogComponent, /containIntrinsicSize: "auto 460px"/);
-  // L'animation d'apparition est bornée aux premières cartes (un observateur
-  // par carte sinon, sur 399 fiches).
-  assert.match(catalogComponent, /const REVEAL_LIMIT = 16;/);
-  assert.match(catalogComponent, /if \(index >= REVEAL_LIMIT\)/);
+  // Aucune carte n'attend l'hydratation : un `opacity: 0` initial laissait les
+  // premières fiches invisibles tant que le JavaScript n'était pas chargé.
+  assert.doesNotMatch(catalogComponent, /framer-motion|whileInView|<m\.article/);
   assert.doesNotMatch(catalogComponent, /<button[^>]*>\s*\{ar \? "Voir plus"/);
 });
 

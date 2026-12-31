@@ -13,6 +13,7 @@ import {
   fazercardsConfigured,
 } from "@/lib/fazercards";
 import { fazercardsCatalogStatusLive } from "@/lib/fazercards-catalog";
+import { readStoredFazercardsCatalogStatus } from "@/lib/fazercards-catalog-store";
 import { databaseConfigured } from "@/lib/digital-store";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { resolveLivePayGateConfig } from "@/lib/paygate";
@@ -111,15 +112,15 @@ function databaseHint(message: string): string {
  * Utilisée pour localiser la cause d'un échec de création de paiement :
  *  - `database.connected:false` → `DATABASE_URL` absente ou base injoignable ;
  *  - `nowpayments.apiKeyConfigured:false` → `NOWPAYMENTS_API_KEY` absente
- *    de l'environnement qui sert cette route (Vercel : vérifier
- *    l'environnement « Production » puis redéployer) ;
+ *    de l'environnement qui sert cette route (Railway : vérifier
+ *    l'environnement « production » puis redéployer le service) ;
  *  - `nowpayments.reachable:false` → sortie réseau vers NOWPayments bloquée ;
  *  - `nowpayments.apiKeyValid:false` → la clé est refusée par
  *    l'environnement visé (`apiKeyError` = corps exact du refus) : clé
  *    sandbox contre API production ou inversement (les deux environnements
  *    sont séparés), secret IPN collé à la place de la clé API, ou clé
  *    tronquée/régénérée. `apiKeyValid:true` = paiements réellement possibles ;
- *  - `vercel.env` / `vercel.commit` → quel déploiement sert la réponse.
+ *  - `host.env` / `host.deploymentUrl` → quel déploiement sert la réponse.
  */
 /** Limite le mode public : la sonde reste ouverte, mais pas martelable. */
 const PUBLIC_LIMIT = {
@@ -274,6 +275,12 @@ export async function GET(req: Request) {
     // Hydraté depuis la copie partagée : une instance neuve n'a pas de
     // cache mémoire, et un `products: 0` mensonger fausse tout diagnostic.
     catalog: await fazercardsCatalogStatusLive(),
+    // Copie persistée en base : c'est elle qui permet à une instance froide
+    // de servir le catalogue sans resynchroniser. `missing`/`error` ici +
+    // `catalog.products: 0` sur une autre route = exactement le scénario du
+    // 05/12/2026 (vitrine rendant les fiches de démonstration).
+    // Diagnostic public : lecture seule, aucun DDL.
+    storedCatalog: await readStoredFazercardsCatalogStatus({ readOnly: true }),
     error: fazercardsCheck.error,
   };
 
@@ -310,6 +317,13 @@ export async function GET(req: Request) {
       "Catalogue public en mode dégradé (repli) : les fiches du sitemap sont retirées tant que la base ne répond pas.",
     );
   }
+  if (fazercardsCheck.configured && fazercards.storedCatalog.status !== "ok") {
+    warnings.push(
+      fazercards.storedCatalog.status === "missing"
+        ? "Copie du catalogue fournisseur introuvable en base. La lecture publique ne déclenche aucun rattrapage : la vitrine retombe sur les fiches de démonstration jusqu'à la prochaine synchronisation. Lancez « Synchroniser maintenant » dans Admin → Digital → FazerCards, ou attendez le cron autorisé."
+        : `Copie du catalogue fournisseur illisible (base) : ${fazercards.storedCatalog.message ?? "erreur inconnue"}`,
+    );
+  }
   if (!diagnostics.configured) {
     warnings.push(
       "Aucun fournisseur d'e-mail configuré : les codes achetés ne peuvent pas être livrés.",
@@ -332,7 +346,7 @@ export async function GET(req: Request) {
    */
   if (process.env.LEAD_NOTIFICATION_EMAIL?.trim() && !configuredLeadRecipient()) {
     warnings.push(
-      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable sur Vercel.`,
+      `LEAD_NOTIFICATION_EMAIL ne contient pas une adresse e-mail valide (valeur actuelle ignorée) : les demandes partent vers ${siteConfig.email}. Corriger la variable Railway.`,
     );
   }
   if (leadRecipient === siteConfig.email) {
@@ -402,15 +416,23 @@ export async function GET(req: Request) {
       ok,
       time: new Date().toISOString(),
       siteUrl: (process.env.SITE_URL?.trim() || siteConfig.url).replace(/\/+$/, ""),
-      vercel: {
-        env: process.env.VERCEL_ENV ?? process.env.NODE_ENV ?? null,
+      /**
+       * Environnement réel du processus Railway uniquement
+       * (`RAILWAY_ENVIRONMENT`, `RAILWAY_PUBLIC_DOMAIN`). Aucune variable
+       * d'un ancien hébergeur n'est lue.
+       */
+      host: {
+        env:
+          process.env.RAILWAY_ENVIRONMENT ??
+          process.env.NODE_ENV ??
+          null,
         // Le SHA du commit est volontairement omis : sur une route publique
         // il pourrait aider un attaquant à corréler des CVE framework avec
         // une version précise. On garde `deploymentUrl` (utile au debug
         // pour savoir si l'utilisateur parle au bon environnement) et
-        // `env` (production/preview).
-        deploymentUrl: process.env.VERCEL_URL
-          ? `https://${process.env.VERCEL_URL}`
+        // `env` (environnement Railway du processus).
+        deploymentUrl: process.env.RAILWAY_PUBLIC_DOMAIN
+          ? `https://${process.env.RAILWAY_PUBLIC_DOMAIN}`
           : null,
       },
       database,

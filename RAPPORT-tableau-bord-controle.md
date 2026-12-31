@@ -1,6 +1,6 @@
 # Rapport — Tableau de bord de contrôle du site
 
-**Projet :** mon-site (Nukhba Studio) — Next.js 16 (App Router, Turbopack) + PostgreSQL (Drizzle)
+**Projet :** mon-site (Nokhba Studio) — Next.js 16 (App Router, Turbopack) + PostgreSQL (Drizzle)
 **Branche :** `arena/e6a34e15-mon-site`
 **Date :** 02/12/2026
 **Auteur :** Agent Arena

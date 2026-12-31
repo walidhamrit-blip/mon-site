@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { absoluteUrl, breadcrumbJsonLd, pageMetadata, siteLocale } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { sectorSeo, sectorIds } from "@/lib/sectors";
@@ -39,12 +39,12 @@ export default async function SectorsIndexPage({ searchParams }: LocalePageProps
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "@id": `${localizedAbsoluteUrl(config.url, "/sectors", locale, siteLocale(config))}#collection`,
-    name: locale === "ar" ? "قطاعات تصميم المواقع — نخبة" : "Website Design by Sector — Nukhba",
-    alternateName: locale === "ar" ? "Website Design by Sector — Nukhba" : "قطاعات تصميم المواقع — نخبة",
+    name: locale === "ar" ? "قطاعات تصميم المواقع — نخبة" : "Website Design by Sector — Nokhba",
+    alternateName: locale === "ar" ? "Website Design by Sector — Nokhba" : "قطاعات تصميم المواقع — نخبة",
     description:
       locale === "ar"
         ? "تصفح خدمات نخبة حسب قطاع نشاطك في طرابلس"
-        : "Browse Nukhba website models and industry solutions tailored to your business sector.",
+        : "Browse Nokhba website models and industry solutions tailored to your business sector.",
     url: localizedAbsoluteUrl(config.url, "/sectors", locale, siteLocale(config)),
     inLanguage: locale,
     isPartOf: { "@id": absoluteUrl(config, "#website") },

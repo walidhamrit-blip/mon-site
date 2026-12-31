@@ -11,11 +11,13 @@ import {
   Wallet,
   Repeat,
   ShieldAlert,
+  ShieldCheck,
   SlidersHorizontal,
   Blocks,
   Globe,
   AppWindow,
   FileText,
+  Fingerprint,
   Camera,
   Gift,
   ShoppingBag,
@@ -72,6 +74,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
     { title: "Vue d’ensemble", items: [
       { href: "/admin", label: "Tableau de bord", sublabel: "Parcours publics & activité", icon: LayoutDashboard, exact: true },
       { href: "/admin/controle", label: "Contrôle & supervision", sublabel: "Santé services & indicateurs", icon: Activity },
+      { href: "/admin/acces", label: "Accès & trafic", sublabel: "Connexions admin & audience mesurée", icon: Fingerprint },
     ] },
     { title: "Boutique digitale", items: [
       { href: "/admin/digital", label: "Catalogue & fournisseurs", sublabel: "FazerCards, solde & disponibilité", icon: Gift },
@@ -93,6 +96,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
       { href: "/admin/content", label: "Textes, FAQ & Avis", sublabel: "Contenus partagés arabe / anglais", icon: FileText },
       { href: "/admin/media", label: "Bannières & images", sublabel: "Accueil, boutique & sections", icon: Camera },
       { href: "/admin/settings", label: "Identité, thèmes & tarifs", sublabel: "Contacts, FazerCards & offres web", icon: Settings },
+      { href: "/admin/securite", label: "Sécurité", sublabel: "Double authentification", icon: ShieldCheck },
       { href: "/admin/search-console", label: "Search Console & SEO", sublabel: "Clics, positions 11–20 & sitemap", icon: Search },
       { href: "/admin/telegram", label: "Bot Telegram", sublabel: "Alertes ventes, suivi & campagnes", icon: Send },
     ] },
@@ -118,7 +122,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
             </div>
             <div>
               <div className="text-sm font-black tracking-tight text-stone-900">
-                Nukhba Studio
+                Nokhba Studio
               </div>
               <div className="text-[11px] font-medium text-stone-500">
                 Panneau d’administration
@@ -235,7 +239,7 @@ export function AdminNav({ newLeads, paidOrders }: Props) {
           <span className="h-7 w-7 rounded-lg bg-stone-900 text-[#E5CA87] grid place-items-center text-sm">
             ن
           </span>
-          <span>Nukhba Admin</span>
+          <span>Nokhba Admin</span>
         </Link>
         <div className="flex items-center gap-2">
           {newLeads > 0 && (

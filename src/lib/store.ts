@@ -306,6 +306,39 @@ const LEGACY_PLACEHOLDER_SLUGS = new Set([
   "safir-hotel",
 ]);
 
+/**
+ * Démos retirées du catalogue par décision éditoriale. La galerie peut être
+ * stockée en base (`settings.content_demos`) : sans ce filtre, une fiche
+ * supprimée du code réapparaîtrait tant que l'administrateur n'a pas
+ * réenregistré la liste depuis /admin. Le slug reste réservé — une ancienne
+ * fiche ne peut pas revenir par une sauvegarde antérieure.
+ */
+const RETIRED_DEMO_SLUGS = new Set([
+  "cabinet-sante-medecin",
+  "al-massa-mattresses",
+  "cinematic-scroll",
+]);
+
+/**
+ * Modèles du catalogue codé qui doivent toujours figurer dans la galerie
+ * publique, même si la liste enregistrée en base (`content_demos`) ne les
+ * contient pas. Sans ce filet, une sauvegarde admin partie d'une ancienne
+ * liste fait définitivement disparaître des démos pourtant mergées dans le
+ * code — cas réel de décembre 2026 : `fashion-2` (Atelier Véra) et
+ * `boutique-vetements-orientales` (Olfa Création), ajoutées par PR le
+ * 2026-12-24, étaient absentes de la galerie en production faute d'avoir
+ * été réenregistrées dans la liste en base. La déduplication se fait par
+ * slug ET par URL d'aperçu normalisée : une fiche renommée dans l'admin
+ * (slug différent, même `previewUrl`) ne crée pas de doublon. Toutes les
+ * autres suppressions admin restent respectées (voir `resolveDemos`).
+ */
+const ALWAYS_INCLUDED_DEMO_SLUGS = new Set([
+  "fashion-2",
+  "boutique-vetements-orientales",
+  "elara-maison-beaute",
+  "argima-maison-beaute",
+]);
+
 const DEMO_SEO_KEYS = [
   "metaTitle",
   "metaDescription",
@@ -346,6 +379,7 @@ function backfillClassification(base: Demo, stored: Demo): Demo {
     planId: stored.planId ?? base.planId,
     categoryTier: stored.categoryTier ?? base.categoryTier,
     priceUsd: stored.priceUsd !== undefined ? stored.priceUsd : base.priceUsd,
+    publishedAt: stored.publishedAt ?? base.publishedAt,
     metaTitle: pickDemoSeoField("metaTitle", base, stored, storedTemplate, baseTemplate),
     metaDescription: pickDemoSeoField("metaDescription", base, stored, storedTemplate, baseTemplate),
     metaTitleEn: pickDemoSeoField("metaTitleEn", base, stored, storedTemplate, baseTemplate),
@@ -359,7 +393,9 @@ function backfillClassification(base: Demo, stored: Demo): Demo {
  * Résout la galerie des sites :
  * - Si `content_demos` n'a jamais été enregistré en base, retourne les démos par défaut.
  * - Si `content_demos` a été enregistré par l'administrateur, respecte exactement
- *   les ajouts ET les suppressions (sans réinjecter les sites supprimés).
+ *   les ajouts ET les suppressions (sans réinjecter les sites supprimés) —
+ *   à l'exception des modèles `ALWAYS_INCLUDED_DEMO_SLUGS`, réinjectés depuis
+ *   le catalogue codé lorsqu'ils manquent à la liste en base (voir ci-dessus).
  */
 function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): Demo[] {
   const defaults = (fallback as Demo[]).map((d) => ensureDemoSeoFields(d));
@@ -369,10 +405,12 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
   if (!Array.isArray(value)) return defaults;
 
   const stored = (value as Demo[]).filter(
-    (d) => !(LEGACY_PLACEHOLDER_SLUGS.has(d.slug) && (!d.previewUrl || d.previewUrl === "#")),
+    (d) =>
+      !RETIRED_DEMO_SLUGS.has(String(d?.slug ?? "").trim()) &&
+      !(LEGACY_PLACEHOLDER_SLUGS.has(d.slug) && (!d.previewUrl || d.previewUrl === "#")),
   );
 
-  return stored.map((item) => {
+  const resolved = stored.map((item) => {
     const base = defaults.find(
       (def) =>
         def.slug === item.slug ||
@@ -381,6 +419,35 @@ function resolveDemos(map: Map<string, unknown>, fallback: readonly unknown[]): 
     const merged = base ? backfillClassification(base, item) : item;
     return ensureDemoSeoFields(merged);
   });
+
+  // Filet de sécurité : les modèles toujours inclus absents de la liste en
+  // base (slug inconnu ET URL d'aperçu différente, slash final ignoré) sont
+  // réinjectés depuis les défauts codés, en fin de liste — le tri public par
+  // date de publication les replace ensuite en tête de galerie.
+  // Clé de comparaison d'URL : schéma/hôte insensibles à la casse (une
+  // saisie admin en `HTTPS://…` doit dédupliquer avec le défaut codé).
+  const normalizePreviewUrl = (url?: string) => {
+    const trimmed = String(url ?? "").trim();
+    try {
+      const parsed = new URL(trimmed);
+      parsed.hash = "";
+      parsed.search = "";
+      return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+    } catch {
+      return trimmed.replace(/[#?].*$/, "").replace(/\/+$/, "");
+    }
+  };
+  const presentSlugs = new Set(resolved.map((d) => d.slug));
+  const presentPreviewUrls = new Set(
+    resolved.map((d) => normalizePreviewUrl(d.previewUrl)).filter(Boolean),
+  );
+  const forced = defaults.filter(
+    (d) =>
+      ALWAYS_INCLUDED_DEMO_SLUGS.has(d.slug) &&
+      !presentSlugs.has(d.slug) &&
+      !presentPreviewUrls.has(normalizePreviewUrl(d.previewUrl)),
+  );
+  return [...resolved, ...forced];
 }
 
 function resolveLayout(value: unknown): HomeLayoutConfig {
@@ -570,6 +637,42 @@ export function buildSiteData(rows: { key: string; value: unknown }[]): SiteData
 }
 
 /**
+ * Données par défaut codées en dur — le repli historique quand la base est
+ * indisponible (comportement inchangé depuis l'origine). Exporté pour le
+ * mode statique de secours : `catalog-cache.ts` s'en sert SANS requête
+ * Neon quand `NOKHBA_EMERGENCY_STATIC_MODE=1`. `getSiteData` lui-même
+ * n'est jamais court-circuité : l'administration continue de lire la base.
+ */
+export function getDefaultSiteData(): SiteData {
+  return {
+    config: siteConfig,
+    content: {
+      demos: (defaultDemos as unknown as Demo[]).map((d) => ensureDemoSeoFields(d)),
+      faqs: defaultFaqs as unknown as Faq[],
+      testimonials: defaultTestimonials as unknown as Testimonial[],
+      hero: defaultHero,
+      ribbon: defaultRibbon,
+      whyUs: defaultWhyUs,
+      process: defaultProcess,
+      headings: defaultSectionHeadings,
+      layout: {
+        entries: defaultHomeLayout.entries.map((e) => ({ ...e })),
+        customSections: [],
+      },
+      appsPage: {
+        ...defaultAppsPage,
+        items: defaultAppsPage.items.map((item) => ({ ...item })),
+      },
+      productsPage: {
+        ...defaultProductsPage,
+        items: defaultProductsPage.items.map((item) => ({ ...item })),
+      },
+      visuals: resolveVisuals(null),
+    },
+  };
+}
+
+/**
  * Lit configuration + contenu depuis la base (avec repli sur les défauts).
  * Non mise en cache : appelée par le wrapper `getSiteDataCached` et par les
  * chemins qui ont besoin de la valeur FRAÎCHE (après une écriture admin).
@@ -589,32 +692,7 @@ export async function getSiteData(): Promise<SiteData> {
       "[store] lecture des réglages impossible :",
       error instanceof Error ? error.message : error,
     );
-    return {
-      config: siteConfig,
-      content: {
-        demos: (defaultDemos as unknown as Demo[]).map((d) => ensureDemoSeoFields(d)),
-        faqs: defaultFaqs as unknown as Faq[],
-        testimonials: defaultTestimonials as unknown as Testimonial[],
-        hero: defaultHero,
-        ribbon: defaultRibbon,
-        whyUs: defaultWhyUs,
-        process: defaultProcess,
-        headings: defaultSectionHeadings,
-        layout: {
-          entries: defaultHomeLayout.entries.map((e) => ({ ...e })),
-          customSections: [],
-        },
-        appsPage: {
-          ...defaultAppsPage,
-          items: defaultAppsPage.items.map((item) => ({ ...item })),
-        },
-        productsPage: {
-          ...defaultProductsPage,
-          items: defaultProductsPage.items.map((item) => ({ ...item })),
-        },
-        visuals: resolveVisuals(null),
-      },
-    };
+    return getDefaultSiteData();
   }
 }
 

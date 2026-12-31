@@ -42,7 +42,7 @@ export function WhyUs() {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, margin: "-60px" }}
                 transition={{ delay: i * 0.05, duration: 0.5 }}
-                className="card-surface card-interactive group p-6"
+                className="card-surface card-interactive home-promise-card group p-6"
               >
                 <span className="grid h-11 w-11 place-items-center rounded-xl bg-[var(--secondary)] text-[var(--foreground)] transition-colors group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-foreground)]">
                   <Icon className="h-5 w-5" />
@@ -65,7 +65,7 @@ export function WhyUs() {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ delay: whyUs.length * 0.05, duration: 0.5 }}
-            className="group relative flex flex-col justify-between overflow-hidden rounded-[var(--radius-lg)] bg-[var(--primary)] p-6 text-[var(--primary-foreground)]"
+            className="group home-promise-cta relative flex flex-col justify-between overflow-hidden rounded-[var(--radius-lg)] bg-[var(--primary)] p-6 text-[var(--primary-foreground)]"
           >
             <span
               aria-hidden="true"

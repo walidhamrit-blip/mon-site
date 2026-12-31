@@ -4,8 +4,15 @@ import {
   createFazercardsCheckout,
   FazercardsOrderError,
 } from "@/lib/fazercards-orders";
-import { getFazercardsCatalog } from "@/lib/fazercards-catalog";
-import { readDigitalOverrides } from "@/lib/digital-overrides";
+import {
+  fazercardsCatalogMaxStaleMs,
+  getFazercardsCatalog,
+} from "@/lib/fazercards-catalog";
+import {
+  DigitalOverridesUnavailableError,
+  readDigitalOverrides,
+} from "@/lib/digital-overrides";
+import { checkoutCatalogGate } from "@/lib/fazercards-checkout-gate";
 import { resolveFazercardsCheckoutProduct } from "@/lib/digital-overrides-core";
 import {
   MANUAL_PAYMENT_CURRENCIES,
@@ -18,6 +25,10 @@ import {
   paymentBlockGuardResponse,
 } from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 
 /**
  * Création d'une commande de code / carte cadeau chez FazerCards.
@@ -35,12 +46,35 @@ const checkoutSchema = z.object({
   productId: z.string().min(1).max(120),
   denominationId: z.string().min(1).max(100),
   quantity: z.coerce.number().int().min(1).max(10).default(1),
-  email: z.string().email().max(254),
-  name: z.string().max(120).optional(),
-  phone: z.string().max(40).optional(),
+  email: z
+    .string()
+    .email()
+    .max(254)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide."),
+  name: z
+    .string()
+    .max(120)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide.")
+    .optional(),
+  phone: z
+    .string()
+    .max(40)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide.")
+    .optional(),
   locale: z.enum(["ar", "en"]).optional(),
-  // Champs acheteur dynamiques (top-ups : player_id, …) — transmis tels quels.
-  fields: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
+  // Champs acheteur dynamiques (top-ups : player_id, …) — transmis tels quels,
+  // mais sans écriture « script » (voir script-guard).
+  fields: z
+    .record(
+      z.string(),
+      z.union([
+        z
+          .string()
+          .refine((value) => !containsScriptLikeSingleLine(value), "Valeur invalide."),
+        z.number(),
+      ]),
+    )
+    .optional(),
   // Certification explicite de l'identifiant : obligatoire quand le
   // fournisseur ne sait pas vérifier le jeu (voir `playerIdGate`).
   idConfirmed: z.boolean().optional(),
@@ -50,10 +84,30 @@ const checkoutSchema = z.object({
   // appelée, et rien n'est débloqué sans un geste admin.
   manualPayment: z.object({
     method: z.enum(MANUAL_PAYMENT_METHODS),
-    senderName: z.string().trim().min(2).max(MANUAL_PAYMENT_LIMITS.senderName),
-    senderAccount: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.senderAccount),
-    transactionRef: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.transactionRef),
-    note: z.string().trim().max(MANUAL_PAYMENT_LIMITS.note).optional(),
+    senderName: z
+      .string()
+      .trim()
+      .min(2)
+      .max(MANUAL_PAYMENT_LIMITS.senderName)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+    senderAccount: z
+      .string()
+      .trim()
+      .min(3)
+      .max(MANUAL_PAYMENT_LIMITS.senderAccount)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Compte invalide."),
+    transactionRef: z
+      .string()
+      .trim()
+      .min(3)
+      .max(MANUAL_PAYMENT_LIMITS.transactionRef)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Référence invalide."),
+    note: z
+      .string()
+      .trim()
+      .max(MANUAL_PAYMENT_LIMITS.note)
+      .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+      .optional(),
     quoteAccepted: z.boolean().optional(),
     // Indicatif seulement : le serveur recalcule le devis et refuse tout écart
     // (taux modifié entre l'affichage et l'envoi).
@@ -68,8 +122,18 @@ const checkoutSchema = z.object({
   }).optional(),
   phoneCard: z.object({
     operator: z.enum(["libyana", "al_madar"]),
-    code: z.string().min(6).max(64),
-    valueLyd: z.union([z.string().max(20), z.number()]),
+    code: z
+      .string()
+      .min(6)
+      .max(64)
+      .refine((value) => !containsScriptLikeSingleLine(value), "Code invalide."),
+    valueLyd: z.union([
+      z
+        .string()
+        .max(20)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Valeur invalide."),
+      z.number(),
+    ]),
     quoteAccepted: z.boolean().optional(),
     // Indicatif seulement : ces montants sont comparés à un devis entièrement
     // recalculé côté serveur, jamais utilisés pour valoriser la commande.
@@ -83,8 +147,15 @@ const checkoutSchema = z.object({
       fetchedAt: z.string().max(40),
       stale: z.boolean(),
       references: z.array(z.object({
-        label: z.string().max(100),
-        url: z.string().url().max(200),
+        label: z
+          .string()
+          .max(100)
+          .refine((value) => !containsScriptLikeSingleLine(value), "Libellé invalide."),
+        url: z
+          .string()
+          .url()
+          .max(200)
+          .refine((value) => !containsScriptLikeSingleLine(value), "URL invalide."),
         rateLyd: z.number(),
         rateUpdatedAt: z.string().max(40),
         views: z.number().int().nonnegative().nullable(),
@@ -161,13 +232,14 @@ export async function POST(req: Request) {
   );
   if (pendingResponse) return pendingResponse;
 
-  // Catalogue FazerCards : servi depuis le cache (10 min par défaut, voir
-  // FAZERCARDS_CATALOG_TTL_SECONDS). Une synchro unique est partagée par
-  // toutes les requêtes concurrentes ; en cas de panne fournisseur, le
-  // dernier catalogue connu reste servi jusqu'à 60 min.
+  // Catalogue FazerCards : LECTURE SEULE. Une visite de caisse ne déclenche
+  // jamais de synchronisation fournisseur ; la dernière copie disponible est
+  // servie (même périmée). Les prix sont recalculés côté serveur à partir de
+  // cette copie. La copie est rafraîchie par le cron quotidien et par le POST
+  // administrateur.
   let catalog;
   try {
-    catalog = await getFazercardsCatalog();
+    catalog = await getFazercardsCatalog({ readOnly: true });
   } catch (error) {
     console.error("[fazercards][checkout] synchronisation catalogue :", error);
     return NextResponse.json(
@@ -180,7 +252,31 @@ export async function POST(req: Request) {
     );
   }
 
-  const overridesState = await readDigitalOverrides();
+  const staleRefusal = checkoutCatalogGate(catalog.fetchedAt, fazercardsCatalogMaxStaleMs());
+  if (staleRefusal) {
+    return NextResponse.json(
+      { ok: false, error: staleRefusal.code, message: staleRefusal.message },
+      { status: staleRefusal.status },
+    );
+  }
+
+  let overridesState;
+  try {
+    overridesState = await readDigitalOverrides({ readOnly: true });
+  } catch (error) {
+    if (error instanceof DigitalOverridesUnavailableError) {
+      console.error("[fazercards][checkout] surcharges indisponibles :", error.message);
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "catalog_unavailable",
+          message: "Catalogue indisponible pour le moment. Commande refusée.",
+        },
+        { status: 503 },
+      );
+    }
+    throw error;
+  }
   const matchedProduct = resolveFazercardsCheckoutProduct(
     catalog.products,
     overridesState,

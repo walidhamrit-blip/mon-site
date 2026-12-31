@@ -38,7 +38,7 @@ export default function SiteError({
     <div className="min-h-[70vh] grid place-items-center px-4 py-16">
       <main className="w-full max-w-[560px] rounded-[22px] border border-[var(--border)] bg-[var(--card)] p-7 sm:p-9 text-center shadow-sm">
         <p className="text-xs font-black tracking-[0.12em] text-[var(--accent)]">
-          NUKHBA · خطأ غير متوقع
+          NOKHBA · خطأ غير متوقع
         </p>
         <h1 className="mt-4 text-2xl font-black leading-tight">
           تعذّر عرض هذه الصفحة

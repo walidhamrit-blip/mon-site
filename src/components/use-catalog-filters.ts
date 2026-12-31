@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { DigitalKind, DigitalProduct } from "@/lib/digital-types";
+import type { DigitalKind } from "@/lib/digital-types";
+import type { DigitalCatalogItem } from "@/lib/digital-catalog-item";
 import {
   applyCatalogFiltersToUrl,
   parseCatalogFiltersFromUrl,
@@ -16,7 +17,7 @@ import {
 const QUERY_URL_DELAY_MS = 300;
 
 /** Shared URL state for the store and its illustrated category catalogues. */
-export function useCatalogFilters(products: DigitalProduct[], initialFilters: CatalogFilters, defaultKind: DigitalKind | "all" = "all") {
+export function useCatalogFilters(products: DigitalCatalogItem[], initialFilters: CatalogFilters, defaultKind: DigitalKind | "all" = "all") {
   // Une seule source de vérité pour les filtres : l'adresse de la page
   // (`?kind=&platform=&region=&price=&sort=&q=`). Les pastilles, le rail, la
   // barre de filtres et la nav SEO partagent cet état ; le serveur l'a déjà

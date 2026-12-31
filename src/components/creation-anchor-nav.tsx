@@ -5,8 +5,8 @@ import { useI18n } from "@/lib/i18n";
 
 const STEPS = [
   { href: "#website-guide", ar: "١. دليل الاختيار", en: "1. Choice guide" },
-  { href: "#pricing", ar: "٢. العروض", en: "2. Offers" },
-  { href: "#demos", ar: "٣. النماذج", en: "3. Examples" },
+  { href: "#demos", ar: "٢. النماذج", en: "2. Examples" },
+  { href: "#pricing", ar: "٣. العروض", en: "3. Offers" },
   { href: "#website-process", ar: "٤. الخطوات", en: "4. Process" },
   { href: "#lead-form", ar: "٥. طلب عرض", en: "5. Get a quote" },
 ] as const;

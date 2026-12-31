@@ -64,7 +64,7 @@ export default function GlobalError({
               letterSpacing: "0.12em",
             }}
           >
-            NUKHBA · خطأ غير متوقع
+            NOKHBA · خطأ غير متوقع
           </p>
           <h1 style={{ margin: "14px 0 8px", fontSize: "24px", lineHeight: 1.3 }}>
             تعذّر عرض الصفحة

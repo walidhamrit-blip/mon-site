@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { processG2gDeliveryQueue } from "@/lib/g2g-delivery";
+import { hasCronSecret } from "@/lib/server-secret";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,14 +8,16 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 /**
- * File de livraison G2G (cron Vercel, toutes les minutes — plan Pro).
+ * File de livraison G2G. Cron volontairement suspendu (`config/crons.json`) jusqu'à
+ * validation de la configuration ; le handler reste disponible pour un appel
+ * manuel protégé par CRON_SECRET.
  *
  * Les lignes anciennes ou en attente sont réclamées pour examen manuel.
  * Aucun code n'est envoyé tant que le format fournisseur n'est pas vérifié.
  * Une alerte Telegram est tentée ; surveiller aussi le panneau des échecs.
  *
- * Protégé par `CRON_SECRET` (obligatoire : Vercel envoie l'en-tête
- * `Authorization: Bearer <secret>` sur chaque exécution cron).
+ * Protégé par `CRON_SECRET` (obligatoire : le déclencheur — GitHub Actions ou
+ * pingeur externe — envoie l'en-tête `Authorization: Bearer <secret>`).
  */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET?.trim();
@@ -24,7 +27,7 @@ export async function GET(req: Request) {
       { status: 503 },
     );
   }
-  if (req.headers.get("authorization") !== `Bearer ${secret}`) {
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

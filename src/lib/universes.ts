@@ -1,11 +1,11 @@
 /**
  * Deux univers sous une marque mère (« endorsed brand ») :
  *
- * - `store`  : Nukhba Store — cartes cadeaux, clés de jeux, recharges.
+ * - `store`  : Nokhba Store — cartes cadeaux, clés de jeux, recharges.
  *              Public B2C, achat rapide, identité gaming (palette du visiteur).
- * - `studio` : Nukhba Studio — création de sites et d'applications.
+ * - `studio` : Nokhba Studio — création de sites et d'applications.
  *              Public B2B, décision réfléchie, identité sobre (encre + or).
- * - `hub`    : la marque Nukhba elle-même (accueil, contact, pages légales,
+ * - `hub`    : la marque Nokhba elle-même (accueil, contact, pages légales,
  *              paiement). Identité sobre, oriente vers les deux univers.
  *
  * Les URL ne changent pas (aucun risque SEO) : l'univers est déduit du chemin.
@@ -72,21 +72,21 @@ export interface UniverseBrand {
 export const universeBrands: Record<Universe, UniverseBrand> = {
   hub: {
     nameAr: "نخبة",
-    nameEn: "Nukhba",
+    nameEn: "Nokhba",
     taglineAr: "{city} · خدمات رقمية",
     taglineEn: "{city} · Digital services",
     home: "/",
   },
   store: {
     nameAr: "متجر نخبة",
-    nameEn: "Nukhba Store",
+    nameEn: "Nokhba Store",
     taglineAr: "بطاقات · مفاتيح ألعاب · شحن",
     taglineEn: "Cards · game keys · top-ups",
     home: "/codes",
   },
   studio: {
     nameAr: "استوديو نخبة",
-    nameEn: "Nukhba Studio",
+    nameEn: "Nokhba Studio",
     taglineAr: "{city} · مواقع وتطبيقات",
     taglineEn: "{city} · Websites & apps",
     home: "/creation-sites",
@@ -103,11 +103,14 @@ export const universeNavigation: Record<Exclude<Universe, "hub">, readonly Unive
     { href: "/codes/category/subscription_code", ar: "اشتراكات", en: "Subscriptions" },
   ],
   studio: [
-    { href: "/creation-sites", ar: "إنشاء المواقع", en: "Websites" },
-    { href: "/apps", ar: "التطبيقات", en: "Apps", soon: true },
+    // Deux catégories non chevauchantes (refonte 2026-12-21) : création
+    // complète de sites & applications, puis services à la carte. Les
+    // applications restent une sous-offre de la première (page /apps liée
+    // depuis la carte création et le pied de page), pas une porte à part.
+    { href: "/creation-sites", ar: "إنشاء المواقع والتطبيقات", en: "Websites & apps" },
+    { href: "/services", ar: "خدمات الإنشاء", en: "Creation services" },
     { href: "/demos", ar: "النماذج", en: "Examples" },
     { href: "/pricing", ar: "الأسعار", en: "Pricing" },
-    { href: "/services", ar: "الخدمات", en: "Services" },
     { href: "/contact", ar: "تواصل معنا", en: "Contact" },
   ],
 };
@@ -120,19 +123,26 @@ export const universePrimaryAction: Record<Universe, UniverseLink> = {
 };
 
 /**
- * Barre de marque : l'endossement « un service Nukhba », visible partout.
+ * Barre de marque : l'endossement « un service Nokhba », visible partout.
  * Même ordre que le menu principal : sites et applications, puis produits
  * numériques.
  */
 export const universeSwitcher: readonly (UniverseLink & { universe: Universe })[] = [
-  { universe: "hub", href: "/", ar: "نخبة", en: "Nukhba" },
+  { universe: "hub", href: "/", ar: "نخبة", en: "Nokhba" },
   { universe: "studio", href: "/creation-sites", ar: "مواقع وتطبيقات", en: "Websites & apps" },
-  { universe: "store", href: "/codes", ar: "المنتجات الرقمية", en: "Digital products" },
+  { universe: "store", href: "/codes", ar: "منتجاتنا الرقمية", en: "Our digital products" },
 ];
 
-/** Univers qui suivent la palette gaming choisie par le visiteur. */
-export function universeUsesVisitorPalette(universe: Universe): boolean {
-  return universe === "store";
+/**
+ * Univers qui suivent la palette choisie par le visiteur.
+ *
+ * Depuis la mission « thèmes sur tout le Studio », les huit palettes
+ * s'appliquent partout : accueil, Studio, pages de prestations et boutique.
+ * La palette signature (cyber-violet) conserve l'identité papier/encre du
+ * Studio ; les autres repeignent réellement la coque.
+ */
+export function universeUsesVisitorPalette(_universe: Universe): boolean {
+  return true;
 }
 
 /** Données structurées « agence » (ProfessionalService, catalogue d'offres) : hors boutique. */

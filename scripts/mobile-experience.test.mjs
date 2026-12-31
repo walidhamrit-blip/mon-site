@@ -62,9 +62,12 @@ test("les grilles denses passent sur une colonne sur les petits téléphones", (
     read("src/app/(site)/blog/blog-client.tsx"),
     /grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 md:grid-cols-3 lg:grid-cols-4/,
   );
+  // Refonte 2026-12-21 : l'ancienne vitrine boutique de l'accueil a disparu
+  // (lien « Nos produits numériques » en tout dernier) ; la grille dense de
+  // l'accueil est désormais « Travaux sélectionnés ».
   assert.match(
-    read("src/components/sections/digital-showcase.tsx"),
-    /grid grid-cols-1 gap-3 min-\[360px\]:grid-cols-2 lg:grid-cols-3/,
+    read("src/components/sections/selected-work.tsx"),
+    /mt-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3/,
   );
   assert.match(
     read("src/components/digital-catalog.tsx"),

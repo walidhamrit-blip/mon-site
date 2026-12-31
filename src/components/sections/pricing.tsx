@@ -3,23 +3,36 @@
 import { WebsiteChoiceGuide } from "@/components/website-choice-guide";
 import { Check, Code2, Database, ArrowUpRight } from "lucide-react";
 import { LocalizedLink as Link } from "@/components/localized-link";
-import { useSiteConfig } from "@/components/site-provider";
+import { useSiteConfig, useSiteContent } from "@/components/site-provider";
+import { collectAllDemos } from "@/lib/site-types";
+import { DemoOfferChoices } from "@/components/demo-offer-choices";
 import { useI18n } from "@/lib/i18n";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { Price } from "@/components/price";
 import { resolvePlanPriceBreakdown } from "@/lib/classification";
-import { websiteOptions, WEBSITE_BASE_PRICE_USD } from "@/lib/website-offer";
+import {
+  FRONT_END_MODULE_PRICE_USD,
+  frontEndModuleOffers,
+  WEBSITE_BASE_PLAN_ID,
+  WEBSITE_BASE_PRICE_USD,
+  websiteOptions,
+} from "@/lib/website-offer";
 import { whatsappLink } from "@/lib/utils";
 
-export function Pricing() {
+export function Pricing({ includeGuide = true }: { includeGuide?: boolean }) {
   const config = useSiteConfig();
+  const siteContent = useSiteContent();
   const { locale } = useI18n();
   const ar = locale === "ar";
   const plan = config.pricing.plans[0];
   if (!plan) return null;
+  const basePlan =
+    config.pricing.plans.find((item) => item.id === WEBSITE_BASE_PLAN_ID) ?? plan;
+  const demos = collectAllDemos(siteContent);
+  const frontEndBundlePriceUsd = WEBSITE_BASE_PRICE_USD + FRONT_END_MODULE_PRICE_USD;
 
-  return <><WebsiteChoiceGuide /><section id="pricing" className="section section-muted">
+  return <>{includeGuide && <WebsiteChoiceGuide />}<section id="pricing" className="section section-muted">
     <div className="site-container px-4 sm:px-6 lg:px-8">
       <header className="mx-auto max-w-3xl text-center">
         <p className="section-eyebrow justify-center">{ar ? "عرض واحد، خيارات حسب حاجتك" : "One base offer. Only the options you need."}</p>
@@ -47,9 +60,35 @@ export function Pricing() {
             <p className="mt-2 text-sm leading-6 text-[var(--muted-foreground)]">{ar ? option.detailAr : option.detailEn}</p>
           </li>)}</ul>
           <a href={whatsappLink(config.whatsapp, ar ? "مرحباً، أريد إضافة خيارات إلى عرض الموقع الأساسي. أرجو تأكيد النطاق والسعر الإجمالي والتكاليف المتكررة قبل الدفع." : "Hello, I would like options for the base website offer. Please confirm the scope, total price and any recurring fees before payment.")} target="_blank" rel="noopener noreferrer" className="mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-full border border-[var(--accent)] px-5 py-3 text-center text-sm font-bold">{ar ? "حدد خياراتك واطلب عرضاً" : "Discuss your options & get a quote"}</a>
-          <p className="mt-3 text-xs leading-6 text-[var(--muted-foreground)]">{ar ? "الدفع المباشر يخص الموقع الأساسي فقط. الخيارات تؤكد في عرض مكتوب قبل فوترتها، ولا تضاف تلقائياً إلى الدفع." : "Direct checkout covers the base website only. Options are confirmed in a written quote before billing and are not automatically added to checkout."}</p>
+          <p className="mt-3 text-xs leading-6 text-[var(--muted-foreground)]">{ar ? `الدفع المباشر يخص الموقع الأساسي بـ${WEBSITE_BASE_PRICE_USD} $، أو مع وحدة front-end مؤهلة بإجمالي ${frontEndBundlePriceUsd} $. الخيارات الأخرى تؤكد في عرض مكتوب قبل فوترتها.` : `Direct checkout covers the $${WEBSITE_BASE_PRICE_USD} base website or an eligible $${frontEndBundlePriceUsd} front-end module bundle. Other options are confirmed in a written quote before billing.`}</p>
         </article>
       </div>
+
+      <section aria-labelledby="front-end-modules-title" className="mt-10">
+        <div className="max-w-3xl">
+          <p className="section-eyebrow">{ar ? "خيار إضافي للموديلات المحددة" : "Optional for selected models"}</p>
+          <h3 id="front-end-modules-title" className="mt-2 text-2xl font-black">
+            {ar ? `الملاحظات والجرّاب — +${FRONT_END_MODULE_PRICE_USD} $` : `Notes & try-ons — +$${FRONT_END_MODULE_PRICE_USD}`}
+          </h3>
+          <p className="mt-2 text-sm leading-7 text-[var(--muted-foreground)]">
+            {ar
+              ? `ل Vera وOlfa Création وLa Dolce Maison (Dolce Notes): ابقَ على Front-end الأساسي بـ${WEBSITE_BASE_PRICE_USD} $، أو أضف الوحدات الأمامية الإضافية بـ${FRONT_END_MODULE_PRICE_USD} $ ليصبح الإجمالي ${frontEndBundlePriceUsd} $.`
+              : `For Vera, Olfa Creation and Dolce Notes (La Dolce Maison): keep the basic front-end at $${WEBSITE_BASE_PRICE_USD}, or add the additional front-end modules for $${FRONT_END_MODULE_PRICE_USD} for a $${frontEndBundlePriceUsd} total.`}
+          </p>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-3">
+          {frontEndModuleOffers.map((module) => {
+            const demo = demos.find((item) => item.slug === module.demoSlug);
+            if (!demo) return null;
+            return (
+              <article key={module.demoSlug} className="rounded-[var(--radius-lg)] border border-[var(--border)] bg-[var(--card)] p-5">
+                <h4 className="text-lg font-black leading-7">{ar ? demo.title : demo.titleEn}</h4>
+                <DemoOfferChoices demo={demo} plan={basePlan} module={module} className="mt-4" compact />
+              </article>
+            );
+          })}
+        </div>
+      </section>
 
       <aside className="mx-auto mt-6 max-w-6xl rounded-2xl border border-[var(--border)] bg-[var(--card)] p-5 text-sm leading-7 text-[var(--muted-foreground)]">
         <p className="font-bold text-[var(--foreground)]">{ar ? "الإجمالي = سعر الموقع الأساسي + اللغات الإضافية + الوظائف المختارة، دون تكرار البنية الأساسية." : "Total = base website + additional languages + selected modules, without duplicating the technical foundation."}</p>

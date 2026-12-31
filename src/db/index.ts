@@ -3,18 +3,47 @@ import { Pool } from "pg";
 
 const databaseUrl = process.env.DATABASE_URL;
 
+// Connexion POOLÉE Neon (pgbouncer) — OPTIONNELLE. À renseigner via
+// DATABASE_POOLED_URL pour les requêtes runtime serverless. Sur Vercel,
+// chaque exécution de fonction peut ouvrir ses propres connexions ; le
+// pooler transactionnel Neon les multiplexe et limite la pression sur le
+// nombre de connexions. Il ne réduit pas le travail SQL lui-même : mesurer
+// l'effet sur le compute après déploiement.
+// Si DATABASE_POOLED_URL est absent, on repli sur la connexion directe
+// (comportement d'origine, strictement identique).
+const pooledUrl = process.env.DATABASE_POOLED_URL ?? databaseUrl;
+const usingPooler =
+  !!process.env.DATABASE_POOLED_URL &&
+  process.env.DATABASE_POOLED_URL !== databaseUrl;
+
 const globalForDb = globalThis as typeof globalThis & {
   __arenaNextJsPostgresqlPool?: Pool;
+  __arenaNextJsPostgresqlQueryPool?: Pool;
 };
 
+// Connexion DIRECTE : réservée au DDL (ensureSchema) et aux migrations
+// drizzle-kit. Le pooler Neon en mode transaction ne gère pas bien le DDL ni
+// les prepared statements, d'où une connexion distincte pour le schéma.
 export const pool =
   globalForDb.__arenaNextJsPostgresqlPool ??
   new Pool({
     connectionString: databaseUrl || "postgresql://localhost:5432/postgres",
   });
 
+// Connexion RUNTIME : poolée si DATABASE_POOLED_URL est configurée, sinon
+// identique à `pool`. C'est elle que `db` utilise pour les requêtes.
+export const queryPool =
+  globalForDb.__arenaNextJsPostgresqlQueryPool ??
+  new Pool({
+    connectionString: pooledUrl || "postgresql://localhost:5432/postgres",
+    ...(usingPooler
+      ? { max: 5, idleTimeoutMillis: 30_000, connectionTimeoutMillis: 10_000 }
+      : {}),
+  });
+
 if (process.env.NODE_ENV !== "production") {
   globalForDb.__arenaNextJsPostgresqlPool = pool;
+  globalForDb.__arenaNextJsPostgresqlQueryPool = queryPool;
 }
 
 // Crée automatiquement les tables du panneau d'administration au premier
@@ -709,6 +738,12 @@ export function ensureSchema(): Promise<void> {
       await pool.query(
         "CREATE INDEX IF NOT EXISTS telegram_order_watches_pending_idx \n          ON telegram_order_watches (notified_at, order_ref)",
       );
+      // Audit sécurité 2026-12 : un abonnement n'est notifié que s'il a été
+      // autorisé (jeton signé ou chat propriétaire). Les lignes antérieures
+      // restent en base mais ne reçoivent plus jamais de code.
+      await pool.query(
+        "ALTER TABLE telegram_order_watches ADD COLUMN IF NOT EXISTS verified boolean NOT NULL DEFAULT false",
+      );
       await pool.query(`
         CREATE TABLE IF NOT EXISTS telegram_campaigns (
           id serial PRIMARY KEY,
@@ -974,6 +1009,15 @@ export function ensureSchema(): Promise<void> {
         )
       `);
       await pool.query(`
+        CREATE TABLE IF NOT EXISTS delivery_watchdog_alerts (
+          ref text PRIMARY KEY,
+          first_seen_at timestamptz NOT NULL DEFAULT now(),
+          last_alerted_at timestamptz NOT NULL DEFAULT now(),
+          alert_count integer NOT NULL DEFAULT 1,
+          last_reason text NOT NULL DEFAULT ''
+        )
+      `);
+      await pool.query(`
         INSERT INTO admin_security_state (id, sessions_revoked_at)
         VALUES (1, NULL) ON CONFLICT (id) DO NOTHING
       `);
@@ -985,4 +1029,4 @@ export function ensureSchema(): Promise<void> {
   return schemaReady;
 }
 
-export const db = drizzle(pool);
+export const db = drizzle(queryPool);

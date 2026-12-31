@@ -1,7 +1,7 @@
 name: Client badge audit
 
 # Vérifie chaque semaine que les sites clients livrés portent bien le badge
-# « Website by Nukhba » (crédit facultatif vers le domaine de l'agence dans le
+# « Website by Nokhba » (crédit facultatif vers le domaine de l'agence dans le
 # pied de page). L'URL du site vient de la variable de dépôt `SITE_URL`.
 #
 # - mesure : `verified` / `nofollow` / `missing` / `down` par client ;
@@ -51,10 +51,10 @@ jobs:
 
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
 
       - name: Installation Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -136,7 +136,7 @@ jobs:
 
       - name: Publication du rapport
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: badge-audit-report
           path: reports/
@@ -172,7 +172,7 @@ jobs:
       - name: Proposition de mise à jour du statut
         id: pr
         continue-on-error: true
-        uses: peter-evans/create-pull-request@v7
+        uses: peter-evans/create-pull-request@v8
         with:
           branch: chore/badge-status
           delete-branch: true
@@ -181,7 +181,7 @@ jobs:
           commit-message: "chore(badge): statut des badges clients"
           title: "chore(badge): statut des badges clients"
           body: |
-            Statut du badge « Website by Nukhba » sur chaque site client, mis à
+            Statut du badge « Website by Nokhba » sur chaque site client, mis à
             jour par `npm run badge:audit` (audit automatique du HTML).
 
             ${{ steps.summary.outputs.body }}
@@ -198,7 +198,7 @@ jobs:
 
       - name: Issue — sites sans badge
         if: always() && steps.summary.outputs.missing != '0'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         env:
           # Le corps du rapport est multi-ligne : l'injecter dans une chaîne
           # JS produirait des retours à la ligne dans le source et une
@@ -208,7 +208,7 @@ jobs:
           script: |
             const title = "Badge client : sites à corriger (netlinking)";
             const body = [
-              "Audit hebdomadaire du badge « Website by Nukhba ».",
+              "Audit hebdomadaire du badge « Website by Nokhba ».",
               "",
               process.env.REPORT_BODY,
             ].join("\n");
@@ -228,7 +228,7 @@ jobs:
                 repo: context.repo.repo,
                 name: LABEL,
                 color: "C6A664",
-                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+                description: "Site client sans badge « Website by Nokhba » (netlinking)",
               });
             }
             const { data: issues } = await github.rest.issues.listForRepo({
@@ -257,7 +257,7 @@ jobs:
 
       - name: Clôture de l'issue quand tout est bon
         if: always() && steps.summary.outputs.missing == '0'
-        uses: actions/github-script@v8
+        uses: actions/github-script@v9
         with:
           script: |
             const title = "Badge client : sites à corriger (netlinking)";
@@ -276,7 +276,7 @@ jobs:
                 repo: context.repo.repo,
                 name: LABEL,
                 color: "C6A664",
-                description: "Site client sans badge « Website by Nukhba » (netlinking)",
+                description: "Site client sans badge « Website by Nokhba » (netlinking)",
               });
             }
             const { data: issues } = await github.rest.issues.listForRepo({

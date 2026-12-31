@@ -1,0 +1,9 @@
+=== Tests unitaires région (16) ===
+# tests 16
+# pass 16
+# fail 0
+
+=== Suite complète du dépôt ===
+# tests 1498
+# pass 1498
+# fail 0

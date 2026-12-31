@@ -107,7 +107,7 @@ const BUSINESS_ID = "#business";
  * en produit une variante adossée au marché configuré.
  */
 export const DEFAULT_META_DESCRIPTION =
-  `Nukhba builds premium websites, e-commerce stores and booking systems for clients worldwide — static base $${WEBSITE_BASE_PRICE_USD} with optional modules, delivery confirmed by scope, USD pricing payable in USDT.`;
+  `Nokhba builds premium websites, e-commerce stores and booking systems for clients worldwide — static base $${WEBSITE_BASE_PRICE_USD} with optional modules, delivery confirmed by scope, USD pricing payable in USDT.`;
 
 /**
  * Description meta par défaut, adossée au marché actif.
@@ -134,7 +134,7 @@ export function defaultMetaDescription(
   // d'un mot (« … مع متجر… ») gaspille la seule accroche de la SERP.
   return lang === "ar"
     ? `وكالة نخبة في ${labels.city}: مواقع ومتاجر بالدولار${reach}، عرض ثابت بـ${WEBSITE_BASE_PRICE_USD}$ مع وظائف اختيارية، ومتجر بطاقات هدايا وأكواد ألعاب وبرامج.`
-    : `Nukhba in ${labels.city}: websites and online stores in USD${reach}, $${WEBSITE_BASE_PRICE_USD} static base with optional modules, plus gift cards and game codes.`;
+    : `Nokhba in ${labels.city}: websites and online stores in USD${reach}, $${WEBSITE_BASE_PRICE_USD} static base with optional modules, plus gift cards and game codes.`;
 }
 
 /**
@@ -257,7 +257,7 @@ export function organizationJsonLd(config: SiteConfig) {
     // La marque n'est plus seulement une agence : l'entité couvre aussi le
     // magasin de codes. Un `alternateName` figé sur « Web Agency » brouille
     // le rapprochement avec les requêtes gaming.
-    alternateName: `Nukhba Web Design & Digital Store ${en.city}`,
+    alternateName: `Nokhba Web Design & Digital Store ${en.city}`,
     url: absoluteUrl(config, "/"),
     logo: {
       "@type": "ImageObject",
@@ -324,7 +324,7 @@ export function localBusinessJsonLd(
     "@type": "ProfessionalService",
     "@id": absoluteUrl(config, BUSINESS_ID),
     name: `${config.nameAr} — ${config.name} · Web Design & Digital Store`,
-    alternateName: `Nukhba Web Agency & Digital Store ${en.city}`,
+    alternateName: `Nokhba Web Agency & Digital Store ${en.city}`,
     url: absoluteUrl(config, "/"),
     logo: absoluteUrl(config, "/icon.svg"),
     image: absoluteUrl(config, "/og.jpg"),
@@ -481,7 +481,7 @@ export function offerCatalogJsonLd(config: SiteConfig) {
     "@context": "https://schema.org",
     "@type": "OfferCatalog",
     "@id": absoluteUrl(config, "/pricing#offer-catalog"),
-    name: "باقات وخدمات تصميم وتطوير المواقع — Nukhba pricing & services",
+    name: "باقات وخدمات تصميم وتطوير المواقع — Nokhba pricing & services",
     url: absoluteUrl(config, "/pricing"),
     numberOfItems: planOffers.length + serviceOffers.length,
     provider: { "@id": absoluteUrl(config, ORG_ID) },
@@ -658,7 +658,7 @@ export function howToJsonLd(
     "@context": "https://schema.org",
     "@type": "HowTo",
     "@id": `${absoluteUrl(config, "/")}#howto`,
-    name: "كيف نخصص ونسلم نموذج موقعك — How Nukhba personalizes and delivers your website",
+    name: "كيف نخصص ونسلم نموذج موقعك — How Nokhba personalizes and delivers your website",
     description:
       "6 خطوات واضحة: اختيار النموذج وتأكيد النطاق وتخصيص المحتوى والنشر والتسليم حسب الاتفاق.",
     inLanguage: marketLanguages(resolveMarket(config.market)),
@@ -844,7 +844,7 @@ export function demoJsonLd(config: SiteConfig, demo: Demo, locale?: Locale) {
 export function demoSeoMeta(demo: Demo, locale: "ar" | "en" = "en"): { title: string; description: string } {
   if (locale === "en") {
     return {
-      title: demo.metaTitleEn?.trim() || `${demo.titleEn} — live website showcase by Nukhba`,
+      title: demo.metaTitleEn?.trim() || `${demo.titleEn} — live website showcase by Nokhba`,
       description: metaDescription(demo.metaDescriptionEn?.trim() || demo.descriptionEn),
     };
   }
@@ -865,8 +865,9 @@ export function demoSeoMeta(demo: Demo, locale: "ar" | "en" = "en"): { title: st
 export const SERP_TITLE_MAX = 60;
 
 /** Suffixe de marque par langue. */
-const BRAND_LABEL: Record<"ar" | "en", string> = { ar: "نخبة", en: "Nukhba" };
-const BRAND_PATTERN = /(nukhba|نخبة)/i;
+const BRAND_LABEL: Record<"ar" | "en", string> = { ar: "نخبة", en: "Nokhba" };
+// Les deux graphies : les anciens titres et pages mis en cache disent encore Nukhba.
+const BRAND_PATTERN = /(nokhba|nukhba|نخبة)/i;
 
 /** Nettoie un titre : espaces multiples, séparateurs orphelins en fin. */
 function normalizeTitle(value: string): string {
@@ -911,9 +912,9 @@ function clampAtWord(value: string, max: number): string {
 /**
  * Construit le titre réellement servi dans la SERP.
  *
- * - supprime une marque déjà présente en fin de titre (« … | Nukhba نخبة »)
+ * - supprime une marque déjà présente en fin de titre (« … | Nokhba نخبة »)
  *   puis l'ajoute UNE seule fois si la place le permet : fini les titres
- *   « Websites … — Nukhba | Nukhba نخبة » qui dépassaient 75 caractères ;
+ *   « Websites … — Nokhba | Nokhba نخبة » qui dépassaient 75 caractères ;
  * - ne dépasse jamais `max` caractères (60 par défaut), pour éviter la
  *   troncature sauvage de Google au milieu d'un mot-clé.
  */
@@ -925,14 +926,14 @@ export function serpTitle(
   let title = normalizeTitle(raw ?? "");
   if (!title) return BRAND_LABEL[locale];
 
-  // « Titre | Nukhba » ou « Titre | نخبة Nukhba » → « Titre ».
+  // « Titre | Nokhba » ou « Titre | نخبة Nokhba » → « Titre ».
   const parts = title.split(/\s*\|\s*/);
   if (parts.length > 1 && BRAND_PATTERN.test(parts[parts.length - 1])) {
     parts.pop();
     title = parts.join(" | ").trim();
   }
-  // « Titre — Nukhba », « Titre - نخبة » → « Titre ».
-  title = title.replace(/\s*[—–-]\s*(nukhba|نخبة)\s*$/i, "").trim();
+  // « Titre — Nokhba », « Titre - نخبة » → « Titre ».
+  title = title.replace(/\s*[—–-]\s*(?:nokhba|nukhba|نخبة)\s*$/i, "").trim();
 
   if (!BRAND_PATTERN.test(title)) {
     const suffix = ` | ${BRAND_LABEL[locale]}`;

@@ -6,6 +6,7 @@ import { resolveFazercardsCheckoutProduct } from "@/lib/digital-overrides-core";
 import { checkFazercardsPlayerId } from "@/lib/fazercards-player-id";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeSingleLine } from "@/lib/script-guard";
 
 /**
  * Vérifie un identifiant joueur AVANT le paiement.
@@ -27,7 +28,15 @@ export const maxDuration = 15;
 
 const schema = z.object({
   productSlug: z.string().min(1).max(120),
-  fields: z.record(z.string(), z.union([z.string(), z.number()])),
+  fields: z.record(
+    z.string(),
+    z.union([
+      z
+        .string()
+        .refine((value) => !containsScriptLikeSingleLine(value), "Valeur invalide."),
+      z.number(),
+    ]),
+  ),
 });
 
 const LIMIT = {
@@ -64,8 +73,8 @@ export async function POST(request: Request) {
   try {
     // Catalogue brut + surcharges admin : résout par id, slug d'origine ou slug personnalisé.
     const [{ products }, overridesState] = await Promise.all([
-      getFazercardsCatalog({ noSync: true }),
-      readDigitalOverrides(),
+      getFazercardsCatalog({ readOnly: true }),
+      readDigitalOverrides({ readOnly: true }),
     ]);
     const product = resolveFazercardsCheckoutProduct(
       products,

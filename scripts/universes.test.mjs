@@ -65,10 +65,14 @@ test("every universe link points to an existing public route", () => {
   assert.match(universes.universePrimaryAction.studio.href, /^\/creation-sites#lead-form$/);
 });
 
-test("only the store follows the visitor's gaming palette; agency schema stays out of the store", () => {
+test("every universe follows the visitor's palette; agency schema stays out of the store", () => {
+  // Mission « thèmes sur tout le Studio » : les huit palettes s'appliquent à
+  // l'accueil, au Studio (/services) et à la boutique. La palette signature
+  // garde l'identité papier/encre via `universes.css`, les autres repeignent
+  // la coque avec `--theme-*`.
   assert.equal(universes.universeUsesVisitorPalette("store"), true);
-  assert.equal(universes.universeUsesVisitorPalette("studio"), false);
-  assert.equal(universes.universeUsesVisitorPalette("hub"), false);
+  assert.equal(universes.universeUsesVisitorPalette("studio"), true);
+  assert.equal(universes.universeUsesVisitorPalette("hub"), true);
   assert.equal(universes.universeShowsAgencySchema("store"), false);
   assert.equal(universes.universeShowsAgencySchema("studio"), true);
   assert.equal(universes.universeShowsAgencySchema("hub"), true);
@@ -98,9 +102,12 @@ test("header and footer adapt to the universe and keep the endorsement visible",
   const footer = read("src/components/footer.tsx");
   assert.match(footer, /useUniverse\(\)/);
   assert.match(footer, /إحدى خدمات نخبة/);
-  assert.match(footer, /Also by Nukhba:/);
+  assert.match(footer, /Also by Nokhba:/);
   const gateway = read("src/components/sections/home-gateway.tsx");
-  assert.match(gateway, /data-universe-preview=\{door\.universe\}/);
+  // Refonte 2026-12-21 : les deux catégories sont des services du studio —
+  // plus aucun aperçu « store » sur l'accueil.
+  assert.match(gateway, /data-universe-preview="studio"/);
+  assert.doesNotMatch(gateway, /data-universe-preview="store"/);
 });
 
 function luminance(hex) {
@@ -120,8 +127,10 @@ function block(css, selectorStart) {
 
 test("studio identity is readable by day and by night", () => {
   const css = read("src/app/universes.css");
-  const day = block(css, '.public-shell:not([data-universe="store"]),');
-  const night = block(css, 'html.dark .public-shell:not([data-universe="store"]),');
+  // L'identité papier/encre ne s'applique plus qu'à la palette signature ;
+  // toutes les autres palettes repeignent la coque (bloc « 3 bis »).
+  const day = block(css, 'html[data-theme="cyber-violet"] .public-shell:not([data-universe="store"]),');
+  const night = block(css, 'html.dark[data-theme="cyber-violet"] .public-shell:not([data-universe="store"]),');
   for (const [name, palette] of [["day", day], ["night", night]]) {
     for (const [fg, bg] of [["foreground", "background"], ["card-foreground", "card"], ["muted-foreground", "background"], ["muted-foreground", "secondary"], ["accent-foreground", "accent"], ["accent-foreground", "accent-hover"], ["primary-foreground", "primary"], ["accent", "background"], ["accent", "secondary"], ["brand-gold", "background"], ["brand-gold", "secondary"]]) {
       assert.ok(contrast(palette[fg], palette[bg]) >= 4.5, `${name} ${fg} on ${bg}: ${contrast(palette[fg], palette[bg]).toFixed(2)}`);

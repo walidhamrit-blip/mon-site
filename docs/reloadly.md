@@ -177,14 +177,14 @@ Règles appliquées :
 - les produits à **prix libre** (`RANGE`) ne génèrent aucun montant : la fiche
   se remplit à la main.
 
-### 2.2.2 bis Devises étrangères et affichage en USDT
+### 2.2.2 bis Devises étrangères et affichage en dollars
 
-**Affichage : USDT par défaut.** Le site facture en USD (ce que NOWPayments
-encaisse) mais affiche les prix en **USDT** : `59.50 USDT`. Tether est arrimé
-au dollar, donc **il n'y a aucune conversion** — afficher l'unité réellement
-débitée évite au visiteur de convertir mentalement un dinar ou une livre
-turque. Les monnaies locales restent disponibles dans le sélecteur (elles,
-réellement converties via `siteConfig.currency.rates`).
+**Affichage : USD par défaut.** Le site facture en USD (ce que NOWPayments
+encaisse) et affiche donc les prix en **dollars** : `$59.50`. Tether (USDT) est
+arrimé au dollar, donc **il n'y a aucune conversion** si le visiteur le choisit
+— afficher l'unité réellement débitée évite de convertir mentalement un dinar
+ou une livre turque. Les monnaies locales restent disponibles dans le
+sélecteur (elles, réellement converties via `siteConfig.currency.rates`).
 
 **Coût : le nombre inscrit sur la carte n'est pas de l'argent.** Une carte
 Steam Turquie de **500 TRY** ne coûte pas 500 $. La règle :

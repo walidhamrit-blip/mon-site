@@ -84,13 +84,13 @@ test("une synchronisation vide n'écrase jamais un catalogue valide", () => {
 
 test("la caisse utilise le catalogue en cache, pas une synchro par requête", () => {
   const flat = code(checkout);
-  assert.match(flat, /getFazercardsCatalog\(\)/);
+  assert.match(flat, /getFazercardsCatalog\(\{ readOnly: true \}\)/);
   assert.doesNotMatch(flat, /syncFazercardsCatalog\(\)/);
 });
 
 test("les variables de cache sont documentées dans .env.example", () => {
   assert.match(envExample, /FAZERCARDS_CATALOG_TTL_SECONDS=600/);
-  assert.match(envExample, /FAZERCARDS_CATALOG_MAX_STALE_MINUTES=60/);
+  assert.match(envExample, /FAZERCARDS_CATALOG_MAX_STALE_MINUTES=1440/);
 });
 
 /* ------------------------------ Routage IPN ------------------------------ */
@@ -262,7 +262,7 @@ test("le catalogue public vient du fournisseur quand la clé est configurée", (
   const flat = code(store);
   assert.match(flat, /async function getLiveCatalog\(\): Promise<DigitalProduct\[\] \| null>/);
   assert.match(flat, /if \(!fazercardsConfigured\(\)\) return null;/);
-  assert.match(flat, /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(flat, /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
   // L'admin reste sur la base : une fiche fournisseur n'est pas éditable.
   assert.match(flat, /if \(!publicOnly\) return getStoredCatalog\(\{ publicOnly: false \}\);/);
   // Le build ne dépend jamais de l'API tierce.
@@ -277,7 +277,7 @@ test("la vitrine n'est jamais pré-générée avec le catalogue de repli", () =>
   assert.match(page, /export const dynamic = "force-dynamic";/);
   assert.doesNotMatch(page, /export const revalidate = 60;/);
   // Le rendu reste sans appel réseau : `noSync` sert la copie persistée.
-  assert.match(code(store), /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(code(store), /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
 });
 
 test("les fiches converties portent leur fournisseur", () => {
@@ -307,8 +307,8 @@ test("les fiches produit ne sont plus pré-générées au build", () => {
 test("l'API catalogue public n'expose jamais le coût d'achat", () => {
   const route = read("src/app/api/fazercards/catalog/route.ts");
   const flat = code(route);
-  assert.match(flat, /getFazercardsDigitalCatalog\(\{[\s\S]*?force,[\s\S]*?timeBudgetMs:[\s\S]*?\}\)/,
-    "le refresh admin doit passer le budget LONG aux synchros forcées");
+  assert.match(flat, /getFazercardsDigitalCatalog\(\{[\s\S]*?force: true,[\s\S]*?timeBudgetMs:[\s\S]*?\}\)/,
+    "le refresh admin (POST) doit passer le budget LONG aux synchros forcées");
   assert.doesNotMatch(flat, /supplierCostUsd/, "le coût fournisseur reste interne");
   assert.match(flat, /supplier_not_configured/);
 });
@@ -338,19 +338,19 @@ test("la synchro du catalogue est bornée (parallélisme, plafond, budget de tem
   assert.match(code(read("src/lib/fazercards-catalog-select.ts")), /REST_WINDOW_FLOOR = 40/);
 });
 
-test("les routes longues exploitent Vercel Pro (300 s) et le budget dédié", () => {
+test("les routes longues déclarent 300 s et le budget dédié", () => {
   // 30/11/2026 : le fournisseur liste ~1 100–1 300 catégories (291 top-ups,
-  // 400 cartes, 351 clés reportées en UNE passe de 25 s). Le plan Pro autorise
-  // 300 s par fonction : le cron quotidien et le refresh admin doivent en
-  // profiter, sinon le catalogue reste à ~la moitié du catalogue fournisseur.
+  // 400 cartes, 351 clés reportées en UNE passe de 25 s). Les routes
+  // déclarent explicitement 300 s : le cron quotidien et le refresh admin
+  // doivent en profiter, sinon le catalogue reste à ~la moitié du catalogue.
   const cron = code(read("src/app/api/cron/fazercards-catalog/route.ts"));
-  assert.match(cron, /maxDuration = 300/, "le cron doit demander 300 s (Pro)");
+  assert.match(cron, /maxDuration = 300/, "le cron doit déclarer 300 s");
   assert.match(cron, /fazercardsSyncTimeBudgetMs\(\)/,
     "le cron doit passer le budget LONG à la synchro");
   assert.match(cron, /force: true/);
 
   const route = code(read("src/app/api/fazercards/catalog/route.ts"));
-  assert.match(route, /maxDuration = 300/, "le refresh admin doit demander 300 s (Pro)");
+  assert.match(route, /maxDuration = 300/, "le refresh admin doit déclarer 300 s");
   assert.match(route, /categoriesListed/,
     "la réponse doit exposer les familles listées (diagnostic des familles reportées)");
 
@@ -399,7 +399,7 @@ test("la rotation est persistée et le catalogue fusionné (aucune fiche perdue)
   const flat = code(catalog);
   assert.match(flat, /export interface FazercardsRotation/);
   assert.match(flat, /export function mergeFazercardsCatalog\(/);
-  assert.match(flat, /const merged = mergeFazercardsCatalog\(stored\?\.result\.products \?\? \[\], fresh\.products/);
+  assert.match(flat, /const merged = mergeFazercardsCatalog\(previous\?\.result\.products \?\? \[\], fresh\.products/);
   assert.match(flat, /writeStoredFazercardsCatalog\(result, fetchedAt, result\.rotation\)/);
 
   const persisted = code(read("src/lib/fazercards-catalog-store.ts"));
@@ -494,7 +494,7 @@ test("le plafond d'achat est refusé AVANT l'encaissement", () => {
 
 const cronRoute = read("src/app/api/cron/fazercards-catalog/route.ts");
 const storeFile = read("src/lib/fazercards-catalog-store.ts");
-const vercelJson = read("vercel.json");
+const cronPlan = read("config/crons.json");
 
 test("le catalogue est persisté en base (copie partagée)", () => {
   const flat = code(storeFile);
@@ -515,15 +515,15 @@ test("une instance neuve lit la base avant de synchroniser", () => {
   );
 });
 
-test("le rendu des pages ne synchronise jamais (sinon timeout -> 500)", () => {
+test("le rendu des pages lit en lecture seule, sans synchronisation (sinon timeout -> 500)", () => {
   assert.match(
     code(store),
-    /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/,
+    /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/,
     "la vitrine doit lire la copie persistée",
   );
   const flat = code(catalog);
-  // noSync sert la copie périmée immédiatement, en planifiant le
-  // rafraîchissement APRÈS la réponse (jamais pendant).
+  // Mode interne `noSync` (plus appelé par aucune page) : il servait la copie
+  // périmée en planifiant le rafraîchissement APRÈS la réponse.
   assert.match(flat, /if \(options\.noSync\) \{ scheduleBackgroundRefresh\(ttlMs\); return snapshot\(cache, \{ cached: true, stale: true \}\); \}/);
   // …et échoue proprement s'il n'y a aucune copie (repli catalogue historique).
   assert.match(flat, /Catalogue FazerCards indisponible \(aucune copie en cache\)/);
@@ -536,14 +536,14 @@ test("le cron catalogue reste quotidien, même sur le plan Pro", () => {
   assert.match(code(cronRoute), /export const maxDuration = 300;/);
   assert.match(code(cronRoute), /getFazercardsCatalog\(\{[\s\S]*?force: true[\s\S]*?timeBudgetMs/);
   assert.match(code(cronRoute), /CRON_SECRET/);
-  assert.match(vercelJson, /"path": "\/api\/cron\/fazercards-catalog"/);
+  assert.match(cronPlan, /"path": "\/api\/cron\/fazercards-catalog"/);
   // Pro autorise la minute, mais une synchro complète coûte un appel HTTP par
   // catégorie (~123) et plusieurs dizaines de secondes : la multiplier
   // empilerait des synchros concurrentes. Le rafraîchissement utile passe par
   // `after()` dans le rendu, pas par un cron plus fréquent.
-  assert.match(vercelJson, /"0 4 \* \* \*"/);
-  assert.doesNotMatch(vercelJson, /"\*\/10 /);
-  assert.doesNotMatch(vercelJson, /fazercards-catalog",\s*"schedule": "\*/);
+  assert.match(cronPlan, /"0 4 \* \* \*"/);
+  assert.doesNotMatch(cronPlan, /"\*\/10 /);
+  assert.doesNotMatch(cronPlan, /fazercards-catalog",\s*"schedule": "\*/);
 });
 
 test("le catalogue se rafraîchit après la réponse (after), jamais dedans", () => {
@@ -657,7 +657,7 @@ test("l'admin peut clôturer une recharge sans inventer de code", () => {
 test("l'admin affiche le catalogue FazerCards, pas seulement les fiches de la base", () => {
   const adminPage = code(read("src/app/admin/(panel)/digital/page.tsx"));
   // Le panneau lit la MÊME source que la boutique publique…
-  assert.match(adminPage, /getFazercardsDigitalCatalog\(\{ noSync: true \}\)/);
+  assert.match(adminPage, /getFazercardsDigitalCatalog\(\{ readOnly: true \}\)/);
   assert.match(adminPage, /<FazercardsCatalogPanel/);
   // L'ancien éditeur et la synchronisation ne font plus partie du parcours actif.
   assert.doesNotMatch(adminPage, /DigitalEditor|ReloadlySync|reloadlyMode/);

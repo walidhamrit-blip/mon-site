@@ -1,0 +1,16 @@
+# ─── nokhba.net.ly derrière Caddy (HTTPS automatique) ───────────────────────
+# Si le domaine change un jour, remplacez `nokhba.net.ly` ci-dessous
+# (apex + variante www). Le certificat est émis dès que le DNS pointe ici
+# et que les ports 80/443 sont joignables depuis Internet.
+
+nokhba.net.ly {
+	encode zstd gzip
+	reverse_proxy app:3000
+	log {
+		output stdout
+	}
+}
+
+www.nokhba.net.ly {
+	redir https://nokhba.net.ly{uri}
+}

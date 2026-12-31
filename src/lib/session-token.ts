@@ -65,6 +65,26 @@ export function sessionTokenIssuedAt(token: string): number | null {
   return exp - SESSION_MS;
 }
 
+/** Horodatage d'expiration porté par le jeton (`null` si le format est invalide). */
+export function sessionTokenExpiresAt(token: string): number | null {
+  const parts = token.split(".");
+  if (parts.length !== 3 || parts[0] !== "v1") return null;
+  const exp = Number(parts[1]);
+  return Number.isFinite(exp) ? exp : null;
+}
+
+/**
+ * Empreinte SHA-256 hexadécimale d'un jeton de session.
+ *
+ * La révocation individuelle à la déconnexion stocke cette empreinte — jamais
+ * le jeton lui-même — dans la table `settings` existante (clé primaire),
+ * avec l'expiration du jeton comme borne de nettoyage.
+ */
+export async function sessionTokenFingerprint(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 export async function verifySessionToken(token: string): Promise<boolean> {
   try {
     const parts = token.split(".");
@@ -79,9 +99,17 @@ export async function verifySessionToken(token: string): Promise<boolean> {
   }
 }
 
-/** Vérifie le mot de passe de connexion de façon constante en temps. */
+/**
+ * Vérifie le mot de passe de connexion de façon constante en temps.
+ *
+ * Les deux côtés sont rognés (`trim`) : une variable posée dans Railway
+ * avec un espace ou un saut de ligne final (copier-coller fréquent) ne
+ * doit pas rendre le mot de passe impossible à saisir, et un collage
+ * avec espaces parasites ne doit pas échouer à tort. Cohérent avec
+ * `scripts/check-setup.mjs` et `telegram-watch-token.ts` qui rognent déjà.
+ */
 export function checkPassword(input: string): "ok" | "invalid" | "unconfigured" {
-  const password = process.env.ADMIN_PASSWORD;
+  const password = process.env.ADMIN_PASSWORD?.trim();
   if (!password) return "unconfigured";
-  return timingSafeEqual(password, input) ? "ok" : "invalid";
+  return timingSafeEqual(password, input.trim()) ? "ok" : "invalid";
 }

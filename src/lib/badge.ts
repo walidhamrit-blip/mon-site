@@ -10,7 +10,7 @@ import {
 } from "./site-identity";
 
 /**
- * Badge de netlinking client (« شارة نخبة » / « Nukhba badge »).
+ * Badge de netlinking client (« شارة نخبة » / « Nokhba badge »).
  *
  * Chaque site livré affiche un lien réel vers le domaine de l'agence dans
  * son pied de page. Ce module est la source unique côté site :
@@ -48,7 +48,7 @@ export const BADGE_HEIGHT = 44;
 
 /** Crédit de marque neutre, facultatif ; aucune ancre SEO géographique. */
 export const BADGE_ANCHOR_AR = "نخبة";
-export const BADGE_ANCHOR_EN = "Website by Nukhba";
+export const BADGE_ANCHOR_EN = "Website by Nokhba";
 
 export type BadgeStatus = "verified" | "nofollow" | "missing" | "down" | "pending";
 

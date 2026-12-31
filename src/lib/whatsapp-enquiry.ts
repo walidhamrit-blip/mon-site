@@ -14,5 +14,5 @@ export function buildEnquiryMessage(locale: "ar" | "en", subject: string, page: 
   if (locale === "ar") {
     return `مرحباً نخبة 👋\nأريد الاستفسار عن: ${question}${page ? `\nالصفحة التي كنت أتصفحها: ${page.title || page.path}\nمسار الصفحة: ${page.path}` : ""}`;
   }
-  return `Hello Nukhba 👋\nI'd like to ask about: ${question}${page ? `\nPage I was viewing: ${page.title || page.path}\nPage path: ${page.path}` : ""}`;
+  return `Hello Nokhba 👋\nI'd like to ask about: ${question}${page ? `\nPage I was viewing: ${page.title || page.path}\nPage path: ${page.path}` : ""}`;
 }

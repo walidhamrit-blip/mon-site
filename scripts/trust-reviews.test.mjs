@@ -195,7 +195,7 @@ const INVITE_LINKS = [
 test("reviewPromptForConfig : rien tant que l'envoi est désactivé", () => {
   const { reviewPromptForConfig } = reviewEmails;
   const config = {
-    name: "Nukhba",
+    name: "Nokhba",
     nameAr: "نخبة",
     url: "https://nokhba.net.ly",
     email: "contact@nokhba.net.ly",
@@ -212,7 +212,7 @@ test("reviewPromptForConfig : rien tant que l'envoi est désactivé", () => {
 test("le bloc de demande d'avis est bilingue et ne dicte aucune note", () => {
   const { reviewInviteBlock } = reviewEmails;
   const block = reviewInviteBlock({
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteNameAr: "نخبة",
     siteUrl: "https://nokhba.net.ly",
     orderRef: "D-2026-0042",
@@ -238,7 +238,7 @@ test("le bloc de demande d'avis est bilingue et ne dicte aucune note", () => {
 
   // Prénom échappé (le nom vient d'une commande, donc d'une saisie client).
   const withName = reviewInviteBlock({
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteNameAr: "نخبة",
     siteUrl: "https://nokhba.net.ly",
     clientName: '<script>alert(1)</script>',
@@ -254,7 +254,7 @@ test("le bloc de demande d'avis est bilingue et ne dicte aucune note", () => {
 test("l'e-mail autonome de demande d'avis porte la référence et les liens", () => {
   const { buildReviewInviteEmail } = reviewEmails;
   const email = buildReviewInviteEmail({
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteNameAr: "نخبة",
     siteUrl: "https://nokhba.net.ly",
     orderRef: "SITE-77",
@@ -267,7 +267,7 @@ test("l'e-mail autonome de demande d'avis porte la référence et les liens", ()
   assert.ok(email.text.includes("https://fr.trustpilot.com/review/nokhba.net.ly"));
   assert.equal(
     buildReviewInviteEmail({
-      siteName: "Nukhba",
+      siteName: "Nokhba",
       siteNameAr: "نخبة",
       siteUrl: "https://nokhba.net.ly",
       kind: "website",
@@ -290,7 +290,7 @@ test("le reçu de recette intègre la demande d'avis quand elle est fournie", ()
     items: [],
     warrantyDays: 90,
     siteUrl: "https://nokhba.net.ly",
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteNameAr: "نخبة",
     supportEmail: "contact@nokhba.net.ly",
     supportWhatsapp: "",
@@ -298,7 +298,7 @@ test("le reçu de recette intègre la demande d'avis quand elle est fournie", ()
   };
   const withoutReview = buildDeliveryAcceptedEmail(data);
   const review = reviewInviteBlock({
-    siteName: "Nukhba",
+    siteName: "Nokhba",
     siteNameAr: "نخبة",
     siteUrl: "https://nokhba.net.ly",
     orderRef: "SITE-77",
@@ -447,7 +447,7 @@ test("le badge est câblé sur l'accueil, /avis et la boutique", () => {
 test("legalRows n'affiche jamais un champ vide", () => {
   const { legalRows } = trust;
   const rows = legalRows({
-    name: "Nukhba",
+    name: "Nokhba",
     url: "https://nokhba.net.ly",
     email: "contact@nokhba.net.ly",
     phone: "+218 91 344 2640",
@@ -458,8 +458,8 @@ test("legalRows n'affiche jamais un champ vide", () => {
       registrationNumber: "",
       registrationAuthority: "",
       publisherName: "",
-      hostName: "Vercel Inc.",
-      hostWebsite: "https://vercel.com",
+      hostName: "Railway",
+      hostWebsite: "https://railway.com",
     },
   });
   const labels = rows.map((row) => row.labelEn);
@@ -473,21 +473,21 @@ test("legalRows n'affiche jamais un champ vide", () => {
 test("legalRows publie le registre et le responsable quand ils sont renseignés", () => {
   const { legalRows } = trust;
   const rows = legalRows({
-    name: "Nukhba",
+    name: "Nokhba",
     legal: {
-      companyName: "Nukhba Studio SARL",
+      companyName: "Nokhba Studio SARL",
       registrationNumber: "12345",
       registrationAuthority: "Tripoli",
       publisherName: "Walid Hamrit",
-      hostName: "Vercel Inc.",
-      hostWebsite: "https://vercel.com",
+      hostName: "Railway",
+      hostWebsite: "https://railway.com",
     },
   });
   const registration = rows.find((row) => row.labelEn === "Commercial registration no.");
   assert.ok(registration);
   assert.equal(registration.value, "12345 — Tripoli");
   assert.ok(rows.some((row) => row.labelEn === "Publication manager" && row.value === "Walid Hamrit"));
-  assert.ok(rows.some((row) => row.labelEn === "Legal name" && row.value === "Nukhba Studio SARL"));
+  assert.ok(rows.some((row) => row.labelEn === "Legal name" && row.value === "Nokhba Studio SARL"));
 });
 
 /* ------------------------------------------------------------------ */
@@ -508,7 +508,7 @@ test("les valeurs par défaut exposent le profil revendiqué mais n'envoient rie
   assert.equal(reviewInvitesEnabled(siteConfig.trust), false);
   assert.equal(reviewInviteLinks(siteConfig.trust).length, 1);
   assert.equal(siteConfig.legal.registrationNumber, "");
-  assert.equal(siteConfig.legal.hostName, "Vercel Inc.");
+  assert.equal(siteConfig.legal.hostName, "Railway");
 });
 
 test("le lien direct d'avis est prioritaire et porte le bon libellé", () => {
@@ -561,7 +561,7 @@ test("une configuration enregistrée avant les blocs trust/legal reste valide", 
   assert.ok(parsed.success, JSON.stringify(parsed.error?.issues ?? []));
   assert.equal(parsed.data.trust.reviewInvites, false);
   assert.equal(parsed.data.trust.trustpilotUrl, "");
-  assert.equal(parsed.data.legal.hostName, "Vercel Inc.");
+  assert.equal(parsed.data.legal.hostName, "Railway");
 });
 
 test("le schéma refuse un lien d'avis non https", () => {

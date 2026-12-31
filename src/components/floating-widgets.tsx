@@ -52,7 +52,7 @@ function DeferredSiteChatbot() {
         type="button"
         onClick={() => setLoaded(true)}
         aria-expanded={false}
-        aria-label={ar ? "افتح مساعد نخبة" : "Open the Nukhba assistant"}
+        aria-label={ar ? "افتح مساعد نخبة" : "Open the Nokhba assistant"}
         className="group relative block h-14 w-14 cursor-pointer overflow-hidden rounded-full bg-[var(--secondary)] shadow-[0_8px_24px_rgba(0,0,0,0.25)] ring-2 ring-[var(--accent)] transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-[var(--ring)]"
       >
         <Image

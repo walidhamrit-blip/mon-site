@@ -60,9 +60,9 @@ test("USDT : unité affichée après le montant, à parité avec le dollar", () 
   assert.equal(currency.currencyRate("USDT"), 1);
 });
 
-test("USDT est la devise d'affichage par défaut", () => {
-  assert.equal(currency.DEFAULT_DISPLAY_CURRENCY, "USDT");
-  assert.equal(currency.enabledCurrencies()[0], "USDT");
+test("le dollar est la devise d'affichage par défaut, USDT reste proposé", () => {
+  assert.equal(currency.DEFAULT_DISPLAY_CURRENCY, "USD");
+  assert.ok(currency.enabledCurrencies().includes("USDT"));
   // La devise de FACTURATION ne change pas : c'est toujours le dollar.
   assert.equal(currency.BASE_CURRENCY, "USD");
 });

@@ -10,6 +10,7 @@ import {
 import { SUBSCRIPTION_GRACE_DAYS } from "@/lib/subscription-plans";
 import { SyncPlansButton } from "./sync-plans-button";
 import { TrackingLinkButton } from "../tracking-link-button";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -32,9 +33,10 @@ const STATUS_TONE: Record<SubscriptionDisplayStatus, string> = {
   expired: "bg-red-50 text-red-700",
 };
 
-function frDate(value: Date | null): string {
+function frDate(value: Date | string | null): string {
   if (!value) return "—";
-  return value.toLocaleDateString("fr-FR", {
+  const d = value instanceof Date ? value : new Date(value);
+  return d.toLocaleDateString("fr-FR", {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -43,6 +45,7 @@ function frDate(value: Date | null): string {
 }
 
 export default async function AdminSubscriptionsPage() {
+  await requireAdmin();
   await ensureSchema();
   const rows = await db
     .select({ sub: subscriptions, plan: subscriptionPlans })

@@ -22,7 +22,6 @@
 *.tsbuildinfo
 next-env.d.ts
 .DS_Store
-.vercel
 npm-debug.log*
 
 # Images sources brutes (recherche) — seules les versions traitées dans

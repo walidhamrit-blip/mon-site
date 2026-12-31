@@ -19,6 +19,12 @@ export interface Demo {
   featuresEn: string[];
   previewUrl: string;
   /**
+   * Date de première publication sur le catalogue Nokhba (`AAAA-MM-JJ`, UTC).
+   * Elle pilote le tri public « plus récent d'abord » ; absente = ordre manuel
+   * stable après les datées. Ne pas utiliser la date de capture des screenshots.
+   */
+  publishedAt?: string;
+  /**
    * Classification du projet : identifiant de la formule tarifaire
    * (« vitrine », « vitrine-plus », « boutique »…) qui définit la
    * catégorie et le prix affichés sur la fiche du site.

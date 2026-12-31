@@ -4,7 +4,7 @@
  *
  * Interroge les moteurs de réponse (OpenAI / ChatGPT Search et Perplexity)
  * avec les requêtes commerciales cibles de l'agence, puis mesure si la marque
- * « نخبة Nukhba » et le domaine `nokhba.net.ly` sont cités.
+ * « نخبة Nokhba » et le domaine `nokhba.net.ly` sont cités.
  *
  *   node scripts/geo-citations.mjs            # appel réel si les clés existent
  *   node scripts/geo-citations.mjs --dry-run  # affiche seulement les prompts
@@ -317,7 +317,7 @@ async function sendEmail(summary, reportPath, results) {
   const to = process.env.LEAD_NOTIFICATION_EMAIL?.trim() || process.env.EMAIL_TO?.trim();
   if (!apiKey || !to) return false;
   const from =
-    process.env.EMAIL_FROM?.trim() || `Nukhba GEO <no-reply@${BRAND_DOMAIN}>`;
+    process.env.EMAIL_FROM?.trim() || `Nokhba GEO <no-reply@${BRAND_DOMAIN}>`;
   const rows = results
     .map(
       (result) =>
@@ -359,7 +359,7 @@ async function main() {
   const dryRun = process.argv.includes("--dry-run");
   const providers = configuredProviders();
 
-  console.log("\n🌍 GEO Tracker — citations IA de نخبة Nukhba\n");
+  console.log("\n🌍 GEO Tracker — citations IA de نخبة Nokhba\n");
   console.log(`${PROMPTS.length} requêtes cibles · ${providers.length} moteur(s) configuré(s)`);
   for (const provider of providers) {
     if (!provider.grounded) {
@@ -430,7 +430,7 @@ async function main() {
   const summary = summarize(results);
   const report = {
     generatedAt: new Date().toISOString(),
-    brand: { name: "نخبة Nukhba", domain: BRAND_DOMAIN },
+    brand: { name: "نخبة Nokhba", domain: BRAND_DOMAIN },
     providers: providers.map((provider) => ({
       name: provider.name,
       model: provider.model,

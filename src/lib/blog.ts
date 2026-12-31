@@ -45,7 +45,7 @@ export interface ArticleKeyFact {
 
 export interface BlogArticle {
   slug: string;
-  /** Titre SEO (le suffixe « | نخبة Nukhba » est ajouté par le template). */
+  /** Titre SEO (le suffixe « | نخبة Nokhba » est ajouté par le template). */
   titleAr: string;
   titleEn: string;
   /** `h1` affiché sur la page. */
@@ -247,7 +247,7 @@ export function blogCollectionJsonLd(
     name:
       locale === "ar"
         ? "مدونة وأدلة نخبة — الدفع بـ USDT وتكلفة المواقع والتجارة الإلكترونية"
-        : "Nukhba Blog — Website, E-Commerce & Crypto Payment Guides",
+        : "Nokhba Blog — Website, E-Commerce & Crypto Payment Guides",
     description:
       locale === "ar"
         ? "أدلة عملية بالعربية والإنجليزية لأصحاب الأعمال: الدفع بـ USDT خطوة بخطوة بالصور، تكلفة المواقع بالدولار، اختيار الوكالة، إطلاق المتاجر، والظهور في محركات الذكاء الاصطناعي."

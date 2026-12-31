@@ -6,7 +6,7 @@ import { db, ensureSchema } from "@/db";
 import { orders, paygatePayments } from "@/db/schema";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 import { maskEmail } from "@/lib/order-tracking";
 import {
@@ -32,7 +32,7 @@ export async function generateMetadata({
   return pageMetadata(config, {
     path: `/pay/card/${encodeURIComponent(ref)}`,
     locale,
-    title: locale === "ar" ? "الدفع بالبطاقة — نخبة" : "Card Checkout — Nukhba",
+    title: locale === "ar" ? "الدفع بالبطاقة — نخبة" : "Card Checkout — Nokhba",
     description:
       locale === "ar"
         ? "إتمام الدفع الآمن بالبطاقة البنكية أو Apple Pay أو Google Pay."
@@ -84,7 +84,6 @@ export default async function PayGateCardPage({
 
   const reqHeaders = await headers();
   const buyerCountry =
-    reqHeaders.get("x-vercel-ip-country") ||
     reqHeaders.get("cf-ipcountry") ||
     null;
 

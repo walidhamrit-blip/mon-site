@@ -1,0 +1,46 @@
+name: NEW-01 PostgreSQL (révocation admin)
+
+# Preuve d'intégration du véritable adaptateur Drizzle de révocation
+# (NEW-01) contre un PostgreSQL 16 éphémère de CI, sur le modèle du
+# workflow sauvegardes.yml. Aucun accès Neon/Railway : le script refuse
+# toute DATABASE_URL non-locale et toute base autre que test/new01_test.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  new01-postgres-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test
+      # Attestation d'isolation : posée UNIQUEMENT sur ce service jetable.
+      # Le script refuse de démarrer sans elle (localhost ne suffit pas)
+      # et exige en plus une base vierge vérifiée avant tout DDL.
+      NEW01_EPHEMERAL_OK: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - name: Installation des dépendances
+        run: npm ci --ignore-scripts
+      - name: NEW-01 contre PostgreSQL réel (adaptateur Drizzle)
+        run: node scripts/new01-postgres-integration.mjs

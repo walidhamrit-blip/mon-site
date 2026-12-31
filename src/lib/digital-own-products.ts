@@ -2,7 +2,7 @@ import type { DigitalDenomination, DigitalProduct } from "./digital-types.ts";
 import { retailPriceForCost } from "./fazercards-pricing.ts";
 
 /**
- * Fiches vendues par Nukhba elle-même, hors catalogue générique du fournisseur.
+ * Fiches vendues par Nokhba elle-même, hors catalogue générique du fournisseur.
  *
  * Pourquoi ce fichier existe : la boutique publique est alimentée par le
  * catalogue FazerCards (`fzr-…`). Certaines lignes n'y sont PAS des « offres »
@@ -123,7 +123,7 @@ export const STEAM_ACCOUNT_TOPUP: DigitalProduct = {
   marginPercent: null,
 };
 
-/** Toutes les fiches propres à Nukhba (une entrée pour l'instant). */
+/** Toutes les fiches propres à Nokhba (une entrée pour l'instant). */
 export const OWN_DIGITAL_PRODUCTS: readonly DigitalProduct[] = [STEAM_ACCOUNT_TOPUP];
 
 /**

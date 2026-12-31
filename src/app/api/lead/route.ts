@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   // Anti-CSRF : la création de lead déclenche un e-mail et alimente la
   // base — il est important de vérifier l'Origine (sinon un site tiers
   // pourrait spammer la base en POSTant vers /api/lead avec le referer
-  // du site Nukhba, ce qui tromperait le webhook tiers éventuel).
+  // du site Nokhba, ce qui tromperait le webhook tiers éventuel).
   if (!enforceSameOrigin(req)) {
     return NextResponse.json(
       { ok: false, error: "csrf" },
@@ -102,7 +102,7 @@ export async function POST(req: Request) {
     );
   }
 
-  // Webhook optionnel (Formspree, Make, Zapier…) : WEBHOOK_URL sur Vercel.
+  // Webhook optionnel (Formspree, Make, Zapier…) : WEBHOOK_URL sur Railway.
   // Validation anti-SSRF : on refuse localhost/RFC1918/loopback pour
   // éviter qu'un attaquant ayant accès aux variables d'env transforme le
   // serveur en relais vers des services internes.

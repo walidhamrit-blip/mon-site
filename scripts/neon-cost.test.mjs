@@ -119,9 +119,9 @@ test("la présélection G2G ne transfère que les IDs ; la réclamation reste co
   assert.match(worker, /for \(const delivery of claimedRows\)/);
 });
 
-test("les fréquences de livraison et les contrôles de paiement ne changent pas", () => {
-  const crons = JSON.parse(read("vercel.json")).crons;
-  assert.equal(crons.find(c => c.path === "/api/cron/g2g-delivery").schedule, "* * * * *");
+test("le cron G2G est suspendu, les autres fréquences restent inchangées", () => {
+  const crons = JSON.parse(read("config/crons.json")).crons;
+  assert.equal(crons.some(c => c.path === "/api/cron/g2g-delivery"), false);
   assert.equal(crons.find(c => c.path === "/api/cron/digital-orders").schedule, "*/5 * * * *");
 });
 
@@ -164,7 +164,33 @@ test("ancienne et nouvelle lecture : résultats identiques pour tous les réglag
     const queries = database(rows);
     const previous = await originalGetSiteData();
     const current = await getSiteData();
-    assert.deepEqual(current, previous, `différence sur le jeu ${index}`);
+    // Divergence intentionnelle depuis le 2026-12-27 (voir
+    // scripts/demo-catalog-sync.test.mjs) : les modèles toujours inclus
+    // absents de la liste en base sont réinjectés depuis le catalogue codé.
+    // On retire cet ajout de la comparaison de parité — tout le reste doit
+    // rester identique à la lecture d'origine.
+    const forcedSlugs = new Set([
+      "fashion-2", "boutique-vetements-orientales",
+      "elara-maison-beaute", "argima-maison-beaute",
+    ]);
+    const normalizeUrl = (url) => {
+      const trimmed = String(url ?? "").trim();
+      try {
+        const parsed = new URL(trimmed);
+        parsed.hash = "";
+        parsed.search = "";
+        return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+      } catch {
+        return trimmed.replace(/[#?].*$/, "").replace(/\/+$/, "");
+      }
+    };
+    const previousSlugs = new Set(previous.content.demos.map((d) => d.slug));
+    const previousUrls = new Set(previous.content.demos.map((d) => normalizeUrl(d.previewUrl)).filter(Boolean));
+    const additions = current.content.demos.filter((d) =>
+      forcedSlugs.has(d.slug) && !previousSlugs.has(d.slug) && !previousUrls.has(normalizeUrl(d.previewUrl)));
+    const expected = structuredClone(previous);
+    expected.content.demos = [...previous.content.demos, ...additions];
+    assert.deepEqual(current, expected, `différence sur le jeu ${index}`);
     assert.match(queries[0].sql, /select "key", "value", "updated_at" from "settings"$/);
     assert.ok(queries[1].sql.includes('where "settings"."key" in'));
   }

@@ -15,9 +15,15 @@ import {
   WEBSITE_LANGUAGE_PRICE_USD,
 } from "./website-offer";
 
+/**
+ * Dates de première publication sur le catalogue Nokhba : date UTC du premier
+ * merge du slug dans ce fichier sur `main`, qui déclenche le déploiement.
+ * Les dates `capturedAt` des screenshots ne sont jamais utilisées pour le tri.
+ */
 export const demos = [
   {
     slug: "myphone-tripoli",
+    publishedAt: "2026-10-18",
     sector: "electronics",
     sectorAr: "هواتف ذكية وإلكترونيات",
     sectorEn: "Smartphones & Electronics",
@@ -27,35 +33,17 @@ export const demos = [
       "متجر إلكتروني متكامل للهواتف الذكية والأجهزة اللوحية والسماعات في طرابلس — كتالوج بالعلامات، سلة ودفع عبر واتساب، وتتبّع الطلب برقم مرجعي مع توصيل لكل ليبيا",
     descriptionEn:
       "Full smartphone, tablet & audio store in Tripoli — branded catalog, cart with WhatsApp checkout, order tracking by reference and delivery across Libya",
-    image: "https://smartphine-demo.vercel.app/images/hero-phone.jpg",
+    image: "https://myphone-tripoli.pages.dev/images/hero-phone.jpg",
     color: "#0EA5E9",
     features: ["هواتف ذكية وأجهزة لوحية", "تتبّع الطلب برقم مرجعي", "سلة + دفع عبر واتساب", "عربي + إنجليزي"],
     featuresEn: ["Phones, tablets & audio", "Order tracking by reference", "Cart & WhatsApp checkout", "Arabic + English"],
-    previewUrl: "https://smartphine-demo.vercel.app/",
+    previewUrl: "https://myphone-tripoli.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
   },
   {
-    slug: "cabinet-sante-medecin",
-    sector: "medical",
-    sectorAr: "عيادات وخدمات صحية",
-    sectorEn: "Clinics & Healthcare",
-    title: "عيادة سانتي — طبيبك القريب منك",
-    titleEn: "Cabinet Santé — Your Local Doctor",
-    description:
-      "موقع أنيق لعيادة طبية عامة — حجز موعد حسب نوع الاستشارة والتاريخ مع عرض أقرب موعد متاح، تعريف بالطبيب والخدمات، تقييمات مرضى معروضة، وتواصل مباشر عبر واتساب",
-    descriptionEn:
-      "Elegant general practice site — appointment booking by consultation type & date with next availability shown, doctor & services showcase, displayed patient reviews and direct WhatsApp contact",
-    image: "https://demo-cabinet-medecin.vercel.app/images/doctor.jpg",
-    color: "#059669",
-    features: ["حجز مواعيد واختيار التاريخ", "تقييمات مرضى وشارة ثقة", "تواصل واتساب مباشر", "فرنسي + عربي + إنجليزي"],
-    featuresEn: ["Appointment & Date Booking", "Patient Reviews & Trust Badge", "Direct WhatsApp Contact", "FR + AR + EN Trilingual"],
-    previewUrl: "https://demo-cabinet-medecin.vercel.app/",
-    planId: "vitrine-plus",
-    categoryTier: 2,
-  },
-  {
     slug: "al-manhaj-company",
+    publishedAt: "2026-10-17",
     sector: "stationery",
     sectorAr: "قرطاسية وتقنية وجملة",
     sectorEn: "Stationery, Tech & B2B",
@@ -65,11 +53,11 @@ export const demos = [
       "متجر إلكتروني حقيقي للتجزئة والجملة في طرابلس — كتالوج شامل، سلة تسوق، حاسبة جملة للمدارس والشركات، وتتبع الطلبات",
     descriptionEn:
       "Live retail & B2B wholesale store in Tripoli — full catalog, cart, wholesale calculator & order tracking",
-    image: "https://al-manhaj-company.vercel.app/images/new/landscape-01.jpg",
+    image: "https://al-manhaj-company.pages.dev/images/new/landscape-01.jpg",
     color: "#C6A664",
     features: ["تجزئة وجملة B2B", "سلة وتتبع طلبات", "حاسبة خصومات الجملة", "عربي + إنجليزي"],
     featuresEn: ["Retail & B2B Store", "Cart & Order Tracking", "Wholesale Calculator", "Arabic + English"],
-    previewUrl: "https://al-manhaj-company.vercel.app/",
+    previewUrl: "https://al-manhaj-company.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
     metaTitle: "شركة المنهج للقرطاسية والتقنية طرابلس — متجر جملة وتجزئة",
@@ -83,6 +71,7 @@ export const demos = [
   },
   {
     slug: "tripo-teck-outillage",
+    publishedAt: "2026-10-17",
     sector: "hardware",
     sectorAr: "مواد البناء والعدد",
     sectorEn: "Hardware & Construction",
@@ -92,16 +81,17 @@ export const demos = [
       "متجر متكامل للعدد الكهربائية واليدوية ومواد البناء والدهانات ومعدات السلامة في طرابلس — سلة تسوق وعروض أسعار للمقاولين والورشات",
     descriptionEn:
       "Power tools, building materials, paints and safety gear store — online cart and B2B contractor quotes.",
-    image: "https://m-et-outillage-modele-3.vercel.app/images/hero1.jpg",
+    image: "https://ripo-teck-outillage.pages.dev/images/hero1.jpg",
     color: "#D97706",
     features: ["عدد ومواد بناء", "سلة وطلب فوري", "عروض أسعار للمقاولين", "8 أقسام متخصصة"],
     featuresEn: ["Tools & Construction", "Instant Cart & Order", "Contractor B2B Quotes", "8 Pro Categories"],
-    previewUrl: "https://m-et-outillage-modele-3.vercel.app/",
+    previewUrl: "https://ripo-teck-outillage.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
   },
   {
     slug: "tulin-magazin",
+    publishedAt: "2026-10-17",
     sector: "appliances",
     sectorAr: "أثاث وأجهزة أوروبية",
     sectorEn: "European Home & Appliances",
@@ -115,12 +105,13 @@ export const demos = [
     color: "#0F766E",
     features: ["8 أقسام منزلية", "عروض بعدّاد تنازلي", "سلة وطلب واتساب", "توصيل 22 مدينة"],
     featuresEn: ["8 Home Categories", "Countdown Deals", "Cart & WhatsApp Order", "22-City Delivery"],
-    previewUrl: "https://tulin-magazin.vercel.app/",
+    previewUrl: "https://tulin-magazin.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
   },
   {
     slug: "pizzeria-forno-tripoli",
+    publishedAt: "2026-10-17",
     sector: "restaurant",
     sectorAr: "مطاعم وبيتزا إيطالية",
     sectorEn: "Restaurants & Pizzeria",
@@ -134,7 +125,7 @@ export const demos = [
     color: "#DC2626",
     features: ["استوديو تخصيص البيتزا", "قائمة تفاعلية بالفلترة", "باقات عائلية وعروض", "طلب وتوصيل فوري"],
     featuresEn: ["Custom Pizza Studio", "Interactive Menu", "Family Packs & Deals", "Instant Delivery Order"],
-    previewUrl: "https://pizzeria-demo1.vercel.app/",
+    previewUrl: "https://pizzeria-demo1.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
     metaTitle: "بيتزا فورنو طرابلس — منيو بيتزا على الحطب وطلب توصيل",
@@ -148,6 +139,7 @@ export const demos = [
   },
   {
     slug: "maison-tripoli-meubles",
+    publishedAt: "2026-10-17",
     sector: "furniture",
     sectorAr: "مفروشات وتصميم داخلي",
     sectorEn: "Luxury Furniture & Interiors",
@@ -161,12 +153,13 @@ export const demos = [
     color: "#8B5A2B",
     features: ["تخصيص الأخشاب والرخام", "طلب تسعير ومقاسات خاصة", "حجز زيارة خاصة للمعرض", "معرض أعمال القصور والفلل"],
     featuresEn: ["Material & Wood Selector", "Custom Quote Builder", "Private Showroom Booking", "Luxury Villa Portfolio"],
-    previewUrl: "https://demo-meubles.vercel.app/",
+    previewUrl: "https://demo-meubles.pages.dev/",
     planId: "vitrine-plus",
     categoryTier: 2,
   },
   {
     slug: "hala-perfumes",
+    publishedAt: "2026-10-17",
     sector: "beauty",
     sectorAr: "عطور وتجميل فاخر",
     sectorEn: "Perfumes & Beauty",
@@ -176,35 +169,38 @@ export const demos = [
       "متجر عطور ومستحضرات تجميل وعناية بالبشرة — باقات «3 بسعر واحد»، أكواد خصم داخل المتجر، مجموعات هدايا، وتجربة ثنائية اللغة",
     descriptionEn:
       "Luxury fragrances, cosmetics and skincare store — Mix & Match bundles, promo codes, gift sets and AR/EN checkout.",
-    image: "https://hala-dun.vercel.app/images/hero-perfume.jpg",
+    image: "https://hala-ak1.pages.dev/images/hero-perfume.jpg",
     color: "#9D174D",
     features: ["عروض Mix & Match", "عطور ومكياج وعناية", "أكواد خصم وسلة ذكية", "عربي + إنجليزي"],
     featuresEn: ["Mix & Match Bundles", "Perfumes & Beauty", "Promo Codes & Smart Cart", "Arabic + English"],
-    previewUrl: "https://hala-dun.vercel.app/",
+    previewUrl: "https://hala-ak1.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
   },
   {
-    slug: "al-massa-mattresses",
-    sector: "furniture",
-    sectorAr: "مراتب ومفروشات فاخرة",
-    sectorEn: "Mattresses & Bedding",
-    title: "الماسة الزرقاء — للمراتب والمفروشات الفاخرة",
-    titleEn: "Al-Massa Blue Diamond — Luxury Mattresses",
+    slug: "la-dolce-maison",
+    publishedAt: "2026-12-26",
+    sector: "beauty",
+    sectorAr: "عطور وتجميل فاخر",
+    sectorEn: "Perfumes & Beauty",
+    title: "La Dolce Maison — عطور طرابلس الفاخرة",
+    titleEn: "La Dolce Maison — Luxury Perfumes of Tripoli",
     description:
-      "معرض الماسة الزرقاء في طرابلس (الوكيل المعتمد لشركة الفراشة) — مراتب طبية وفندقية، أسرّة حسب المقاس، وأطقم مفروشات فندقية مع طلب مباشر عبر واتساب",
+      "متجر عطور فاخر في طرابلس — كتالوج ثنائي اللغة (عربي/إنجليزي) لمجموعات IBRAQ والمسك والماء عطر والبوكسات الهدايا، مكتبة نفحات تشرح كل عطر، بحث عن عطر بثلاث أسئلة، وطلب أونلاين مع الدفع عند الاستلام",
     descriptionEn:
-      "Blue Diamond showroom in Tripoli (Al-Farasha authorized dealer) — orthopedic & hotel mattresses, custom velvet beds & WhatsApp cart ordering",
-    image: "https://al-massa.vercel.app/images/product-diamond-mattress.jpg",
-    color: "#1E3A8A",
-    features: ["مراتب طبية وأسرّة حسب المقاس", "سلة مرتبطة بواتساب", "معرض صور حقيقي ومدونة", "ضمان الوكيل المعتمد"],
-    featuresEn: ["Custom Beds & Mattresses", "WhatsApp Smart Cart", "Real Showroom & Blog", "Authorized Dealer Warranty"],
-    previewUrl: "https://al-massa.vercel.app/",
+      "Luxury perfume boutique in Tripoli — bilingual AR/EN catalogue of IBRAQ collections, musks, eaux de parfum and gift sets, an olfactory notes library, a 3-question fragrance finder and online ordering with cash on delivery",
+    image: "https://dolce.org.ly/images/produits/white-regent-diamond-01.jpeg",
+    color: "#8B5A2B",
+    features: ["كتالوج ثنائي اللغة AR/EN", "مكتبة النفحات العطرية", "البحث عن عطر بثلاث أسئلة", "دفع عند الاستلام"],
+    featuresEn: ["Bilingual AR/EN catalogue", "Olfactory notes library", "3-question fragrance finder", "Cash on delivery"],
+    // Domaine officiel du client ( Worker Cloudflare « la-dolce-maison » ).
+    previewUrl: "https://dolce.org.ly/",
     planId: "boutique",
     categoryTier: 3,
   },
   {
     slug: "toy-store-tripoly",
+    publishedAt: "2026-10-17",
     sector: "toys",
     sectorAr: "ألعاب وهدايا أطفال",
     sectorEn: "Kids & Toys Store",
@@ -218,7 +214,7 @@ export const demos = [
     color: "#E11D48",
     features: ["ليغو وباربي وسكوترات", "سلة ودفع عند الاستلام", "فروع طرابلس التفاعلية", "عربي + إنجليزي"],
     featuresEn: ["LEGO, Barbie & Scooters", "Cart & Cash on Delivery", "Tripoli Branch Locator", "Arabic + English"],
-    previewUrl: "https://demo-jouets.vercel.app/",
+    previewUrl: "https://demo-jouets.pages.dev/",
     planId: "boutique",
     categoryTier: 3,
     metaTitle: "توي ستور طرابلس (Toy Store) — متجر ألعاب وهدايا أطفال",
@@ -232,6 +228,7 @@ export const demos = [
   },
   {
     slug: "al-bay-family-restaurant",
+    publishedAt: "2026-10-17",
     sector: "restaurant",
     sectorAr: "مطاعم وطبخ ليبية",
     sectorEn: "Restaurants & Libyan Cuisine",
@@ -241,51 +238,154 @@ export const demos = [
       "مطعم عائلي في قلب طرابلس — قائمة ليبية أصيلة (كسكس، بازين، مشاوي، رشتة، مبخبقة) بأسعار واضحة، سلة طلب، وقائمة رقمية للتصفح والمشاركة",
     descriptionEn:
       "Family restaurant in the heart of Tripoli — authentic Libyan menu (couscous, bazin, grills, rishta, mbakbaka) with clear prices, a basket and a shareable digital menu",
-    image: "https://al-bay.vercel.app/assets/family-table.jpg",
+    image: "https://al-bay.pages.dev/assets/family-table.jpg",
     color: "#C2410C",
     features: ["قائمة ليبية أصيلة", "سلة طلب + واتساب", "قائمة رقمية للمشاركة", "هوية دافئة بلمسة عصرية"],
     featuresEn: ["Authentic Libyan menu", "Basket & WhatsApp", "Shareable digital menu", "Warm modern identity"],
-    previewUrl: "https://al-bay.vercel.app/",
+    previewUrl: "https://al-bay.pages.dev/",
     planId: "vitrine-plus",
     categoryTier: 2,
   },
   {
     slug: "alssadaka-sanitary",
+    publishedAt: "2026-10-17",
     sector: "sanitary",
-    sectorAr: "أطقم صحية وصنابير نحاس",
-    sectorEn: "Sanitary & Brassware",
-    title: "الصداقة — أطقم صحية ونحاس فاخر",
-    titleEn: "Alssadaka — Premium Sanitary & Brassware",
+    sectorAr: "أطقم صحية وسيراميك",
+    sectorEn: "Sanitary & Ceramics",
+    title: "الصداقة الراقية — مواد صحية وسيراميك في طرابلس",
+    titleEn: "Assadaka Alraqia — Sanitary & Ceramics, Tripoli",
     description:
-      "مصنّع وموزّع أطقم صحية وصنابير نحاسية — كتالوج منتجات مع فلترة فورية (حمام، مطبخ، صمامات)، ضمان 5 سنوات، ونموذج تواصل ثنائي اللغة",
+      "موقع شركة الصداقة الراقية في طرابلس — كتالوج 35 صنفاً في 8 أقسام (أدوات صحية، سيراميك وبورسلان، خلاطات، دش، أثاث حمام)، زيارة افتراضية 360° للمعرض، وقائمة استفسار لكل صنف مع تأكيد الموديل والسعر عبر واتساب",
     descriptionEn:
-      "Manufacturer & distributor of sanitary fixtures, brass valves and premium mixers — instantly filtered catalog (bathroom, kitchen, valves), 5-year warranty and a bilingual contact form",
-    image: "https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=1200&q=80",
+      "Assadaka Alraqia in Tripoli — 35-item catalogue across 8 categories (sanitary ware, ceramic & porcelain, mixers, showers, bathroom furniture), a 360° virtual showroom tour and per-item WhatsApp enquiries for model, price and availability",
+    image: "https://images.pexels.com/photos/11701114/pexels-photo-11701114.jpeg?auto=compress&cs=tinysrgb&fit=crop&w=1200&h=800",
     color: "#0F766E",
-    features: ["كتالوج مع فلترة فورية", "أطقم + صنابير + صمامات", "ضمان 5 سنوات", "عربي + إنجليزي"],
-    featuresEn: ["Instantly filtered catalog", "Fixtures, mixers & valves", "5-year warranty", "Arabic + English"],
-    previewUrl: "https://alssadaka-sanitary.vercel.app/",
+    features: ["كتالوج 35 صنفاً في 8 أقسام", "زيارة افتراضية 360° للمعرض", "استفسار واتساب لكل صنف", "عربي + إنجليزي"],
+    featuresEn: ["35 items in 8 categories", "360° virtual showroom tour", "WhatsApp enquiry per item", "Arabic + English"],
+    previewUrl: "https://sanitary-assadaka.onrender.com/",
     planId: "vitrine",
     categoryTier: 1,
   },
   {
-    slug: "cinematic-scroll",
-    sector: "watches",
-    sectorAr: "ساعات ومجوهرات",
-    sectorEn: "Watches & Jewelry",
-    title: "ساعتي — ساعات ومجوهرات فاخرة بتجربة سينمائية",
-    titleEn: "My Clock — Luxury Watches & Jewelry with Cinematic Scroll",
+    slug: "fashion-2",
+    publishedAt: "2026-12-24",
+    sector: "fashion",
+    sectorAr: "أزياء وملابس فاخرة",
+    sectorEn: "Fashion & Clothing",
+    title: "أتيليه فيرا — أزياء فاخرة تُصنع على مهل",
+    titleEn: "ATELIER VÉRA — Quiet Luxury Fashion, AW26",
     description:
-      "متجر إلكتروني لساعات ومجوهرات فاخرة — تجربة تمرير سينمائية، كتالوج تفاعلي، فتح تفاصيل المنتجات، دفع آمن وطلب عبر واتساب، بالعربية والفرنسية",
+      "متجر أزياء ثنائي اللغة (عربي/إنجليزي) لمجموعة خريف وشتاء 2026 — لوكبوك بثلاث فصول، كتالوج قطع بتفاصيل الأقمشة، حقيبة تسوق ودفع عند الاستلام في كل ليبيا، مجلة محتوى وثيم فاتح وداكن",
     descriptionEn:
-      "Luxury watches & jewelry store — cinematic scroll experience, interactive catalog, product detail modals, secure payment & WhatsApp ordering, Arabic + French",
-    image: "/previews/cinematic-scroll-cover.jpg",
-    color: "#21499C",
-    features: ["تجربة تمرير سينمائية", "كتالوج وتفاصيل المنتجات", "دفع آمن وطلب واتساب", "عربي + فرنسي، ثيم فاتح وداكن"],
-    featuresEn: ["Cinematic Scroll Experience", "Catalog & Product Modals", "Secure Payment & WhatsApp", "AR + FR, Light/Dark Theme"],
-    previewUrl: "/live-demos/cinematic-scroll/",
+      "Bilingual (AR/EN) fashion store for the Autumn/Winter 2026 collection — three-chapter lookbook, product catalog with fabric details, shopping bag with cash-on-delivery across Libya, editorial journal and light/dark themes",
+    image: "/previews/fashion-2-visual.webp",
+    color: "#7A4B32",
+    features: [
+      "لوكبوك موسمي بثلاث فصول",
+      "سلة + دفع عند الاستلام",
+      "عربي + إنجليزي، فاتح وداكن",
+      "لوحة إدارة المنتجات والطلبات",
+    ],
+    featuresEn: [
+      "Three-chapter seasonal lookbook",
+      "Cart & cash on delivery",
+      "Arabic + English, light & dark",
+      "Products & orders admin",
+    ],
+    previewUrl: "https://atelier-vera.walidhamrit.workers.dev/",
     planId: "boutique",
     categoryTier: 3,
+  },
+  {
+    slug: "boutique-vetements-orientales",
+    publishedAt: "2026-12-24",
+    sector: "fashion",
+    sectorAr: "أزياء وملابس فاخرة",
+    sectorEn: "Fashion & Clothing",
+    title: "أولفا كرياسيون — أزياء شرقية فاخرة في طرابلس",
+    titleEn: "Olfa Création — Luxury Oriental Fashion, Tripoli",
+    description:
+      "دار أزياء فاخرة في طرابلس (عبايات، قفاطين وقطع كوتور) — واجهة سينمائية بحركة Framer Motion، معرض البوتيك، سلة ومفضلة داخل المتصفح، وتجهيز الطلب عبر البريد مع مواعيد خاصة",
+    descriptionEn:
+      "Luxury fashion house in Tripoli (abayas, kaftans & couture pieces) — cinematic Framer Motion storefront, boutique gallery, in-browser cart & favourites, email order request and private appointments",
+    image: "/previews/boutique-vetements-orientales-visual.jpg",
+    color: "#B89A63",
+    features: [
+      "عبايات وقفاطين وقطع كوتور",
+      "سلة ومفضلة داخل المتصفح",
+      "طلب عبر البريد + مواعيد خاصة",
+      "حركة سينمائية وتصميم فاخر",
+    ],
+    featuresEn: [
+      "Abayas, kaftans & couture",
+      "In-browser cart & favourites",
+      "Email orders + private appointments",
+      "Cinematic motion & luxury design",
+    ],
+    previewUrl: "https://boutiques-vetements-orientales.pages.dev/",
+    planId: "vitrine-plus",
+    categoryTier: 2,
+  },
+  {
+    slug: "elara-maison-beaute",
+    publishedAt: "2026-12-27",
+    sector: "beauty",
+    sectorAr: "عطور وتجميل فاخر",
+    sectorEn: "Perfumes & Beauty",
+    title: "إيلارا — دار الجمال الباريسية",
+    titleEn: "Élara — Parisian Beauty House",
+    description:
+      "دار جمال باريسية منذ 1998 — متجر عطور ومكياج وعناية بثلاث لغات (فرنسي/إنجليزي/عربي): أحمر شفاه مخملي، خلاصة عطر غراس محدودة، سيروم الذهب وباليتات بألوان دقيقة، مع سلة ووضع فاتح وداكن",
+    descriptionEn:
+      "Parisian beauty house since 1998 — trilingual (FR/EN/AR) perfume, makeup & skincare boutique: velvet lipstick, limited Grasse extrait, colloidal-gold serum and finely shaded palettes, with cart and light/dark themes",
+    // Visuel local : l'image distante du Pages ne doit jamais casser la
+    // carte si le déploiement externe est absent ou momentanément down
+    // (même patron que fashion-2 / ARGIMA). Le hero du projet, recadré.
+    image: "/previews/elara-maison-beaute-visual.webp",
+    color: "#8E1F24",
+    features: ["عطور ومكياج وعناية فاخرة", "ثلاث لغات FR/EN/AR", "سلة + وضع فاتح وداكن", "قصص ومجلة الجمال"],
+    featuresEn: ["Luxury perfume, makeup & care", "FR/EN/AR trilingual", "Cart + light/dark themes", "Beauty journal & rituals"],
+    previewUrl: "https://goood-perfume-cosmetic.pages.dev/",
+    planId: "boutique",
+    categoryTier: 3,
+    metaTitle: "إيلارا — دار الجمال الباريسية: عطور ومكياج وعناية فاخرة",
+    metaTitleEn: "Élara Paris Beauty House — Luxury Perfumes & Cosmetics",
+    metaDescription:
+      "معاينة موقع إيلارا، دار جمال باريسية منذ 1998 بثلاث لغات — عطور غراس، مكياج وعناية فاخرة، سلة ووضع فاتح وداكن.",
+    metaDescriptionEn:
+      "Live Élara Parisian beauty house demo (FR/EN/AR) — Grasse perfumes, luxury makeup & skincare, cart and light/dark themes.",
+    imageAltAr: "واجهة دار إيلارا للجمال الباريسية — عطور ومكياج وعناية فاخرة بثلاث لغات",
+    imageAltEn: "Élara Parisian beauty house storefront — luxury perfumes, makeup and skincare in three languages",
+  },
+  {
+    slug: "argima-maison-beaute",
+    publishedAt: "2026-12-27",
+    sector: "beauty",
+    sectorAr: "عطور وتجميل فاخر",
+    sectorEn: "Perfumes & Beauty",
+    title: "أرجيما — دار مستحضرات التجميل الفاخرة",
+    titleEn: "ARGIMA — Luxury Cosmetics House",
+    description:
+      "متجر مستحضرات تجميل فاخر ثنائي اللغة (عربي/إنجليزي) — مكياج وعناية بالبشرة وإكسسوارات: زيت جسم متلألئ، أحمر شفاه مخملي، رموش حريرية وباليت تحديد، مع سلة ومفضلة وعرض أسبوع بعدّاد تنازلي ومجلة جمال",
+    descriptionEn:
+      "Luxury cosmetics boutique in Arabic & English — makeup, skincare and accessories: shimmer body oil, velvet lipstick, silk lashes and sculpting palette, with bag & wishlist, a countdown deal of the week and a beauty journal",
+    // Visuel local : les images ARGIMA sont inlinées dans le HTML single-file
+    // du site déployé (aucune URL d'asset publique) — hero du projet recadré.
+    image: "/previews/argima-maison-beaute-visual.webp",
+    color: "#D14D68",
+    features: ["مكياج وعناية بالبشرة وإكسسوارات", "عربي + إنجليزي", "سلة ومفضلة + عرض الأسبوع", "مجلة وآراء عميلات"],
+    featuresEn: ["Makeup, skincare & accessories", "Arabic + English", "Bag, wishlist & weekly deal", "Journal & testimonials"],
+    previewUrl: "https://top-top-perfume-design.pages.dev/",
+    planId: "boutique",
+    categoryTier: 3,
+    metaTitle: "أرجيما — دار مستحضرات التجميل الفاخرة: مكياج وعناية",
+    metaTitleEn: "ARGIMA Luxury Cosmetics — Makeup, Skincare & Beauty",
+    metaDescription:
+      "معاينة موقع أرجيما لمستحضرات التجميل الفاخرة بالعربية والإنجليزية — مكياج وعناية بالبشرة، سلة ومفضلة، عرض أسبوع ومجلة جمال.",
+    metaDescriptionEn:
+      "Live ARGIMA luxury cosmetics demo in Arabic & English — makeup, skincare and accessories with bag, wishlist, weekly deal and beauty journal.",
+    imageAltAr: "واجهة دار أرجيما لمستحضرات التجميل الفاخرة — مكياج وعناية بالبشرة بالعربية والإنجليزية",
+    imageAltEn: "ARGIMA luxury cosmetics storefront — makeup and skincare in Arabic and English",
   },
 ] as const;
 
@@ -294,6 +394,7 @@ export const sectors = [
   { id: "medical", labelAr: "عيادات وصحة", labelEn: "Clinics & Health" },
   { id: "restaurant", labelAr: "مطاعم", labelEn: "Restaurants" },
   { id: "beauty", labelAr: "عطور وتجميل", labelEn: "Perfumes & Beauty" },
+  { id: "fashion", labelAr: "أزياء وملابس", labelEn: "Fashion & Clothing" },
   { id: "furniture", labelAr: "مفروشات ومراتب", labelEn: "Furniture & Bedding" },
   { id: "toys", labelAr: "ألعاب أطفال", labelEn: "Kids & Toys" },
   { id: "appliances", labelAr: "أجهزة ومنزل", labelEn: "Home & Appliances" },
@@ -406,7 +507,7 @@ export const testimonials = [
     role: "صاحب مطعم السرايا",
     roleEn: "Owner, Saraya Restaurant",
     text: "طلبات الواتساب زادت 3 أضعاف في أول شهر. التصميم يجعل الزبون يثق فوراً. فريق نخبة محترف بمعنى الكلمة.",
-    textEn: "WhatsApp orders tripled in first month. Design builds instant trust. Nukhba team is truly pro.",
+    textEn: "WhatsApp orders tripled in first month. Design builds instant trust. Nokhba team is truly pro.",
     image: "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&q=80&auto=format&fit=crop&crop=face",
     rating: 5,
     beforeAfter: { before: "صفحة فيسبوك فقط", after: "موقع + حجوزات + طلبات" },
@@ -523,7 +624,7 @@ export const defaultProcess: ProcessStep[] = processSteps.map((step) => ({ ...st
 export const defaultSectionHeadings: SectionHeadings = {
   why: {
     titleAr: "لماذا نخبة؟",
-    titleEn: "Why Nukhba?",
+    titleEn: "Why Nokhba?",
     subtitleAr: "لسنا مجرد مصممين — نحن شريك نموك الرقمي",
     subtitleEn: "Not just designers — your digital growth partner",
   },
@@ -539,9 +640,9 @@ export const defaultSectionHeadings: SectionHeadings = {
     titleAr: "جرّب قوة التخصيص",
     titleEn: "Feel the customization",
     subtitleAr:
-      "غيّر الألوان والخطوط وشاهد موقع الماسة الزرقاء يتشكل أمامك — هذه هي المرونة التي ستحصل عليها",
+      "غيّر الألوان والخطوط وشاهد الموقع يتشكل أمامك مباشرةً — هذه هي المرونة التي ستحصل عليها",
     subtitleEn:
-      "Change colors & fonts live on Al-Massa Blue Diamond — this is the flexibility you'll get",
+      "Change colors & fonts live and watch the site take shape — this is the flexibility you'll get",
   },
   identityThemes: {
     titleAr: "ثيمات جاهزة… اختر هوية موقعك",
@@ -629,7 +730,7 @@ export const defaultVisuals: SiteVisuals = {
   webBanner: {
     src: "/previews/al-manhaj-company-desktop.webp",
     altAr: "نموذج تصميم موقع إلكتروني من إنجاز نخبة",
-    altEn: "Website design example created by Nukhba",
+    altEn: "Website design example created by Nokhba",
   },
   storeBanner: {
     src: "/visuals/futuristic-gaming-hero.webp",
@@ -681,7 +782,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "صحة وعيادات",
       categoryEn: "Clinics & Health",
       titleAr: "نخبة كلينك — تطبيق حجز المواعيد والعيادات",
-      titleEn: "Nukhba Clinic — Patient & Booking App",
+      titleEn: "Nokhba Clinic — Patient & Booking App",
       descriptionAr:
         "تطبيق جوال للعيادات والمراكز الطبية يتيح للمرضى حجز المواعيد في ثوانٍ، استلام تذكيرات تلقائية عبر الإشعارات وواتساب، ومتابعة الوصفات والزيارات.",
       descriptionEn:
@@ -715,7 +816,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "تجارة إلكترونية",
       categoryEn: "E-Commerce",
       titleAr: "نخبة شوب — تطبيق المتجر والتوصيل السريع",
-      titleEn: "Nukhba Shop — Native Store & Delivery App",
+      titleEn: "Nokhba Shop — Native Store & Delivery App",
       descriptionAr:
         "تطبيق متجر إلكتروني بهويتك الخاصة على App Store وGoogle Play: تصفح فائق السرعة، إشعارات عروض وتخفيضات، دفع عند الاستلام وتتبع حالة المندوب مباشرة.",
       descriptionEn:
@@ -749,7 +850,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "مطاعم ومقاهي",
       categoryEn: "Restaurants & Cafés",
       titleAr: "نخبة فود — تطبيق الطلب والمنيو التفاعلي",
-      titleEn: "Nukhba Food — Ordering, Loyalty & QR App",
+      titleEn: "Nokhba Food — Ordering, Loyalty & QR App",
       descriptionAr:
         "منظومة طلب متكاملة للمطاعم والمقاهي تجمع تطبيق العميل للطلب والتوصيل، قائمة الطاولة عبر QR، وبرنامج نقاط الولاء لعملائك الدائمين.",
       descriptionEn:
@@ -783,7 +884,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
       categoryAr: "إدارة الأعمال",
       categoryEn: "Business Control",
       titleAr: "نخبة بايلوت — لوحة قيادة مشروعك في جيبك",
-      titleEn: "Nukhba Pilot — Owner Dashboard in Your Pocket",
+      titleEn: "Nokhba Pilot — Owner Dashboard in Your Pocket",
       descriptionAr:
         "تطبيق مخصّص لأصحاب المشاريع لمتابعة مبيعات اليوم، الطلبات الجديدة، تنبيهات المخزون ورسائل العملاء لحظة بلحظة من الهاتف أينما كنت.",
       descriptionEn:
@@ -814,7 +915,7 @@ export const defaultAppsPage: ShowcasePageConfig = {
 /** Page « Nos produits numériques & logiciels » (prochainement). */
 export const defaultProductsPage: ShowcasePageConfig = {
   statusBadgeAr: "قريباً • منتجات وبرامج نخبة",
-  statusBadgeEn: "Coming Soon • Nukhba Software Suite",
+  statusBadgeEn: "Coming Soon • Nokhba Software Suite",
   titleAr: "منتجاتنا الرقمية وبرامجنا",
   titleEn: "Digital Products & Software",
   highlightAr: "قريباً للشركات والروّاد",
@@ -839,7 +940,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "نقاط بيع ومخزون",
       categoryEn: "POS & Inventory",
       titleAr: "نخبة POS السحابي — نظام المبيعات والمخزون والفوترة",
-      titleEn: "Nukhba Cloud POS — Billing, Barcode & Multi-Store Stock",
+      titleEn: "Nokhba Cloud POS — Billing, Barcode & Multi-Store Stock",
       descriptionAr:
         "برنامج كاشير ومخازن سريع يعمل على الحاسوب والتابلت مع دعم قارئ الباركود، تعدد العملات ($ / USDT)، جرد الفروع، وتقارير الأرباح اليومية بضغطة زر.",
       descriptionEn:
@@ -873,7 +974,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "إدارة عملاء CRM",
       categoryEn: "CRM & Automation",
       titleAr: "نخبة CRM — نظام إدارة العملاء ومبيعات واتساب",
-      titleEn: "Nukhba CRM — Lead Pipeline & WhatsApp Sales Desk",
+      titleEn: "Nokhba CRM — Lead Pipeline & WhatsApp Sales Desk",
       descriptionAr:
         "نظّم كل رسائل العملاء وعروض الأسعار في لوحة واحدة: تصنيف تلقائي للعملاء المحتملين، قوالب ردود جاهزة، تذكير بالمتابعة، وقياس أداء المبيعات.",
       descriptionEn:
@@ -907,7 +1008,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "برامج طبية وإدارية",
       categoryEn: "Medical & Clinic Software",
       titleAr: "نخبة ميد سويت — برنامج إدارة العيادات والمصحات",
-      titleEn: "Nukhba MedSuite — Complete Clinic & Polyclinic Software",
+      titleEn: "Nokhba MedSuite — Complete Clinic & Polyclinic Software",
       descriptionAr:
         "برنامج متكامل لإدارة الاستقبال، طابور الانتظار، السجلات الطبية، الوصفات المطبوعة، وحسابات الأطباء والخزينة اليومية بخصوصية وأمان عالٍ.",
       descriptionEn:
@@ -941,7 +1042,7 @@ export const defaultProductsPage: ShowcasePageConfig = {
       categoryAr: "منتجات وقوالب رقمية",
       categoryEn: "Digital Kits & Templates",
       titleAr: "حزم نخبة الرقمية — قوالب أعمال وهوية جاهزة للانطلاق",
-      titleEn: "Nukhba Digital Kits — Ready-to-Use Business & Brand Packs",
+      titleEn: "Nokhba Digital Kits — Ready-to-Use Business & Brand Packs",
       descriptionAr:
         "منتجات رقمية فورية التحميل لأصحاب المشاريع: عروض تقديمية تفاعلية، قوائم أسعار رقمية، حزم محتوى سوشيال ميديا، وجداول إدارة مالية احترافية.",
       descriptionEn:

@@ -1,6 +1,7 @@
 import { ClipboardCheck } from "lucide-react";
 import { listDeliveries } from "@/lib/deliveries";
 import { DeliveriesManager } from "./deliveries-manager";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export const dynamic = "force-dynamic";
  * Démarche complète : docs/livraison-site-apres-paiement-2026-11-04.md
  */
 export default async function AdminDeliveriesPage() {
+  await requireAdmin();
   let rows: Awaited<ReturnType<typeof listDeliveries>> = [];
   let dbError: string | null = null;
   try {
@@ -43,7 +45,7 @@ export default async function AdminDeliveriesPage() {
 
       {dbError ? (
         <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">
-          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur Vercel.
+          Base de données inaccessible — vérifiez <code>DATABASE_URL</code> sur le service Railway.
           <p className="mt-1 text-xs text-red-700">{dbError}</p>
         </div>
       ) : (

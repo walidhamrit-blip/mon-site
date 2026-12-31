@@ -136,8 +136,14 @@ test("shared category links apply search, platform, region and price before hydr
     searchParams: Promise.resolve({q: "Gift 54", platform: "xbox", region: "us", price: "10-30"}),
   };
   const html = category.renderToStaticMarkup(await category.Page(input));
-  assert.equal((html.match(/href="\/codes\/gift-/g) || []).length, 2);
-  assert.match(html, /href="\/codes\/gift-54"/);
+  // Le lien de la fiche porte désormais le contexte régional (`?region=us`) :
+  // ouvrir la fiche sans région reproposerait les coupures d'autres pays,
+  // exactement ce que le filtre venait de masquer. L'intention du test —
+  // « le lien partagé applique les filtres avant hydratation » — reste la
+  // même ; seule la forme attendue du href change.
+  assert.equal((html.match(/href="\/codes\/gift-[^"]*"/g) || []).length, 2);
+  // La région est normalisée en MAJUSCULES par `parseCatalogFilters`.
+  assert.match(html, /href="\/codes\/gift-54\?region=US"/);
   assert.match(html, /value="Gift 54"/);
   assert.match(html, /1 of 55 products/);
 });
@@ -194,4 +200,37 @@ test("A08: category ?lang=en overrides the default locale with self canonical an
       "x-default": "https://store.example/codes/category/gift_card",
     });
   } finally { globalThis.__categoryLocale = "en"; delete globalThis.__renderLocale; }
+});
+
+test("rayon vide : page utile mais noindex, jamais une page morte indexée", async () => {
+  // Catalogue ne contenant QUE des fiches `gift_card` : `software_key` et
+  // `subscription_code` sont donc vides (cas réel constaté dans Search Console
+  // le 29/12/2026 : `/codes/category/subscription_code` indexable avec 0 produit).
+  globalThis.__categoryProducts = products;
+
+  for (const kind of ["software_key", "subscription_code"]) {
+    const meta = await category.generateMetadata(props(kind));
+    assert.equal(meta.robots.index, false, `${kind} doit être en noindex`);
+    assert.equal(meta.robots.follow, false);
+    // Pas de cluster hreflang pour une page non indexable (pas de signal contradictoire).
+    assert.equal(meta.alternates.languages, undefined);
+    // La page reste servie et utile : message clair + recherche du catalogue.
+    const html = category.renderToStaticMarkup(await category.Page(props(kind)));
+    assert.match(html, /Does not exist — no matching product/);
+    assert.match(html, /Search the catalogue/);
+    // Aucune liste structurée vide déclarée.
+    assert.doesNotMatch(html, /"ItemList"|"numberOfItems"/);
+  }
+
+  // Un rayon alimenté reste indexable, avec son ItemList et son cluster hreflang.
+  const full = await category.generateMetadata(props("gift_card"));
+  assert.equal(full.robots.index, true);
+  // Locale par défaut du fixture = EN : l'URL AR porte donc `?lang=ar`.
+  assert.deepEqual(full.alternates.languages, {
+    ar: "https://store.example/codes/category/gift_card?lang=ar",
+    en: "https://store.example/codes/category/gift_card",
+    "x-default": "https://store.example/codes/category/gift_card",
+  });
+  const fullHtml = category.renderToStaticMarkup(await category.Page(props("gift_card")));
+  assert.match(fullHtml, /"numberOfItems":55/);
 });

@@ -20,9 +20,9 @@ const content = {
   en: {
     title: "Refund policy",
     updated: "Last updated: November 23, 2026",
-    intro: "This policy explains Nukhba’s existing refund rules. Read it alongside our terms and conditions of sale and the written agreement for your order.",
+    intro: "This policy explains Nokhba’s existing refund rules. Read it alongside our terms and conditions of sale and the written agreement for your order.",
     sections: [
-      ["Bookings and deposits", "Your deposit is deducted from the total project price. It is not refundable once work has started, unless Nukhba is clearly at fault."],
+      ["Bookings and deposits", "Your deposit is deducted from the total project price. It is not refundable once work has started, unless Nokhba is clearly at fault."],
       ["Subscriptions and cancellation", "You can cancel at any time from your subscription tracking page. Access remains available until the end of the paid period. The current period is not refunded."],
       ["Failure to deliver the agreed service", "If the service is not delivered to the agreed specifications, the full-refund guarantee advertised on this site applies. Contact us with the agreement and details of the issue so we can review your request."],
       ["How to request a refund", "Contact us by e-mail or WhatsApp below. Include your order reference, purchase e-mail, payment date, amount, transaction reference and reason for requesting a refund. Never send passwords, private keys or a wallet recovery phrase."],

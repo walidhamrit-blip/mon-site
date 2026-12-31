@@ -25,7 +25,7 @@ test("CSP frame-src autorise 'self' et tous les sites clients HTTPS en iframe", 
   assert.match(
     nextConfigSrc,
     /frame-src\s+'self'\s+https:/,
-    "frame-src doit inclure 'self' et https: pour que toutes les démos clients (dont demo-cabinet-medecin.vercel.app et les domaines clients ajoutés dans /admin) s'affichent sans blocage navigateur",
+    "frame-src doit inclure 'self' et https: pour que toutes les démos clients (dont hala-ak1.pages.dev et les domaines clients ajoutés dans /admin) s'affichent sans blocage navigateur",
   );
 });
 
@@ -94,10 +94,11 @@ test("une source inconnue n'est jamais optimisée", () => {
   assert.deepEqual(imageOptimizationProps("https://attaquant.example/x.jpg"), { unoptimized: true });
 });
 
-test("CSRF accepte l'hôte réel de la requête (Host / X-Forwarded-Host / VERCEL_URL)", () => {
+test("CSRF accepte l'hôte réel de la requête (Host / X-Forwarded-Host / Railway)", () => {
   assert.match(csrfSrc, /x-forwarded-host/);
-  assert.match(csrfSrc, /VERCEL_URL/);
-  assert.match(csrfSrc, /VERCEL_PROJECT_PRODUCTION_URL/);
+  assert.match(csrfSrc, /RAILWAY_PUBLIC_DOMAIN/);
+  assert.match(csrfSrc, /SITE_URL/);
+  assert.doesNotMatch(csrfSrc, /VERCEL_URL|VERCEL_PROJECT_PRODUCTION_URL|VERCEL_BRANCH_URL/);
 });
 
 test("A13 : la démo HTML embarquée reste noindex et hors du sitemap", () => {

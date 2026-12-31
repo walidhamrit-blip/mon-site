@@ -7,12 +7,14 @@ import { LocalizedLink as Link } from "@/components/localized-link";
 import type { Demo } from "@/lib/site-types";
 import { useI18n } from "@/lib/i18n";
 import { useSiteConfig } from "@/components/site-provider";
-import { isRealUrl, FullscreenLiveViewer } from "@/components/live-site-frames";
+import { isRealUrl, isEmbedBlockedDemo, FullscreenLiveViewer } from "@/components/live-site-frames";
 import { ReservationButton } from "@/components/reservation-dialog";
 import { demoImageAlt, resolveDemoClassification } from "@/lib/classification";
 import { formatUsd } from "@/lib/installments";
 import { ModelPriceBreakdown } from "@/components/model-price-breakdown";
 import { ModelPurchaseButton } from "@/components/model-purchase-button";
+import { DemoOfferChoices } from "@/components/demo-offer-choices";
+import { getFrontEndModuleOffer } from "@/lib/website-offer";
 import {
   ArrowUpRight,
   Check,
@@ -24,10 +26,10 @@ import {
 export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] }) {
   const { locale } = useI18n();
   const config = useSiteConfig();
-  const hasLiveUrl = isRealUrl(demo.previewUrl);
+  const hasLiveUrl = isRealUrl(demo.previewUrl) && !isEmbedBlockedDemo(demo);
   const [mode, setMode] = useState<"desktop" | "mobile">("desktop");
 
-  // Si la démo possède une vraie URL (ex: https://al-manhaj-company.vercel.app/),
+  // Si la démo possède une vraie URL (ex: https://al-manhaj-company.pages.dev/),
   // on l'ouvre directement en plein écran intégral avec le choix des 2 vues (Desktop / Mobile),
   // sans aucun arrière-plan de l'ancien site.
   if (hasLiveUrl) {
@@ -47,6 +49,10 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
   const description = locale === "ar" ? demo.description : demo.descriptionEn;
   const features = locale === "ar" ? demo.features : demo.featuresEn;
   const classification = resolveDemoClassification(demo, config.pricing.plans);
+  const classifiedPlan = classification
+    ? config.pricing.plans.find((plan) => plan.id === classification.planId)
+    : null;
+  const frontEndModule = getFrontEndModuleOffer(demo.slug);
   const depositUsd = config.reservation?.depositUsd ?? 1;
   const whatsappNumber = (config.whatsapp || "218912345678").replace(/\D/g, "");
   const otherDemos = allDemos
@@ -157,6 +163,18 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
                   ))}
                 </ul>
 
+                {isRealUrl(demo.previewUrl) && (
+                  <a
+                    href={demo.previewUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="mt-5 h-12 w-full rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center gap-2 font-black text-sm hover:opacity-90"
+                  >
+                    {locale === "ar" ? "فتح الموقع الحي الكامل" : "Open the Live Website"}
+                    <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                  </a>
+                )}
+
                 {classification && (
                   <div className="mt-5 rounded-2xl border border-[var(--accent)]/30 bg-[var(--accent)]/5 p-4">
                     <div className="mb-3">
@@ -172,12 +190,21 @@ export function DemoViewer({ demo, allDemos }: { demo: Demo; allDemos: Demo[] })
                     <ModelPriceBreakdown
                       breakdown={classification}
                     />
-                    {config.pricing.plans.find((plan) => plan.id === classification.planId) && (
-                      <ModelPurchaseButton
-                        plan={config.pricing.plans.find((plan) => plan.id === classification.planId)!}
-                        demo={demo}
-                        className="mt-3 h-10 w-full rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-colors cursor-pointer"
-                      />
+                    {classifiedPlan && (
+                      frontEndModule ? (
+                        <DemoOfferChoices
+                          demo={demo}
+                          plan={classifiedPlan}
+                          module={frontEndModule}
+                          className="mt-3"
+                        />
+                      ) : (
+                        <ModelPurchaseButton
+                          plan={classifiedPlan}
+                          demo={demo}
+                          className="mt-3 h-10 w-full rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-black inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-colors cursor-pointer"
+                        />
+                      )
                     )}
                     <ReservationButton
                       demo={demo}

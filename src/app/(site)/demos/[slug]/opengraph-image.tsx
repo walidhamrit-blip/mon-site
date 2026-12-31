@@ -1,9 +1,10 @@
 import { notFound } from "next/navigation";
-import { getAllKnownDemos, getSiteDataCached } from "@/lib/store";
+import { getAllKnownDemos } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { OG_SIZE, buildDemoOgImage } from "@/lib/og-image";
 
 export const runtime = "nodejs";
-export const alt = "معرض موقع حي من إنجاز وكالة نخبة — Nukhba live demo";
+export const alt = "معرض موقع حي من إنجاز وكالة نخبة — Nokhba live demo";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

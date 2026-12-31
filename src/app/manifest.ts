@@ -30,9 +30,9 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
     // agence web **et** boutique d'codes numériques (le manifeste est la
     // première fiche que Google lit pour une PWA).
     name: ar
-      ? "نخبة Nukhba — تصميم مواقع ومتجر أكواد رقمية"
-      : "Nukhba نخبة — Web Design & Digital Store",
-    short_name: "Nukhba نخبة",
+      ? "نخبة Nokhba — تصميم مواقع ومتجر أكواد رقمية"
+      : "Nokhba نخبة — Web Design & Digital Store",
+    short_name: "Nokhba نخبة",
     description: ar
       ? "تصميم مواقع ومتاجر إلكترونية بالدولار مع متجر أكواد ألعاب وبرامج وبطاقات هدايا — موعد التسليم حسب النطاق."
       : "Websites and online stores priced in USD, plus a digital store for game keys, software and gift cards — delivery confirmed by scope.",

@@ -273,7 +273,7 @@ export function paymentBlockWhatsAppUrl(
   const text =
     locale === "ar"
       ? "مرحباً نخبة، تم حظر الدفع على حسابي بعد محاولات فاشلة. أرجو مراجعة الحظر وإعادة التفعيل يدوياً."
-      : "Hello Nukhba, payments are blocked on my identity after failed attempts. Please review and manually reactivate it.";
+      : "Hello Nokhba, payments are blocked on my identity after failed attempts. Please review and manually reactivate it.";
   return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
 }
 

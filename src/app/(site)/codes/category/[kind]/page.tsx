@@ -5,6 +5,9 @@ import { cache } from "react";
 import { DigitalCategoryCatalog } from "@/components/digital-category-catalog";
 import { JsonLd } from "@/components/json-ld";
 import { StoreUnavailableNotice } from "@/components/store-status-notice";
+import { EmergencyStaticNotice } from "@/components/emergency-static-notice";
+import { getEmergencyCatalogGeneratedAt } from "@/lib/emergency-catalog";
+import { isEmergencyStaticMode } from "@/lib/emergency-static-core";
 import { TelegramShopPanel } from "@/components/telegram-shop-cta";
 import { categoryHref, getDigitalCategory, parseCategoryPage } from "@/lib/digital-categories";
 import { productSeoName } from "@/lib/digital-seo";
@@ -67,13 +70,18 @@ const loadCategory = cache(async (kind: string, params: RouteSearchParams) => {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { kind } = await params;
   const query = await searchParams;
-  const { category, config, degraded, locale, seoTitle, description } = await loadCategory(kind, query);
+  const { category, config, degraded, categoryProducts, locale, seoTitle, description } =
+    await loadCategory(kind, query);
   return pageMetadata(config, {
     locale,
     path: categoryHref(category.kind),
     title: seoTitle,
     description,
-    noindex: degraded,
+    // Un rayon sans aucun produit reste ouvert (il guide le visiteur vers la
+    // recherche et le reste du catalogue) mais ne doit pas être indexé : c'est
+    // une page morte pour Google (« 0 produit »), ni sitemap ni contenu.
+    // Le jour où des fiches y reviennent, l'indexation reprend d'elle-même.
+    noindex: degraded || categoryProducts.length === 0,
   });
 }
 
@@ -99,7 +107,7 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
       "@context": "https://schema.org", "@type": "CollectionPage",
       "@id": `${localizedAbsoluteUrl(config.url, path, locale, siteLocale(config))}#collection`, url: localizedAbsoluteUrl(config.url, path, locale, siteLocale(config)),
       name, description, inLanguage: ar ? "ar" : "en",
-      ...(!degraded ? { mainEntity: {
+      ...(!degraded && categoryProducts.length > 0 ? { mainEntity: {
         "@type": "ItemList", numberOfItems: categoryProducts.length,
         itemListElement: categoryProducts.map((product, index) => ({
           "@type": "ListItem", position: index + 1,
@@ -121,10 +129,17 @@ export default async function DigitalCategoryPage({ params, searchParams }: Prop
         <h1 id="category-title" className="mt-1 text-3xl font-black">{name}</h1>
         <p className="mt-2 max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">{description}</p>
       </section>
+      {isEmergencyStaticMode() && !degraded && (
+        <div className="site-container px-4 pb-4 sm:px-6 lg:px-8">
+          <EmergencyStaticNotice ar={ar} generatedAt={getEmergencyCatalogGeneratedAt()} />
+        </div>
+      )}
       {degraded ? <StoreUnavailableNotice ar={ar} phone={config.phone} /> : (
         <DigitalCategoryCatalog products={products} initialFilters={initialFilters} />
       )}
-      <TelegramShopPanel bot={telegramBot} ar={ar} kind={category.kind} source="category-panel" />
+      {!isEmergencyStaticMode() && (
+        <TelegramShopPanel bot={telegramBot} ar={ar} kind={category.kind} source="category-panel" />
+      )}
       <section className="site-container border-t border-[var(--border)] px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[1.35fr_1fr]">
           <div>

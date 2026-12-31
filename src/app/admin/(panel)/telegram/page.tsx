@@ -22,6 +22,7 @@ import {
 import { listTelegramSupportRequests } from "@/lib/telegram-support";
 import { SupportInbox } from "./support-inbox";
 import { TelegramPanel } from "./telegram-panel";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Bot Telegram — Administration",
@@ -29,7 +30,7 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
-/** Une campagne de 400 abonnés doit tenir dans la fonction (Vercel). */
+/** Une campagne de 400 abonnés doit tenir dans une seule requête. */
 export const maxDuration = 60;
 
 const DEFAULTS = {
@@ -41,6 +42,7 @@ const DEFAULTS = {
 };
 
 export default async function AdminTelegramPage() {
+  await requireAdmin();
   const cfg = telegramConfig();
 
   const [webhook, audience, subscribers, campaigns, identity, shopEvents] = await Promise.all([
@@ -87,8 +89,8 @@ export default async function AdminTelegramPage() {
               (<code>123456789:AA…</code>).
             </li>
             <li>
-              Sur Vercel : <b>Settings → Environment Variables</b> →
-              <code>TELEGRAM_BOT_TOKEN</code> = le jeton, puis <b>Redeploy</b>.
+              Sur Railway : <b>Variables</b> du service →
+              <code>TELEGRAM_BOT_TOKEN</code> = le jeton, puis <b>Deploy</b>.
             </li>
             <li>
               Envoyez <code>/start</code> au bot, puis mettez votre chat id dans{" "}
@@ -117,9 +119,9 @@ export default async function AdminTelegramPage() {
       />
 
       <SupportInbox error={supportResult.error} requests={supportResult.requests.map((request) => ({
-        id: request.id, createdAt: request.createdAt.toISOString(), firstName: request.firstName,
+        id: request.id, createdAt: request.createdAt instanceof Date ? request.createdAt.toISOString() : String(request.createdAt), firstName: request.firstName,
         username: request.username, message: request.message, reply: request.reply,
-        repliedAt: request.repliedAt?.toISOString() ?? null,
+        repliedAt: request.repliedAt instanceof Date ? request.repliedAt.toISOString() : null,
       }))} />
 
       {/* Journal ------------------------------------------------------------- */}

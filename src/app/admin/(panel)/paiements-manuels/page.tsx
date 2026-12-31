@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { Metadata } from "next";
 import { ManualPaymentsTable } from "./manual-payments-table";
 import { listManualPayments } from "@/lib/manual-payments";
+import { requireAdmin } from "@/lib/auth";
 
 
 export const metadata: Metadata = {
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
  * codes digitaux, projets web, abonnements.
  */
 export default async function AdminManualPaymentsPage() {
+  await requireAdmin();
   let rows: Awaited<ReturnType<typeof listManualPayments>> = [];
   let error: string | null = null;
   try {

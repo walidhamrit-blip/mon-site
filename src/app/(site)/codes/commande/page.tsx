@@ -4,7 +4,7 @@ import { ChevronLeft } from "lucide-react";
 import { DigitalOrderStatus } from "./digital-order-status";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {

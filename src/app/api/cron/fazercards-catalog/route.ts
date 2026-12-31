@@ -1,5 +1,5 @@
-import { timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
+import { hasCronSecret } from "@/lib/server-secret";
 import {
   fazercardsSyncTimeBudgetMs,
   getFazercardsCatalog,
@@ -7,7 +7,7 @@ import {
 import { fazercardsConfigured } from "@/lib/fazercards";
 
 /**
- * Rafraîchissement du catalogue FazerCards (cron Vercel).
+ * Rafraîchissement du catalogue FazerCards (tâche planifiée).
  *
  * Pourquoi une route dédiée : une synchronisation complète enchaîne un
  * appel HTTP par catégorie (~123 aujourd'hui). Dans le rendu d'une page,
@@ -19,41 +19,39 @@ import { fazercardsConfigured } from "@/lib/fazercards";
  * est persisté en base : toutes les instances lisent ensuite la même copie
  * en une requête.
  *
- * Déclenchée par `vercel.json` **une fois par jour** et protégée par
- * `CRON_SECRET` si la variable est définie.
+ * Déclenchée par le plan `config/crons.json` **une fois par jour** et
+ * protégée par `CRON_SECRET` si la variable est définie.
  *
- * ⚠️ Pourquoi pas plus souvent, alors que le plan Pro le permettrait : une
+ * ⚠️ Pourquoi pas plus souvent : une
  * synchro complète coûte un appel HTTP par catégorie (~123) plus les détails,
  * soit plusieurs dizaines de secondes de fonction. Le rafraîchissement utile
- * est déjà assuré après chaque réponse (`after()` dans le rendu) et par le
- * TTL du cache ; multiplier le cron ne ferait qu'empiler des synchros
+ * est assuré par CE cron et par le POST administrateur protégé. Le rendu
+ * public ne synchronise JAMAIS (lecture seule, aucun `after()` de synchro) :
+ * la copie peut donc avoir jusqu'à ~24 h. La caisse refuse les commandes au-delà
+ * de `FAZERCARDS_CATALOG_MAX_STALE_MINUTES` (1440 par défaut, voir
+ * fazercards-checkout-gate.ts). Multiplier le cron ferait empiler des synchros
  * concurrentes et de la facture d'invocations.
  */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 /**
- * Une synchro complète peut prendre plusieurs dizaines de secondes — et sur
- * Vercel Pro, la fonction autorise jusqu'à 300 s : le budget LONG
+ * Une synchro complète peut prendre plusieurs dizaines de secondes : la
+ * fenêtre est bornée à 300 s (`maxDuration` ci-dessous), ce qui autorise le budget LONG
  * (`fazercardsSyncTimeBudgetMs`, 120 s par défaut) permet au cron quotidien
  * de couvrir la quasi-totalité du catalogue fournisseur (~1 100–1 300
  * catégories) en une seule passe, au lieu d'une fenêtre glissante de 25 s.
  */
 export const maxDuration = 300;
 
-function authorized(req: Request): boolean {
-  const secret = process.env.CRON_SECRET?.trim();
-  if (!secret) return false;
-  const header = req.headers.get("authorization")?.trim() ?? "";
-  if (!header.startsWith("Bearer ")) return false;
-  const token = header.slice(7).trim();
-  const a = Buffer.from(token);
-  const b = Buffer.from(secret);
-  return a.length === b.length && timingSafeEqual(a, b);
-}
-
 export async function GET(req: Request) {
-  if (!authorized(req)) {
+  if (!process.env.CRON_SECRET?.trim()) {
+    return NextResponse.json(
+      { ok: false, error: "cron_not_configured" },
+      { status: 503 },
+    );
+  }
+  if (!hasCronSecret(req)) {
     return NextResponse.json({ ok: false, error: "unauthorized" }, { status: 401 });
   }
 

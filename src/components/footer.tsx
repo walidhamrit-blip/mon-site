@@ -15,10 +15,10 @@ type FooterGroup = { title: string; icon: typeof Gamepad2; links: readonly Foote
 /**
  * Contenu du pied de page propre à chaque univers. La boutique ne pousse pas
  * la création de sites (et inversement) : seul le bandeau du bas rappelle,
- * discrètement, l'autre service Nukhba.
+ * discrètement, l'autre service Nokhba.
  */
 function footerContent(universe: Universe, ar: boolean) {
-  const storeGroup: FooterGroup = { title: ar ? "المنتجات الرقمية" : "Digital products", icon: Gamepad2, links: [
+  const storeGroup: FooterGroup = { title: ar ? "منتجاتنا الرقمية" : "Our digital products", icon: Gamepad2, links: [
     ["/codes", ar ? "كل المنتجات" : "All products"],
     ["/codes/category/gift_card", ar ? "بطاقات هدايا" : "Gift cards"],
     ["/codes/category/software_key", ar ? "مفاتيح ألعاب وبرامج" : "Game & software keys"],
@@ -55,7 +55,7 @@ function footerContent(universe: Universe, ar: boolean) {
 
   if (universe === "store") {
     return {
-      kicker: ar ? "متجر نخبة" : "NUKHBA STORE",
+      kicker: ar ? "متجر نخبة" : "NOKHBA STORE",
       heading: ar ? "بطاقتك أو مفتاح لعبتك، خلال دقائق." : "Your card or game key, in minutes.",
       actions: [["/codes", ar ? "تصفح المتجر" : "Browse the store"], ["/codes/commande", ar ? "تتبع طلبي" : "Track my order"]] as FooterLink[],
       about: ar ? "بطاقات هدايا، مفاتيح ألعاب وبرامج، شحن واشتراكات. راجع المنصة والمنطقة قبل الطلب، والتسليم إلكتروني." : "Gift cards, game and software keys, top-ups and subscriptions. Check platform and region before ordering; delivery is electronic.",
@@ -67,25 +67,26 @@ function footerContent(universe: Universe, ar: boolean) {
   }
   if (universe === "studio") {
     return {
-      kicker: ar ? "استوديو نخبة" : "NUKHBA STUDIO",
+      kicker: ar ? "استوديو نخبة" : "NOKHBA STUDIO",
       heading: ar ? "لنبنِ موقعك أو تطبيقك القادم." : "Let’s build your next website or app.",
       actions: [["/creation-sites#lead-form", ar ? "اطلب عرض سعر" : "Request a quote"], ["/demos", ar ? "شاهد النماذج" : "See examples"]] as FooterLink[],
       about: ar ? "مواقع ومتاجر إلكترونية وتطبيقات حسب الطلب: نطاق واضح، أسعار معلنة، ومتابعة بعد الإطلاق." : "Custom websites, online stores and apps: clear scope, published pricing and support after launch.",
       groups: [studioGroup, studioResourcesGroup],
       resources: legal,
       motto: ar ? "تصميم · تطوير · إطلاق" : "DESIGN / BUILD / LAUNCH",
-      sibling: ["/codes", ar ? "المنتجات الرقمية" : "Digital products"] as FooterLink,
+      sibling: ["/codes", ar ? "منتجاتنا الرقمية" : "Our digital products"] as FooterLink,
     };
   }
   return {
     kicker: ar ? "خطوتك التالية" : "YOUR NEXT MOVE",
-    heading: ar ? "اختر مسارك: مشروع موقع أو منتجات رقمية." : "Choose your path: website project or digital products.",
-    actions: [["/creation-sites#lead-form", ar ? "أنشئ موقعك" : "Build your website"], ["/codes", ar ? "تصفح المنتجات الرقمية" : "Browse digital products"]] as FooterLink[],
-    about: ar ? "خدمتان مستقلتان تحت علامة واحدة: استوديو لإنشاء المواقع والتطبيقات، ومتجر للبطاقات الرقمية ومفاتيح الألعاب." : "Two independent services under one brand: a studio for websites and apps, and a store for digital cards and game keys.",
-    // Même ordre que le menu : sites et applications, puis produits numériques.
+    heading: ar ? "لنبنِ موقعك أو تطبيقك القادم." : "Let's build your next website or app.",
+    actions: [["/creation-sites#lead-form", ar ? "اطلب عرض سعر" : "Request a quote"], ["/services", ar ? "خدمات الإنشاء" : "Creation services"]] as FooterLink[],
+    about: ar ? "استوديو لإنشاء المواقع والتطبيقات وخدمات الإنشاء حسب الطلب، بأسعار معلنة ومتابعة بعد التسليم. المنتجات الرقمية خدمة مستقلة تجدها في نهاية الصفحة." : "A studio for websites, apps and à la carte creation services, at published prices with support after delivery. Digital products are a separate service, linked at the end of the page.",
+    // Même ordre que le menu : création de sites & applications, services à
+    // la carte, puis — en dernier — nos produits numériques.
     groups: [studioGroup, storeGroup],
     resources: [...studioResourcesGroup.links, ...legal],
-    motto: ar ? "مواقع · تطبيقات · منتجات رقمية" : "WEBSITES / APPS / DIGITAL PRODUCTS",
+    motto: ar ? "مواقع · تطبيقات · خدمات إنشاء" : "WEBSITES / APPS / SERVICES",
     sibling: null,
   };
 }
@@ -143,9 +144,9 @@ export function Footer({ telegramBot, year }: { telegramBot?: string; year: numb
         {content.resources.map(([href, label]) => <Link key={href} href={href}>{label}</Link>)}
       </nav>
       <div className="gaming-footer-bottom">
-        <span>© {year} {config.name}{universe === "hub" ? null : <> · {ar ? "إحدى خدمات نخبة" : "A Nukhba service"}</>}</span>
+        <span>© {year} {config.name}{universe === "hub" ? null : <> · {ar ? "إحدى خدمات نخبة" : "A Nokhba service"}</>}</span>
         {content.sibling ? (
-          <span className="universe-sibling">{ar ? "أيضاً من نخبة:" : "Also by Nukhba:"} <Link href={content.sibling[0]} className="underline underline-offset-4">{content.sibling[1]}</Link></span>
+          <span className="universe-sibling">{ar ? "أيضاً من نخبة:" : "Also by Nokhba:"} <Link href={content.sibling[0]} className="underline underline-offset-4">{content.sibling[1]}</Link></span>
         ) : <span>{content.motto}</span>}
       </div>
     </div>

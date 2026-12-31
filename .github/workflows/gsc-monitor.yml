@@ -4,7 +4,11 @@ name: Google Search Console Monitor
 # - Relève chaque matin le pouls 7j + la tendance 28j (clics, impressions, CTR, rang).
 # - Contrôle /sitemap.xml et ne le resoumet qu'au besoin (lundi, absent, retard >= 7j, ou erreurs).
 # - Auto-optimise jusqu'à 2 nouvelles pages Quick Wins / CTR < 3,5 % hors verrou anti-yo-yo (18j),
-#   vérifie les types & tests garde-fous, puis déploie automatiquement sur `main` (Vercel + IndexNow).
+#   vérifie les types & tests garde-fous, puis ouvre une **Pull Request** d'enregistrement des verrous.
+#   Jamais de push direct sur `main` : elle est protégée (PR + 3 checks requis), un push du bot
+#   y était refusé et faisait échouer le run — donc perdre le rapport du jour (correctif 28/12/2026).
+#   La PR est ouverte avec `AUTOPILOT_TOKEN` : une PR créée via `GITHUB_TOKEN` ne déclenche aucun
+#   workflow, donc les checks requis ne tournent jamais et la fusion est impossible (PR #448).
 # - Met à jour quotidiennement le ticket GitHub #269 et n'alerte Telegram hors lundi qu'en cas d'anomalie.
 
 on:
@@ -30,6 +34,7 @@ on:
 permissions:
   contents: write
   issues: write
+  pull-requests: write
 
 jobs:
   monitor:
@@ -38,12 +43,12 @@ jobs:
 
     steps:
       - name: Récupération du code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v7
         with:
           ref: main
 
       - name: Installation Node.js
-        uses: actions/setup-node@v5
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -84,31 +89,72 @@ jobs:
           CHANGED=$(node -e 'const fs=require("fs"); const p="reports/gsc-autopilot-latest.json"; const r=fs.existsSync(p)?JSON.parse(fs.readFileSync(p,"utf8")):{changed:false}; process.stdout.write(r.changed ? "true" : "false");')
           echo "changed=${CHANGED}" >> "$GITHUB_OUTPUT"
 
-      - name: Validation garde-fous & déploiement automatique sur main
+      - name: Validation garde-fous & Pull Request d'optimisation
+        id: autopilot_pr
         if: steps.autopilot.outputs.changed == 'true'
+        # Un échec ici ne doit jamais priver le propriétaire du rapport quotidien :
+        # du 20 au 27/12/2026, ce step poussait directement sur `main` protégée, était
+        # refusé, et les étapes 7-8 (artefact + ticket de suivi) étaient « skipped ».
+        continue-on-error: true
+        env:
+          # Jeton du propriétaire pour créer la PR : les PR ouvertes avec le
+          # `GITHUB_TOKEN` par défaut ne déclenchent AUCUN workflow (garde-fou
+          # anti-récursion de GitHub), donc la CI n'y tournait pas et la PR était
+          # définitivement non fusionnable (ruleset « Protection permanente de main »).
+          GH_TOKEN: ${{ secrets.AUTOPILOT_TOKEN || secrets.GITHUB_TOKEN }}
+          AUTOPILOT_TOKEN: ${{ secrets.AUTOPILOT_TOKEN }}
         run: |
+          set -u
+          if [ -z "${AUTOPILOT_TOKEN:-}" ]; then
+            echo "::warning::AUTOPILOT_TOKEN absent : la PR sera créée avec le GITHUB_TOKEN, sans CI, donc non fusionnable. Créez le secret (voir docs/google-search-console-automation.md)."
+          fi
           npm ci
-          if npm run typecheck && node --test scripts/seo-autopilot.test.mjs scripts/site-identity.test.mjs scripts/website-offer.test.mjs; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add src/lib/seo-autopilot-data.ts
-            git commit -m "seo(autopilot): auto-optimize new Search Console opportunity URLs"
-            git pull --rebase origin main
-            git push origin HEAD:main
-          else
-            echo "⚠️ Échec d'un garde-fou : annulation du commit automatique."
+          if ! npm run typecheck || ! node --test scripts/seo-autopilot.test.mjs scripts/site-identity.test.mjs scripts/website-offer.test.mjs; then
+            echo "::warning::Garde-fou en échec : verrous annulés, aucune PR créée."
             git checkout -- src/lib/seo-autopilot-data.ts
+            exit 0
           fi
 
+          # `main` est protégée (ruleset « Protection permanente de main » : PR + checks
+          # requis). On propose donc une branche dédiée et une PR, jamais un push direct.
+          OPEN_PRS=$(gh pr list --state open --json headRefName \
+            --jq '[.[] | select(.headRefName | startswith("seo/autopilot-"))] | length')
+          if [ "${OPEN_PRS}" != "0" ]; then
+            echo "::notice::Une PR d'optimisation est déjà ouverte : rien de plus à proposer aujourd'hui."
+            git checkout -- src/lib/seo-autopilot-data.ts
+            exit 0
+          fi
+
+          TODAY=$(date -u +%Y-%m-%d)
+          BRANCH="seo/autopilot-${TODAY}-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "${BRANCH}"
+          git add src/lib/seo-autopilot-data.ts
+          git commit -m "seo(autopilot): verrous anti-yo-yo du ${TODAY}"
+          git push -u origin "${BRANCH}"
+
+          gh pr create --base main --head "${BRANCH}" \
+            --title "seo(autopilot): verrous anti-yo-yo du ${TODAY}" \
+            --body "$(printf '%s\n' \
+              "PR générée automatiquement par le workflow Google Search Console Monitor." \
+              "" \
+              "Seul fichier modifié : src/lib/seo-autopilot-data.ts (verrou anti-yo-yo de 18 jours sur les pages retenues par le pilote). Aucun contenu, aucune fiche, aucun prix, aucune configuration." \
+              "" \
+              "- Garde-fous déjà exécutés dans ce run : typecheck + tests seo-autopilot / site-identity / website-offer." \
+              "- Rapport Search Console du jour : issue de suivi mise à jour juste après." \
+              "- Fusion réservée au propriétaire (aucun merge automatique).")"
+
       - name: Publication de l'artefact Search Console
-        uses: actions/upload-artifact@v4
+        if: always()
+        uses: actions/upload-artifact@v7
         with:
           name: gsc-monitor-report
           path: reports/gsc-*
           retention-days: 90
 
       - name: Mise à jour du tableau de suivi GitHub (Pont Arena)
-        if: steps.gsc.outputs.status == 'ok'
+        if: always() && steps.gsc.outputs.status == 'ok'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |

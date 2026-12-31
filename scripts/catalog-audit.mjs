@@ -162,12 +162,12 @@ if (shop.status !== 200) {
     //   - page déclarée `en` → aucune fuite d'arabe ;
     //   - page déclarée `ar` → contenu bien en arabe (une fiche anglaise
     //     perdue dans un rendu arabe reste un vrai défaut).
-    // Le nom de marque « Nukhba نخبة » est bilingue par convention
+    // Le nom de marque « Nokhba نخبة » est bilingue par convention
     // (suffixe du gabarit de titre) : il est retiré avant le contrôle.
     const declaredLang = (page.body.match(/<html[^>]*\blang="([a-zA-Z-]+)"/)?.[1] ?? "en")
       .slice(0, 2)
       .toLowerCase();
-    const strip = (value) => value.replaceAll("Nukhba نخبة", "").trim();
+    const strip = (value) => value.replaceAll("Nokhba نخبة", "").trim();
     const h1Text = h1 ? strip(h1.replace(/<[^>]+>/g, "")) : "";
 
     if (declaredLang === "en") {

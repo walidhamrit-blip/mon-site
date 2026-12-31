@@ -1,6 +1,6 @@
 // Client serveur de la passerelle Carte Bancaire → USDC Polygon (PayGate.to).
 //
-// Fonctionne 100 % sur Vercel Serverless (requêtes HTTPS sortantes courtes +
+// Fonctionne sans infrastructure dédiée : requêtes HTTPS sortantes courtes +
 // webhook GET signé RSA-SHA256 entrant), sans daemon, sans VPS, et sans KYB :
 // PayGate.to encaisse le client en Fiat (Visa, Mastercard, Apple Pay, Google
 // Pay, SEPA) via son agrégateur et transfère automatiquement les USDC (Polygon)
@@ -247,7 +247,7 @@ export async function createPayGateCardSession(input: {
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "Nukhba-PayGate/1.0",
+        "User-Agent": "Nokhba-PayGate/1.0",
       },
       redirect: "manual",
       signal: AbortSignal.timeout(15_000),
@@ -391,7 +391,7 @@ export async function checkPayGatePaymentStatus(
       method: "GET",
       headers: {
         Accept: "application/json",
-        "User-Agent": "Nukhba-PayGate/1.0",
+        "User-Agent": "Nokhba-PayGate/1.0",
       },
       redirect: "manual",
       signal: AbortSignal.timeout(12_000),
@@ -574,7 +574,7 @@ export async function fetchPayGateActiveProviders(
         method: "GET",
         headers: {
           Accept: "application/json",
-          "User-Agent": "Nukhba-PayGate/1.0",
+          "User-Agent": "Nokhba-PayGate/1.0",
         },
         redirect: "manual",
         signal: AbortSignal.timeout(4_500),

@@ -78,7 +78,7 @@ export async function generateMetadata(): Promise<Metadata> {
       title,
       description,
       url: canonical,
-      siteName: "نخبة Nukhba",
+      siteName: "نخبة Nokhba",
       locale: locale === "ar" ? ogLocale(market.locale) : "en_US",
       alternateLocale: locale === "ar" ? ["en_US"] : [ogLocale(market.locale)],
       type: "website",
@@ -90,7 +90,7 @@ export async function generateMetadata(): Promise<Metadata> {
           alt:
             locale === "ar"
               ? `نخبة — وكالة تصميم مواقع ومتجر أكواد رقمية في ${labels.city}`
-              : `Nukhba — web design agency and digital store in ${labelsEn.city}`,
+              : `Nokhba — web design agency and digital store in ${labelsEn.city}`,
         },
       ],
     },
@@ -200,13 +200,13 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           rel="alternate"
           type="text/markdown"
           href="/llms.txt"
-          title="Nukhba AI summary (llmstxt.org)"
+          title="Nokhba AI summary (llmstxt.org)"
         />
         <link
           rel="alternate"
           type="text/markdown"
           href="/llms-full.txt"
-          title="Nukhba full AI knowledge base (AR/EN)"
+          title="Nokhba full AI knowledge base (AR/EN)"
         />
         {/* Palettes des 8 thèmes (clair + sombre) — générées depuis src/lib/themes.ts */}
         <style dangerouslySetInnerHTML={{ __html: themeCss() }} />

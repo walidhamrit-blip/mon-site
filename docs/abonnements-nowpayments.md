@@ -63,7 +63,7 @@
   - 404 de la passerelle : traité comme annulé (déjà supprimé côté NOWPayments).
   - Succès : `canceled_at` posé, statut stocké inchangé, accès jusqu'à `current_period_end`, **sans grâce**, **sans remboursement**. Idempotent.
   - Bouton sur `/abonnements/suivi`, visible si l'abonnement est actif ou en grâce et non annulé.
-- **Relances** : `GET /api/cron/subscriptions`, en `Authorization: Bearer $CRON_SECRET`, planifié chaque jour à 08:00 UTC (`vercel.json`). Sans `CRON_SECRET` : 503. Mauvais secret : 401.
+- **Relances** : `GET /api/cron/subscriptions`, en `Authorization: Bearer $CRON_SECRET`, planifié chaque jour à 08:00 UTC (`config/crons.json`, workflow `cron-externe.yml`). Sans `CRON_SECRET` : 503. Mauvais secret : 401.
   - Rappel à J-3 avant l'échéance (`reminder_for`) ;
   - avis « en retard » pendant la grâce (`overdue_notice_for`) ;
   - avis « suspendu » après la grâce (`expired_notice_for`).
@@ -150,7 +150,7 @@ Sources : documentation et articles NOWPayments sur les abonnements (voir « Ré
 
 ## 3. Dette technique existante à corriger avant les abonnements
 
-Le document d'audit des paiements (`docs/production-vercel.md`, §7) signale des points qui deviennent critiques avec des renouvellements :
+Le document d'audit des paiements (`docs/archives/production-vercel.md`, §7) signale des points qui deviennent critiques avec des renouvellements :
 
 - **Machine à états IPN** : les transitions doivent être monotones et idempotentes (une notification tardive ne doit jamais faire repasser un abonnement `active` en `pending`).
 - **Montant et devise** : contrôle sur chaque paiement, y compris les renouvellements.

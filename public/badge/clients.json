@@ -9,13 +9,6 @@
       "status": "pending",
       "checkedAt": null
     },
-    "https://demo-cabinet-medecin.vercel.app": {
-      "slug": "cabinet-sante-medecin",
-      "title": "عيادة سانتي — طبيبك القريب منك",
-      "titleEn": "Cabinet Santé — Your Local Doctor",
-      "status": "pending",
-      "checkedAt": null
-    },
     "https://al-manhaj-company.vercel.app": {
       "slug": "al-manhaj-company",
       "title": "شركة المنهج للقرطاسية والتقنية",
@@ -58,13 +51,6 @@
       "status": "pending",
       "checkedAt": null
     },
-    "https://al-massa.vercel.app": {
-      "slug": "al-massa-mattresses",
-      "title": "الماسة الزرقاء — للمراتب والمفروشات الفاخرة",
-      "titleEn": "Al-Massa Blue Diamond — Luxury Mattresses",
-      "status": "pending",
-      "checkedAt": null
-    },
     "https://demo-jouets.vercel.app": {
       "slug": "toy-store-tripoly",
       "title": "توي ستور طرابلس — عالم ألعاب الأطفال",
@@ -79,10 +65,17 @@
       "status": "pending",
       "checkedAt": null
     },
-    "https://alssadaka-sanitary.vercel.app": {
+    "https://sanitary-assadaka.onrender.com": {
       "slug": "alssadaka-sanitary",
-      "title": "الصداقة — أطقم صحية ونحاس فاخر",
-      "titleEn": "Alssadaka — Premium Sanitary & Brassware",
+      "title": "الصداقة الراقية — مواد صحية وسيراميك في طرابلس",
+      "titleEn": "Assadaka Alraqia — Sanitary & Ceramics, Tripoli",
+      "status": "pending",
+      "checkedAt": null
+    },
+    "https://dolce.org.ly": {
+      "slug": "la-dolce-maison",
+      "title": "La Dolce Maison — عطور طرابلس الفاخرة",
+      "titleEn": "La Dolce Maison — Luxury Perfumes of Tripoli",
       "status": "pending",
       "checkedAt": null
     }

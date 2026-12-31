@@ -1,5 +1,10 @@
 "use client";
-import { websiteDepositNote } from "@/lib/website-offer";
+import {
+  frontEndModuleTotalUsd,
+  getFrontEndModuleSelection,
+  websiteDepositNote,
+  type FrontEndModuleOffer,
+} from "@/lib/website-offer";
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -112,11 +117,13 @@ export function CheckoutDialog({
   plan,
   demo,
   flex,
+  frontEndModule,
   onClose,
 }: {
   plan?: ClassificationPlan | null;
   demo?: Demo | null;
   flex?: FlexPaymentIntent | null;
+  frontEndModule?: FrontEndModuleOffer | null;
   onClose: () => void;
 }) {
   const config = useSiteConfig();
@@ -156,7 +163,7 @@ export function CheckoutDialog({
   const flexAmount = Math.round((Number(flex?.amountUsd) || 0) * 100) / 100;
 
   // Compte à rebours avant redirection vers NOWPayments / page de suivi manuelle.
-  // Pour PayGate (qui n'a pas de success_url auto-retour), on laisse l'onglet Nukhba
+  // Pour PayGate (qui n'a pas de success_url auto-retour), on laisse l'onglet Nokhba
   // ouvert et on sonde le statut en arrière-plan pendant que le client paie dans un nouvel onglet.
   useEffect(() => {
     if (step !== "ready" || !payment?.paymentUrl || cardMode) return;
@@ -254,6 +261,9 @@ export function CheckoutDialog({
   }, []);
 
   const flexMode = Boolean(flex && !plan);
+  const moduleOffer = demo
+    ? getFrontEndModuleSelection(demo.slug, frontEndModule?.id)
+    : null;
   const demoClassification = demo
     ? resolveDemoClassification(demo, config.pricing.plans)
     : null;
@@ -270,8 +280,17 @@ export function CheckoutDialog({
 
   // Total en USD — devise unique du site, payable au même montant en
   // USDT (1 USD = 1 USDT). Le serveur recalcule toujours le prix final.
-  const totalUsd = flexMode ? flexAmount : planBreakdown!.totalPriceUsd!;
+  const totalUsd = flexMode
+    ? flexAmount
+    : frontEndModuleTotalUsd(planBreakdown!.totalPriceUsd!, moduleOffer);
   const planPriceUsd: number | null = plan ? totalUsd : null;
+  const offerNote = ar
+    ? moduleOffer
+      ? "الموقع الأساسي مع الوحدات الأمامية الإضافية المحددة: بدون قاعدة بيانات أو لوحة إدارة. تخصيص المحتوى المقدم مشمول. الوحدات الأخرى والتكاليف الخارجية تؤكد وتفوتر بشكل منفصل قبل الموافقة."
+      : "الموقع الأساسي فقط: لغة واحدة، دون قاعدة بيانات أو إدارة. تخصيص المحتوى المقدم عند التسليم الأول مشمول. نشر vercel.app وفق أهلية وحدود Vercel؛ الدومين الخاص غير مشمول. اللغات والوظائف الإضافية والتكاليف الخارجية تؤكد وتفوتر بشكل منفصل قبل الموافقة."
+    : moduleOffer
+      ? "Base website with the selected additional front-end modules, without a database or admin panel. Initial personalization with your supplied content is included. Other modules and external costs are confirmed and billed separately with your approval."
+      : "Base website only: one language, no database or admin. Initial personalization with your supplied content is included. Deployment to vercel.app is subject to Vercel eligibility and limits; custom domain excluded. Extra languages, modules and external costs are confirmed and billed separately with your approval.";
   // En mode montant libre : paiement unique (les micro-tranches
   // tomberaient sous les minimums imposés par les réseaux crypto).
   const trancheAmounts = flexMode
@@ -371,6 +390,7 @@ export function CheckoutDialog({
             : {
                 planId: plan!.id,
                 demoSlug: demo?.slug,
+                frontEndModuleId: moduleOffer?.id,
                 installments,
                 name: name.trim() || undefined,
                 email: email.trim() || undefined,
@@ -454,7 +474,11 @@ export function CheckoutDialog({
       return ar ? t.checkout.hintNetworkAr : t.checkout.hintNetworkEn;
     if (code === "order_not_found" || code === "order_already_paid")
       return ar ? t.checkout.hintOrderAr : t.checkout.hintOrderEn;
-    if (code === "plan_not_payable" || code === "customization_quote_required")
+    if (
+      code === "plan_not_payable" ||
+      code === "customization_quote_required" ||
+      code === "module_not_payable"
+    )
       return ar ? t.checkout.hintPlanAr : t.checkout.hintPlanEn;
     return ar ? t.checkout.hintGenericAr : t.checkout.hintGenericEn;
   };
@@ -543,7 +567,7 @@ export function CheckoutDialog({
                   </span>
                 )}
               </div>
-              {!flexMode && <p className="mt-3 text-xs leading-6 opacity-75">{ar ? "الموقع الأساسي فقط: لغة واحدة، دون قاعدة بيانات أو إدارة. تخصيص المحتوى المقدم عند التسليم الأول مشمول. نشر vercel.app وفق أهلية وحدود Vercel؛ الدومين الخاص غير مشمول. اللغات والوظائف الإضافية والتكاليف الخارجية تؤكد وتفوتر بشكل منفصل قبل الموافقة." : "Base website only: one language, no database or admin. Initial personalization with your supplied content is included. Deployment to vercel.app is subject to Vercel eligibility and limits; custom domain excluded. Extra languages, modules and external costs are confirmed and billed separately with your approval."}</p>}
+              {!flexMode && <p className="mt-3 text-xs leading-6 opacity-75">{offerNote}</p>}
               {!flexMode && <p className="mt-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs leading-6">{websiteDepositNote(locale)} <Link href="/contact" className="font-bold underline">{ar ? "تواصل معنا" : "Contact us"}</Link></p>}
               {!flexMode && planBreakdown && (
                 <div className="mt-2 border-t border-[var(--border)]/70 pt-2 space-y-1 text-xs">
@@ -561,6 +585,16 @@ export function CheckoutDialog({
                       <Price usd={planBreakdown.customizationUsd ?? 0} />
                     </strong>
                   </div>
+                  {moduleOffer && (
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="opacity-60">
+                        {ar ? moduleOffer.nameAr : moduleOffer.nameEn}
+                      </span>
+                      <strong>
+                        +<Price usd={moduleOffer.priceUsd} />
+                      </strong>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="mt-1.5 flex items-baseline justify-between gap-2">

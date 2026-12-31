@@ -33,6 +33,7 @@ import { ADMIN_PUBLIC_LINKS } from "@/lib/admin-navigation";
 import { SystemHealth } from "./system-health";
 import { StatusBadge } from "./status-badge";
 import { ManualPaymentsOverview } from "./manual-payments-overview";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -53,6 +54,7 @@ function frDate(value: Date | string): string {
 }
 
 export default async function AdminDashboardPage() {
+  await requireAdmin();
   let dbError: string | null = null;
   let totalLeads = 0;
   let newLeads = 0;
@@ -231,7 +233,7 @@ export default async function AdminDashboardPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-[#8C6D2F]">
-            Espace d’administration Nukhba
+            Espace d’administration Nokhba
           </span>
           <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-stone-900 mt-0.5">
             Vue d’ensemble

@@ -34,7 +34,7 @@ test("legal and contact pages expose professional communication channels", () =>
 
 test("refund policy preserves existing deposit and subscription rules in both languages", () => {
   const policy = read("src/app/(site)/remboursement/refund-client.tsx");
-  for (const text of ["unless Nukhba is clearly at fault", "The current period is not refunded", "إلا في حال تقصير ثابت من نخبة", "ولا تُسترد قيمة الفترة الجارية"]) {
+  for (const text of ["unless Nokhba is clearly at fault", "The current period is not refunded", "إلا في حال تقصير ثابت من نخبة", "ولا تُسترد قيمة الفترة الجارية"]) {
     assert.ok(policy.includes(text));
   }
 });

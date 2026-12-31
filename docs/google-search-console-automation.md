@@ -23,7 +23,7 @@ Une fois les 3 variables configurées, votre site dispose de **4 automatismes co
 4. **Pilote automatique SEO fermé (`scripts/gsc-auto-optimize.mjs` + `src/lib/seo-autopilot.ts`)** :
    - Chaque matin à 08:30 UTC, juste après le relevé Search Console, le pilote sélectionne jusqu'à **2 nouvelles pages éligibles** (Quick Wins Page 2 `≥ 8` impressions ou Page 1 CTR `< 3,5 %` `≥ 15` impressions).
    - **Verrou anti-yo-yo 18 jours** : toute page fraîchement optimisée est verrouillée pendant 18 jours dans `src/lib/seo-autopilot-data.ts` afin de laisser Google stabiliser sa position.
-   - **Validation automatique avant commit** : `typecheck` + garde-fous SERP (`title ≤ 60`, `description 50..155`, zéro promesse interdite) tournent avant tout push automatique sur `main`.
+   - **Validation automatique avant proposition** : `typecheck` + garde-fous SERP (`title ≤ 60`, `description 50..155`, zéro promesse interdite) tournent avant l'ouverture d'une **Pull Request** dédiée (branche `seo/autopilot-<date>-<run>`, fichier `src/lib/seo-autopilot-data.ts` uniquement). Aucun push direct sur `main`, qui est protégée par le ruleset « Protection permanente de main » ; la fusion reste la décision du propriétaire.
 5. **Préchauffage & Notification automatique post-déploiement (`.github/workflows/seo-index-ping.yml` / `npm run seo:index-ping`)** :
    - À chaque push sur `main`, le workflow attend la fin du déploiement Vercel, préchauffe les URLs impactées, notifie **IndexNow** (`AR` + `?lang=en` + `sitemap.xml` + `llms.txt`) et inspecte les URLs modifiées auprès de **Google Search Console**.
 
@@ -67,7 +67,12 @@ Si la propriété n’est pas encore validée, suivez d’abord `docs/guide-gsc-
 
 ---
 
-## Étape 4 — Enregistrer les 3 secrets dans Vercel et GitHub (~2 min)
+> **Note (25/12/2026)** — la production est déployée par **Railway** : « Vercel →
+> Settings → Environment Variables » se lit **Railway → Variables du service**. Depuis
+> cette date, `seo-index-ping.yml` attend les statuts de déploiement **Railway** puis la
+> réponse HTTP du site, plus aucun statut de l'ancienne plateforme.
+
+## Étape 4 — Enregistrer les 3 secrets dans Railway et GitHub (~2 min)
 
 Préparez ces 3 variables à partir de votre fichier JSON :
 
@@ -92,6 +97,18 @@ Préparez ces 3 variables à partir de votre fichier JSON :
    - `GOOGLE_INDEXING_PRIVATE_KEY`
    - `GOOGLE_INDEXING_SITE_URL`
 3. Pour tester immédiatement sans attendre lundi : ouvrez l’onglet **Actions → Google Search Console Monitor → Run workflow**.
+
+### C. Secret `AUTOPILOT_TOKEN` (indispensable pour que les PR du pilote soient fusionnables)
+
+Le pilote ouvre chaque matin une **Pull Request** contenant uniquement `src/lib/seo-autopilot-data.ts` (verrous anti-yo-yo de 18 j). Or GitHub **ne déclenche aucun workflow sur une PR créée avec le `GITHUB_TOKEN` par défaut** (garde-fou anti-récursion). Conséquence constatée le 28/12/2026 : la PR #448 est restée sans CI et le ruleset « Protection permanente de main » (3 checks requis : CodeQL, Dependency Review, lint · typecheck · tests) la rendait **non fusionnable par quiconque**, le ruleset n’ayant aucun acteur de contournement.
+
+1. Créez un **jeton fine-grained** : GitHub → *Settings* → *Developer settings* → *Personal access tokens* → *Fine-grained tokens* → **Generate new token**.
+   - Nom : `nokhba-autopilot` · Expiration : 90 jours (maximum conseillé).
+   - *Repository access* : **Only select repositories** → `walidhamrit-blip/mon-site`.
+   - *Permissions* : **Contents → Read and write**, **Pull requests → Read and write** (le reste par défaut).
+2. Enregistrez-le comme secret : **Settings → Secrets and variables → Actions → New repository secret**, nom exact **`AUTOPILOT_TOKEN`**.
+3. Le workflow utilise `secrets.AUTOPILOT_TOKEN || secrets.GITHUB_TOKEN` : sans le secret, tout continue de fonctionner mais la PR créée reste **non fusionnable** (un `::warning::` explicite apparaît dans le run).
+4. **Rotation** : à l’expiration du jeton, la PR redeviendra non fusionnable et le run affichera l’avertissement — il suffit de régénérer le jeton et de mettre à jour le secret.
 
 ---
 

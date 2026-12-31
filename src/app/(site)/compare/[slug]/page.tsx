@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { notFound } from "next/navigation";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { breadcrumbJsonLd, pageMetadata, siteLocale, webPageJsonLd } from "@/lib/seo";
 import {
   comparePath,
@@ -128,7 +128,7 @@ export default async function ComparisonPage({
             name: ar ? resolved.h1Ar : resolved.h1En,
             description: ar ? resolved.answerAr : resolved.answerEn,
             speakable: ["h1", "#compare-answer"],
-            about: ar ? `${resolved.competitorAr} — مقارنة نخبة` : `${resolved.competitorEn} — Nukhba comparison`,
+            about: ar ? `${resolved.competitorAr} — مقارنة نخبة` : `${resolved.competitorEn} — Nokhba comparison`,
           }),
           comparisonServiceJsonLd(config, comparison, sitePriceUsd, locale),
           comparisonCriteriaJsonLd(config, comparison, locale),

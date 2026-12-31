@@ -8,8 +8,10 @@ import {
 import { trackingTokenFromRequest } from "@/lib/order-tracking";
 import { getSiteData } from "@/lib/store";
 import { sendCreditUseRequestNotice } from "@/lib/digital-emails";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeText } from "@/lib/script-guard";
 
 /**
  * Solde d'un client, vu depuis SON suivi de commande.
@@ -34,7 +36,11 @@ const REQUEST_LIMIT = {
 } as const;
 
 const requestSchema = z.object({
-  note: z.string().max(300).optional(),
+  note: z
+    .string()
+    .max(300)
+    .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+    .optional(),
 });
 
 const NO_STORE = { "Cache-Control": "no-store" } as const;
@@ -111,7 +117,12 @@ export async function POST(req: Request, context: { params: Promise<{ ref: strin
           siteUrl: config.url,
           siteEmail: config.email,
         });
-        if (!notice.ok) console.warn("[credit] notification admin non envoyée :", notice.error);
+        if (!notice.ok) {
+          console.warn(
+            "[credit] notification admin non envoyée :",
+            adminNoticeFailureDetail(notice),
+          );
+        }
       }
     } catch (error) {
       console.warn(

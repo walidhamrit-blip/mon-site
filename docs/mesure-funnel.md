@@ -31,6 +31,16 @@ Un événement est envoyé **une seule fois par action** : `service_view` et
 
 ## 2. Vérifier en preview (10 minutes, une fois)
 
+> **⚠️ Note (25/12/2026) — méthode obsolète tant qu'aucune mesure n'est branchée.**
+> Les paquets `@vercel/analytics` et `@vercel/speed-insights` ont été retirés du
+> projet et le site est déployé sur Railway : il n'y a plus d'aperçu de branche sur
+> l'ancienne plateforme, plus d'onglet Analytics, et **aucune requête
+> `/_vercel/insights/event` n'est émise**. `trackEvent()` continue de pousser les
+> événements dans `window.vaq` (file locale) : la section « vérifier le payload réseau »
+> ne peut donc plus servir de preuve. Pour mesurer réellement, brancher une solution
+> auto-hébergée qui consomme `window.vaq` / expose `window.va`, puis réécrire ce guide.
+> Les lignes ci-dessous restent la procédure de l'époque.
+
 1. Ouvrir la preview Vercel de la branche (pas la production).
 2. Ouvrir les DevTools du navigateur → onglet **Réseau**, filtre `insights`.
 3. Cliquer sur une carte de l'accueil.

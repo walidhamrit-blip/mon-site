@@ -30,6 +30,8 @@ import {
 } from "@/lib/digital-types";
 import { REGION_NOTES } from "@/lib/catalog-labels";
 import { DigitalBuyDialog } from "@/components/digital-buy-dialog";
+import { EmergencyOrderPanel } from "./emergency-order-panel";
+import { denominationsForRegion } from "@/lib/catalog-region";
 import { RegionalAlert } from "@/components/regional-alert";
 import { gamePlatformSummary } from "@/lib/digital-platform-core";
 import { productVisual } from "@/lib/game-covers";
@@ -63,11 +65,25 @@ export function DigitalProductDetails({
   product,
   displayName: initialDisplayName,
   related = [],
+  region = "all",
+  staticMode = false,
+  catalogGeneratedAt = null,
 }: {
   product: DigitalProduct;
   /** Nom SEO (voir `productSeoName`) — H1 et textes. */
   displayName: string;
   related?: RelatedDigitalProduct[];
+  /** Région active de la vitrine (`all` = catalogue complet). */
+  region?: string;
+  /**
+   * Mode statique de secours (serveur : `NOKHBA_EMERGENCY_STATIC_MODE`).
+   * Quand il est actif, la caisse automatique est masquée et remplacée par
+   * le panneau de commande manuelle WhatsApp. Défaut `false` : le parcours
+   * normal est exactement celui d'avant.
+   */
+  staticMode?: boolean;
+  /** Date du snapshot catalogue (transparence de fraîcheur, mode secours). */
+  catalogGeneratedAt?: string | null;
 }) {
   const siteConfig = useSiteConfig();
   const { locale } = useI18n();
@@ -82,7 +98,14 @@ export function DigitalProductDetails({
   const imageAlt = productImageAlt(product, locale);
   const geoSummary = productGeoSummary(product, locale);
   const features = ar ? product.featuresAr : product.featuresEn;
-  const available = product.denominations.filter((denomination) => denomination.available);
+  // Montants proposés DANS le contexte régional courant. Sous l'Arabie
+  // saoudite, la fiche PlayStation ne liste plus les coupures US 10/25/50 $
+  // (qui ne s'activent qu'aux États-Unis) mais SAR 70 / SAR 100. Sans région,
+  // la fiche reste le catalogue complet de la fiche.
+  const available = denominationsForRegion(
+    product.denominations.filter((denomination) => denomination.available),
+    region,
+  );
   const sellable = isSellable(product);
   // Régions réellement vendables (montants disponibles) — des fiches
   // importées gardent « GLOBAL » en métadonnée alors que tous leurs montants
@@ -112,7 +135,7 @@ export function DigitalProductDetails({
 
   const waitlistMessage = ar
     ? `مرحبا نخبة 👋 أرغب في «${displayName}» (${product.platform}). أرجو إشعارني عند فتح البيع أو إرسال طلب مخصص.`
-    : `Hello Nukhba 👋 I'd like "${displayName}" (${product.platform}). Please notify me when sales open, or prepare a custom order.`;
+    : `Hello Nokhba 👋 I'd like "${displayName}" (${product.platform}). Please notify me when sales open, or prepare a custom order.`;
 
   return (
     <div className="pt-6">
@@ -129,18 +152,31 @@ export function DigitalProductDetails({
           <div className="mt-5 grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-start">
             <div>
               {visual && (
-                <div className="relative mb-6 aspect-[16/9] max-h-[380px] overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                <div className="relative mb-6 aspect-[4/3] max-h-[380px] w-full overflow-hidden rounded-[var(--radius-lg)] border border-[var(--border)] bg-[#0b1220] shadow-[var(--shadow-sm)]">
+                  {/* Les jaquettes sont au format 2:3 : le visuel est montré
+                      entier, sur une copie floue qui remplit le cadre. */}
+                  <Image
+                    src={visual}
+                    alt=""
+                    aria-hidden="true"
+                    width={600}
+                    height={900}
+                    sizes="96px"
+                    quality={75}
+                    loading="lazy"
+                    className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-xl"
+                  />
                   <Image
                     src={visual}
                     alt={imageAlt}
-                    width={1200}
-                    height={675}
-                    sizes="(max-width: 1024px) 100vw, 48vw"
+                    width={600}
+                    height={900}
+                    sizes="(max-width: 1024px) 60vw, 320px"
                     quality={75}
                     preload
                     loading="eager"
                     fetchPriority="high"
-                    className="h-full w-full object-cover"
+                    className="relative h-full w-full object-contain"
                   />
                   <div
                     aria-hidden="true"
@@ -327,7 +363,7 @@ export function DigitalProductDetails({
                         <span className="text-[15px] font-black text-[var(--accent)]">
                           <Price usd={denomination.priceUsd} />
                         </span>
-                        {sellable && (
+                        {sellable && !staticMode && (
                           <button
                             type="button"
                             onClick={() => setBuyDenomination(denomination.id)}
@@ -349,7 +385,13 @@ export function DigitalProductDetails({
                 </p>
               )}
 
-              {sellable ? (
+              {staticMode ? (
+                <EmergencyOrderPanel
+                  product={product}
+                  displayName={displayName}
+                  generatedAt={catalogGeneratedAt}
+                />
+              ) : sellable ? (
                 <button
                   type="button"
                   onClick={() => setBuyDenomination(available[0]?.id ?? null)}
@@ -370,11 +412,13 @@ export function DigitalProductDetails({
                 </a>
               )}
 
-              <p className="mt-3 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
-                {ar
-                  ? "البيع بالدولار الأمريكي · التسليم إلكتروني بعد تأكيد الدفع."
-                  : "Priced in USD — electronic delivery right after payment confirmation."}
-              </p>
+              {!staticMode && (
+                <p className="mt-3 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
+                  {ar
+                    ? "البيع بالدولار الأمريكي · التسليم إلكتروني بعد تأكيد الدفع."
+                    : "Priced in USD — electronic delivery right after payment confirmation."}
+                </p>
+              )}
               {sellable && (
                 <p className="mt-2 text-center text-[11px] leading-5 text-[var(--muted-foreground)]">
                   {ar
@@ -479,10 +523,11 @@ export function DigitalProductDetails({
         </div>
       </section>
 
-      {buyDenomination && (
+      {buyDenomination && !staticMode && (
         <DigitalBuyDialog
           product={product}
           denominationId={buyDenomination}
+          region={region}
           onClose={() => setBuyDenomination(null)}
         />
       )}

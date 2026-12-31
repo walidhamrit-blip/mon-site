@@ -24,7 +24,7 @@ import { TelegramMiniApp } from "./telegram-mini-app";
  * (la vitrine indexable reste `/codes`).
  */
 export const metadata: Metadata = {
-  title: "Nukhba — Telegram Store",
+  title: "Nokhba — Telegram Store",
   robots: { index: false, follow: false },
 };
 
@@ -69,7 +69,7 @@ async function renderMiniApp({ searchParams }: LocalePageProps) {
 
   return (
     <TelegramMiniApp
-      siteName={config.name || "Nukhba"}
+      siteName={config.name || "Nokhba"}
       products={products}
       categories={categories}
       defaultLocale={defaultLocale}

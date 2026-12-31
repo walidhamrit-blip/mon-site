@@ -223,3 +223,29 @@ test("garde-fous sécurité : /admin/search-console et cron quotidien 7j/7", () 
   assert.match(workflowSrc, /cron:\s*"30 8 \* \* \*"/);
   assert.match(workflowSrc, /--body-file reports\/gsc-monitor-latest\.md/);
 });
+
+test("garde-fou : le cron ne pousse jamais directement sur main (PR obligatoire)", () => {
+  const workflowSrc = readFileSync(
+    join(root, ".github/workflows/gsc-monitor.yml"),
+    "utf8",
+  );
+
+  // `main` est protégée par le ruleset « Protection permanente de main » (PR + 3 checks).
+  // Du 20 au 27/12/2026, un `git push origin HEAD:main` du bot était refusé : le run
+  // échouait et les étapes rapport + ticket de suivi étaient « skipped ».
+  assert.doesNotMatch(workflowSrc, /git push[^\n]*HEAD:main/);
+  assert.doesNotMatch(workflowSrc, /git push[^\n]*origin\s+main(\s|$)/m);
+  assert.match(workflowSrc, /gh pr create --base main --head/);
+  assert.match(workflowSrc, /pull-requests:\s*write/);
+
+  // Le rapport quotidien ne doit jamais dépendre du sort de la PR.
+  assert.match(workflowSrc, /continue-on-error:\s*true/);
+  assert.match(workflowSrc, /if: always\(\) && steps\.gsc\.outputs\.status == 'ok'/);
+  assert.match(workflowSrc, /name: Publication de l'artefact Search Console\n\s+if: always\(\)/);
+
+  // Une PR créée avec le GITHUB_TOKEN ne déclenche aucun workflow : les checks
+  // requis ne tournent jamais et la fusion est impossible (PR #448 du 28/12/2026).
+  assert.match(workflowSrc, /GH_TOKEN: \$\{\{ secrets\.AUTOPILOT_TOKEN \|\| secrets\.GITHUB_TOKEN \}\}/);
+  assert.match(workflowSrc, /AUTOPILOT_TOKEN absent/);
+  assert.match(workflowSrc, /docs\/google-search-console-automation\.md/);
+});

@@ -48,6 +48,7 @@ export function makeBlankDemo(
     features: ["تصميم متجاوب", "ربط واتساب مباشر"],
     featuresEn: ["Responsive design", "Direct WhatsApp"],
     previewUrl: "#",
+    publishedAt: new Date().toISOString().slice(0, 10),
     planId: plans[0]?.id ?? "vitrine",
     categoryTier: 1,
     priceUsd: null,
@@ -339,6 +340,20 @@ export function SiteItemEditor({
                 placeholder="https://mon-client.vercel.app"
                 className={ADMIN_INPUT_CLS}
               />
+            </Field>
+
+            <Field label="Première mise en ligne sur Nokhba (plus récent en premier)">
+              <input
+                type="date"
+                name={`publishedAt-${demo.slug}`}
+                autoComplete="off"
+                value={demo.publishedAt ?? ""}
+                onChange={(e) => onChange({ ...demo, publishedAt: e.target.value })}
+                className={ADMIN_INPUT_CLS}
+              />
+              <span className="block text-[11px] font-normal leading-5 text-stone-500">
+                Date du premier déploiement sur le catalogue Nokhba, au format AAAA-MM-JJ (UTC). Laissez vide pour conserver l’ordre manuel après les sites datés.
+              </span>
             </Field>
           </div>
 

@@ -6,6 +6,10 @@ import { orders } from "@/db/schema";
 import { siteConfig } from "@/lib/config";
 import { getSiteData } from "@/lib/store";
 import { siteBaseUrl } from "@/lib/site-url";
+import {
+  containsScriptLikeSingleLine,
+  containsScriptLikeText,
+} from "@/lib/script-guard";
 import { resolveDemoClassification } from "@/lib/classification";
 import {
   createInvoice,
@@ -36,6 +40,7 @@ import {
 } from "@/lib/manual-payment-core";
 import { createPayGateCardSession, isPayGateError } from "@/lib/paygate";
 import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
+import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { localizedPath } from "@/lib/locale";
 
@@ -78,8 +83,8 @@ function databaseDetail(error: unknown): ErrorDetail {
 
 /* Limitation par IP + empreinte UA (cf. src/lib/rate-limit.ts) : évite
  * qu'une même personne crée des dizaines de factures de 1 $.
- * Note : sur Vercel serverless, la limite s'applique par instance (la
- * mémoire n'est pas partagée entre instances) — c'est volontairement
+ * Note : sur Railway, la limite s'applique par processus/réplica (la
+ * mémoire n'est pas partagée entre réplicas) — c'est volontairement
  * plus permissif que la valeur affichée. */
 const RESERVE_LIMIT = {
   windowMs: 10 * 60 * 1000,
@@ -91,11 +96,27 @@ const RESERVE_LIMIT = {
 
 const reserveSchema = z.object({
   demoSlug: z.string().min(1).max(120),
-  name: z.string().max(120).optional(),
-  email: z.string().email("Email invalide").max(254),
-  phone: z.string().max(40).optional(),
+  name: z
+    .string()
+    .max(120)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide.")
+    .optional(),
+  email: z
+    .string()
+    .email("Email invalide")
+    .max(254)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide."),
+  phone: z
+    .string()
+    .max(40)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide.")
+    .optional(),
   locale: z.enum(["ar", "en"]).optional(),
-  utm: z.string().max(500).optional(),
+  utm: z
+    .string()
+    .max(500)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Origine invalide.")
+    .optional(),
   paymentMethod: z.enum(["nowpayments", "paygate", "manual"]).optional(),
   /**
    * Acompte réglé par virement manuel (Skrill / Neteller / Airtm / D17 / Volet / WebMoney / Kashy / IZI Zitouna).
@@ -105,10 +126,30 @@ const reserveSchema = z.object({
   manualPayment: z
     .object({
       method: z.enum(MANUAL_PAYMENT_METHODS),
-      senderName: z.string().trim().min(2).max(MANUAL_PAYMENT_LIMITS.senderName),
-      senderAccount: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.senderAccount),
-      transactionRef: z.string().trim().min(3).max(MANUAL_PAYMENT_LIMITS.transactionRef),
-      note: z.string().trim().max(MANUAL_PAYMENT_LIMITS.note).optional(),
+      senderName: z
+        .string()
+        .trim()
+        .min(2)
+        .max(MANUAL_PAYMENT_LIMITS.senderName)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide."),
+      senderAccount: z
+        .string()
+        .trim()
+        .min(3)
+        .max(MANUAL_PAYMENT_LIMITS.senderAccount)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Compte invalide."),
+      transactionRef: z
+        .string()
+        .trim()
+        .min(3)
+        .max(MANUAL_PAYMENT_LIMITS.transactionRef)
+        .refine((value) => !containsScriptLikeSingleLine(value), "Référence invalide."),
+      note: z
+        .string()
+        .trim()
+        .max(MANUAL_PAYMENT_LIMITS.note)
+        .refine((value) => !containsScriptLikeText(value), "Note invalide.")
+        .optional(),
       quoteAccepted: z.boolean().optional(),
       quote: z
         .object({
@@ -317,7 +358,7 @@ export async function POST(req: Request) {
       return errorResponse("save_failed", 500, databaseDetail(error));
     }
 
-    await sendManualPaymentReviewNotice(
+    const notice = await sendManualPaymentReviewNotice(
       {
         ref,
         productTitle: `Réservation — ${demo.titleEn}${categoryLabel ? ` (${categoryLabel})` : ""}`,
@@ -334,7 +375,14 @@ export async function POST(req: Request) {
         "[reservation] notification admin impossible :",
         errorMessage(error),
       );
+      return null;
     });
+    if (notice && !notice.ok) {
+      console.warn(
+        "[reservation] notification admin non envoyée :",
+        adminNoticeFailureDetail(notice),
+      );
+    }
 
     return NextResponse.json(
       {

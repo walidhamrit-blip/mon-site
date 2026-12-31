@@ -35,16 +35,28 @@ for (const degraded of [false, true]) {
     const text = textOf(render("en", degraded));
     assert.match(text, /Game keys, gift cards/);
     assert.match(text, /How buying and delivery work/);
-    assert.match(text, /Questions before you buy/);
     assert.match(text, /Gift cards/);
     assert.doesNotMatch(text, /[\u0600-\u06FF]/);
-    if (degraded) assert.match(text, /temporarily under maintenance/);
+    if (degraded) {
+      assert.match(text, /temporarily under maintenance/);
+      // Panne dégradée : parcours manuel, ni FAQ automatique ni NOWPayments
+      // (incident Railway du 2026-12-24).
+      assert.doesNotMatch(text, /Questions before you buy/);
+      assert.doesNotMatch(text, /NOWPayments/);
+      assert.match(text, /send them to us on WhatsApp/);
+    } else {
+      assert.match(text, /Questions before you buy/);
+    }
   });
   test(`Arabic shop copy stays Arabic (maintenance=${degraded})`, () => {
     const text = textOf(render("ar", degraded));
     assert.match(text, /أكواد ألعاب وبرامج وبطاقات هدايا/);
     assert.match(text, /كيف يعمل الشراء والتسليم/);
     assert.doesNotMatch(text, /Questions before you buy/);
-    if (degraded) assert.match(text, /المتجر متوقف مؤقتاً للصيانة/);
+    if (degraded) {
+      assert.match(text, /المتجر متوقف مؤقتاً للصيانة/);
+      assert.doesNotMatch(text, /NOWPayments/);
+      assert.match(text, /أرسلها إلينا على واتساب/);
+    }
   });
 }

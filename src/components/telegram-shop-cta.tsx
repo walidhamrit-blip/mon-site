@@ -89,7 +89,7 @@ export function TelegramShopStrip({ bot, ar, kind, source }: CtaProps) {
     <aside className="tg-strip" aria-label={ar ? "المتابعة على تيليجرام" : "Continue on Telegram"}>
       <span className="tg-strip-icon"><TelegramIcon /></span>
       <p className="tg-strip-text">
-        <strong>{ar ? `تفضّل تيليجرام؟ اطلب ${label} من بوت نخبة` : `Prefer Telegram? Order ${label} from the Nukhba bot`}</strong>
+        <strong>{ar ? `تفضّل تيليجرام؟ اطلب ${label} من بوت نخبة` : `Prefer Telegram? Order ${label} from the Nokhba bot`}</strong>
         <span>{ar ? "نفس المنتجات · الدفع داخل المحادثة · إشعار عند التسليم" : "Same products · pay in the chat · delivery alerts"}</span>
       </p>
       <TelegramShopLink bot={bot} ar={ar} kind={kind} source={source} className="tg-button">
@@ -123,7 +123,7 @@ export function TelegramShopPanel({ bot, ar, kind, source }: CtaProps) {
         <div className="tg-panel-head">
           <span className="tg-panel-icon"><TelegramIcon className="h-7 w-7" /></span>
           <div>
-            <p className="tg-panel-kicker">{ar ? "بوت نخبة على تيليجرام" : "Nukhba bot on Telegram"} · <span dir="ltr">@{handle}</span></p>
+            <p className="tg-panel-kicker">{ar ? "بوت نخبة على تيليجرام" : "Nokhba bot on Telegram"} · <span dir="ltr">@{handle}</span></p>
             <h2 id={`tg-panel-${source}`} className="tg-panel-title">
               {current
                 ? ar ? `اطلب ${categoryLabel(current, ar)} من داخل تيليجرام` : `Order ${categoryLabel(current, ar).toLowerCase()} right inside Telegram`
@@ -151,7 +151,7 @@ export function TelegramShopPanel({ bot, ar, kind, source }: CtaProps) {
             <TelegramIcon className="h-5 w-5" />
             {current
               ? ar ? `افتح ${categoryLabel(current, ar)} في تيليجرام` : `Open ${categoryLabel(current, ar).toLowerCase()} in Telegram`
-              : ar ? "افتح بوت نخبة" : "Open the Nukhba bot"}
+              : ar ? "افتح بوت نخبة" : "Open the Nokhba bot"}
             <ArrowUpRight className="h-4 w-4 rtl:-scale-x-100" aria-hidden="true" />
           </TelegramShopLink>
           <ul className="tg-chips" aria-label={ar ? "الأقسام على تيليجرام" : "Categories on Telegram"}>

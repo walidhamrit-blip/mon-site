@@ -1,6 +1,15 @@
 // Noyau pur du paiement par carte de recharge téléphonique.
 // Aucune base, aucun secret et aucun code chiffré dans ce module.
 
+// Import relatif : ce core est chargé tel quel par Node dans les tests
+// (`scripts/phone-card-payments.test.mjs`), sans résolution d'alias `@/`.
+import {
+  deliveryEmailStatusClause,
+  type DigitalDeliveryEmailStatus,
+} from "./digital-email-log-core.ts";
+
+export type { DigitalDeliveryEmailStatus };
+
 export const PHONE_CARD_OPERATORS = ["libyana", "al_madar"] as const;
 export const PHONE_CARD_DISABLED_ERROR = "phone_card_disabled";
 
@@ -148,21 +157,37 @@ export type PhoneCardAutoDeliveryOutcome =
 /**
  * Message admin après une acceptation qui tente la livraison automatique.
  * Toujours actionnable : si le site n'a pas pu acheter le code, le gérant
- * lit quoi faire (saisir le code, relancer, client prévenu).
+ * lit quoi faire (saisir le code, relancer).
+ *
+ * D3 : la livraison du code et l'envoi de l'e-mail sont deux faits
+ * distincts. Le message ne dit « e-mail accepté » que si le verdict du
+ * fournisseur le prouve (`email.status === "accepted"`) ; un refus est
+ * nommé sans transformer la livraison réussie en échec d'achat, et un
+ * statut absent/inconnu est dit non vérifiable. Aucun cas n'affirme que
+ * le client a reçu l'e-mail.
  */
 export function phoneCardAutoDeliveryMessage(
   outcome: PhoneCardAutoDeliveryOutcome,
   ref: string,
   detail?: string,
+  email?: { status?: DigitalDeliveryEmailStatus; error?: string },
 ): string {
   const motif = (detail ?? "").trim();
   switch (outcome) {
-    case "delivered":
-      return `Carte acceptée et code livré automatiquement : le client a reçu son code par e-mail (commande ${ref}).`;
+    case "delivered": {
+      const base = "Carte acceptée et code livré automatiquement";
+      if (email?.status === "accepted") {
+        return `${base} : ${deliveryEmailStatusClause("accepted")} (commande ${ref}).`;
+      }
+      if (email?.status === "refused") {
+        return `${base}, mais ${deliveryEmailStatusClause("refused", email.error)} — le code est livré en base, renvoyez l'e-mail au client (commande ${ref}).`;
+      }
+      return `${base}, mais ${deliveryEmailStatusClause("unknown")} : vérifiez le statut « E-mail codes » avant d'affirmer l'envoi au client (commande ${ref}).`;
+    }
     case "already_delivered":
-      return `Carte acceptée. La commande ${ref} était déjà livrée : aucun second achat effectué.`;
+      return `Carte acceptée. La commande ${ref} était déjà livrée : aucun second achat effectué, et statut de l'e-mail non vérifié lors de cette relance.`;
     case "awaiting_codes":
-      return `Carte acceptée. Le fournisseur prépare le code : le client est prévenu par e-mail, relancez la livraison dans quelques minutes.${
+      return `Carte acceptée. Le fournisseur prépare le code : aucun code n'a encore été envoyé au client, relancez la livraison dans quelques minutes.${
         motif ? ` (${motif})` : ""
       }`;
     case "failed":

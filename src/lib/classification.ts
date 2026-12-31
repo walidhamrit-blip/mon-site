@@ -75,6 +75,20 @@ export function resolvePlanPriceBreakdown(
 }
 
 /**
+ * true quand deux récapitulatifs affichent les mêmes montants.
+ *
+ * Les listes de modèles montrent le détail du prix une seule fois ; une carte
+ * ne le répète que si son propre prix s'écarte de ce prix commun.
+ */
+export function hasSamePrice(a: PlanPriceBreakdown, b: PlanPriceBreakdown): boolean {
+  return (
+    a.modelPriceUsd === b.modelPriceUsd &&
+    a.customizationUsd === b.customizationUsd &&
+    a.totalPriceUsd === b.totalPriceUsd
+  );
+}
+
+/**
  * Résout la classification d'un projet.
  *
  * Ordre de priorité :

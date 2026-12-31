@@ -512,7 +512,7 @@ export async function buildArticleOgImage(
           }}
         >
           <span style={{ opacity: 0.8 }}>
-            Guide · {article.readingMinutes} min read · Nukhba Guides
+            Guide · {article.readingMinutes} min read · Nokhba Guides
           </span>
           <span dir="ltr" style={{ color: "#D4B978", fontWeight: 700 }}>
             {domain}

@@ -93,9 +93,9 @@ function checkPage(entry, html) {
     if (title.length > 60) {
       record(page, "error", `title trop long (${title.length} car., max 60) : ${title}`);
     }
-    // Marque citée deux fois (« … — Nukhba | Nukhba نخبة ») : gaspillage de
+    // Marque citée deux fois (« … — Nokhba | Nokhba نخبة ») : gaspillage de
     // la largeur d'affichage et signal de duplication.
-    const brandHits = (title.match(/nukhba|نخبة/gi) || []).length;
+    const brandHits = (title.match(/nokhba|nukhba|نخبة/gi) || []).length;
     if (brandHits > 1) {
       record(page, "error", `marque répétée ${brandHits}× dans le title : ${title}`);
     }
@@ -271,8 +271,10 @@ function checkPage(entry, html) {
 
   const schemaTypes = new Set(parsedSchemas.map((s) => s && s["@type"]).filter(Boolean));
   const hasFaqSchema = schemaTypes.has("FAQPage");
+  // `/` ne figure plus dans cette liste : l'accueil n'affiche aucune FAQ depuis
+  // la refonte, donc il ne doit publier aucun balisage `FAQPage`. S'il en
+  // réapparaissait un, la branche `else` ci-dessous le signalerait.
   const isFaqExpected =
-    pathname === "/" ||
     pathname === "/pricing" ||
     pathname === "/creation-sites" ||
     pathname === "/services" ||

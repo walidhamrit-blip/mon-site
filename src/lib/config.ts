@@ -4,7 +4,7 @@ import { DEFAULT_PAYGATE_CONFIG, type PayGateConfigData } from "@/lib/paygate-co
 import type { LegalConfigData, TrustConfigData } from "@/lib/site-types";
 
 export const siteConfig = {
-  name: "Nukhba",
+  name: "Nokhba",
   nameAr: "نخبة",
   tagline: "Premium Web Agency — Worldwide",
   // Domaine canonique : la source de vérité est `src/lib/site-identity.ts`.
@@ -405,15 +405,16 @@ export const siteConfig = {
    * À compléter depuis `/admin → Réglages → Avis & mentions` avec les
    * informations réelles du registre de commerce : chaque champ vide est
    * omis de la page plutôt que rempli par une valeur inventée. L'hébergeur
-   * (Vercel) est le seul champ prérempli, parce qu'il est vérifiable.
+   * Railway est le seul champ prérempli, parce qu'il est vérifiable ; l'entité
+   * juridique exacte de l'hébergeur se confirme depuis /admin → Réglages.
    */
   legal: {
     companyName: "",
     registrationNumber: "",
     registrationAuthority: "",
     publisherName: "",
-    hostName: "Vercel Inc.",
-    hostWebsite: "https://vercel.com",
+    hostName: "Railway",
+    hostWebsite: "https://railway.com",
   } as LegalConfigData,
 
   /**

@@ -46,11 +46,17 @@ import {
 } from "@/lib/digital-codes";
 import { createInvoice } from "@/lib/nowpayments";
 import { recordDigitalEmailOutcome } from "@/lib/digital-email-log";
+import {
+  adminNoticeFailureDetail,
+  deliveryEmailStatusFromResult,
+  type DigitalDeliveryEmailStatus,
+} from "@/lib/digital-email-log-core";
 import { reviewPromptForConfig } from "@/lib/review-emails";
 import { createTrackingToken, newOrderReference } from "@/lib/order-tracking";
 import { clientIpKeyFromHeaders } from "@/lib/rate-limit";
 import { siteBaseUrl } from "@/lib/site-url";
 import { telegramOrderUrlFromEnv } from "@/lib/telegram-core";
+import { signTelegramWatchToken } from "@/lib/telegram-watch-token";
 import { notifyTelegramOrderDelivered } from "@/lib/telegram-delivery";
 import { getSiteData, resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { alertAdminSupplierSpend } from "@/lib/admin-security";
@@ -179,6 +185,14 @@ export interface FazercardsDeliveryResult {
   outcome: FazercardsDeliveryOutcome;
   ref: string;
   message?: string;
+  /**
+   * Verdict réel de l'e-mail de livraison (D3) quand la livraison a
+   * abouti ; absent = inconnu/non vérifiable, jamais un succès d'envoi
+   * présumé. Voir `DigitalDeliveryResult` dans `digital-orders.ts`.
+   */
+  emailStatus?: DigitalDeliveryEmailStatus;
+  /** Motif du refus fournisseur, quand `emailStatus === "refused"`. */
+  emailError?: string;
   /** Classe de l'échec (file de livraison : retry vs revue manuelle). */
   errorClass?: DeliveryErrorClass;
 }
@@ -866,7 +880,7 @@ export async function createFazercardsCheckout(
     // la zone admin. L'échec d'e-mail ne supprime jamais la commande reçue.
     const created = await loadFazercardsOrder(ref);
     if (created) {
-      await sendPhoneCardReviewNotice(
+      const notice = await sendPhoneCardReviewNotice(
         created,
         preparedPhoneCard.operator,
         preparedPhoneCard.cardValueLyd,
@@ -878,7 +892,16 @@ export async function createFazercardsCheckout(
           "[phone-card] notification admin impossible :",
           error instanceof Error ? error.message : error,
         );
+        return null;
       });
+      // D4 : `.catch` ne voit que les exceptions — un refus/échec du
+      // fournisseur (`ok:false`) est journalisé avec son verdict réel.
+      if (notice && !notice.ok) {
+        console.warn(
+          "[phone-card] notification admin non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     }
 
     return {
@@ -915,14 +938,21 @@ export async function createFazercardsCheckout(
 
     const created = await loadFazercardsOrder(ref);
     if (created) {
-      await sendManualPaymentReviewNotice(created, preparedManualPayment, config.name, config.url, config.email).catch(
+      const notice = await sendManualPaymentReviewNotice(created, preparedManualPayment, config.name, config.url, config.email).catch(
         (error: unknown) => {
           console.warn(
             "[manual-payment] notification admin impossible :",
             error instanceof Error ? error.message : error,
           );
+          return null;
         },
       );
+      if (notice && !notice.ok) {
+        console.warn(
+          "[manual-payment] notification admin non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     }
 
     return {
@@ -1317,6 +1347,12 @@ export async function deliverPaidFazercardsOrder(
       // Première attente : le client doit savoir que son paiement est reçu et
       // que le code arrive. Sans cet e-mail, il n'avait AUCUNE nouvelle entre
       // le paiement et la livraison (jusqu'à plusieurs heures).
+      //
+      // D2 : cet e-mail ne contient AUCUN code — son verdict ne doit donc
+      // jamais alimenter le journal des codes (`recordDigitalEmailOutcome`
+      // pose `email_sent_at`). Seul l'e-mail contenant les codes, plus bas,
+      // peut valider leur envoi. Ici on journalise seulement un échec
+      // éventuel du message « en cours » lui-même.
       if (attemptNumber <= 1) {
         try {
           const { config } = await getSiteData();
@@ -1325,9 +1361,14 @@ export async function deliverPaidFazercardsOrder(
             config.name,
             config.url,
             config.email,
-            telegramOrderUrlFromEnv(loaded.ref),
+            telegramOrderUrlFromEnv(loaded.ref, signTelegramWatchToken(loaded.ref)),
           );
-          await recordDigitalEmailOutcome(loaded.id, email);
+          if (!email.ok) {
+            console.warn(
+              "[fazercards] e-mail « code en cours » non envoyé :",
+              email.error,
+            );
+          }
         } catch (error) {
           console.warn("[fazercards] e-mail « code en cours » non envoyé :", error);
         }
@@ -1361,6 +1402,10 @@ export async function deliverPaidFazercardsOrder(
         .returning();
       const deliveredTopup = updatedTopup[0] ?? { ...loaded, status: "delivered" };
 
+      // D3 : verdict e-mail réel joint au résultat (inconnu si l'envoi
+      // ou son enregistrement lève une exception).
+      let emailStatus: DigitalDeliveryEmailStatus = "unknown";
+      let emailError: string | undefined;
       try {
         const { config } = await getSiteData();
         const email = await sendDigitalTopupDeliveredEmail(
@@ -1370,12 +1415,19 @@ export async function deliverPaidFazercardsOrder(
           config.email,
           reviewPromptForConfig(config, { kind: "digital", orderRef: deliveredTopup.ref }),
         );
+        emailStatus = deliveryEmailStatusFromResult(email);
+        if (!email.ok) emailError = email.error;
         await recordDigitalEmailOutcome(loaded.id, email);
       } catch (error) {
         console.warn("[fazercards] e-mail recharge non envoyé :", error);
       }
 
-      return { outcome: "delivered", ref: loaded.ref };
+      return {
+        outcome: "delivered",
+        ref: loaded.ref,
+        emailStatus,
+        ...(emailError ? { emailError } : {}),
+      };
     }
 
     // Chiffre et stocke les codes.
@@ -1398,8 +1450,13 @@ export async function deliverPaidFazercardsOrder(
     const delivered = updated[0] ?? { ...loaded, status: "delivered" };
 
     // Envoie l'e-mail au client.
+    // D3 : le verdict réel de cet envoi accompagne le résultat — un
+    // refus ne transforme pas la livraison réussie en échec d'achat, et
+    // une exception avant verdict reste « inconnu », jamais « envoyé ».
     let siteName = "Nokhba";
     let siteUrl = siteBaseUrl();
+    let emailStatus: DigitalDeliveryEmailStatus = "unknown";
+    let emailError: string | undefined;
     try {
       const { config } = await getSiteData();
       siteName = config.name;
@@ -1411,8 +1468,10 @@ export async function deliverPaidFazercardsOrder(
         config.url,
         config.email,
         reviewPromptForConfig(config, { kind: "digital", orderRef: delivered.ref }),
-        telegramOrderUrlFromEnv(delivered.ref),
+        telegramOrderUrlFromEnv(delivered.ref, signTelegramWatchToken(delivered.ref)),
       );
+      emailStatus = deliveryEmailStatusFromResult(email);
+      if (!email.ok) emailError = email.error;
       await recordDigitalEmailOutcome(loaded.id, email);
     } catch (error) {
       console.warn("[fazercards] e-mail codes non envoyé :", error);
@@ -1422,7 +1481,12 @@ export async function deliverPaidFazercardsOrder(
     // Reloadly) : le client abonné reçoit ses codes dans le chat.
     await notifyTelegramOrderDelivered(delivered.ref, siteUrl, siteName);
 
-    return { outcome: "delivered", ref: loaded.ref };
+    return {
+      outcome: "delivered",
+      ref: loaded.ref,
+      emailStatus,
+      ...(emailError ? { emailError } : {}),
+    };
   } catch (error) {
     const reason = isFazercardsError(error)
       ? fazercardsErrorMessage(error)
@@ -1542,13 +1606,21 @@ async function flagManual(
   if (!alreadyManual || order.lastError !== reason.slice(0, 800)) {
     try {
       const { config } = await getSiteData();
-      await sendDigitalManualNotice(
+      const notice = await sendDigitalManualNotice(
         { ...order, status: "manual", lastError: reason },
         reason,
         config.name,
         config.url,
         config.email,
       );
+      // D4 : un échec fournisseur (`ok:false`, sans exception) est
+      // journalisé avec son verdict réel au lieu d'être avalé.
+      if (!notice.ok) {
+        console.warn(
+          "[fazercards] notification manuelle non envoyée :",
+          adminNoticeFailureDetail(notice),
+        );
+      }
     } catch (error) {
       console.warn("[fazercards] notification manuelle non envoyée :", error);
     }

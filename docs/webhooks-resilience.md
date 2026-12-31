@@ -123,7 +123,7 @@ l'identique, simplement sans notification.
 | --- | --- | --- |
 | IPN (`after()`) | juste après la réponse du webhook | secondes |
 | Sondage client (`/api/digital/orders/[ref]`, 15 s) | client sur la page de suivi | ≤ 15 s après l'échéance du retry |
-| Cron `/api/cron/digital-orders` | planifié par `vercel.json` | dépend du plan |
+| Cron `/api/cron/digital-orders` | planifié par `config/crons.json` (pingeur externe) | 5 min |
 | Bouton admin « Relancer » | action humaine | immédiate (hors file) |
 
 **Plan Vercel Pro (ce projet)** : le cron tourne toutes les 5 minutes, soit une

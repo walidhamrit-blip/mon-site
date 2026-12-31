@@ -70,10 +70,10 @@ export function templateSeoCopy(demo: SeoDemoInput): SeoCopy {
   return {
     metaTitle: clamp(`${demo.title} — موقع من إنجاز نخبة`, LIMITS.title),
     metaDescription: clamp(`${demo.sectorAr} في طرابلس. ${demo.description}`, LIMITS.description),
-    metaTitleEn: clamp(`${demo.titleEn} — website by Nukhba`, LIMITS.title),
+    metaTitleEn: clamp(`${demo.titleEn} — website by Nokhba`, LIMITS.title),
     metaDescriptionEn: clamp(`${demo.sectorEn} in Tripoli, Libya. ${demo.descriptionEn}`, LIMITS.description),
     imageAltAr: clamp(`${demo.title} — ${demo.sectorAr}، موقع من تصميم نخبة في طرابلس`, LIMITS.alt),
-    imageAltEn: clamp(`${demo.titleEn} — ${demo.sectorEn} website designed by Nukhba, Tripoli`, LIMITS.alt),
+    imageAltEn: clamp(`${demo.titleEn} — ${demo.sectorEn} website designed by Nokhba, Tripoli`, LIMITS.alt),
   };
 }
 

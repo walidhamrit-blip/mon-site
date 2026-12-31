@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl } from "@/lib/locale";
-import { getSiteDataCached } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import { absoluteUrl, breadcrumbJsonLd, pageMetadata, siteLocale } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
 import { UpcomingShowcaseView } from "@/components/upcoming-showcase-view";
@@ -22,12 +22,12 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     description:
       locale === "ar"
         ? "المنتجات الرقمية والبرامج الجاهزة من نخبة قريباً — أنظمة نقاط البيع وإدارة المخزون والفوترة السحابية وقوالب الأعمال للشركات في طرابلس وليبيا."
-        : "Nukhba digital products and ready-to-use software — POS systems, inventory management, cloud invoicing and business templates for companies in Tripoli and Libya.",
+        : "Nokhba digital products and ready-to-use software — POS systems, inventory management, cloud invoicing and business templates for companies in Tripoli and Libya.",
     keywords: [
       "برامج محاسبة ومخازن {country}",
       "نظام نقاط بيع {city}",
       "منتجات رقمية وبرامج سحابية",
-      "Nukhba software & digital products",
+      "Nokhba software & digital products",
       "POS software {cityEn}",
       "inventory software Libya",
     ],

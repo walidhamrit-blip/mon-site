@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "generatedAt": "2026-10-23T22:38:12.951Z",
+  "generatedAt": "2026-12-27T21:32:41.782Z",
   "viewports": {
     "desktop": {
       "width": 1440,
@@ -12,195 +12,288 @@
     }
   },
   "projects": {
-    "https://al-manhaj-company.vercel.app": {
+    "https://al-manhaj-company.pages.dev": {
       "slug": "al-manhaj-company",
       "desktop": "/previews/al-manhaj-company-desktop.webp",
       "mobile": "/previews/al-manhaj-company-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "_EKEo1lOTR",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "0svxOMgTua",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://hala-dun.vercel.app": {
+    "https://hala-ak1.pages.dev": {
       "slug": "hala-perfumes",
       "desktop": "/previews/hala-perfumes-desktop.webp",
       "mobile": "/previews/hala-perfumes-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "jP04lTSr-8",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "et6yfwObth",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://m-et-outillage-modele-3.vercel.app": {
+    "https://ripo-teck-outillage.pages.dev": {
       "slug": "tripo-teck-outillage",
       "desktop": "/previews/tripo-teck-outillage-desktop.webp",
       "mobile": "/previews/tripo-teck-outillage-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "QOZW8ZpmjO",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "HO4m9pq9Pw",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://smartphine-demo.vercel.app": {
+    "https://myphone-tripoli.pages.dev": {
       "slug": "myphone-tripoli",
       "desktop": "/previews/myphone-visual-desktop.webp",
       "mobile": "/previews/myphone-visual-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "oiMwYncjX5",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "1ZLmAEZ6HF",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://tulin-magazin.vercel.app": {
+    "https://tulin-magazin.pages.dev": {
       "slug": "tulin-magazin",
       "desktop": "/previews/tulin-magazin-desktop.webp",
       "mobile": "/previews/tulin-magazin-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "53vpWYgkNe",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "9qYSus-CgT",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://demo-meubles.vercel.app": {
+    "https://demo-meubles.pages.dev": {
       "slug": "maison-tripoli-meubles",
       "desktop": "/previews/maison-tripoli-meubles-desktop.webp",
       "mobile": "/previews/maison-tripoli-meubles-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "bQIfAH1BTU",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "yaymwHOIqI",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://pizzeria-demo1.vercel.app": {
+    "https://pizzeria-demo1.pages.dev": {
       "slug": "pizzeria-forno-tripoli",
       "desktop": "/previews/pizzeria-forno-tripoli-desktop.webp",
       "mobile": "/previews/pizzeria-forno-tripoli-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "mgRziGQ-GB",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "AoseCAsk2M",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://al-massa.vercel.app": {
-      "slug": "al-massa-mattresses",
-      "desktop": "/previews/al-massa-mattresses-desktop.webp",
-      "mobile": "/previews/al-massa-mattresses-mobile.webp",
-      "desktopSize": {
-        "width": 960,
-        "height": 600
-      },
-      "mobileSize": {
-        "width": 390,
-        "height": 693
-      },
-      "hash": "ZMmMauO8f7",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
-      "httpStatus": 200,
-      "status": "ok",
-      "screenshot": true,
-      "source": "playwright"
-    },
-    "https://al-bay.vercel.app": {
+    "https://al-bay.pages.dev": {
       "slug": "al-bay-family-restaurant",
       "desktop": "/previews/al-bay-family-restaurant-desktop.webp",
       "mobile": "/previews/al-bay-family-restaurant-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "zKwblJrmyu",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "truigxFz-z",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
     },
-    "https://demo-jouets.vercel.app": {
+    "https://demo-jouets.pages.dev": {
       "slug": "toy-store-tripoly",
       "desktop": "/previews/toy-store-tripoly-desktop.webp",
       "mobile": "/previews/toy-store-tripoly-mobile.webp",
       "desktopSize": {
-        "width": 960,
-        "height": 600
+        "width": 1440,
+        "height": 900
       },
       "mobileSize": {
-        "width": 390,
-        "height": 693
+        "width": 780,
+        "height": 1386
       },
-      "hash": "FqkRnJWqbT",
-      "capturedAt": "2026-10-23T22:38:12.951Z",
+      "hash": "cw-wjLLk5-",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
       "httpStatus": 200,
       "status": "ok",
       "screenshot": true,
       "source": "playwright"
+    },
+    "https://boutiques-vetements-orientales.pages.dev": {
+      "slug": "boutique-vetements-orientales",
+      "desktop": "/previews/boutique-vetements-orientales-desktop.webp",
+      "mobile": "/previews/boutique-vetements-orientales-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "K5NoEdAOV2",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
+      "httpStatus": 200,
+      "status": "ok",
+      "screenshot": true,
+      "source": "playwright"
+    },
+    "https://dolce.org.ly": {
+      "slug": "la-dolce-maison",
+      "desktop": "/previews/la-dolce-maison-desktop.webp",
+      "mobile": "/previews/la-dolce-maison-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "9g0nL376S7",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
+      "httpStatus": 200,
+      "status": "ok",
+      "screenshot": true,
+      "source": "playwright"
+    },
+    "https://sanitary-assadaka.onrender.com": {
+      "slug": "alssadaka-sanitary",
+      "desktop": "/previews/alssadaka-sanitary-desktop.webp",
+      "mobile": "/previews/alssadaka-sanitary-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "O74yY2xvBO",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
+      "httpStatus": 200,
+      "status": "ok",
+      "screenshot": true,
+      "source": "playwright"
+    },
+    "https://atelier-vera.walidhamrit.workers.dev": {
+      "slug": "fashion-2",
+      "desktop": "/previews/fashion-2-desktop.webp",
+      "mobile": "/previews/fashion-2-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "rDTv9684Mw",
+      "capturedAt": "2026-12-26T20:57:37.168Z",
+      "httpStatus": 200,
+      "status": "ok",
+      "screenshot": true,
+      "source": "playwright"
+    },
+    "https://goood-perfume-cosmetic.pages.dev": {
+      "slug": "elara-maison-beaute",
+      "desktop": "/previews/elara-maison-beaute-desktop.webp",
+      "mobile": "/previews/elara-maison-beaute-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "mpoEX_tc09",
+      "capturedAt": "2026-12-29T00:00:00.000Z",
+      "status": "ok",
+      "screenshot": false,
+      "source": "manual"
+    },
+    "https://top-top-perfume-design.pages.dev": {
+      "slug": "argima-maison-beaute",
+      "desktop": "/previews/argima-maison-beaute-desktop.webp",
+      "mobile": "/previews/argima-maison-beaute-mobile.webp",
+      "desktopSize": {
+        "width": 1440,
+        "height": 900
+      },
+      "mobileSize": {
+        "width": 780,
+        "height": 1386
+      },
+      "hash": "03zGi_aCdH",
+      "capturedAt": "2026-12-27T21:32:41.782Z",
+      "status": "ok",
+      "screenshot": false,
+      "source": "manual"
     }
   }
 }

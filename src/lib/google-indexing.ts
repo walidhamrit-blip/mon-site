@@ -21,7 +21,7 @@ import { siteConfig } from "@/lib/config";
  *   GOOGLE_INDEXING_PRIVATE_KEY    → clé privée du compte de service (PEM)
  *   GOOGLE_INDEXING_SITE_URL       → propriété Search Console
  *                                    (`sc-domain:exemple.com` ou `https://exemple.com/`)
- *   GOOGLE_INDEXING_ALLOW_NON_PRODUCTION=true → autorise la soumission hors Vercel prod
+ *   GOOGLE_INDEXING_ALLOW_NON_PRODUCTION=true → autorise la soumission hors production
  *
  * Important sur les droits Search Console :
  *   - Lecture seule (`searchAnalytics.query`, `sitemaps.get`) : accès « Restreint » ou « Complet ».
@@ -234,8 +234,11 @@ export function isPreviewOrLocalOrigin(urlOrOrigin: string): boolean {
 export function googleIndexingAllowed(
   env: Record<string, string | undefined> = process.env,
 ): boolean {
+  // Production Railway uniquement : `NODE_ENV=production` suffit. Aucune
+  // variable d'un ancien hébergeur n'est lue.
+  const inProduction = env.NODE_ENV === "production";
   return (
-    env.VERCEL_ENV === "production" ||
+    inProduction ||
     env.GOOGLE_INDEXING_ALLOW_NON_PRODUCTION === "true" ||
     env.NODE_ENV === "test"
   );

@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { pageLocale } from "@/lib/locale-server";
 import type { LocalePageProps } from "@/lib/locale";
 import { localizedAbsoluteUrl } from "@/lib/locale";
-import { getAllKnownDemos, getSiteDataCached } from "@/lib/store";
+import { getAllKnownDemos } from "@/lib/store";
+import { getSiteDataCachedShared as getSiteDataCached } from "@/lib/catalog-cache";
 import {
   absoluteUrl,
   breadcrumbJsonLd,
@@ -10,7 +11,10 @@ import {
   siteLocale,
 } from "@/lib/seo";
 import { JsonLd } from "@/components/json-ld";
+import "@/app/services-experience.css";
+import "@/app/demos-experience.css";
 import { DemosClient } from "./demos-client";
+import { sortDemosByRecency } from "@/lib/demo-order";
 
 export async function generateMetadata({ searchParams }: LocalePageProps): Promise<Metadata> {
   const { config } = await getSiteDataCached();
@@ -21,7 +25,7 @@ export async function generateMetadata({ searchParams }: LocalePageProps): Promi
     title:
       locale === "ar"
         ? "أعمال حية — مواقع صمّمتها نخبة في {city}"
-        : "Live Portfolio — Websites Built by Nukhba",
+        : "Live Portfolio — Websites Built by Nokhba",
     description:
       locale === "ar"
         ? "تصفّح مواقع حقيقية قيد التشغيل: متاجر إلكترونية، مطاعم، عيادات، شركات عقارية وتقنية في {city} و{country} — جرّب كل موقع مباشرة وخصّصه على هويتك."
@@ -39,7 +43,7 @@ export default async function DemosPage({ searchParams }: LocalePageProps) {
   const { config, content } = await getSiteDataCached();
   const locale = await pageLocale(config, searchParams);
   const ar = locale === "ar";
-  const allDemos = getAllKnownDemos(content);
+  const allDemos = sortDemosByRecency(getAllKnownDemos(content));
 
   // CollectionPage + ItemList : chaque réalisation est listée avec son
   // URL canonique — facilite la découverte par Google et les assistants IA.
@@ -47,7 +51,7 @@ export default async function DemosPage({ searchParams }: LocalePageProps) {
     "@context": "https://schema.org",
     "@type": "CollectionPage",
     "@id": `${localizedAbsoluteUrl(config.url, "/demos", locale, siteLocale(config))}#collection`,
-    name: ar ? "معارض الأعمال الحية — نخبة" : "Live Portfolio — Websites Built by Nukhba",
+    name: ar ? "معارض الأعمال الحية — نخبة" : "Live Portfolio — Websites Built by Nokhba",
     url: localizedAbsoluteUrl(config.url, "/demos", locale, siteLocale(config)),
     inLanguage: locale,
     isPartOf: { "@id": absoluteUrl(config, "#website") },

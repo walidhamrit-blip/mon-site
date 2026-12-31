@@ -6,6 +6,11 @@ import { ADMIN_PUBLIC_LINKS, activeAdminHref } from "../src/lib/admin-navigation
 const panel = "src/app/admin/(panel)/";
 const read = (path) => readFileSync(panel + path, "utf8");
 
+test("admin routes load the global stylesheet outside the public site group", () => {
+  const layout = readFileSync("src/app/admin/layout.tsx", "utf8");
+  assert.match(layout, /import ["']@\/app\/globals\.css["']/);
+});
+
 test("admin shortcuts match the four public journeys and existing routes", () => {
   assert.deepEqual(ADMIN_PUBLIC_LINKS.map((link) => link.href), ["/", "/codes", "/creation-sites", "/contact"]);
   for (const link of ADMIN_PUBLIC_LINKS) {

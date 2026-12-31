@@ -1314,7 +1314,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
             </p>
             <p className="mt-1">
               Vos clients paient en monnaie fiduciaire depuis leur navigateur habituel sans compte crypto, et les fonds arrivent automatiquement en{" "}
-              <strong>USDC sur le réseau Polygon</strong> dans votre portefeuille personnel non-custodial (<code className="font-mono">0x…</code>) — sans KYB, sans société requise et 100 % hébergé sur Vercel. Le callback (<code className="font-mono">/api/payments/paygate/callback</code>) est vérifié par signature asymétrique RSA-SHA256 + HMAC et déclenche la livraison automatique des codes.
+              <strong>USDC sur le réseau Polygon</strong> dans votre portefeuille personnel non-custodial (<code className="font-mono">0x…</code>) — sans KYB, sans société requise et 100 % hébergé par nos soins (Railway). Le callback (<code className="font-mono">/api/payments/paygate/callback</code>) est vérifié par signature asymétrique RSA-SHA256 + HMAC et déclenche la livraison automatique des codes.
             </p>
           </div>
 

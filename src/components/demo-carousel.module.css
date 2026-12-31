@@ -1,0 +1,426 @@
+.carousel {
+  width: 100%;
+  min-width: 0;
+  color: inherit;
+  border-radius: clamp(18px, 2.4vw, 30px);
+}
+
+.carousel:focus-visible,
+.carousel button:focus-visible,
+.carousel a:focus-visible {
+  outline: 3px solid var(--svx-signal, var(--accent));
+  outline-offset: 4px;
+}
+
+.frame {
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: inherit;
+  background: #151512;
+  box-shadow: 0 24px 70px -28px rgb(0 0 0 / 65%);
+}
+
+.browser {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 44px;
+  padding: 0 16px;
+  color: #f3f0e8;
+  background: #1d1d19;
+  border-bottom: 1px solid rgb(255 255 255 / 10%);
+  font-size: 11px;
+  line-height: 1.2;
+}
+
+.browserDots {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+}
+
+.browserDots i {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #e77b70;
+}
+
+.browserDots i:nth-child(2) { background: #e7bd62; }
+.browserDots i:nth-child(3) { background: #78b891; }
+
+.browserTitle {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  color: rgb(243 240 232 / 65%);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.browserCounter,
+.counter {
+  flex: none;
+  font-family: var(--svx-f-num, ui-monospace, monospace);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+}
+
+.browserCounter { color: rgb(243 240 232 / 55%); }
+
+.stage {
+  position: relative;
+  /* La scène garde EXACTEMENT le rapport des captures (16/10) et toute la
+     largeur du cadre : aucune bande vide, et la capture est visible en entier.
+     Un `max-height` cassait ce rapport — la hauteur restait bloquée à 680px
+     alors que la largeur valait 1278px, donc `cover` rognait le bas de chaque
+     aperçu. La scène peut donc être haute sur grand écran : c'est le prix d'un
+     aperçu entier et plein cadre. */
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: #151512;
+  isolation: isolate;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+/* La capture remplit TOUJOURS la scène : aucune bande vide sur les côtés,
+   quelle que soit la taille de l'image servie par l'optimiseur. */
+.image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+  transition: transform 0.8s var(--svx-ease, ease-out);
+}
+
+.shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgb(0 0 0 / 12%) 0%, transparent 32%),
+    linear-gradient(0deg, rgb(0 0 0 / 88%) 0%, rgb(0 0 0 / 38%) 38%, transparent 72%),
+    linear-gradient(90deg, rgb(0 0 0 / 32%) 0%, transparent 65%);
+  pointer-events: none;
+}
+
+.caption {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: min(760px, 88%);
+  padding: clamp(22px, 3.4vw, 48px);
+  color: #fff;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.featured,
+.sector {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.featured {
+  color: var(--svx-signal-fg, #0d0d0b);
+  background: var(--svx-signal, var(--accent));
+}
+
+.sector {
+  color: #fff;
+  background: rgb(255 255 255 / 14%);
+  border: 1px solid rgb(255 255 255 / 22%);
+  backdrop-filter: blur(8px);
+}
+
+.title {
+  max-width: 100%;
+  margin: 0;
+  font-family: var(--svx-f-display, inherit);
+  font-size: clamp(25px, 3.5vw, 52px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+.title a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.title a:hover { text-decoration: underline; text-underline-offset: 5px; }
+
+:global(html[dir="rtl"]) .title {
+  letter-spacing: 0;
+  line-height: 1.45;
+}
+
+.detail {
+  display: -webkit-box;
+  max-width: 62ch;
+  margin-top: 12px;
+  overflow: hidden;
+  color: rgb(255 255 255 / 78%);
+  font-size: clamp(13px, 1.25vw, 16px);
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  margin-top: 20px;
+  padding: 10px 17px;
+  border-radius: 999px;
+  color: var(--svx-signal-fg, var(--accent-foreground));
+  background: var(--svx-signal, var(--accent));
+  font-size: 13px;
+  font-weight: 800;
+  text-decoration: none;
+  transition: background-color 0.25s, transform 0.25s;
+}
+
+.cta:hover {
+  background: var(--svx-signal, var(--accent-hover));
+  transform: translateY(-2px);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+  padding: 8px 12px;
+  border-top: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+
+.dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+}
+
+.dot {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.dot > span {
+  display: block;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: currentColor;
+  opacity: 0.35;
+  transition: width 0.25s, opacity 0.25s, background-color 0.25s;
+}
+
+.dot > .dotActive {
+  width: 28px;
+  background: var(--svx-signal, var(--accent));
+  opacity: 1;
+}
+
+.dot:hover > span { opacity: 0.8; }
+
+.controlButtons {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+}
+
+.counter {
+  min-width: 68px;
+  padding-inline: 8px;
+  color: color-mix(in srgb, currentColor 65%, transparent);
+  font-size: 11px;
+  text-align: center;
+}
+
+.control {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  border-radius: 50%;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.25s, color 0.25s, border-color 0.25s;
+}
+
+.control:hover {
+  color: var(--svx-signal-fg, var(--accent-foreground));
+  background: var(--svx-signal, var(--accent));
+  border-color: var(--svx-signal, var(--accent));
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .frame:hover .image { transform: scale(1.025); }
+}
+
+/* ── Mobile ────────────────────────────────────────────────────────────────
+   Régression 2026-12-30 : la scène passait en 4/5 avec `min-height: 460px`
+   pendant que la capture, elle, est en 16/10 et `object-fit: cover`. Pour
+   remplir la hauteur, l'image était agrandie à 736 px de large dans un cadre
+   de 358 px : on n'en voyait donc que la moitié en largeur (« la bannière
+   n'affiche que la moitié de l'image »), et elle était floue puisque `sizes`
+   n'annonçait que 92vw.
+
+   Désormais la capture est affichée EN ENTIER (`contain`), calée en haut de
+   la scène : le bas de la scène devient la zone de légende, sur le fond
+   sombre du cadre. Plus aucun rognage, plus de chevauchement texte/image. */
+@media (max-width: 700px) {
+  .stage {
+    /* Scène plus haute que la capture : l'aperçu occupe le haut, la légende
+       vit dessous, dans la zone sombre. */
+    aspect-ratio: 4 / 5;
+  }
+
+  .image {
+    object-fit: contain;
+    object-position: 50% 0;
+  }
+
+  .caption {
+    max-width: 100%;
+    padding: 14px 16px;
+  }
+
+  .badges { gap: 6px; margin-bottom: 6px; }
+  .featured,
+  .sector { min-height: 22px; padding: 3px 8px; font-size: 9px; }
+  /* Deux lignes maximum : la légende ne doit jamais remonter sur l'aperçu.
+     Le titre complet reste lisible dans la barre du navigateur simulé. */
+  .title {
+    display: -webkit-box;
+    overflow: hidden;
+    font-size: clamp(17px, 4.8vw, 22px);
+    line-height: 1.2;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  /* Le détail (deux à trois lignes) n'a plus la place sous la capture. */
+  .detail { display: none; }
+  .cta { min-height: 40px; margin-top: 10px; padding: 8px 14px; font-size: 12px; }
+  .browser { gap: 9px; padding-inline: 12px; }
+  .browserCounter { display: none; }
+  .controls { justify-content: center; }
+  .dots { justify-content: center; }
+  .controlButtons { margin-inline: auto; }
+}
+
+@media (max-width: 380px) {
+  .caption { padding: 12px; }
+  .title { font-size: 16px; }
+  .counter { min-width: 58px; }
+  .controlButtons { gap: 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .image,
+  .dot > span,
+  .cta,
+  .control {
+    transition: none !important;
+  }
+
+  .frame:hover .image,
+  .cta:hover { transform: none; }
+}
+
+/* ── Aperçu en plein écran ──────────────────────────────────────────────────
+   La capture entière, sans recadrage, sur fond noir : `object-fit: contain` est
+   ici volontaire — on veut voir tout le site, pas remplir la fenêtre. */
+.fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: grid;
+  place-items: center;
+  padding: clamp(12px, 3vw, 40px);
+  background: rgb(8 8 7 / 96%);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+}
+
+.fullscreenImage {
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 30px 90px -20px rgb(0 0 0 / 80%);
+}
+
+.fullscreenClose {
+  position: absolute;
+  inset-block-start: max(14px, env(safe-area-inset-top));
+  inset-inline-end: 14px;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 1px solid rgb(255 255 255 / 28%);
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 12%);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+}
+
+.fullscreenClose:hover {
+  background: rgb(255 255 255 / 22%);
+  border-color: rgb(255 255 255 / 45%);
+}
+
+.fullscreenClose:focus-visible,
+.control:focus-visible { outline: 3px solid var(--svx-signal, var(--accent)); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .fullscreenImage { border-radius: 0; }
+}

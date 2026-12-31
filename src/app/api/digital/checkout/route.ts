@@ -11,6 +11,7 @@ import {
   paymentBlockGuardResponse,
 } from "@/lib/payment-block";
 import { enforceSameOrigin } from "@/lib/csrf";
+import { containsScriptLikeSingleLine } from "@/lib/script-guard";
 
 /**
  * Création d'une commande de code / carte cadeau (boutique `/codes`).
@@ -32,9 +33,21 @@ const checkoutSchema = z.object({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Slug invalide"),
   denominationId: z.string().min(1).max(100),
   quantity: z.coerce.number().int().min(1).max(10).default(1),
-  email: z.string().email().max(254),
-  name: z.string().max(120).optional(),
-  phone: z.string().max(40).optional(),
+  email: z
+    .string()
+    .email()
+    .max(254)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Email invalide."),
+  name: z
+    .string()
+    .max(120)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Nom invalide.")
+    .optional(),
+  phone: z
+    .string()
+    .max(40)
+    .refine((value) => !containsScriptLikeSingleLine(value), "Téléphone invalide.")
+    .optional(),
   locale: z.enum(["ar", "en"]).optional(),
 });
 

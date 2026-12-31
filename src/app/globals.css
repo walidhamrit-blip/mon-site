@@ -766,6 +766,18 @@ html[data-chatbot="open"] .whatsapp-float,
 html[data-chatbot="open"] .back-to-top {
   display: none !important;
 }
+/* Page /services, petits écrans : les bulles flottantes (assistant, WhatsApp,
+   retour en haut) se posaient au-dessus des textes et des puces du formulaire.
+   La page fournit son propre bouton de devis dans l'en-tête fixe et un lien
+   « retour en haut » dans son pied de page. La règle ne vise que cette page
+   (`:has(.svx)`) : les autres pages gardent leurs bulles. */
+@media (max-width: 899px) {
+  html:has(.svx) .whatsapp-float,
+  html:has(.svx) .site-chatbot,
+  html:has(.svx) .back-to-top {
+    display: none !important;
+  }
+}
 /* Toute modale / feuille d'achat ouverte masque aussi les widgets flottants. */
 html[data-dialog="open"] .whatsapp-float,
 html[data-dialog="open"] .site-chatbot,

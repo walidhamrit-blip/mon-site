@@ -1,6 +1,7 @@
 import { getAdminBoutiqueCatalog } from "@/lib/digital-store";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { BoutiqueProductsManager } from "./boutique-products-manager";
+import { requireAdmin } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -14,6 +15,7 @@ export default async function AdminBoutiqueProductsPage({
 }: {
   searchParams: Promise<{ edit?: string }>;
 }) {
+  await requireAdmin();
   const [params, catalog, maxOrderUsd] = await Promise.all([
     searchParams,
     getAdminBoutiqueCatalog(),

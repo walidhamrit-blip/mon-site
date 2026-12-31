@@ -3,7 +3,11 @@ import type { NextConfig } from "next";
 import { OPTIMIZED_IMAGE_HOSTS } from "./src/lib/image-source";
 import { TELEGRAM_MINI_APP_PATH, telegramMiniAppCsp } from "./src/lib/telegram-mini-app-core";
 
-const isVercelProduction = process.env.VERCEL_ENV === "production";
+// Production Railway uniquement : `NODE_ENV=production` déclenche les
+// en-têtes stricts. Hors production (dev local/tests/aperçu), les en-têtes
+// souples restent actifs pour ne pas bloquer l'aperçu en iframe. Le code
+// ne lit aucune variable d'un ancien hébergeur.
+const isProduction = process.env.NODE_ENV === "production";
 
 /**
  * En-têtes de sécurité — appliqués à toutes les réponses servies par
@@ -14,8 +18,8 @@ const isVercelProduction = process.env.VERCEL_ENV === "production";
  * - `X-Frame-Options: SAMEORIGIN` (production) : interdit l'embarquement
  *   en <iframe> par des sites tiers (anti-clickjacking) tout en autorisant
  *   nos propres démos embarquées en même origine (`/live-demos/...`).
- *   Omis hors production pour permettre l'aperçu temps réel (Vercel Preview
- *   Toolbar / Arena Live Preview).
+ *   Omis hors production pour permettre l'aperçu temps réel (aperçu local /
+ *   Arena Live Preview).
  * - `Referrer-Policy: strict-origin-when-cross-origin` : limite la fuite
  *   d'URL complètes vers les sites externes.
  * - `Permissions-Policy` : ferme les API navigateur sensibles non utilisées
@@ -24,7 +28,7 @@ const isVercelProduction = process.env.VERCEL_ENV === "production";
  * - `Content-Security-Policy` :
  *   - `default-src 'self'` ;
  *   - `script-src` : `'self' 'unsafe-inline'` (hydratation Next.js + script
- *     de thème sans clignotement `themeBootScript`) + Vercel scripts / GTM ;
+ *     de thème sans clignotement `themeBootScript`) + GTM ;
  *   - `style-src` : `'self' 'unsafe-inline'` (Tailwind v4) ;
  *   - `font-src` : `'self' data:` — les polices sont auto-hébergées
  *     (`public/fonts`), plus aucune requête vers Google Fonts ;
@@ -33,8 +37,8 @@ const isVercelProduction = process.env.VERCEL_ENV === "production";
  *   - `frame-src` : `'self' https:` — INDISPENSABLE pour afficher en direct
  *     tous les sites clients réels dans la galerie interactive (`DemosGallery`,
  *     `IdentityStudio`, `FullscreenLiveViewer`, `/demos/[slug]`), y compris
- *     `demo-cabinet-medecin.vercel.app`, tous les `*.vercel.app`, les
- *     domaines clients personnalisés ajoutés depuis `/admin`, et NOWPayments ;
+ *     les démos externes et les domaines clients personnalisés ajoutés
+ *     depuis `/admin`, et NOWPayments ;
  *   - `frame-ancestors` : `'self'` en production (anti-clickjacking tout en
  *     autorisant `/live-demos/*`), élargi hors production pour les aperçus.
  */
@@ -47,14 +51,14 @@ const isDev = process.env.NODE_ENV !== "production";
 const CSP_DIRECTIVES = [
   "default-src 'self'",
   isDev
-    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com https://www.googletagmanager.com"
-    : "script-src 'self' 'unsafe-inline' https://va.vercel-scripts.com https://www.googletagmanager.com",
+    ? "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://www.googletagmanager.com"
+    : "script-src 'self' 'unsafe-inline' https://www.googletagmanager.com",
   "style-src 'self' 'unsafe-inline'",
   "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://vitals.vercel-insights.com https://va.vercel-scripts.com https://api.nowpayments.io https://api-sandbox.nowpayments.io https://api.openai.com https://*.openai.azure.com https://openrouter.ai https://api.indexnow.org https://www.google-analytics.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io",
+  "connect-src 'self' https://api.nowpayments.io https://api-sandbox.nowpayments.io https://api.openai.com https://*.openai.azure.com https://openrouter.ai https://api.indexnow.org https://www.google-analytics.com https://*.ingest.sentry.io https://*.ingest.de.sentry.io",
   "frame-src 'self' https:",
-  isVercelProduction
+  isProduction
     ? "frame-ancestors 'self'"
     : "frame-ancestors 'self' https: http:",
   "base-uri 'self'",
@@ -63,7 +67,7 @@ const CSP_DIRECTIVES = [
   "media-src 'self' data: blob: https:",
   "worker-src 'self' blob:",
   "manifest-src 'self'",
-  ...(isVercelProduction ? ["upgrade-insecure-requests"] : []),
+  ...(isProduction ? ["upgrade-insecure-requests"] : []),
 ];
 
 const SECURITY_HEADERS = [
@@ -72,7 +76,7 @@ const SECURITY_HEADERS = [
     value: "max-age=31536000; includeSubDomains",
   },
   { key: "X-Content-Type-Options", value: "nosniff" },
-  ...(isVercelProduction
+  ...(isProduction
     ? [{ key: "X-Frame-Options", value: "SAMEORIGIN" }]
     : []),
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -108,6 +112,13 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Production Railway (Dockerfile) : produire un serveur autonome
+  // (`node .next/standalone/server.js`) quand le build est lancé avec
+  // `STANDALONE_OUTPUT=1`. Sans cette variable — builds CI/locaux non
+  // autonomes — la configuration reste celle d'un serveur Next.js classique.
+  ...(process.env.STANDALONE_OUTPUT === "1"
+    ? { output: "standalone" as const }
+    : {}),
   // Hôtes autorisés à charger les ressources du serveur de développement.
   // `*.e2b.app` couvre l'aperçu Arena, `localhost`/`127.0.0.1` le poste local :
   // sans ces entrées, Next bloque `/_next/hmr` en cross-origin, le runtime

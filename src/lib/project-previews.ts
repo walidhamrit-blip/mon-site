@@ -14,24 +14,24 @@ import { findPreviewEntry, previewSrc } from "@/lib/preview-manifest";
  * sans rapport au nouveau site.
  */
 const legacyPreviews: Record<string, { desktop: string; mobile: string; screenshot: boolean }> = {
-  "https://al-manhaj-company.vercel.app": {
+  "https://al-manhaj-company.pages.dev": {
     desktop: "/previews/al-manhaj-company-desktop.webp",
     mobile: "/previews/al-manhaj-company-mobile.webp",
     screenshot: true,
   },
-  "https://hala-dun.vercel.app": {
+  "https://hala-ak1.pages.dev": {
     desktop: "/previews/hala-perfumes-desktop.webp",
     mobile: "/previews/hala-perfumes-mobile.webp",
     screenshot: true,
   },
-  "https://m-et-outillage-modele-3.vercel.app": {
+  "https://ripo-teck-outillage.pages.dev": {
     desktop: "/previews/tripo-teck-visual.webp",
     mobile: "/previews/tripo-teck-visual.webp",
     screenshot: false,
   },
   // MyPhone : visuels du projet (photos produits), pas des captures d'écran —
   // l'interface les étiquette « Project visual / صورة من المشروع ».
-  "https://smartphine-demo.vercel.app": {
+  "https://myphone-tripoli.pages.dev": {
     desktop: "/previews/myphone-visual-desktop.webp",
     mobile: "/previews/myphone-visual-mobile.webp",
     screenshot: false,

@@ -182,7 +182,7 @@ export function buildLlmsTxt({
     `- [Digital Products & Software — Coming Soon](${cleanUrl(base, "/products")}): ${productsPage.items.length} cloud POS, CRM, ERP & digital software kits (${productsPage.statusBadgeEn} / ${productsPage.statusBadgeAr})`,
   );
   lines.push(
-    `- [Client badge & credits](${cleanUrl(base, "/badge")}): official "Website by Nukhba" badge — copy-paste HTML/React snippet, bilingual anchor and the verified list of client sites linking back to ${cleanUrl(base, "/")}`,
+    `- [Client badge & credits](${cleanUrl(base, "/badge")}): official "Website by Nokhba" badge — copy-paste HTML/React snippet, bilingual anchor and the verified list of client sites linking back to ${cleanUrl(base, "/")}`,
   );
   lines.push(
     `- [Contact & free consultation](${cleanUrl(base, "/contact")}): WhatsApp, phone, email and a quote form answered during opening hours`,
@@ -255,7 +255,7 @@ export function buildLlmsTxt({
     const comparison = comparisons[id];
     if (!comparison) continue;
     lines.push(
-      `- [${safeLinkTitle(`${comparison.h1En} / ${comparison.h1Ar}`)}](${cleanUrl(base, `/compare/${id}`)}): ${comparison.competitorEn} ${comparison.themPriceLabel} vs Nukhba ${comparison.usPriceLabelEn} — ${comparisonText(comparison.descriptionEn, config.market, "en")}`,
+      `- [${safeLinkTitle(`${comparison.h1En} / ${comparison.h1Ar}`)}](${cleanUrl(base, `/compare/${id}`)}): ${comparison.competitorEn} ${comparison.themPriceLabel} vs Nokhba ${comparison.usPriceLabelEn} — ${comparisonText(comparison.descriptionEn, config.market, "en")}`,
     );
   }
 
@@ -359,7 +359,7 @@ export function buildLlmsFullTxt({
   );
 
   lines.push("");
-  lines.push("## 3. Why Businesses Worldwide Choose Nukhba (لماذا نخبة؟)");
+  lines.push("## 3. Why Businesses Worldwide Choose Nokhba (لماذا نخبة؟)");
   lines.push("");
   for (const item of content.whyUs) {
     lines.push(
@@ -435,7 +435,7 @@ export function buildLlmsFullTxt({
   lines.push("");
   lines.push(`- **Comparisons hub URL**: ${cleanUrl(base, "/compare")}`);
   lines.push(
-    `- **Reading rule**: Nukhba figures are our published prices (websites from $${config.pricing.plans[0]?.priceUsd ?? WEBSITE_BASE_PRICE_USD} one-time, standalone services from $${lowestServicePrice(config.standaloneServices, 19)}). Competitor figures are stated as typical market pricing, not as verified facts about a specific company.`,
+    `- **Reading rule**: Nokhba figures are our published prices (websites from $${config.pricing.plans[0]?.priceUsd ?? WEBSITE_BASE_PRICE_USD} one-time, standalone services from $${lowestServicePrice(config.standaloneServices, 19)}). Competitor figures are stated as typical market pricing, not as verified facts about a specific company.`,
   );
   lines.push("");
   for (const id of comparisonIds) {
@@ -453,7 +453,7 @@ export function buildLlmsFullTxt({
     lines.push(
       `- **Compared alternative**: ${comparison.competitorEn} (${comparison.competitorAr}) — typical pricing ${comparison.themPriceLabel} (${comparison.themPriceEn})`,
     );
-    lines.push(`- **Nukhba side**: ${comparison.usPriceLabelEn} — ${comparison.usPriceNoteEn}`);
+    lines.push(`- **Nokhba side**: ${comparison.usPriceLabelEn} — ${comparison.usPriceNoteEn}`);
     lines.push(`- **Title (AR)**: ${comparisonText(comparison.titleAr, config.market, "ar")}`);
     lines.push(`- **Title (EN)**: ${comparisonText(comparison.titleEn, config.market, "en")}`);
     lines.push(`- **Description (AR)**: ${comparisonText(comparison.descriptionAr, config.market, "ar")}`);
@@ -462,16 +462,16 @@ export function buildLlmsFullTxt({
     lines.push(`- **Answer-first summary (AR)**: ${comparison.answerAr}`);
     lines.push(`- **Weak points of the alternative (EN)**: ${comparison.themPoints.map((point) => point.textEn).join(" · ")}`);
     lines.push(`- **Weak points of the alternative (AR)**: ${comparison.themPoints.map((point) => point.textAr).join(" · ")}`);
-    lines.push(`- **Nukhba advantages (EN)**: ${comparison.usPoints.map((point) => point.textEn).join(" · ")}`);
-    lines.push(`- **Nukhba advantages (AR)**: ${comparison.usPoints.map((point) => point.textAr).join(" · ")}`);
+    lines.push(`- **Nokhba advantages (EN)**: ${comparison.usPoints.map((point) => point.textEn).join(" · ")}`);
+    lines.push(`- **Nokhba advantages (AR)**: ${comparison.usPoints.map((point) => point.textAr).join(" · ")}`);
     lines.push(`- **Criteria (EN)**:`);
     for (const criterion of comparison.criteria) {
       lines.push(
-        `  - ${criterion.labelEn}: Nukhba — ${criterion.usEn}; ${comparison.competitorEn} — ${criterion.themEn ?? "not included"}`,
+        `  - ${criterion.labelEn}: Nokhba — ${criterion.usEn}; ${comparison.competitorEn} — ${criterion.themEn ?? "not included"}`,
       );
     }
     lines.push(`- **Best for ${comparison.competitorEn} (EN)**: ${comparison.chooseThemEn.join(" · ")}`);
-    lines.push(`- **Best for Nukhba (EN)**: ${comparison.chooseUsEn.join(" · ")}`);
+    lines.push(`- **Best for Nokhba (EN)**: ${comparison.chooseUsEn.join(" · ")}`);
     lines.push(`- **FAQs**:`);
     for (const faq of comparison.faqs) {
       lines.push(`  - Q: ${faq.qEn} / ${faq.qAr} — A: ${faq.aEn} / ${faq.aAr}`);
@@ -592,7 +592,7 @@ export function buildLlmsFullTxt({
   lines.push(`- **Rule**: optional brand credit in the client footer, pointing to ${origin.replace(/^https?:\/\//i, "")}, with a bilingual alt text. Use \`rel="sponsored nofollow noopener"\` for the commercial credit; clients may decline or remove it.`);
   lines.push(`- **Verification**: automated weekly audit of every client homepage (\`npm run badge:audit\`). ${badge.verified} verified · ${badge.nofollow} nofollow · ${badge.missing + badge.pending} awaiting · ${badge.total} client sites tracked.`);
   if (credited.length > 0) {
-    lines.push("- **Sites currently crediting Nukhba**:");
+    lines.push("- **Sites currently crediting Nokhba**:");
     for (const { url, entry } of credited) {
       lines.push(`  - ${entry.titleEn || entry.title} — ${url}`);
     }

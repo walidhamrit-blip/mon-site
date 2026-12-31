@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { NavPendingDot } from "@/components/nav-pending-indicator";
 import { LocalizedLink as Link } from "@/components/localized-link";
 import { usePathname } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -47,7 +48,7 @@ function kindFromHref(href: string): DigitalKind | null {
  * - studio web : offres, exemples, tarifs + « Demander un devis ».
  *
  * Une barre de marque discrète (au-dessus, non collante) rappelle que les
- * deux univers sont des services Nukhba et permet de passer de l'un à l'autre.
+ * deux univers sont des services Nokhba et permet de passer de l'un à l'autre.
  *
  * - un seul lien actif surligné (`usePathname`) ;
  * - menu mobile en panneau plein écran, défilement de la page verrouillé ;
@@ -223,7 +224,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
   return (
     <>
       <nav
-        aria-label={ar ? "خدمات نخبة" : "Nukhba services"}
+        aria-label={ar ? "خدمات نخبة" : "Nokhba services"}
         className="universe-bar border-b border-[var(--border)] bg-[var(--secondary)] text-[12px]"
       >
         <div className="site-container flex items-center gap-1 overflow-x-auto px-4 sm:px-6">
@@ -252,7 +253,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                   <span className="truncate">{universe === "hub" ? siteConfig.name : ar ? brand.nameAr : brand.nameEn}</span>
                   {universe === "hub" ? (
                     <span className="hidden text-[10px] font-normal tracking-[0.2em] text-[var(--muted-foreground)] sm:inline">
-                      {ar ? "نخبة" : "NUKHBA"}
+                      {ar ? "نخبة" : "NOKHBA"}
                     </span>
                   ) : null}
                 </span>
@@ -275,6 +276,7 @@ export function Navbar({ telegramBot }: { telegramBot?: string } = {}) {
                   >
                     {link.label}
                     {link.soon ? <span className="nav-soon-badge">{soonLabel}</span> : null}
+                    <NavPendingDot />
                   </Link>
                 );
                 if (link.children.length === 0) return item;

@@ -155,7 +155,7 @@ test("chaque cause mène à UNE action concrète", () => {
     assert.ok(action.length > 20, `action trop vague pour ${cause}`);
   }
   // Les causes actionnables nomment l'endroit exact où intervenir.
-  assert.match(balanceAction("key_missing"), /Vercel/);
+  assert.match(balanceAction("key_missing"), /Railway/);
   assert.match(balanceAction("key_missing"), /Redeploy/);
   assert.match(balanceAction("key_rejected"), /reseller\.fazercards\.com/);
   // Une panne fournisseur ne doit pas faire changer la configuration.
@@ -242,10 +242,10 @@ test("le cron solde est protégé par CRON_SECRET et ne fait aucun achat", () =>
   assert.doesNotMatch(route, /payments\/create|fazercardsPaymentCreate/);
 });
 
-test("le cron solde tourne toutes les heures (plan Pro)", () => {
-  const vercel = JSON.parse(read("vercel.json"));
-  const entry = vercel.crons.find((cron) => cron.path === "/api/cron/fazercards-balance");
-  assert.ok(entry, "cron solde absent de vercel.json");
+test("le cron solde tourne toutes les heures (plan de cron)", () => {
+  const plan = JSON.parse(read("config/crons.json"));
+  const entry = plan.crons.find((cron) => cron.path === "/api/cron/fazercards-balance");
+  assert.ok(entry, "cron solde absent de config/crons.json");
   // Plan Pro : une heure entre deux lectures. L'ancien `0 5 * * *` laissait
   // jusqu'à 24 h sans contrôle du solde après une vente au plafond.
   assert.match(entry.schedule, /^0 \* \* \* \*$/);

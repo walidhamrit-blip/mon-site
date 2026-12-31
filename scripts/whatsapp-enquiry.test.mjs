@@ -26,8 +26,8 @@ function walk(dir) {
 }
 
 test("public pages include the viewed product or service, in both languages", () => {
-  const page = publicEnquiryPage("/codes/steam-card", "Steam Card | Nukhba");
-  assert.deepEqual(page, { path: "/codes/steam-card", title: "Steam Card | Nukhba" });
+  const page = publicEnquiryPage("/codes/steam-card", "Steam Card | Nokhba");
+  assert.deepEqual(page, { path: "/codes/steam-card", title: "Steam Card | Nokhba" });
   assert.match(buildEnquiryMessage("en", "  Is it available?  ", page), /Is it available\?[\s\S]*Steam Card[\s\S]*\/codes\/steam-card/);
   assert.match(buildEnquiryMessage("ar", "كم السعر؟", page), /كم السعر؟[\s\S]*Steam Card/);
   assert.equal(publicEnquiryPage("/services/web-design", "Web design").path, "/services/web-design");
@@ -44,7 +44,7 @@ test("private and unknown pages are not included", () => {
 /* ──────── Régression : le bouton WhatsApp ne doit plus être un formulaire ─── */
 
 test("le lien WhatsApp est une URL wa.me complète et encodée", () => {
-  const message = "Hello Nukhba 👋\nPage : /codes/steam-card";
+  const message = "Hello Nokhba 👋\nPage : /codes/steam-card";
   const link = whatsappLink("+218 91-234-5678", message);
   assert.match(link, /^https:\/\/wa\.me\/218912345678\?text=/);
   assert.equal(decodeURIComponent(link.split("?text=")[1]), message);

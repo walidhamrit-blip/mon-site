@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { PaymentBlocksTable } from "./payment-blocks-table";
 import { listPaymentBlockIdentities } from "@/lib/payment-block";
+import { requireAdmin } from "@/lib/auth";
 
 export const metadata: Metadata = {
   title: "Paiements bloqués — Admin",
@@ -15,6 +16,7 @@ export const dynamic = "force-dynamic";
  * peuvent être levés que depuis ce panneau après vérification.
  */
 export default async function AdminPaymentBlocksPage() {
+  await requireAdmin();
   let rows: Awaited<ReturnType<typeof listPaymentBlockIdentities>> = [];
   let error: string | null = null;
   try {
