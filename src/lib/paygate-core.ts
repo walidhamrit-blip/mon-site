@@ -17,15 +17,14 @@ import {
 } from "node:crypto";
 import { Buffer } from "node:buffer";
 import {
-  DEFAULT_PAYGATE_API_DOMAIN,
-  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
   DEFAULT_PAYGATE_CONFIG,
   type PayGateCloakMode,
   type PayGateConfigData,
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
   isValidPayGateWallet,
-  normalizePayGateHost,
+  normalizePayGateApiDomain,
+  normalizePayGateCheckoutDomain,
   normalizePayGateProvider,
   type PayGateProviderOptionView,
   type PublicPayGateOption,
@@ -78,15 +77,17 @@ const FORBIDDEN_TOKEN_CONTRACTS = new Set([
 // (importable par le navigateur) puis ré-exportés ici pour que le noyau
 // serveur conserve une API unique.
 export {
-  DEFAULT_PAYGATE_API_DOMAIN,
-  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
   PAYGATE_CLOAK_MODES,
   DEFAULT_PAYGATE_CONFIG,
   calculatePayGateCardQuote,
   formatPayGateProcessorSummary,
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
+  normalizePayGateApiDomain,
+  normalizePayGateCheckoutDomain,
   normalizePayGateCloakMode,
   normalizePayGateConfig,
   normalizePayGateHost,
@@ -133,12 +134,45 @@ export function formatPayGateAmount(amount: number): string {
   return amount.toFixed(2).replace(/\.?0+$/, "");
 }
 
+/** URL API de création du wallet : uniquement sur l'endpoint API validé. */
+export function buildPayGateWalletUrl(input: {
+  apiDomain: string;
+  wallet: string;
+  callbackUrl: string;
+}): string {
+  const host = normalizePayGateApiDomain(input.apiDomain);
+  const wallet = input.wallet.trim();
+  const callbackUrl = input.callbackUrl.trim();
+  if (!host || !wallet || !callbackUrl) {
+    throw new Error("API PayGate, wallet ou callback absent pour wallet.php.");
+  }
+  return `https://${host}/control/wallet.php?address=${payGateEncode(wallet)}&callback=${payGateEncode(callbackUrl)}`;
+}
+
+/** URL API de la liste des processeurs, avec le slash final documenté. */
+export function buildPayGateProviderStatusUrl(apiDomain: string): string {
+  const host = normalizePayGateApiDomain(apiDomain);
+  if (!host) throw new Error("Endpoint API PayGate absent ou invalide.");
+  return `https://${host}/control/provider-status/`;
+}
+
+/** URL API du statut ponctuel ; aucun repli vers un ancien domaine. */
+export function buildPayGatePaymentStatusUrl(
+  apiDomain: string,
+  ipnToken: string,
+): string {
+  const host = normalizePayGateApiDomain(apiDomain);
+  const token = ipnToken.trim();
+  if (!host || !token) throw new Error("API PayGate ou ipn_token absent.");
+  return `https://${host}/control/payment-status.php?ipn_token=${payGateKeepEncoded(token)}`;
+}
+
 export interface BuildPayGateCheckoutUrlInput {
   addressIn: string;
   amountUsd: number;
   customerEmail: string;
   currency?: string;
-  checkoutDomain?: string;
+  checkoutDomain: string;
   provider?: string;
   accentColor?: string;
   logoUrl?: string;
@@ -155,7 +189,12 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
   const email = input.customerEmail.trim();
   if (!email || !email.includes("@")) throw new Error("E-mail client requis pour PayGate.");
 
-  const host = normalizePayGateHost(input.checkoutDomain, DEFAULT_PAYGATE_CHECKOUT_DOMAIN);
+  const host = normalizePayGateCheckoutDomain(input.checkoutDomain);
+  if (!host) {
+    throw new Error(
+      "Domaine Checkout PayGate absent ou invalide : utilisez votre domaine ou une adresse workers.dev conforme.",
+    );
+  }
   const currency = (input.currency ?? "USD").trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Devise ISO invalide : ${currency}`);
 
@@ -179,12 +218,10 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
     `email=${payGateEncode(email)}`,
     `currency=${payGateEncode(currency)}`,
   ];
-  // Si l'hôte est un domaine personnalisé (ex. pay.votredomaine.com), on passe
-  // `domain=` à `pay.php` afin que tous les liens internes générés par PayGate
-  // restent sur ce domaine personnalisé au lieu de pointer vers checkout.paygate.*
-  if (!isPayGateSharedDomain(host)) {
-    parts.push(`domain=${payGateEncode(host)}`);
-  }
+  // PayGate impose `domain=` sur pay.php et exige qu'il soit sur le même
+  // domaine que l'URL ouverte par le client. Le validateur ci-dessus garantit
+  // qu'il ne s'agit jamais d'un hôte PayGate partagé ou de l'endpoint API.
+  parts.push(`domain=${payGateEncode(host)}`);
   if (input.logoUrl && /^https:\/\/[^\s]+$/i.test(input.logoUrl.trim())) {
     parts.push(`logo=${payGateEncode(input.logoUrl.trim())}`);
   }
@@ -517,6 +554,7 @@ export type ExtractedProcessorRedirect =
 function classifyCandidateRedirectUrl(
   rawCandidate: string,
   currentUrl?: string,
+  apiDomain?: string,
 ): ExtractedProcessorRedirect {
   const cleaned = rawCandidate
     .trim()
@@ -534,8 +572,39 @@ function classifyCandidateRedirectUrl(
   if (resolved.protocol !== "https:") {
     return { kind: "none" };
   }
+  // /control/* appartient exclusivement à l'API validée. Une réponse de
+  // process-payment.php ne doit jamais faire suivre ce chemin, même si son
+  // hôte est un domaine personnel et non un ancien hôte PayGate partagé.
+  if (resolved.pathname.startsWith("/control/")) {
+    return { kind: "none" };
+  }
+  const apiHost = apiDomain ? normalizePayGateApiDomain(apiDomain) : "";
+  if (apiHost && resolved.hostname === apiHost) {
+    return { kind: "none" };
+  }
+  // Ne jamais suivre un ancien hôte PayGate partagé (ou un endpoint API)
+  // depuis une réponse de process-payment.php. Seul un saut vers le même
+  // domaine Checkout est acceptable côté serveur.
   if (isPayGateSharedDomain(resolved.hostname)) {
-    return { kind: "paygate_hop", url: resolved.toString() };
+    return { kind: "none" };
+  }
+  if (currentUrl) {
+    try {
+      const currentHost = new URL(currentUrl).hostname;
+      if (resolved.hostname === currentHost) {
+        resolved.username = "";
+        resolved.password = "";
+        resolved.port = "";
+        if (resolved.pathname.endsWith("/pay.php")) {
+          resolved.searchParams.set("domain", currentHost);
+        } else {
+          resolved.searchParams.delete("domain");
+        }
+        return { kind: "paygate_hop", url: resolved.toString() };
+      }
+    } catch {
+      // currentUrl est déjà validé par l'appelant ; ignorer un repli malformé.
+    }
   }
   return { kind: "external_processor", url: resolved.toString() };
 }
@@ -551,9 +620,10 @@ export function extractProcessorRedirectUrl(input: {
   locationHeader?: string | null;
   htmlBody?: string | null;
   currentUrl?: string;
+  apiDomain?: string;
 }): ExtractedProcessorRedirect {
   if (input.status >= 300 && input.status < 400 && input.locationHeader) {
-    return classifyCandidateRedirectUrl(input.locationHeader, input.currentUrl);
+    return classifyCandidateRedirectUrl(input.locationHeader, input.currentUrl, input.apiDomain);
   }
 
   const html = input.htmlBody ?? "";
@@ -568,7 +638,7 @@ export function extractProcessorRedirectUrl(input: {
       html,
     );
   if (metaMatch?.[1]) {
-    const res = classifyCandidateRedirectUrl(metaMatch[1], input.currentUrl);
+    const res = classifyCandidateRedirectUrl(metaMatch[1], input.currentUrl, input.apiDomain);
     if (res.kind !== "none") return res;
   }
 
@@ -580,7 +650,7 @@ export function extractProcessorRedirectUrl(input: {
   for (const pattern of jsPatterns) {
     const match = pattern.exec(html);
     if (match?.[2]) {
-      const res = classifyCandidateRedirectUrl(match[2].replace(/\\\//g, "/"), input.currentUrl);
+      const res = classifyCandidateRedirectUrl(match[2].replace(/\\\//g, "/"), input.currentUrl, input.apiDomain);
       if (res.kind !== "none") return res;
     }
   }
@@ -588,7 +658,7 @@ export function extractProcessorRedirectUrl(input: {
   // 3. Widget iframe unique d'un processeur externe (ex. widget.wert.io / buy.moonpay.com)
   const iframeMatch = /<iframe[^>]+src=["'](https:\/\/[^"']+)["']/i.exec(html);
   if (iframeMatch?.[1]) {
-    const res = classifyCandidateRedirectUrl(iframeMatch[1], input.currentUrl);
+    const res = classifyCandidateRedirectUrl(iframeMatch[1], input.currentUrl, input.apiDomain);
     if (res.kind === "external_processor") return res;
   }
 
@@ -604,14 +674,14 @@ export function generatePayGateCloudflareWorker(input: {
   upstreamApiDomain?: string;
   fallbackUrl: string;
 }): string {
-  const customDomain = normalizePayGateHost(
-    input.customCheckoutDomain,
-    "pay.votredomaine.com",
-  );
-  const upstreamHost = normalizePayGateHost(
-    input.upstreamApiDomain,
-    DEFAULT_PAYGATE_API_DOMAIN,
-  );
+  const customDomain = normalizePayGateCheckoutDomain(input.customCheckoutDomain);
+  if (!customDomain) {
+    throw new Error("Domaine Checkout personnel ou workers.dev requis pour le Worker.");
+  }
+  const upstreamHost = normalizePayGateApiDomain(input.upstreamApiDomain);
+  if (!upstreamHost) {
+    throw new Error("Endpoint API PayGate dédié ou domaine API personnel requis pour le Worker.");
+  }
   let safeFallback: string = DEFAULT_SITE_ORIGIN;
   try {
     const parsed = new URL(input.fallbackUrl.trim());
@@ -628,14 +698,22 @@ export function generatePayGateCloudflareWorker(input: {
     "export default {",
     "  async fetch(request) {",
     `    const targetHost = ${JSON.stringify(upstreamHost)};`,
-    `    const customDomain = ${JSON.stringify(customDomain)};`,
     `    const fallbackOrigin = ${JSON.stringify(safeFallback)};`,
     "",
     "    const url = new URL(request.url);",
+    "    const publicDomain = url.hostname;",
+    "    url.protocol = 'https:';",
+    "    url.username = '';",
+    "    url.password = '';",
+    "    url.port = '';",
     "    url.hostname = targetHost;",
     "",
-    "    if (!url.pathname.includes('process-payment.php') && !url.searchParams.has('domain')) {",
-    "      url.search += (url.search ? '&' : '?') + 'domain=' + encodeURIComponent(customDomain);",
+    "    // pay.php doit porter le domaine public réellement ouvert par le client.",
+    "    // process-payment.php et /control/* ne reçoivent pas ce paramètre.",
+    "    if (url.pathname.endsWith('/pay.php')) {",
+    "      url.searchParams.set('domain', publicDomain);",
+    "    } else {",
+    "      url.searchParams.delete('domain');",
     "    }",
     "",
     "    const headers = new Headers(request.headers);",
@@ -654,11 +732,20 @@ export function generatePayGateCloudflareWorker(input: {
     "    if (response.status >= 300 && response.status < 400) {",
     "      const loc = response.headers.get('location');",
     "      if (loc) {",
-    "        const rewritten = loc.replace(/https?:\\/\\/(?:checkout|api)\\.paygate\\.(?:to|sbs)/gi, 'https://' + customDomain);",
-    "        if (rewritten !== loc) {",
+    "        const redirectUrl = new URL(loc, request.url);",
+    "        const isPayGateHost = /(^|\\.)paygate\\.(to|sbs|one)$/i.test(redirectUrl.hostname);",
+    "        if (isPayGateHost && !redirectUrl.pathname.startsWith('/control/')) {",
+    "          redirectUrl.protocol = 'https:';",
+    "          redirectUrl.hostname = publicDomain;",
+    "          if (redirectUrl.pathname.endsWith('/pay.php')) {",
+    "            redirectUrl.searchParams.set('domain', publicDomain);",
+    "          }",
     "          const redirectHeaders = new Headers(response.headers);",
-    "          redirectHeaders.set('location', rewritten);",
+    "          redirectHeaders.set('location', redirectUrl.toString());",
     "          return new Response(null, { status: response.status, headers: redirectHeaders });",
+    "        }",
+    "        if (isPayGateHost) {",
+    "          return Response.redirect(fallbackOrigin, 302);",
     "        }",
     "      }",
     "      return response;",

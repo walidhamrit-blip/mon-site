@@ -28,6 +28,10 @@ const validation = await bundleTs("src/lib/validation.ts");
 const SAMPLE_MERCHANT_WALLET = "0x742d35Cc6634C0532925a3b844Bc454e4438f44e";
 const SAMPLE_DEPOSIT_WALLET = "0x111122223333444455556666777788889999aAaA";
 const SAMPLE_SECRET = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+// Fixtures de test uniquement : aucun de ces endpoints n'est une configuration de production.
+const SAMPLE_API_DOMAIN = "api-shop-0123456789abcdef01234567.paygate.to";
+const SAMPLE_CHECKOUT_DOMAIN = "pay.nokhba.net.ly";
+const SAMPLE_WORKERS_DOMAIN = "paygate-api.your-subdomain.workers.dev";
 
 test("Validation du portefeuille EVM : accepte un wallet personnel 0x et rejette les contrats USDC/USDT", () => {
   assert.equal(core.isValidPayGateWallet(SAMPLE_MERCHANT_WALLET), true);
@@ -71,9 +75,24 @@ test("normalizePayGateConfig & publicPayGateOption : fermé sans wallet valide e
     minOrderUsd: 15,
     feePercent: 5,
     minReceivedRatio: 0.82,
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    cloakMode: "self",
   });
   assert.equal(active.enabled, true);
   assert.equal(active.usdcPolygonWallet, SAMPLE_MERCHANT_WALLET);
+  assert.equal(active.apiDomain, SAMPLE_API_DOMAIN);
+  assert.equal(active.checkoutDomain, SAMPLE_CHECKOUT_DOMAIN);
+
+  const missingDomains = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+  });
+  assert.equal(missingDomains.enabled, false);
+  assert.equal(missingDomains.apiDomain, "");
+  assert.equal(missingDomains.checkoutDomain, "");
+  assert.equal(core.payGateReady(missingDomains), false);
+  assert.equal(core.publicPayGateOption(missingDomains), null);
 
   const pub = core.publicPayGateOption(active);
   assert.deepEqual(pub, {
@@ -122,10 +141,105 @@ test("buildPayGateCheckoutUrl & payGateKeepEncoded : ne double-encode jamais add
     addressIn: preEncodedAddress,
     amountUsd: 15,
     customerEmail: "buyer@example.com",
+    checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
     provider: "wert",
   });
-  assert.ok(singleProviderUrl.startsWith("https://checkout.paygate.sbs/process-payment.php?"));
+  assert.ok(singleProviderUrl.startsWith(`https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php?`));
   assert.ok(singleProviderUrl.includes("provider=wert"));
+  assert.ok(singleProviderUrl.includes("address=enc_addr%2Bslash%2Ftest%3D%3D"));
+  assert.ok(singleProviderUrl.includes("amount=15"));
+  assert.ok(singleProviderUrl.includes("email=buyer%40example.com"));
+  assert.ok(singleProviderUrl.includes("currency=USD"));
+  assert.ok(!singleProviderUrl.includes("domain="), "process-payment.php suit le contrat du SDK");
+
+  const workersUrl = core.buildPayGateCheckoutUrl({
+    addressIn: "encrypted-address",
+    amountUsd: 15,
+    customerEmail: "buyer@example.com",
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+  });
+  assert.ok(workersUrl.startsWith(`https://${SAMPLE_WORKERS_DOMAIN}/pay.php?`));
+  assert.ok(workersUrl.includes(`domain=${SAMPLE_WORKERS_DOMAIN}`));
+
+  for (const invalidDomain of ["", "checkout.paygate.sbs", "api.paygate.to", "workers.dev"]) {
+    assert.throws(() => core.buildPayGateCheckoutUrl({
+      addressIn: "encrypted-address",
+      amountUsd: 15,
+      customerEmail: "buyer@example.com",
+      checkoutDomain: invalidDomain,
+    }), /Checkout/);
+  }
+});
+
+test("Validation des domaines : endpoint dédié ou API personnel, Checkout personnel ou workers.dev", () => {
+  assert.equal(core.isValidPayGateApiDomain(SAMPLE_API_DOMAIN), true);
+  assert.equal(core.isValidPayGateApiDomain("api.nokhba.net.ly"), true);
+  assert.equal(core.normalizePayGateApiDomain(`HTTPS://${SAMPLE_API_DOMAIN.toUpperCase()}/`), SAMPLE_API_DOMAIN);
+  assert.equal(core.isValidPayGateCheckoutDomain("checkout.nokhba.net.ly"), true);
+  assert.equal(core.isValidPayGateCheckoutDomain(SAMPLE_WORKERS_DOMAIN), true);
+  assert.equal(core.isValidPayGateCheckoutDomain("workers.dev"), false);
+
+  for (const invalid of [
+    "api.paygate.to",
+    "api.paygate.sbs",
+    "api-foo.paygate.to",
+    "checkout.paygate.to",
+    "https://api.nokhba.net.ly/control/wallet.php",
+    "http://api.nokhba.net.ly",
+    "api.nokhba.net.ly:8443",
+    "evil.example@paygate.to",
+    "localhost",
+  ]) {
+    assert.equal(core.isValidPayGateApiDomain(invalid), false, invalid);
+  }
+  for (const invalid of ["", "checkout.paygate.sbs", "api.paygate.to", "workers.dev", "pay.nokhba.net.ly/path"]) {
+    assert.equal(core.isValidPayGateCheckoutDomain(invalid), false, invalid);
+  }
+
+  const oldConfig = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(oldConfig.enabled, false);
+  assert.equal(oldConfig.apiDomain, "");
+  assert.equal(oldConfig.checkoutDomain, "");
+  assert.equal(core.payGateReady({ ...oldConfig, enabled: true }), false);
+});
+
+test("Endpoints API PayGate : wallet, provider-status et payment-status restent sur l'API dédiée", () => {
+  const callbackUrl = "https://nokhba.net.ly/api/payments/paygate/callback?order=DGC-01&token=tok";
+  const walletUrl = new URL(core.buildPayGateWalletUrl({
+    apiDomain: `https://${SAMPLE_API_DOMAIN}/`,
+    wallet: SAMPLE_MERCHANT_WALLET,
+    callbackUrl,
+  }));
+  assert.equal(walletUrl.hostname, SAMPLE_API_DOMAIN);
+  assert.equal(walletUrl.pathname, "/control/wallet.php");
+  assert.equal(walletUrl.searchParams.get("address"), SAMPLE_MERCHANT_WALLET);
+  assert.equal(walletUrl.searchParams.get("callback"), callbackUrl);
+
+  const providerUrl = new URL(core.buildPayGateProviderStatusUrl(SAMPLE_API_DOMAIN));
+  assert.equal(providerUrl.hostname, SAMPLE_API_DOMAIN);
+  assert.equal(providerUrl.pathname, "/control/provider-status/");
+  assert.equal(providerUrl.search, "");
+
+  const statusUrl = new URL(core.buildPayGatePaymentStatusUrl(SAMPLE_API_DOMAIN, "ipn%2Btoken"));
+  assert.equal(statusUrl.hostname, SAMPLE_API_DOMAIN);
+  assert.equal(statusUrl.pathname, "/control/payment-status.php");
+  assert.equal(statusUrl.searchParams.get("ipn_token"), "ipn+token");
+
+  for (const oldDomain of ["api.paygate.to", "api.paygate.sbs", "checkout.paygate.to"]) {
+    assert.throws(() => core.buildPayGateProviderStatusUrl(oldDomain), /API/);
+    assert.throws(() => core.buildPayGateWalletUrl({
+      apiDomain: oldDomain,
+      wallet: SAMPLE_MERCHANT_WALLET,
+      callbackUrl,
+    }), /API/);
+    assert.throws(() => core.buildPayGatePaymentStatusUrl(oldDomain, "token"), /API/);
+  }
+  assert.throws(() => core.buildPayGateProviderStatusUrl(""), /API/);
 });
 
 test("signPayGateOrderToken & verifyPayGateOrderToken : HMAC constant-time insensible à la casse de ref", () => {
@@ -267,8 +381,43 @@ test("Compatibilité Zod : payGateConfigSchema rejette l'activation sans wallet 
     minOrderUsd: 15,
     feePercent: 5,
     minReceivedRatio: 0.8,
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
   });
   assert.equal(valid.success, true);
+
+  const missingDomains = validation.payGateConfigSchema.safeParse({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+  });
+  assert.equal(missingDomains.success, false);
+
+  for (const oldDomain of ["api.paygate.to", "api.paygate.sbs"]) {
+    const oldApi = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      apiDomain: oldDomain,
+      checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    });
+    assert.equal(oldApi.success, false);
+  }
+  for (const oldCheckout of ["checkout.paygate.to", "checkout.paygate.sbs"]) {
+    const oldCheckoutResult = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      apiDomain: SAMPLE_API_DOMAIN,
+      checkoutDomain: oldCheckout,
+    });
+    assert.equal(oldCheckoutResult.success, false);
+  }
+
+  const workersCheckout = validation.payGateConfigSchema.safeParse({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+  });
+  assert.equal(workersCheckout.success, true);
 
   // custom_domain refuse les domaines partagés *.paygate.* (qui déclenchent les antivirus)
   const badCustomDomain = validation.payGateConfigSchema.safeParse({
@@ -283,6 +432,7 @@ test("Compatibilité Zod : payGateConfigSchema rejette l'activation sans wallet 
     enabled: true,
     usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
     cloakMode: "custom_domain",
+    apiDomain: SAMPLE_API_DOMAIN,
     checkoutDomain: "pay.nokhba.net.ly",
   });
   assert.equal(goodCustomDomain.success, true);
@@ -294,13 +444,13 @@ test("Anti-blocage antivirus : séparation de domaine des jetons, URL first-part
   assert.equal(core.isPayGateSharedDomain("pay.nokhba.net.ly"), false);
   assert.equal(core.isPayGateSharedDomain("widget.wert.io"), false);
 
-  // Si custom_domain est choisi mais sans vrai sous-domaine, repli automatique sur "self"
+  // Un ancien Checkout ne déclenche aucun repli silencieux : le mode est unavailable.
   assert.equal(
     core.resolveEffectiveCloakMode({
       cloakMode: "custom_domain",
       checkoutDomain: "checkout.paygate.sbs",
     }),
-    "self",
+    null,
   );
   assert.equal(
     core.resolveEffectiveCloakMode({
@@ -308,6 +458,13 @@ test("Anti-blocage antivirus : séparation de domaine des jetons, URL first-part
       checkoutDomain: "pay.nokhba.net.ly",
     }),
     "custom_domain",
+  );
+  assert.equal(
+    core.resolveEffectiveCloakMode({
+      cloakMode: "self",
+      checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    }),
+    "self",
   );
 
   // Séparation stricte des jetons : un jeton d'interface /pay/card ne valide JAMAIS le webhook !
@@ -342,11 +499,38 @@ test("Anti-blocage antivirus : séparation de domaine des jetons, URL first-part
     core.extractProcessorRedirectUrl({
       status: 302,
       locationHeader: "https://checkout.paygate.to/step2.php?id=123",
+      currentUrl: `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php`,
+    }),
+    { kind: "none" },
+  );
+  assert.deepEqual(
+    core.extractProcessorRedirectUrl({
+      status: 302,
+      locationHeader: `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?domain=evil.example`,
+      currentUrl: `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php`,
     }),
     {
       kind: "paygate_hop",
-      url: "https://checkout.paygate.to/step2.php?id=123",
+      url: `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?domain=${SAMPLE_CHECKOUT_DOMAIN}`,
     },
+  );
+  assert.deepEqual(
+    core.extractProcessorRedirectUrl({
+      status: 302,
+      locationHeader: "https://api.nokhba.net.ly/control/payment-status.php?ipn_token=x",
+      currentUrl: `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php`,
+      apiDomain: "api.nokhba.net.ly",
+    }),
+    { kind: "none" },
+  );
+  assert.deepEqual(
+    core.extractProcessorRedirectUrl({
+      status: 302,
+      locationHeader: "https://api.nokhba.net.ly/pay.php?domain=api.nokhba.net.ly",
+      currentUrl: `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php`,
+      apiDomain: "api.nokhba.net.ly",
+    }),
+    { kind: "none" },
   );
   assert.deepEqual(
     core.extractProcessorRedirectUrl({
@@ -368,11 +552,18 @@ test("Anti-blocage antivirus : séparation de domaine des jetons, URL first-part
 
   // Générateur Cloudflare Worker : contient le sous-domaine personnalisé et PGTO-IPCountry
   const workerCode = core.generatePayGateCloudflareWorker({
-    customCheckoutDomain: "pay.nokhba.net.ly",
+    customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    upstreamApiDomain: SAMPLE_API_DOMAIN,
     fallbackUrl: "https://nokhba.net.ly",
   });
-  assert.match(workerCode, /"pay\.nokhba\.net\.ly"/);
+  assert.match(workerCode, /Domaine personnalisé client : pay\.nokhba\.net\.ly/);
+  assert.match(workerCode, /publicDomain/);
   assert.match(workerCode, /PGTO-IPCountry/);
+  assert.match(workerCode, new RegExp(SAMPLE_API_DOMAIN.replaceAll(".", "\\.")));
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    fallbackUrl: "https://nokhba.net.ly",
+  }), /API/);
 });
 
 test("UX Caisse : le clic sur Carte bancaire ne modifie jamais la quantité en silence et demande confirmation sous le minimum (15 $)", () => {
@@ -433,4 +624,52 @@ test("Filtrage intelligent des processeurs & affichage épuré sur /pay/card/[re
   assert.match(clientSrc, /return "auto";/);
   assert.match(clientSrc, /formatPayGateProcessorSummary/);
   assert.match(clientSrc, /showFallbackGateways/);
+});
+
+test("Worker PayGate généré : domaine public sur pay.php et masquage des anciens hôtes", async () => {
+  const code = core.generatePayGateCloudflareWorker({
+    customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    upstreamApiDomain: SAMPLE_API_DOMAIN,
+    fallbackUrl: "https://nokhba.net.ly",
+  });
+  const worker = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+  assert.equal(typeof worker.default.fetch, "function");
+
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url);
+    if (url.pathname.endsWith("/pay.php")) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://checkout.paygate.to/step2.php?id=123" },
+      });
+    }
+    return new Response(null, {
+      status: 302,
+      headers: { Location: "https://widget.wert.io/default/widget/" },
+    });
+  };
+
+  try {
+    const response = await worker.default.fetch(new Request(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?address=encrypted&domain=evil.example`,
+    ));
+    assert.equal(calls[0].hostname, SAMPLE_API_DOMAIN);
+    assert.equal(calls[0].searchParams.get("domain"), SAMPLE_CHECKOUT_DOMAIN);
+    assert.equal(
+      response.headers.get("location"),
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/step2.php?id=123`,
+    );
+    assert.doesNotMatch(response.headers.get("location"), /paygate/);
+
+    await worker.default.fetch(new Request(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php?address=encrypted&provider=wert&domain=evil.example`,
+    ));
+    assert.equal(calls[1].pathname, "/process-payment.php");
+    assert.equal(calls[1].searchParams.has("domain"), false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
