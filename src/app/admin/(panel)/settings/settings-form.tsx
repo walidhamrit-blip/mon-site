@@ -1507,11 +1507,13 @@ export function SettingsForm({ initial, initialTab }: Props) {
                   {form.paygate?.cloakMode === "custom_domain" &&
                   !isPayGateSharedDomain(form.paygate?.checkoutDomain ?? "")
                     ? `Sous-domaine actif : ${form.paygate?.checkoutDomain}`
-                    : "Protection native active (0 domaine PayGate exposé)"}
+                    : !isPayGateSharedDomain(form.paygate?.checkoutDomain ?? "")
+                      ? `Passerelle /pay/card/… (${form.paygate?.checkoutDomain})`
+                      : "Domaine Checkout dédié requis"}
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                Les domaines publics partagés (<code className="font-mono">checkout.paygate.to</code>) sont parfois bloqués par Avast, Kaspersky, Bitdefender ou les filtres DNS FAI. Pour l’éviter totalement à vos clients, deux modes sans blocage sont intégrés :
+                Les domaines publics partagés (<code className="font-mono">api.paygate.to</code>, <code className="font-mono">checkout.paygate.sbs</code>) sont obsolètes et parfois bloqués par les antivirus ou filtres DNS. Deux modes compatibles avec un domaine Checkout dédié (sous-domaine personnalisé ou adresse gratuite Cloudflare <code className="font-mono">*.workers.dev</code>) sont intégrés :
               </p>
             </div>
 
@@ -1532,10 +1534,10 @@ export function SettingsForm({ initial, initialTab }: Props) {
                   className={ADMIN_INPUT_CLS}
                 >
                   <option value="self">
-                    Passerelle intégrée sur votre site (/pay/card/…) — Zéro config DNS (Recommandé)
+                    Passerelle intégrée sur votre site (/pay/card/…) — Redirection directe processeur (Recommandé)
                   </option>
                   <option value="custom_domain">
-                    Sous-domaine personnalisé Cloudflare (ex. pay.votredomaine.com) — White-Label complet
+                    Sous-domaine personnalisé Cloudflare (ex. pay.votredomaine.com ou *.workers.dev) — White-Label complet
                   </option>
                 </select>
               </Field>
@@ -1557,39 +1559,50 @@ export function SettingsForm({ initial, initialTab }: Props) {
                   }
                   className={`${ADMIN_INPUT_CLS} font-mono text-sm`}
                 />
+                {Boolean(form.paygate?.apiDomain?.trim()) &&
+                  (form.paygate?.apiDomain.trim().toLowerCase() === "api.paygate.to" ||
+                    form.paygate?.apiDomain.trim().toLowerCase() === "api.paygate.sbs" ||
+                    form.paygate?.apiDomain.trim().toLowerCase() === "checkout.paygate.sbs" ||
+                    form.paygate?.apiDomain.trim().toLowerCase() === "checkout.paygate.to") && (
+                    <p className="mt-1 text-xs font-bold text-amber-700">
+                      Ancien domaine partagé obsolète détecté : remplacez-le par votre endpoint API dédié (ex. <code className="font-mono">api-votreid.paygate.to</code>) ou videz le champ si PayGate est désactivé.
+                    </p>
+                  )}
               </Field>
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-stone-200 bg-stone-50/60 p-4">
+              <Field label="Domaine Checkout dédié (sous-domaine personnalisé ou Cloudflare *.workers.dev — requis)">
+                <input
+                  dir="ltr"
+                  spellCheck={false}
+                  placeholder={`pay.${form.domain || "votredomaine.com"} ou mon-worker.compte.workers.dev`}
+                  value={form.paygate?.checkoutDomain ?? ""}
+                  onChange={(e) =>
+                    patch({
+                      paygate: {
+                        ...DEFAULT_PAYGATE_CONFIG,
+                        ...form.paygate,
+                        checkoutDomain: e.target.value.trim(),
+                      },
+                    })
+                  }
+                  className={`${ADMIN_INPUT_CLS} font-mono text-sm bg-white`}
+                />
+              </Field>
+              <p className="text-xs leading-relaxed text-stone-600">
+                Requis dans les deux modes (<code className="font-mono">self</code> et <code className="font-mono">custom_domain</code>) pour les appels <code className="font-mono">process-payment.php</code>. Vous pouvez utiliser votre propre sous-domaine (<code className="font-mono">{`pay.${form.domain || "votredomaine.com"}`}</code>) ou une adresse gratuite Cloudflare Workers (<code className="font-mono">*.workers.dev</code>, sans configuration DNS personnalisée).
+              </p>
+              {Boolean(form.paygate?.checkoutDomain?.trim()) &&
+                isPayGateSharedDomain(form.paygate?.checkoutDomain ?? "") && (
+                  <p className="text-xs font-bold text-amber-700">
+                    Domaine partagé PayGate obsolète détecté (<code className="font-mono">{form.paygate?.checkoutDomain}</code>) : remplacez-le par votre domaine personnalisé ou <code className="font-mono">*.workers.dev</code>, ou videz le champ si PayGate est désactivé.
+                  </p>
+                )}
             </div>
 
             {form.paygate?.cloakMode === "custom_domain" ? (
               <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/80 p-4">
-                <Field label="Votre sous-domaine de paiement personnalisé (relié au Cloudflare Worker)">
-                  <input
-                    dir="ltr"
-                    spellCheck={false}
-                    placeholder={`pay.${form.domain || "votredomaine.com"}`}
-                    value={
-                      isPayGateSharedDomain(form.paygate?.checkoutDomain ?? "")
-                        ? ""
-                        : (form.paygate?.checkoutDomain ?? "")
-                    }
-                    onChange={(e) =>
-                      patch({
-                        paygate: {
-                          ...DEFAULT_PAYGATE_CONFIG,
-                          ...form.paygate,
-                          checkoutDomain: e.target.value.trim(),
-                        },
-                      })
-                    }
-                    className={`${ADMIN_INPUT_CLS} font-mono text-sm bg-white`}
-                  />
-                </Field>
-
-                {isPayGateSharedDomain(form.paygate?.checkoutDomain ?? "") && (
-                  <p className="text-xs font-bold text-amber-700">
-                    Saisissez votre propre sous-domaine (ex. <code className="font-mono">{`pay.${form.domain || "votredomaine.com"}`}</code>). Tant qu’il est vide, le site utilisera automatiquement la passerelle interne <code className="font-mono">/pay/card/…</code> pour protéger vos clients.
-                  </p>
-                )}
 
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1640,9 +1653,9 @@ export function SettingsForm({ initial, initialTab }: Props) {
               </div>
             ) : (
               <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs text-emerald-900 leading-relaxed">
-                <strong>Actif immédiatement sans configuration DNS :</strong> vos clients ouvrent uniquement{" "}
+                <strong>Passerelle intégrée (<code className="font-mono">/pay/card/…</code>) :</strong> vos clients ouvrent uniquement{" "}
                 <code className="font-mono font-bold">{form.url.replace(/\/+$/, "")}/pay/card/…</code>{" "}
-                sur votre propre certificat HTTPS, choisissent leur processeur agréé (Wert, Guardarian, MoonPay, Ramp, Transak…), et notre serveur les redirige directement vers l’institution financière officielle sans jamais contacter <code className="font-mono">*.paygate.to</code> depuis leur navigateur.
+                sur votre propre certificat HTTPS, choisissent leur processeur agréé (Wert, Guardarian, MoonPay, Ramp, Transak…), et notre serveur interroge votre domaine Checkout dédié puis redirige directement vers l’institution financière officielle sans jamais exposer <code className="font-mono">*.paygate.*</code> au navigateur. Une adresse gratuite Cloudflare <code className="font-mono">*.workers.dev</code> suffit si vous ne souhaitez pas configurer de DNS personnalisé.
               </div>
             )}
           </div>

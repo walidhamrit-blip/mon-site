@@ -558,3 +558,74 @@ test("Domaines API & Checkout PayGate : validation stricte et routage séparé (
   assert.doesNotMatch(paygateLibSrc, /upstreamHost:\s*config\.apiDomain/);
   assert.doesNotMatch(paygateLibSrc, /DEFAULT_PAYGATE_API_DOMAIN/);
 });
+
+test("Modes self & custom_domain, workers.dev, et tolérance Zod/chargement sur anciennes configs désactivées", () => {
+  // 1. Cloudflare workers.dev est accepté comme checkoutDomain dans les deux modes
+  assert.equal(core.isValidPayGateCheckoutDomain("mon-paygate.moncompte.workers.dev"), true);
+
+  for (const mode of ["self", "custom_domain"]) {
+    const ok = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      cloakMode: mode,
+      apiDomain: "api-nokhba123.paygate.to",
+      checkoutDomain: "mon-paygate.moncompte.workers.dev",
+    });
+    assert.equal(ok.success, true, `mode ${mode} avec workers.dev doit passer`);
+
+    const missingCheckout = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      cloakMode: mode,
+      apiDomain: "api-nokhba123.paygate.to",
+      checkoutDomain: "",
+    });
+    assert.equal(missingCheckout.success, false, `mode ${mode} sans checkoutDomain doit échouer`);
+  }
+
+  // 2. Quand PayGate est désactivé (enabled: false), on peut sauvegarder/corriger/vider
+  //    d'anciennes valeurs obsolètes sans bloquer la sauvegarde admin
+  const disabledWithLegacy = validation.payGateConfigSchema.safeParse({
+    enabled: false,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    cloakMode: "self",
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(disabledWithLegacy.success, true);
+
+  const disabledCleared = validation.payGateConfigSchema.safeParse({
+    enabled: false,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    cloakMode: "self",
+    apiDomain: "",
+    checkoutDomain: "",
+  });
+  assert.equal(disabledCleared.success, true);
+
+  // 3. Chargement d'une ancienne config DB : normalizePayGateConfig charge proprement,
+  //    mais payGateReady et publicPayGateOption bloquent toute session tant que les domaines sont obsolètes
+  const loadedLegacy = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(loadedLegacy.apiDomain, "api.paygate.to");
+  assert.equal(loadedLegacy.checkoutDomain, "checkout.paygate.sbs");
+  assert.equal(core.payGateReady(loadedLegacy), false);
+  assert.equal(core.publicPayGateOption(loadedLegacy), null);
+
+  // 4. Formulaire admin : checkoutDomain visible dans les deux modes (hors condition custom_domain)
+  //    et sans mention contradictoire "sans configuration DNS" pour le mode self
+  const settingsSrc = fs.readFileSync(
+    path.resolve(repoRoot, "src/app/admin/(panel)/settings/settings-form.tsx"),
+    "utf8",
+  );
+  assert.match(settingsSrc, /\*\.workers\.dev/);
+  assert.doesNotMatch(settingsSrc, /Zéro config DNS/);
+  assert.doesNotMatch(settingsSrc, /Actif immédiatement sans configuration DNS/);
+  const checkoutInputIdx = settingsSrc.indexOf("Domaine Checkout dédié");
+  const customDomainBranchIdx = settingsSrc.indexOf('form.paygate?.cloakMode === "custom_domain" ? (');
+  assert.ok(checkoutInputIdx > 0 && customDomainBranchIdx > checkoutInputIdx);
+});
