@@ -1,3 +1,4 @@
+import { belowPurchaseMinimum, purchaseMinimumMessage } from "@/lib/purchase-minimum";
 import { fazercardsMaxQuantity, requiresTopupQuantityReview } from "@/lib/fazercards-quantity";
 import { denominationMinQuantity, MIN_DIGITAL_ORDER_USD } from "@/lib/digital-types";
 // Commandes digitales FazerCards — « vendre à la commande ».
@@ -538,6 +539,12 @@ export async function createFazercardsCheckout(
           ? `Minimum quantity: ${requiredMinQuantity} units, above the per-order maximum (${maxQuantity}) — choose a higher amount.`
           : `Minimum quantity: ${requiredMinQuantity} units (orders must be at least ${MIN_DIGITAL_ORDER_USD.toFixed(2)} USDT).`,
     );
+  }
+
+  // Règle de sécurité (MIN_PURCHASE_USD) : s'applique à TOUS les moyens de
+  // paiement, y compris ceux que le contrôle ci-dessous exempte.
+  if (belowPurchaseMinimum(totalUsd)) {
+    throw new FazercardsOrderError("below_purchase_minimum", 400, purchaseMinimumMessage());
   }
 
   // Facture trop petite : la passerelle crypto la refuserait. On l'annonce

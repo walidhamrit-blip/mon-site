@@ -1,3 +1,4 @@
+import { belowPurchaseMinimum, purchaseMinimumMessage } from "@/lib/purchase-minimum";
 import { recordCryptoPaymentSnapshot } from "@/lib/payment-overpayment";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";
@@ -222,6 +223,12 @@ export async function createDigitalCheckout(
     throw new DigitalOrderError(quoted.ok ? "product_not_found" : quoted.error, 400, quoted.ok ? "Produit introuvable." : quoted.message);
   }
   const { quote } = quoted;
+
+  // Règle de sécurité : aucun achat sous le minimum (MIN_PURCHASE_USD, 5 $ par
+  // défaut). Contrôle serveur avant toute facture, tous moyens de paiement.
+  if (belowPurchaseMinimum(quote.totalUsd)) {
+    throw new DigitalOrderError("below_purchase_minimum", 400, purchaseMinimumMessage());
+  }
 
   // Quantité minimale d'achat (seuil de commande 1,50 USDT), tous moyens de
   // paiement confondus : min = plafond(1,50 / prix unitaire). Contrôle fait
