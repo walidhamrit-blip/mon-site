@@ -1,4 +1,4 @@
-import { belowPurchaseMinimum, purchaseMinimumMessage, purchaseMinimumUsd } from "@/lib/purchase-minimum";
+import { belowPurchaseMinimum, purchaseMinimumMessage } from "@/lib/purchase-minimum";
 import { recordCryptoPaymentSnapshot } from "@/lib/payment-overpayment";
 import { recordPaymentFailure, recordPaymentSuccess } from "@/lib/payment-block";
 import { paymentBlockEmailKey } from "@/lib/payment-block-core";

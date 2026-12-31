@@ -1,4 +1,4 @@
-import { belowPurchaseMinimum, purchaseMinimumMessage, purchaseMinimumUsd } from "@/lib/purchase-minimum";
+import { belowPurchaseMinimum, purchaseMinimumMessage } from "@/lib/purchase-minimum";
 import { fazercardsMaxQuantity, requiresTopupQuantityReview } from "@/lib/fazercards-quantity";
 import { denominationMinQuantity, MIN_DIGITAL_ORDER_USD } from "@/lib/digital-types";
 // Commandes digitales FazerCards — « vendre à la commande ».
