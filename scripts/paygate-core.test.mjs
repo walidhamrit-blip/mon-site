@@ -71,9 +71,12 @@ test("normalizePayGateConfig & publicPayGateOption : fermé sans wallet valide e
     minOrderUsd: 15,
     feePercent: 5,
     minReceivedRatio: 0.82,
+    apiDomain: "api-nokhba.paygate.to",
+    checkoutDomain: "pay.nokhba.net.ly",
   });
   assert.equal(active.enabled, true);
   assert.equal(active.usdcPolygonWallet, SAMPLE_MERCHANT_WALLET);
+  assert.equal(core.payGateReady(active), true);
 
   const pub = core.publicPayGateOption(active);
   assert.deepEqual(pub, {
@@ -82,6 +85,25 @@ test("normalizePayGateConfig & publicPayGateOption : fermé sans wallet valide e
     feePercent: 5,
   });
   assert.equal("usdcPolygonWallet" in pub, false);
+
+  // Sans domaines dédiés ou avec les anciens domaines partagés, payGateReady est faux
+  const missingDomains = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+  });
+  assert.equal(missingDomains.apiDomain, "");
+  assert.equal(missingDomains.checkoutDomain, "");
+  assert.equal(core.payGateReady(missingDomains), false);
+  assert.equal(core.publicPayGateOption(missingDomains), null);
+
+  const legacyDomains = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(core.payGateReady(legacyDomains), false);
+  assert.equal(core.publicPayGateOption(legacyDomains), null);
 });
 
 test("calculatePayGateCardQuote : calcule majoration carte et seuil minimal stablecoin", () => {
@@ -122,10 +144,30 @@ test("buildPayGateCheckoutUrl & payGateKeepEncoded : ne double-encode jamais add
     addressIn: preEncodedAddress,
     amountUsd: 15,
     customerEmail: "buyer@example.com",
+    checkoutDomain: "pay.nokhba.net.ly",
     provider: "wert",
   });
-  assert.ok(singleProviderUrl.startsWith("https://checkout.paygate.sbs/process-payment.php?"));
+  assert.ok(singleProviderUrl.startsWith("https://pay.nokhba.net.ly/process-payment.php?"));
   assert.ok(singleProviderUrl.includes("provider=wert"));
+
+  // Sans checkoutDomain ou avec checkout.paygate.sbs / api.paygate.to -> refus strict
+  assert.throws(() =>
+    core.buildPayGateCheckoutUrl({
+      addressIn: preEncodedAddress,
+      amountUsd: 15,
+      customerEmail: "buyer@example.com",
+      provider: "wert",
+    }),
+  );
+  assert.throws(() =>
+    core.buildPayGateCheckoutUrl({
+      addressIn: preEncodedAddress,
+      amountUsd: 15,
+      customerEmail: "buyer@example.com",
+      checkoutDomain: "checkout.paygate.sbs",
+      provider: "wert",
+    }),
+  );
 });
 
 test("signPayGateOrderToken & verifyPayGateOrderToken : HMAC constant-time insensible à la casse de ref", () => {
@@ -261,12 +303,31 @@ test("Compatibilité Zod : payGateConfigSchema rejette l'activation sans wallet 
   });
   assert.equal(usdcContract.success, false);
 
+  const missingDomainsOnEnable = validation.payGateConfigSchema.safeParse({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    minOrderUsd: 15,
+    feePercent: 5,
+    minReceivedRatio: 0.8,
+  });
+  assert.equal(missingDomainsOnEnable.success, false);
+
+  const legacyDomainsOnEnable = validation.payGateConfigSchema.safeParse({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(legacyDomainsOnEnable.success, false);
+
   const valid = validation.payGateConfigSchema.safeParse({
     enabled: true,
     usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
     minOrderUsd: 15,
     feePercent: 5,
     minReceivedRatio: 0.8,
+    apiDomain: "api-nokhba.paygate.to",
+    checkoutDomain: "pay.nokhba.net.ly",
   });
   assert.equal(valid.success, true);
 
@@ -275,6 +336,7 @@ test("Compatibilité Zod : payGateConfigSchema rejette l'activation sans wallet 
     enabled: true,
     usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
     cloakMode: "custom_domain",
+    apiDomain: "api-nokhba.paygate.to",
     checkoutDomain: "checkout.paygate.to",
   });
   assert.equal(badCustomDomain.success, false);
@@ -283,6 +345,7 @@ test("Compatibilité Zod : payGateConfigSchema rejette l'activation sans wallet 
     enabled: true,
     usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
     cloakMode: "custom_domain",
+    apiDomain: "api-nokhba.paygate.to",
     checkoutDomain: "pay.nokhba.net.ly",
   });
   assert.equal(goodCustomDomain.success, true);
@@ -433,4 +496,136 @@ test("Filtrage intelligent des processeurs & affichage épuré sur /pay/card/[re
   assert.match(clientSrc, /return "auto";/);
   assert.match(clientSrc, /formatPayGateProcessorSummary/);
   assert.match(clientSrc, /showFallbackGateways/);
+});
+
+test("Domaines API & Checkout PayGate : validation stricte et routage séparé (/control/* vs process-payment.php)", () => {
+  // 1. Aucun domaine partagé par défaut
+  assert.equal(core.DEFAULT_PAYGATE_API_DOMAIN, "");
+  assert.equal(core.DEFAULT_PAYGATE_CHECKOUT_DOMAIN, "");
+  assert.equal(core.DEFAULT_PAYGATE_CONFIG.apiDomain, "");
+  assert.equal(core.DEFAULT_PAYGATE_CONFIG.checkoutDomain, "");
+
+  // 2. Validation API Domain : refuse api.paygate.to / checkout.paygate.sbs / vide ; accepte endpoint dédié ou domaine perso
+  assert.equal(core.isValidPayGateApiDomain(""), false);
+  assert.equal(core.isValidPayGateApiDomain("api.paygate.to"), false);
+  assert.equal(core.isValidPayGateApiDomain("api.paygate.sbs"), false);
+  assert.equal(core.isValidPayGateApiDomain("checkout.paygate.sbs"), false);
+  assert.equal(core.isValidPayGateApiDomain("api-nokhba123.paygate.to"), true);
+  assert.equal(core.isValidPayGateApiDomain("api.nokhba.net.ly"), true);
+
+  // 3. Validation Checkout Domain : refuse tout *.paygate.* (y compris checkout.paygate.sbs) et vide
+  assert.equal(core.isValidPayGateCheckoutDomain(""), false);
+  assert.equal(core.isValidPayGateCheckoutDomain("checkout.paygate.sbs"), false);
+  assert.equal(core.isValidPayGateCheckoutDomain("checkout.paygate.to"), false);
+  assert.equal(core.isValidPayGateCheckoutDomain("api-nokhba123.paygate.to"), false);
+  assert.equal(core.isValidPayGateCheckoutDomain("pay.nokhba.net.ly"), true);
+
+  // 4. Routage /control/* -> exclusivement via apiDomain
+  const walletUrl = core.buildPayGateWalletUrl({
+    apiDomain: "api-nokhba123.paygate.to",
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    callbackUrl: "https://nokhba.net.ly/api/payments/paygate/callback?order=DGC-1&token=abc",
+  });
+  assert.ok(walletUrl.startsWith("https://api-nokhba123.paygate.to/control/wallet.php?"));
+  assert.ok(walletUrl.includes(`address=${encodeURIComponent(SAMPLE_MERCHANT_WALLET)}`));
+
+  const providerStatusUrl = core.buildPayGateProviderStatusUrl("api-nokhba123.paygate.to");
+  assert.equal(providerStatusUrl, "https://api-nokhba123.paygate.to/control/provider-status/");
+
+  const paymentStatusUrl = core.buildPayGatePaymentStatusUrl("api-nokhba123.paygate.to", "tok%2B123");
+  assert.equal(
+    paymentStatusUrl,
+    "https://api-nokhba123.paygate.to/control/payment-status.php?ipn_token=tok%2B123",
+  );
+
+  // Refus des anciens domaines sur /control/*
+  assert.throws(() =>
+    core.buildPayGateWalletUrl({
+      apiDomain: "api.paygate.to",
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      callbackUrl: "https://nokhba.net.ly/api/payments/paygate/callback",
+    }),
+  );
+  assert.throws(() => core.buildPayGateProviderStatusUrl("api.paygate.to"));
+  assert.throws(() => core.buildPayGatePaymentStatusUrl("api.paygate.to", "tok"));
+
+  // 5. Routage process-payment.php -> exclusivement via checkoutDomain (jamais apiDomain)
+  const paygateLibSrc = fs.readFileSync(
+    path.resolve(repoRoot, "src/lib/paygate.ts"),
+    "utf8",
+  );
+  assert.match(paygateLibSrc, /checkoutHost:\s*config\.checkoutDomain/);
+  assert.doesNotMatch(paygateLibSrc, /upstreamHost:\s*config\.apiDomain/);
+  assert.doesNotMatch(paygateLibSrc, /DEFAULT_PAYGATE_API_DOMAIN/);
+});
+
+test("Modes self & custom_domain, workers.dev, et tolérance Zod/chargement sur anciennes configs désactivées", () => {
+  // 1. Cloudflare workers.dev est accepté comme checkoutDomain dans les deux modes
+  assert.equal(core.isValidPayGateCheckoutDomain("mon-paygate.moncompte.workers.dev"), true);
+
+  for (const mode of ["self", "custom_domain"]) {
+    const ok = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      cloakMode: mode,
+      apiDomain: "api-nokhba123.paygate.to",
+      checkoutDomain: "mon-paygate.moncompte.workers.dev",
+    });
+    assert.equal(ok.success, true, `mode ${mode} avec workers.dev doit passer`);
+
+    const missingCheckout = validation.payGateConfigSchema.safeParse({
+      enabled: true,
+      usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+      cloakMode: mode,
+      apiDomain: "api-nokhba123.paygate.to",
+      checkoutDomain: "",
+    });
+    assert.equal(missingCheckout.success, false, `mode ${mode} sans checkoutDomain doit échouer`);
+  }
+
+  // 2. Quand PayGate est désactivé (enabled: false), on peut sauvegarder/corriger/vider
+  //    d'anciennes valeurs obsolètes sans bloquer la sauvegarde admin
+  const disabledWithLegacy = validation.payGateConfigSchema.safeParse({
+    enabled: false,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    cloakMode: "self",
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(disabledWithLegacy.success, true);
+
+  const disabledCleared = validation.payGateConfigSchema.safeParse({
+    enabled: false,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    cloakMode: "self",
+    apiDomain: "",
+    checkoutDomain: "",
+  });
+  assert.equal(disabledCleared.success, true);
+
+  // 3. Chargement d'une ancienne config DB : normalizePayGateConfig charge proprement,
+  //    mais payGateReady et publicPayGateOption bloquent toute session tant que les domaines sont obsolètes
+  const loadedLegacy = core.normalizePayGateConfig({
+    enabled: true,
+    usdcPolygonWallet: SAMPLE_MERCHANT_WALLET,
+    apiDomain: "api.paygate.to",
+    checkoutDomain: "checkout.paygate.sbs",
+  });
+  assert.equal(loadedLegacy.apiDomain, "api.paygate.to");
+  assert.equal(loadedLegacy.checkoutDomain, "checkout.paygate.sbs");
+  assert.equal(core.payGateReady(loadedLegacy), false);
+  assert.equal(core.publicPayGateOption(loadedLegacy), null);
+
+  // 4. Formulaire admin : checkoutDomain visible dans les deux modes (hors condition custom_domain)
+  //    et sans mention contradictoire "sans configuration DNS" pour le mode self
+  const settingsSrc = fs.readFileSync(
+    path.resolve(repoRoot, "src/app/admin/(panel)/settings/settings-form.tsx"),
+    "utf8",
+  );
+  assert.match(settingsSrc, /\*\.workers\.dev/);
+  assert.doesNotMatch(settingsSrc, /Zéro config DNS/);
+  assert.doesNotMatch(settingsSrc, /Actif immédiatement sans configuration DNS/);
+  const checkoutInputIdx = settingsSrc.indexOf("Domaine Checkout dédié");
+  const customDomainBranchIdx = settingsSrc.indexOf('form.paygate?.cloakMode === "custom_domain" ? (');
+  assert.ok(checkoutInputIdx > 0 && customDomainBranchIdx > checkoutInputIdx);
 });

@@ -16,6 +16,8 @@ import {
   PAYGATE_CLOAK_MODES,
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
 } from "@/lib/paygate-config";
 import { isValidWebhookUrl } from "@/lib/webhook-validate";
@@ -191,6 +193,7 @@ export const payGateConfigSchema = z
       }
     }
     if (
+      value.enabled &&
       value.cloakMode === "custom_domain" &&
       (!value.checkoutDomain.trim() || isPayGateSharedDomain(value.checkoutDomain))
     ) {
@@ -198,7 +201,27 @@ export const payGateConfigSchema = z
         code: z.ZodIssueCode.custom,
         path: ["checkoutDomain"],
         message:
-          "En mode Sous-domaine personnalisé, saisissez votre propre sous-domaine (ex. pay.votredomaine.com) et non un domaine partagé paygate.to / paygate.sbs.",
+          "En mode Sous-domaine personnalisé, saisissez votre propre sous-domaine (ex. pay.votredomaine.com ou *.workers.dev) et non un domaine partagé paygate.to / paygate.sbs.",
+      });
+    }
+
+    const apiDomain = value.apiDomain.trim();
+    if (value.enabled && !isValidPayGateApiDomain(apiDomain)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiDomain"],
+        message:
+          "Endpoint API PayGate dédié requis (ex. api-votreid.paygate.to ou domaine personnalisé). api.paygate.to est obsolète et refusé.",
+      });
+    }
+
+    const checkoutDomain = value.checkoutDomain.trim();
+    if (value.enabled && !isValidPayGateCheckoutDomain(checkoutDomain)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["checkoutDomain"],
+        message:
+          "Domaine Checkout personnalisé requis (ex. pay.votredomaine.com ou *.workers.dev). Les domaines partagés checkout.paygate.sbs / *.paygate.* sont refusés.",
       });
     }
   })
