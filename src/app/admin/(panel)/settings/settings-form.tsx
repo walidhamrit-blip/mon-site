@@ -1540,18 +1540,18 @@ export function SettingsForm({ initial, initialTab }: Props) {
                 </select>
               </Field>
 
-              <Field label="Domaine API amont ou endpoint anti-DDoS dédié (optionnel)">
+              <Field label="Domaine API dédié PayGate (requis — ex. api-votreid.paygate.to ou domaine personnalisé)">
                 <input
                   dir="ltr"
                   spellCheck={false}
-                  placeholder="api.paygate.to"
-                  value={form.paygate?.apiDomain ?? DEFAULT_PAYGATE_CONFIG.apiDomain}
+                  placeholder="api-votreid.paygate.to"
+                  value={form.paygate?.apiDomain ?? ""}
                   onChange={(e) =>
                     patch({
                       paygate: {
                         ...DEFAULT_PAYGATE_CONFIG,
                         ...form.paygate,
-                        apiDomain: e.target.value.trim() || DEFAULT_PAYGATE_CONFIG.apiDomain,
+                        apiDomain: e.target.value.trim(),
                       },
                     })
                   }

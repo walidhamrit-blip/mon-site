@@ -11,9 +11,15 @@
 // polyfills navigateur de `crypto-browserify`, `stream-browserify` et
 // `buffer` (≈ 455 Ko bruts) dans le bundle initial de toutes les pages.
 
-/** Sous-domaines PayGate partagés, valeurs par défaut. */
-export const DEFAULT_PAYGATE_API_DOMAIN = "api.paygate.to";
-export const DEFAULT_PAYGATE_CHECKOUT_DOMAIN = "checkout.paygate.sbs";
+/**
+ * Aucun domaine partagé PayGate par défaut en production :
+ * - `apiDomain` doit être un endpoint dédié PayGate (`api-xxx.paygate.to`) ou un
+ *   domaine personnalisé (jamais `api.paygate.to` / `api.paygate.sbs`).
+ * - `checkoutDomain` doit être un domaine Checkout personnalisé (ex.
+ *   `pay.votredomaine.com`), jamais un domaine partagé `*.paygate.*`.
+ */
+export const DEFAULT_PAYGATE_API_DOMAIN = "";
+export const DEFAULT_PAYGATE_CHECKOUT_DOMAIN = "";
 
 /**
  * Stratégie d'évitement des blocages antivirus / filtres DNS côté client :
@@ -49,9 +55,9 @@ export interface PayGateConfigData {
   provider: string;
   /** Mode anti-blocage antivirus côté client (`"self"` par défaut). */
   cloakMode: PayGateCloakMode;
-  /** Domaine API PayGate ou endpoint dédié anti-DDoS (défaut : `api.paygate.to`). */
+  /** Endpoint API PayGate dédié (ex. `api-xxx.paygate.to`) ou domaine personnalisé. */
   apiDomain: string;
-  /** Sous-domaine personnalisé (ex. `pay.votredomaine.com`) ou domaine amont de secours. */
+  /** Domaine Checkout personnalisé (ex. `pay.votredomaine.com`). */
   checkoutDomain: string;
 }
 
@@ -155,12 +161,32 @@ export function isValidPayGateWallet(value: unknown): boolean {
   return !isForbiddenTokenContractAddress(trimmed);
 }
 
-/** Vrai si le nom d'hôte appartient aux domaines partagés de PayGate. */
-export function isPayGateSharedDomain(hostOrUrl: string): boolean {
-  if (!hostOrUrl) return true;
+function extractHostname(hostOrUrl: string): string {
+  if (!hostOrUrl) return "";
   let host = hostOrUrl.trim().toLowerCase();
   host = host.replace(/^[a-z][a-z0-9+.-]*:\/\//, "");
   host = host.split("/")[0]?.split(":")[0]?.replace(/\.+$/, "") ?? "";
+  return host;
+}
+
+const DEPRECATED_PAYGATE_SHARED_HOSTS = new Set([
+  "paygate.to",
+  "www.paygate.to",
+  "api.paygate.to",
+  "checkout.paygate.to",
+  "paygate.sbs",
+  "www.paygate.sbs",
+  "api.paygate.sbs",
+  "checkout.paygate.sbs",
+  "paygate.one",
+  "www.paygate.one",
+  "api.paygate.one",
+  "checkout.paygate.one",
+]);
+
+/** Vrai si le nom d'hôte appartient aux domaines partagés de PayGate. */
+export function isPayGateSharedDomain(hostOrUrl: string): boolean {
+  const host = extractHostname(hostOrUrl);
   if (!host) return true;
   return (
     host === "paygate.to" ||
@@ -170,6 +196,38 @@ export function isPayGateSharedDomain(hostOrUrl: string): boolean {
     host === "paygate.one" ||
     host.endsWith(".paygate.one")
   );
+}
+
+/**
+ * Vrai si l'hôte est un domaine partagé PayGate obsolète (`api.paygate.to`,
+ * `checkout.paygate.sbs`, `checkout.paygate.to`, etc.).
+ */
+export function isDeprecatedPayGateSharedDomain(hostOrUrl: string): boolean {
+  const host = extractHostname(hostOrUrl);
+  if (!host) return false;
+  return DEPRECATED_PAYGATE_SHARED_HOSTS.has(host);
+}
+
+/**
+ * Vrai uniquement pour un endpoint API PayGate dédié (ex. `api-xxx.paygate.to`)
+ * ou un domaine personnalisé valide — refuse `api.paygate.to` et les domaines
+ * partagés obsolètes.
+ */
+export function isValidPayGateApiDomain(value: unknown): boolean {
+  const host = normalizePayGateHost(value, "");
+  if (!host) return false;
+  return !isDeprecatedPayGateSharedDomain(host);
+}
+
+/**
+ * Vrai uniquement pour un domaine Checkout personnalisé valide (ex.
+ * `pay.votredomaine.com`) — refuse tout domaine partagé `*.paygate.*`
+ * (y compris `checkout.paygate.sbs` et `checkout.paygate.to`).
+ */
+export function isValidPayGateCheckoutDomain(value: unknown): boolean {
+  const host = normalizePayGateHost(value, "");
+  if (!host) return false;
+  return !isPayGateSharedDomain(host);
 }
 
 export function normalizePayGateCloakMode(value: unknown): PayGateCloakMode {
@@ -208,13 +266,12 @@ export function normalizePayGateProvider(value: unknown): string {
 export function resolveEffectiveCloakMode(
   config: Pick<PayGateConfigData, "cloakMode" | "checkoutDomain">,
 ): PayGateCloakMode {
-  const hasCustomDomain =
-    Boolean(config.checkoutDomain) && !isPayGateSharedDomain(config.checkoutDomain);
+  const hasCustomDomain = isValidPayGateCheckoutDomain(config.checkoutDomain);
   if (config.cloakMode === "custom_domain") {
     return hasCustomDomain ? "custom_domain" : "self";
   }
   if (config.cloakMode === "direct") {
-    return "direct";
+    return hasCustomDomain ? "direct" : "self";
   }
   return "self";
 }
@@ -256,7 +313,7 @@ export function normalizePayGateConfig(raw: unknown): PayGateConfigData {
   );
   // Si un sous-domaine personnalisé (hors *.paygate.*) a été configuré et qu'aucun
   // cloakMode explicite n'a été choisi, on active d'office "custom_domain".
-  const defaultCloak: PayGateCloakMode = !isPayGateSharedDomain(checkoutDomain)
+  const defaultCloak: PayGateCloakMode = isValidPayGateCheckoutDomain(checkoutDomain)
     ? "custom_domain"
     : "self";
 
@@ -276,10 +333,18 @@ export function normalizePayGateConfig(raw: unknown): PayGateConfigData {
   };
 }
 
-/** Vrai si la passerelle carte est réellement utilisable (wallet valide ouverte). */
+/**
+ * Vrai uniquement si la passerelle carte est activée, avec un wallet EVM valide
+ * ET des domaines API et Checkout dédiés/personnalisés valides.
+ */
 export function payGateReady(config: PayGateConfigData | null | undefined): boolean {
   if (!config) return false;
-  return config.enabled === true && isValidPayGateWallet(config.usdcPolygonWallet);
+  return (
+    config.enabled === true &&
+    isValidPayGateWallet(config.usdcPolygonWallet) &&
+    isValidPayGateApiDomain(config.apiDomain) &&
+    isValidPayGateCheckoutDomain(config.checkoutDomain)
+  );
 }
 
 /** Vue publique minimale envoyée au navigateur (sans jamais exposer le wallet 0x). */

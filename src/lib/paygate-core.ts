@@ -22,8 +22,11 @@ import {
   DEFAULT_PAYGATE_CONFIG,
   type PayGateCloakMode,
   type PayGateConfigData,
+  isDeprecatedPayGateSharedDomain,
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
   normalizePayGateHost,
   normalizePayGateProvider,
@@ -84,8 +87,11 @@ export {
   DEFAULT_PAYGATE_CONFIG,
   calculatePayGateCardQuote,
   formatPayGateProcessorSummary,
+  isDeprecatedPayGateSharedDomain,
   isForbiddenTokenContractAddress,
   isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
   normalizePayGateCloakMode,
   normalizePayGateConfig,
@@ -145,9 +151,68 @@ export interface BuildPayGateCheckoutUrlInput {
 }
 
 /**
+ * Construit l'URL `/control/wallet.php` sur le domaine API dédié.
+ * Refuse tout domaine manquant, invalide ou partagé obsolète (`api.paygate.to`).
+ */
+export function buildPayGateWalletUrl(input: {
+  apiDomain: string;
+  usdcPolygonWallet: string;
+  callbackUrl: string;
+}): string {
+  const host = normalizePayGateHost(input.apiDomain, "");
+  if (!isValidPayGateApiDomain(host)) {
+    throw new Error("Domaine API PayGate dédié requis et valide.");
+  }
+  const wallet = input.usdcPolygonWallet.trim();
+  if (!isValidPayGateWallet(wallet)) {
+    throw new Error("Portefeuille USDC Polygon PayGate invalide.");
+  }
+  const callbackUrl = input.callbackUrl.trim();
+  if (!callbackUrl) {
+    throw new Error("URL de callback PayGate manquante.");
+  }
+  return (
+    `https://${host}/control/wallet.php` +
+    `?address=${payGateEncode(wallet)}` +
+    `&callback=${payGateEncode(callbackUrl)}`
+  );
+}
+
+/**
+ * Construit l'URL `/control/provider-status/` sur le domaine API dédié.
+ */
+export function buildPayGateProviderStatusUrl(apiDomain: string): string {
+  const host = normalizePayGateHost(apiDomain, "");
+  if (!isValidPayGateApiDomain(host)) {
+    throw new Error("Domaine API PayGate dédié requis et valide.");
+  }
+  return `https://${host}/control/provider-status/`;
+}
+
+/**
+ * Construit l'URL `/control/payment-status.php` sur le domaine API dédié.
+ */
+export function buildPayGatePaymentStatusUrl(apiDomain: string, ipnToken: string): string {
+  const host = normalizePayGateHost(apiDomain, "");
+  if (!isValidPayGateApiDomain(host)) {
+    throw new Error("Domaine API PayGate dédié requis et valide.");
+  }
+  const token = ipnToken.trim();
+  if (!token) {
+    throw new Error("ipn_token manquant.");
+  }
+  return (
+    `https://${host}/control/payment-status.php` +
+    `?ipn_token=${payGateKeepEncoded(token)}`
+  );
+}
+
+/**
  * Construit l'URL de paiement hébergée vers laquelle rediriger le client :
  * - `pay.php` (multi-fournisseurs adapté au pays du client, recommandé) ;
  * - `process-payment.php` si un fournisseur unique est forcé.
+ * Exige un domaine Checkout personnalisé valide (jamais `checkout.paygate.sbs`
+ * ni aucun domaine partagé `*.paygate.*`).
  */
 export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): string {
   const addressIn = input.addressIn.trim();
@@ -155,7 +220,12 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
   const email = input.customerEmail.trim();
   if (!email || !email.includes("@")) throw new Error("E-mail client requis pour PayGate.");
 
-  const host = normalizePayGateHost(input.checkoutDomain, DEFAULT_PAYGATE_CHECKOUT_DOMAIN);
+  const host = normalizePayGateHost(input.checkoutDomain, "");
+  if (!isValidPayGateCheckoutDomain(host)) {
+    throw new Error(
+      "Domaine Checkout PayGate personnalisé requis (les domaines partagés *.paygate.* sont refusés).",
+    );
+  }
   const currency = (input.currency ?? "USD").trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Devise ISO invalide : ${currency}`);
 
@@ -179,12 +249,7 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
     `email=${payGateEncode(email)}`,
     `currency=${payGateEncode(currency)}`,
   ];
-  // Si l'hôte est un domaine personnalisé (ex. pay.votredomaine.com), on passe
-  // `domain=` à `pay.php` afin que tous les liens internes générés par PayGate
-  // restent sur ce domaine personnalisé au lieu de pointer vers checkout.paygate.*
-  if (!isPayGateSharedDomain(host)) {
-    parts.push(`domain=${payGateEncode(host)}`);
-  }
+  parts.push(`domain=${payGateEncode(host)}`);
   if (input.logoUrl && /^https:\/\/[^\s]+$/i.test(input.logoUrl.trim())) {
     parts.push(`logo=${payGateEncode(input.logoUrl.trim())}`);
   }
@@ -608,10 +673,9 @@ export function generatePayGateCloudflareWorker(input: {
     input.customCheckoutDomain,
     "pay.votredomaine.com",
   );
-  const upstreamHost = normalizePayGateHost(
-    input.upstreamApiDomain,
-    DEFAULT_PAYGATE_API_DOMAIN,
-  );
+  const upstreamHost = isValidPayGateApiDomain(input.upstreamApiDomain)
+    ? normalizePayGateHost(input.upstreamApiDomain, "")
+    : "REMPLACER_PAR_ENDPOINT_API_DEDIE";
   let safeFallback: string = DEFAULT_SITE_ORIGIN;
   try {
     const parsed = new URL(input.fallbackUrl.trim());
