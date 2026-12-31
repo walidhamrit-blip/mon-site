@@ -27,6 +27,8 @@ import {
   normalizePayGateApiDomain,
   normalizePayGateCheckoutDomain,
   normalizePayGateProvider,
+  parsePayGateCheckoutVerificationUrl,
+  PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
   getPayGateCheckoutDisplayState,
   type PayGateCheckoutDisplayState,
   type PayGateCheckoutVerificationProof,
@@ -97,6 +99,8 @@ export {
   normalizePayGateConfig,
   normalizePayGateHost,
   normalizePayGateProvider,
+  parsePayGateCheckoutVerificationUrl,
+  PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
   payGateReady,
   publicPayGateOption,
   resolveEffectiveCloakMode,
@@ -923,7 +927,7 @@ export function generatePayGateCloudflareWorker(input: {
 export async function verifyPayGateCheckoutDeployment(input: {
   apiDomain: string;
   checkoutDomain: string;
-  fetchImpl?: typeof globalThis.fetch;
+  fetchImpl: typeof globalThis.fetch;
   now?: () => Date;
 }): Promise<PayGateCheckoutVerificationProof> {
   const apiDomain = normalizePayGateApiDomain(input.apiDomain);
@@ -931,15 +935,21 @@ export async function verifyPayGateCheckoutDeployment(input: {
   if (!apiDomain || !checkoutDomain) {
     throw new Error("Renseignez un API Domain et un Checkout Domain valides.");
   }
-  const fetcher = input.fetchImpl ?? globalThis.fetch;
+  const target = parsePayGateCheckoutVerificationUrl(
+    `https://${checkoutDomain}${PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT}`,
+    checkoutDomain,
+  );
+  if (!target) {
+    throw new Error("Destination de vérification PayGate invalide.");
+  }
+  const fetcher = input.fetchImpl;
   if (typeof fetcher !== "function") {
-    throw new Error("La vérification technique n’est pas disponible.");
+    throw new Error("Le transport HTTPS sûr est requis pour la vérification technique.");
   }
 
-  const endpoint = "/control/provider-status/";
   let response: Response;
   try {
-    response = await fetcher(`https://${checkoutDomain}${endpoint}`, {
+    response = await fetcher(target, {
       method: "GET",
       headers: {
         Accept: "application/json",
@@ -955,15 +965,8 @@ export async function verifyPayGateCheckoutDeployment(input: {
   if (!response.ok || response.status >= 300) {
     throw new Error(`Le Checkout a répondu HTTP ${response.status} au contrôle technique.`);
   }
-  if (response.url) {
-    try {
-      const responseUrl = new URL(response.url);
-      if (responseUrl.protocol !== "https:" || responseUrl.hostname !== checkoutDomain) {
-        throw new Error("redirection");
-      }
-    } catch {
-      throw new Error("Le contrôle technique a été redirigé vers un autre domaine.");
-    }
+  if (!parsePayGateCheckoutVerificationUrl(response.url, checkoutDomain)) {
+    throw new Error("Le contrôle technique a été redirigé vers une destination non autorisée.");
   }
 
   let payload: { providers?: unknown } | null = null;
@@ -982,7 +985,12 @@ export async function verifyPayGateCheckoutDeployment(input: {
   if (!Number.isFinite(Date.parse(checkedAt))) {
     throw new Error("Horodatage de vérification invalide.");
   }
-  return { apiDomain, checkoutDomain, endpoint, checkedAt };
+  return {
+    apiDomain,
+    checkoutDomain,
+    endpoint: PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
+    checkedAt,
+  };
 }
 
 /* ---------------- Jeton HMAC d'ordre & Signature RSA Callback ------------- */

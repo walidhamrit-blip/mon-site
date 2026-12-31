@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { generateKeyPairSync, sign as rsaSign } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSync } from "esbuild";
@@ -24,6 +26,7 @@ function bundleTs(entryPath) {
 
 const core = await bundleTs("src/lib/paygate-core.ts");
 const validation = await bundleTs("src/lib/validation.ts");
+const safeFetchModule = await bundleTs("src/lib/paygate-safe-fetch.ts");
 
 const SAMPLE_MERCHANT_WALLET = "0x742d35Cc6634C0532925a3b844Bc454e4438f44e";
 const SAMPLE_DEPOSIT_WALLET = "0x111122223333444455556666777788889999aAaA";
@@ -34,6 +37,27 @@ const SAMPLE_CHECKOUT_DOMAIN = "pay.nokhba.net.ly";
 const SAMPLE_WORKERS_DOMAIN = "paygate-api.your-subdomain.workers.dev";
 const SAMPLE_UPSTREAM_CHECKOUT_DOMAIN = "checkout-upstream.example.com";
 const SAMPLE_FALLBACK_ORIGIN = "https://site.example.com";
+const SAMPLE_PUBLIC_IPV4 = "93.184.216.34";
+const SAMPLE_PUBLIC_IPV6 = "2001:4860:4860::8888";
+
+function responseWithUrl(response, url) {
+  Object.defineProperty(response, "url", { value: url, enumerable: true });
+  return response;
+}
+
+function assertVerificationUrl(value, expectedHostname) {
+  const url = new URL(String(value));
+  assert.equal(url.protocol, "https:");
+  assert.equal(url.hostname, expectedHostname);
+  assert.equal(url.port, "");
+  assert.equal(url.pathname, "/control/provider-status/");
+  assert.equal(url.search, "");
+  assert.equal(url.hash, "");
+  assert.equal(url.username, "");
+  assert.equal(url.password, "");
+  assert.equal(url.href, `https://${expectedHostname}/control/provider-status/`);
+  return url;
+}
 
 test("Validation du portefeuille EVM : accepte un wallet personnel 0x et rejette les contrats USDC/USDT", () => {
   assert.equal(core.isValidPayGateWallet(SAMPLE_MERCHANT_WALLET), true);
@@ -886,7 +910,7 @@ test("Worker simulé : /control/* vers API, process-payment.php/pay.php vers Che
   }
 });
 
-test("Worker : refuse les boucles, les anciens domaines et tout repli implicite", () => {
+test("Worker : refuse les boucles, les anciens domaines et tout repli implicite", async () => {
   const base = {
     customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
     upstreamApiDomain: SAMPLE_API_DOMAIN,
@@ -926,8 +950,20 @@ test("Worker : refuse les boucles, les anciens domaines et tout repli implicite"
     ...base,
     fallbackUrl: "",
   });
-  assert.ok(withoutFallback.includes('const fallbackOrigin = "";'));
-  assert.ok(!withoutFallback.includes("https://nokhba.net.ly"));
+  const worker = await import(`data:text/javascript;base64,${Buffer.from(withoutFallback).toString("base64")}`);
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => {
+    throw new Error("réseau indisponible");
+  };
+  try {
+    const response = await worker.default.fetch(new Request(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php`,
+    ));
+    assert.equal(response.status, 502);
+    assert.equal(response.headers.get("location"), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("Vérification technique : GET provider-status seulement, preuve liée et refus des réponses ambiguës", async () => {
@@ -939,15 +975,15 @@ test("Vérification technique : GET provider-status seulement, preuve liée et r
     now: () => now,
     fetchImpl: async (input, init) => {
       request = { url: String(input), init };
-      return new Response(JSON.stringify({ providers: [] }), { status: 200 });
+      return responseWithUrl(
+        new Response(JSON.stringify({ providers: [] }), { status: 200 }),
+        `https://${SAMPLE_WORKERS_DOMAIN}/control/provider-status/`,
+      );
     },
   });
-  assert.equal(request.url, `https://${SAMPLE_WORKERS_DOMAIN}/control/provider-status/`);
+  assertVerificationUrl(request.url, SAMPLE_WORKERS_DOMAIN);
   assert.equal(request.init.method, "GET");
   assert.equal(request.init.redirect, "manual");
-  assert.ok(!request.url.includes("wallet.php"));
-  assert.ok(!request.url.includes("process-payment.php"));
-  assert.ok(!request.url.includes("payment-status.php"));
   assert.equal(proof.endpoint, "/control/provider-status/");
   assert.equal(core.getPayGateCheckoutDisplayState({
     apiDomain: SAMPLE_API_DOMAIN,
@@ -967,13 +1003,231 @@ test("Vérification technique : GET provider-status seulement, preuve liée et r
   await assert.rejects(core.verifyPayGateCheckoutDeployment({
     apiDomain: SAMPLE_API_DOMAIN,
     checkoutDomain: SAMPLE_WORKERS_DOMAIN,
-    fetchImpl: async () => new Response("not json", { status: 200 }),
+    fetchImpl: async () => responseWithUrl(
+      new Response("not json", { status: 200 }),
+      `https://${SAMPLE_WORKERS_DOMAIN}/control/provider-status/`,
+    ),
   }), /lisible/);
   await assert.rejects(core.verifyPayGateCheckoutDeployment({
     apiDomain: SAMPLE_API_DOMAIN,
     checkoutDomain: "checkout.paygate.to",
     fetchImpl: async () => new Response(JSON.stringify({ providers: [] }), { status: 200 }),
   }), /valides/);
+});
+
+test("Validation d’URL PayGate : analyse exacte, faux domaines et URL malformées", () => {
+  const expected = SAMPLE_CHECKOUT_DOMAIN;
+  const valid = core.parsePayGateCheckoutVerificationUrl(
+    `https://${expected}/control/provider-status/`,
+    expected,
+  );
+  assert.equal(valid?.hostname, expected);
+  assert.equal(valid?.port, "");
+  assert.equal(valid?.pathname, "/control/provider-status/");
+  assert.equal(
+    core.parsePayGateCheckoutVerificationUrl(
+      `https://${expected}:443/control/provider-status/`,
+      expected,
+    )?.href,
+    `https://${expected}/control/provider-status/`,
+  );
+
+  const invalid = [
+    `http://${expected}/control/provider-status/`,
+    `https://${expected}:444/control/provider-status/`,
+    `https://${expected}/control/provider-status`,
+    `https://${expected}/control/provider-status//`,
+    `https://${expected}/control/provider-status/?x=1`,
+    `https://${expected}/control/provider-status/#fragment`,
+    `https://user@${expected}/control/provider-status/`,
+    `https://${expected}.evil.example/control/provider-status/`,
+    `https://${expected}@evil.example/control/provider-status/`,
+    `https://evil.example/control/provider-status/?next=https://${expected}/control/provider-status/`,
+    `https://evil.example/${expected}/control/provider-status/`,
+    `https://${expected}./control/provider-status/`,
+    "not a url",
+    "https://",
+  ];
+  for (const candidate of invalid) {
+    assert.equal(core.parsePayGateCheckoutVerificationUrl(candidate, expected), null, candidate);
+  }
+});
+
+test("SSRF : refuse les IP littérales, les hôtes internes et les plages reservées", async () => {
+  const { createPayGateSafeFetch, isPublicPayGateAddress } = safeFetchModule;
+  for (const address of [
+    "0.0.0.0",
+    "10.0.0.1",
+    "100.64.0.1",
+    "127.0.0.1",
+    "169.254.169.254",
+    "172.16.0.1",
+    "192.0.2.1",
+    "192.168.1.1",
+    "198.18.0.1",
+    "198.51.100.1",
+    "203.0.113.1",
+    "224.0.0.1",
+    "240.0.0.1",
+    "::1",
+    "fc00::1",
+    "fe80::1",
+    "::ffff:127.0.0.1",
+    "::ffff:8.8.8.8",
+    "2001:db8::1",
+    "2002::1",
+  ]) {
+    assert.equal(isPublicPayGateAddress(address), false, address);
+  }
+  for (const address of [SAMPLE_PUBLIC_IPV4, SAMPLE_PUBLIC_IPV6, "8.8.8.8", "1.1.1.1"]) {
+    assert.equal(isPublicPayGateAddress(address), true, address);
+  }
+
+  let lookupCalls = 0;
+  let requestCalls = 0;
+  const safeFetch = createPayGateSafeFetch({
+    lookup: async () => {
+      lookupCalls += 1;
+      return [{ address: SAMPLE_PUBLIC_IPV4, family: 4 }];
+    },
+    request: () => {
+      requestCalls += 1;
+      throw new Error("aucune requête ne doit être émise");
+    },
+  });
+  const invalid = [
+    "https://127.0.0.1/control/provider-status/",
+    "https://2130706433/control/provider-status/",
+    "https://0x7f000001/control/provider-status/",
+    "https://0177.0.0.1/control/provider-status/",
+    "https://[::1]/control/provider-status/",
+    "https://[::ffff:127.0.0.1]/control/provider-status/",
+    "https://169.254.169.254/control/provider-status/",
+    "https://localhost/control/provider-status/",
+    "https://foo.localhost/control/provider-status/",
+    "https://foo.internal/control/provider-status/",
+    "https://foo.test/control/provider-status/",
+    `http://${SAMPLE_CHECKOUT_DOMAIN}/control/provider-status/`,
+    `https://${SAMPLE_CHECKOUT_DOMAIN}:444/control/provider-status/`,
+  ];
+  for (const candidate of invalid) {
+    await assert.rejects(safeFetch(candidate, { method: "GET", redirect: "manual" }), candidate);
+  }
+  assert.equal(lookupCalls, 0);
+  assert.equal(requestCalls, 0);
+});
+
+test("SSRF : DNS épinglé, domaine personnalisé et workers.dev restent pris en charge", async () => {
+  const { createPayGateSafeFetch } = safeFetchModule;
+  const lookupCounts = new Map();
+  const requests = [];
+  const safeFetch = createPayGateSafeFetch({
+    lookup: async (hostname) => {
+      const count = (lookupCounts.get(hostname) ?? 0) + 1;
+      lookupCounts.set(hostname, count);
+      if (count > 1) return [{ address: "127.0.0.1", family: 4 }];
+      return [
+        { address: SAMPLE_PUBLIC_IPV4, family: 4 },
+        { address: SAMPLE_PUBLIC_IPV6, family: 6 },
+      ];
+    },
+    request: (options, callback) => {
+      requests.push(options);
+      const req = new EventEmitter();
+      req.end = () => {
+        const incoming = Readable.from([JSON.stringify({ providers: [] })]);
+        incoming.statusCode = 200;
+        incoming.headers = { "content-type": "application/json" };
+        queueMicrotask(() => callback(incoming));
+      };
+      return req;
+    },
+  });
+
+  for (const hostname of [SAMPLE_CHECKOUT_DOMAIN, SAMPLE_WORKERS_DOMAIN]) {
+    const proof = await core.verifyPayGateCheckoutDeployment({
+      apiDomain: SAMPLE_API_DOMAIN,
+      checkoutDomain: hostname,
+      fetchImpl: safeFetch,
+      now: () => new Date("2026-12-31T12:00:00.000Z"),
+    });
+    assert.equal(proof.checkoutDomain, hostname);
+    assert.equal(proof.endpoint, "/control/provider-status/");
+  }
+  assert.equal(requests.length, 2);
+  for (const [index, options] of requests.entries()) {
+    const hostname = index === 0 ? SAMPLE_CHECKOUT_DOMAIN : SAMPLE_WORKERS_DOMAIN;
+    assert.equal(options.protocol, "https:");
+    assert.equal(options.hostname, SAMPLE_PUBLIC_IPV4);
+    assert.equal(options.servername, hostname);
+    assert.equal(options.port, 443);
+    assert.equal(options.path, "/control/provider-status/");
+    assert.equal(options.headers.Host, hostname);
+    assert.equal(options.agent, false);
+    assert.equal(typeof options.lookup, "function");
+    const pinnedAddress = await new Promise((resolve, reject) => {
+      options.lookup(options.hostname, { family: 4, all: false }, (error, address) => {
+        if (error) reject(error);
+        else resolve(address);
+      });
+    });
+    assert.equal(pinnedAddress, SAMPLE_PUBLIC_IPV4);
+    assert.equal(lookupCounts.get(hostname), 1);
+  }
+});
+
+test("SSRF : refuse toute réponse DNS privé ou mixte et ne suit pas les redirections", async () => {
+  const { createPayGateSafeFetch } = safeFetchModule;
+  const privateAnswers = [
+    [{ address: "127.0.0.1", family: 4 }],
+    [{ address: "169.254.169.254", family: 4 }],
+    [{ address: SAMPLE_PUBLIC_IPV4, family: 4 }, { address: "10.0.0.1", family: 4 }],
+    [{ address: "::1", family: 6 }],
+    [{ address: "fc00::1", family: 6 }],
+    [{ address: "::ffff:127.0.0.1", family: 6 }],
+  ];
+  for (const records of privateAnswers) {
+    let requestCalls = 0;
+    const safeFetch = createPayGateSafeFetch({
+      lookup: async () => records,
+      request: () => {
+        requestCalls += 1;
+        throw new Error("aucune requête ne doit être émise");
+      },
+    });
+    await assert.rejects(safeFetch(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/control/provider-status/`,
+      { method: "GET", redirect: "manual" },
+    ));
+    assert.equal(requestCalls, 0);
+  }
+
+  let redirectRequests = 0;
+  let redirectLookups = 0;
+  const redirectFetch = createPayGateSafeFetch({
+    lookup: async () => {
+      redirectLookups += 1;
+      return [{ address: SAMPLE_PUBLIC_IPV4, family: 4 }];
+    },
+    request: (options, callback) => {
+      redirectRequests += 1;
+      const req = new EventEmitter();
+      req.end = () => {
+        const incoming = Readable.from([]);
+        incoming.statusCode = 302;
+        incoming.headers = { location: "http://169.254.169.254/latest/meta-data/" };
+        queueMicrotask(() => callback(incoming));
+      };
+      return req;
+    },
+  });
+  await assert.rejects(core.verifyPayGateCheckoutDeployment({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    fetchImpl: redirectFetch,
+  }), /HTTP 302/);
+  assert.equal(redirectRequests, 1);
+  assert.equal(redirectLookups, 1);
 });
 
 test("Administration : Worker accessible dans les deux modes et aucun libellé de Checkout actif", () => {

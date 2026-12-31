@@ -243,6 +243,49 @@ export function normalizePayGateCheckoutDomain(value: unknown): string {
   return host && isValidPayGateCheckoutDomain(host) ? host : "";
 }
 
+export const PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT = "/control/provider-status/" as const;
+
+/**
+ * Analyse une URL de contrôle sans jamais la traiter comme une simple chaîne.
+ * L'hôte attendu, s'il est fourni, doit correspondre exactement au hostname
+ * normalisé. L'URL canonique est ensuite comparée pour refuser les ports,
+ * chemins, identifiants, paramètres ou fragments non prévus.
+ */
+export function parsePayGateCheckoutVerificationUrl(
+  input: unknown,
+  expectedCheckoutDomain?: unknown,
+): URL | null {
+  if (typeof input !== "string" && !(input instanceof URL)) return null;
+  let url: URL;
+  try {
+    url = new URL(input.toString());
+  } catch {
+    return null;
+  }
+
+  const hostname = url.hostname.toLowerCase();
+  const normalizedHost = normalizePayGateCheckoutDomain(hostname);
+  if (!normalizedHost || hostname !== normalizedHost) return null;
+  if (expectedCheckoutDomain !== undefined) {
+    const expectedHost = normalizePayGateCheckoutDomain(expectedCheckoutDomain);
+    if (!expectedHost || hostname !== expectedHost) return null;
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.port !== "" ||
+    url.pathname !== PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT ||
+    url.search ||
+    url.hash
+  ) {
+    return null;
+  }
+
+  const canonical = new URL(`https://${hostname}${PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT}`);
+  return url.href === canonical.href ? url : null;
+}
+
 /**
  * Preuve produite par le contrôle admin en lecture seule. Elle est liée aux deux
  * domaines et expire : une simple validité DNS ou syntaxique ne suffit jamais.

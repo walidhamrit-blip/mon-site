@@ -70,6 +70,7 @@ import {
   verifyPayGateCheckoutDeployment,
   type PayGateCheckoutVerificationProof,
 } from "@/lib/paygate-core";
+import { safePayGateFetch } from "@/lib/paygate-safe-fetch";
 import { reviewPhoneCardPayment } from "@/lib/phone-card-payments";
 import { phoneCardAutoDeliveryMessage } from "@/lib/phone-card-core";
 
@@ -97,6 +98,7 @@ export async function verifyPayGateCheckoutAction(input: {
     const verification = await verifyPayGateCheckoutDeployment({
       apiDomain: input?.apiDomain ?? "",
       checkoutDomain: input?.checkoutDomain ?? "",
+      fetchImpl: safePayGateFetch,
     });
     return {
       ok: true,
