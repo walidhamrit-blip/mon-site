@@ -15,7 +15,8 @@ import {
   DEFAULT_PAYGATE_CONFIG,
   PAYGATE_CLOAK_MODES,
   isForbiddenTokenContractAddress,
-  isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
 } from "@/lib/paygate-config";
 import { isValidWebhookUrl } from "@/lib/webhook-validate";
@@ -155,12 +156,8 @@ export const payGateConfigSchema = z
       .default(DEFAULT_PAYGATE_CONFIG.minReceivedRatio),
     provider: z.string().trim().max(40).default(DEFAULT_PAYGATE_CONFIG.provider),
     cloakMode: z.enum(PAYGATE_CLOAK_MODES).default(DEFAULT_PAYGATE_CONFIG.cloakMode),
-    apiDomain: z.string().trim().max(253).default(DEFAULT_PAYGATE_CONFIG.apiDomain),
-    checkoutDomain: z
-      .string()
-      .trim()
-      .max(253)
-      .default(DEFAULT_PAYGATE_CONFIG.checkoutDomain),
+    apiDomain: z.string().trim().max(253).default(""),
+    checkoutDomain: z.string().trim().max(253).default(""),
   })
   .superRefine((value, ctx) => {
     const wallet = value.usdcPolygonWallet.trim();
@@ -171,8 +168,9 @@ export const payGateConfigSchema = z
         message:
           "Renseignez votre portefeuille personnel Polygon (0x…) avant d'activer la carte bancaire.",
       });
-      return;
     }
+    // Continue avec les domaines même si le wallet est absent : l’administration
+    // doit afficher toutes les corrections nécessaires en une seule sauvegarde.
     if (wallet) {
       if (isForbiddenTokenContractAddress(wallet)) {
         ctx.addIssue({
@@ -190,15 +188,38 @@ export const payGateConfigSchema = z
         });
       }
     }
-    if (
-      value.cloakMode === "custom_domain" &&
-      (!value.checkoutDomain.trim() || isPayGateSharedDomain(value.checkoutDomain))
-    ) {
+
+    const apiDomain = value.apiDomain.trim();
+    if (value.enabled && !apiDomain) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiDomain"],
+        message:
+          "Renseignez l'endpoint API dédié fourni par PayGate (api-….paygate.to) ou votre domaine API personnel avant d'activer la carte bancaire.",
+      });
+    } else if (apiDomain && !isValidPayGateApiDomain(apiDomain)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["apiDomain"],
+        message:
+          "Endpoint API invalide : utilisez le format api-….paygate.to fourni par PayGate ou votre propre domaine API, sans chemin ni ancien domaine partagé.",
+      });
+    }
+
+    const checkoutDomain = value.checkoutDomain.trim();
+    if (value.enabled && !checkoutDomain) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["checkoutDomain"],
         message:
-          "En mode Sous-domaine personnalisé, saisissez votre propre sous-domaine (ex. pay.votredomaine.com) et non un domaine partagé paygate.to / paygate.sbs.",
+          "Renseignez votre domaine Checkout personnel ou une adresse workers.dev conforme avant d'activer la carte bancaire.",
+      });
+    } else if (checkoutDomain && !isValidPayGateCheckoutDomain(checkoutDomain)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["checkoutDomain"],
+        message:
+          "Domaine Checkout invalide : utilisez votre domaine personnel ou une adresse workers.dev ; les anciens domaines partagés PayGate sont refusés.",
       });
     }
   })

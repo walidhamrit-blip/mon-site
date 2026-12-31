@@ -11,21 +11,21 @@ import { and, eq } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { orders, paygatePayments, type Order, type PayGatePayment } from "@/db/schema";
 import {
-  DEFAULT_PAYGATE_API_DOMAIN,
   FALLBACK_PAYGATE_RAW_PROVIDERS,
   buildFirstPartyPayGateUrl,
   buildPayGateCallbackUrl,
   buildPayGateCheckoutUrl,
+  buildPayGatePaymentStatusUrl,
+  buildPayGateProviderStatusUrl,
+  buildPayGateWalletUrl,
   calculatePayGateCardQuote,
   extractProcessorRedirectUrl,
-  formatPayGateAmount,
-  isPayGateSharedDomain,
   isUsdStablecoinTicker,
+  normalizePayGateApiDomain,
+  normalizePayGateCheckoutDomain,
   normalizePayGateConfig,
   normalizePayGateProvider,
   normalizePayGateProviders,
-  payGateEncode,
-  payGateKeepEncoded,
   payGateReady,
   publicPayGateOption,
   resolveEffectiveCloakMode,
@@ -176,7 +176,7 @@ interface WalletApiResponse {
  *     unique rattachée à notre callback signé ;
  *  3. Enregistre la session dans `paygate_payments` (nécessaire pour vérifier la
  *     signature RSA-SHA256 au retour) ;
- *  4. Retourne l'URL hébergée `checkout.paygate.to/pay.php` prête à ouvrir.
+ *  4. Retourne l'URL first-party ou Checkout personnel prête à ouvrir.
  */
 export async function createPayGateCardSession(input: {
   orderRef: string;
@@ -188,6 +188,15 @@ export async function createPayGateCardSession(input: {
   config?: PayGateConfigData;
 }): Promise<CreatedPayGateSession> {
   const config = input.config ?? (await resolveLivePayGateConfig());
+  const apiDomain = normalizePayGateApiDomain(config.apiDomain);
+  const checkoutDomain = normalizePayGateCheckoutDomain(config.checkoutDomain);
+  if (!apiDomain || !checkoutDomain) {
+    throw new PayGateError(
+      "paygate_configuration_invalid",
+      503,
+      "Configurez un endpoint API PayGate dédié (ou votre domaine API) et un domaine Checkout personnel ou workers.dev avant d'activer la carte bancaire.",
+    );
+  }
   if (!payGateReady(config)) {
     throw new PayGateError(
       "paygate_disabled",
@@ -226,10 +235,11 @@ export async function createPayGateCardSession(input: {
   const orderRef = input.orderRef.trim().toUpperCase();
   const callbackUrl = buildPayGateCallbackUrl(input.baseOrigin, orderRef, secret);
 
-  const walletEndpoint =
-    `https://${config.apiDomain}/control/wallet.php` +
-    `?address=${payGateEncode(config.usdcPolygonWallet)}` +
-    `&callback=${payGateEncode(callbackUrl)}`;
+  const walletEndpoint = buildPayGateWalletUrl({
+    apiDomain,
+    wallet: config.usdcPolygonWallet,
+    callbackUrl,
+  });
 
   let res: Response;
   try {
@@ -286,6 +296,13 @@ export async function createPayGateCardSession(input: {
   }
 
   const effectiveCloakMode = resolveEffectiveCloakMode(config);
+  if (!effectiveCloakMode) {
+    throw new PayGateError(
+      "paygate_configuration_invalid",
+      503,
+      "Le domaine Checkout PayGate est absent ou invalide.",
+    );
+  }
   const checkoutToken = signPayGateCheckoutToken(orderRef, secret);
   const checkoutUrl =
     effectiveCloakMode === "self"
@@ -300,7 +317,7 @@ export async function createPayGateCardSession(input: {
           amountUsd: quote.billedUsd,
           customerEmail: email,
           currency: "USD",
-          checkoutDomain: config.checkoutDomain,
+          checkoutDomain,
           provider: config.provider,
           accentColor: input.accentColor,
         });
@@ -370,13 +387,17 @@ export interface PayGateRemoteStatus {
  */
 export async function checkPayGatePaymentStatus(
   ipnToken: string,
-  apiDomain = DEFAULT_PAYGATE_API_DOMAIN,
+  apiDomain: string,
 ): Promise<PayGateRemoteStatus | null> {
   const token = ipnToken.trim();
-  if (!token) return null;
-  const url =
-    `https://${apiDomain}/control/payment-status.php` +
-    `?ipn_token=${payGateKeepEncoded(token)}`;
+  const host = normalizePayGateApiDomain(apiDomain);
+  if (!token || !host) return null;
+  let url: string;
+  try {
+    url = buildPayGatePaymentStatusUrl(host, token);
+  } catch {
+    return null;
+  }
 
   try {
     const res = await fetch(url, {
@@ -555,11 +576,16 @@ export async function fetchPayGateActiveProviders(
   buyerCountry?: string | null,
 ): Promise<PayGateProviderOption[]> {
   const cfg = config ?? (await resolveLivePayGateConfig());
+  // Ne jamais utiliser le cache ou la liste de secours pour masquer une
+  // configuration désactivée ou incomplète : aucun appel sortant n'est autorisé.
+  if (!payGateReady(cfg)) return [];
+  const apiDomain = normalizePayGateApiDomain(cfg.apiDomain);
+  if (!apiDomain) return [];
   const now = Date.now();
 
   if (!cachedRawProviders || now - cachedRawProviders.fetchedAt > PROVIDER_CACHE_TTL_MS) {
     try {
-      const res = await fetch(`https://${cfg.apiDomain}/control/provider-status/`, {
+      const res = await fetch(buildPayGateProviderStatusUrl(apiDomain), {
         method: "GET",
         headers: {
           Accept: "application/json",
@@ -590,7 +616,8 @@ export async function fetchPayGateActiveProviders(
 }
 
 async function resolveSingleProviderHop(input: {
-  upstreamHost: string;
+  apiDomain: string;
+  checkoutDomain: string;
   addressIn: string;
   billedUsd: number;
   providerId: string;
@@ -600,13 +627,21 @@ async function resolveSingleProviderHop(input: {
   userAgent: string;
   acceptLanguage: string;
 }): Promise<string | null> {
-  let nextUrl =
-    `https://${input.upstreamHost}/process-payment.php` +
-    `?address=${payGateKeepEncoded(input.addressIn)}` +
-    `&amount=${payGateEncode(formatPayGateAmount(input.billedUsd))}` +
-    `&provider=${payGateEncode(input.providerId)}` +
-    `&email=${payGateEncode(input.customerEmail)}` +
-    `&currency=USD`;
+  let nextUrl: string;
+  try {
+    // process-payment.php appartient au Checkout, jamais à l'API. Le générateur
+    // commun valide aussi address_in, le montant, l'e-mail et la devise.
+    nextUrl = buildPayGateCheckoutUrl({
+      addressIn: input.addressIn,
+      amountUsd: input.billedUsd,
+      customerEmail: input.customerEmail,
+      currency: "USD",
+      checkoutDomain: input.checkoutDomain,
+      provider: input.providerId,
+    });
+  } catch {
+    return null;
+  }
 
   for (let hop = 0; hop < 3; hop++) {
     const headers: Record<string, string> = {
@@ -646,6 +681,7 @@ async function resolveSingleProviderHop(input: {
       locationHeader: location,
       htmlBody,
       currentUrl: nextUrl,
+      apiDomain: input.apiDomain,
     });
 
     if (extracted.kind === "external_processor") {
@@ -703,16 +739,22 @@ export async function resolvePayGateProcessorRedirect(input: {
   }
 
   const config = await resolveLivePayGateConfig();
+  const apiDomain = normalizePayGateApiDomain(config.apiDomain);
+  const checkoutDomain = normalizePayGateCheckoutDomain(config.checkoutDomain);
+  const effectiveCloakMode = resolveEffectiveCloakMode(config);
+  if (!payGateReady(config) || !apiDomain || !checkoutDomain || !effectiveCloakMode) {
+    return { ok: false, code: "provider_unavailable" };
+  }
   const billedUsd = Number(session.billedAmountUsd);
   const customerEmail = (order.email ?? "").trim();
   if (!customerEmail || !Number.isFinite(billedUsd) || billedUsd <= 0) {
     return { ok: false, code: "not_found" };
   }
 
-  // Si l'admin a configuré un vrai sous-domaine personnalisé Cloudflare
-  // (ex. pay.votredomaine.com), ce sous-domaine n'est PAS partagé avec PayGate :
-  // on peut y router directement n'importe quel processeur (y compris widgets embarqués).
-  if (!isPayGateSharedDomain(config.checkoutDomain)) {
+  // Le mode white-label ouvre le Checkout personnel dans le navigateur. Le mode
+  // intégré reste sur /pay/card/[ref] et résout le processeur côté serveur.
+  // Dans les deux cas, process-payment.php utilise checkoutDomain ci-dessous.
+  if (effectiveCloakMode === "custom_domain" || effectiveCloakMode === "direct") {
     const chosen =
       normalizePayGateProvider(input.requestedProvider) ||
       normalizePayGateProvider(config.provider);
@@ -721,7 +763,7 @@ export async function resolvePayGateProcessorRedirect(input: {
       amountUsd: billedUsd,
       customerEmail,
       currency: "USD",
-      checkoutDomain: config.checkoutDomain,
+      checkoutDomain,
       provider: chosen || undefined,
     });
     return { ok: true, redirectUrl: customUrl, providerId: chosen || "hosted" };
@@ -747,7 +789,8 @@ export async function resolvePayGateProcessorRedirect(input: {
 
   for (const providerId of candidates) {
     const redirectUrl = await resolveSingleProviderHop({
-      upstreamHost: config.apiDomain || DEFAULT_PAYGATE_API_DOMAIN,
+      apiDomain,
+      checkoutDomain,
       addressIn: session.addressIn,
       billedUsd,
       providerId,

@@ -7,6 +7,7 @@ import { localizedPath } from "@/lib/locale";
 import { checkRateLimit } from "@/lib/rate-limit";
 import { trackingAccess } from "@/lib/order-tracking";
 import { createPayGateCardSession, PayGateError } from "@/lib/paygate";
+import { isPayGateSharedDomain } from "@/lib/paygate-core";
 
 /**
  * Bascule d'une commande EN ATTENTE vers le paiement par carte.
@@ -128,6 +129,23 @@ export async function GET(req: Request) {
     .limit(1);
 
   let checkoutUrl = existing?.checkoutUrl ?? null;
+
+  // Ne jamais renvoyer une ancienne URL stockée vers un hôte PayGate partagé.
+  // Une configuration devenue invalide doit rester désactivée, pas réexposer
+  // l'ancien Checkout au navigateur.
+  if (checkoutUrl) {
+    try {
+      const existingUrl = new URL(checkoutUrl);
+      if (
+        existingUrl.protocol !== "https:" ||
+        isPayGateSharedDomain(existingUrl.hostname)
+      ) {
+        return redirectBack(req, ref, token, lang, "&payerr=card_unavailable");
+      }
+    } catch {
+      return redirectBack(req, ref, token, lang, "&payerr=card_unavailable");
+    }
+  }
 
   if (!checkoutUrl) {
     try {

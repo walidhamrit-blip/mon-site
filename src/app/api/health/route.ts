@@ -17,7 +17,13 @@ import { readStoredFazercardsCatalogStatus } from "@/lib/fazercards-catalog-stor
 import { databaseConfigured } from "@/lib/digital-store";
 import { resolveFazercardsMaxOrderUsd } from "@/lib/store";
 import { resolveLivePayGateConfig } from "@/lib/paygate";
-import { isValidPayGateWallet, resolveEffectiveCloakMode } from "@/lib/paygate-core";
+import {
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
+  isValidPayGateWallet,
+  payGateReady,
+  resolveEffectiveCloakMode,
+} from "@/lib/paygate-core";
 import { digitalCodesKeyStatus } from "@/lib/digital-codes";
 import { healthAccess } from "@/lib/health-access";
 import {
@@ -397,19 +403,25 @@ export async function GET(req: Request) {
   }
 
   const paygateCfg = await resolveLivePayGateConfig();
-  const effectiveCloakMode = resolveEffectiveCloakMode(paygateCfg);
+  const paygateReady = payGateReady(paygateCfg);
+  const paygateDomainsValid =
+    isValidPayGateApiDomain(paygateCfg.apiDomain) &&
+    isValidPayGateCheckoutDomain(paygateCfg.checkoutDomain);
+  const effectiveCloakMode = paygateDomainsValid
+    ? resolveEffectiveCloakMode(paygateCfg)
+    : null;
   const paygate = {
-    enabled: paygateCfg.enabled,
+    enabled: paygateReady,
     walletConfigured: isValidPayGateWallet(paygateCfg.usdcPolygonWallet),
-    antiBlockMode: effectiveCloakMode,
-    antivirusSafe: effectiveCloakMode !== "direct",
+    antiBlockMode: effectiveCloakMode ?? "unavailable",
+    antivirusSafe: effectiveCloakMode !== null && effectiveCloakMode !== "direct",
     minOrderUsd: paygateCfg.minOrderUsd,
     feePercent: paygateCfg.feePercent,
   };
 
   // `ok` n'est vrai que si un paiement peut réellement être créé :
   // base connectée ET au moins une passerelle (NOWPayments ou PayGate) prête.
-  const ok = database.connected && (nowpayments.apiKeyValid === true || paygate.enabled);
+  const ok = database.connected && (nowpayments.apiKeyValid === true || paygateReady);
 
   return Response.json(
     {

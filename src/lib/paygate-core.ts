@@ -17,20 +17,24 @@ import {
 } from "node:crypto";
 import { Buffer } from "node:buffer";
 import {
-  DEFAULT_PAYGATE_API_DOMAIN,
-  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
   DEFAULT_PAYGATE_CONFIG,
   type PayGateCloakMode,
   type PayGateConfigData,
   isForbiddenTokenContractAddress,
+  isDedicatedPayGateApiDomain,
   isPayGateSharedDomain,
   isValidPayGateWallet,
-  normalizePayGateHost,
+  normalizePayGateApiDomain,
+  normalizePayGateCheckoutDomain,
   normalizePayGateProvider,
+  parsePayGateCheckoutVerificationUrl,
+  PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
+  getPayGateCheckoutDisplayState,
+  type PayGateCheckoutDisplayState,
+  type PayGateCheckoutVerificationProof,
   type PayGateProviderOptionView,
   type PublicPayGateOption,
 } from "./paygate-config.ts";
-import { DEFAULT_SITE_ORIGIN } from "./site-identity";
 
 /**
  * Clé publique RSA officielle publiée par PayGate.to ("v1") pour signer les
@@ -78,19 +82,25 @@ const FORBIDDEN_TOKEN_CONTRACTS = new Set([
 // (importable par le navigateur) puis ré-exportés ici pour que le noyau
 // serveur conserve une API unique.
 export {
-  DEFAULT_PAYGATE_API_DOMAIN,
-  DEFAULT_PAYGATE_CHECKOUT_DOMAIN,
   PAYGATE_CLOAK_MODES,
   DEFAULT_PAYGATE_CONFIG,
   calculatePayGateCardQuote,
   formatPayGateProcessorSummary,
+  getPayGateCheckoutDisplayState,
   isForbiddenTokenContractAddress,
+  isDedicatedPayGateApiDomain,
   isPayGateSharedDomain,
+  isValidPayGateApiDomain,
+  isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
+  normalizePayGateApiDomain,
+  normalizePayGateCheckoutDomain,
   normalizePayGateCloakMode,
   normalizePayGateConfig,
   normalizePayGateHost,
   normalizePayGateProvider,
+  parsePayGateCheckoutVerificationUrl,
+  PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
   payGateReady,
   publicPayGateOption,
   resolveEffectiveCloakMode,
@@ -98,6 +108,8 @@ export {
 export type {
   PayGateCloakMode,
   PayGateConfigData,
+  PayGateCheckoutDisplayState,
+  PayGateCheckoutVerificationProof,
   PublicPayGateOption,
   PayGateCardQuote,
   PayGateProviderOptionView,
@@ -133,12 +145,45 @@ export function formatPayGateAmount(amount: number): string {
   return amount.toFixed(2).replace(/\.?0+$/, "");
 }
 
+/** URL API de création du wallet : uniquement sur l'endpoint API validé. */
+export function buildPayGateWalletUrl(input: {
+  apiDomain: string;
+  wallet: string;
+  callbackUrl: string;
+}): string {
+  const host = normalizePayGateApiDomain(input.apiDomain);
+  const wallet = input.wallet.trim();
+  const callbackUrl = input.callbackUrl.trim();
+  if (!host || !wallet || !callbackUrl) {
+    throw new Error("API PayGate, wallet ou callback absent pour wallet.php.");
+  }
+  return `https://${host}/control/wallet.php?address=${payGateEncode(wallet)}&callback=${payGateEncode(callbackUrl)}`;
+}
+
+/** URL API de la liste des processeurs, avec le slash final documenté. */
+export function buildPayGateProviderStatusUrl(apiDomain: string): string {
+  const host = normalizePayGateApiDomain(apiDomain);
+  if (!host) throw new Error("Endpoint API PayGate absent ou invalide.");
+  return `https://${host}/control/provider-status/`;
+}
+
+/** URL API du statut ponctuel ; aucun repli vers un ancien domaine. */
+export function buildPayGatePaymentStatusUrl(
+  apiDomain: string,
+  ipnToken: string,
+): string {
+  const host = normalizePayGateApiDomain(apiDomain);
+  const token = ipnToken.trim();
+  if (!host || !token) throw new Error("API PayGate ou ipn_token absent.");
+  return `https://${host}/control/payment-status.php?ipn_token=${payGateKeepEncoded(token)}`;
+}
+
 export interface BuildPayGateCheckoutUrlInput {
   addressIn: string;
   amountUsd: number;
   customerEmail: string;
   currency?: string;
-  checkoutDomain?: string;
+  checkoutDomain: string;
   provider?: string;
   accentColor?: string;
   logoUrl?: string;
@@ -155,7 +200,12 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
   const email = input.customerEmail.trim();
   if (!email || !email.includes("@")) throw new Error("E-mail client requis pour PayGate.");
 
-  const host = normalizePayGateHost(input.checkoutDomain, DEFAULT_PAYGATE_CHECKOUT_DOMAIN);
+  const host = normalizePayGateCheckoutDomain(input.checkoutDomain);
+  if (!host) {
+    throw new Error(
+      "Domaine Checkout PayGate absent ou invalide : utilisez votre domaine ou une adresse workers.dev conforme.",
+    );
+  }
   const currency = (input.currency ?? "USD").trim().toUpperCase();
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error(`Devise ISO invalide : ${currency}`);
 
@@ -179,12 +229,10 @@ export function buildPayGateCheckoutUrl(input: BuildPayGateCheckoutUrlInput): st
     `email=${payGateEncode(email)}`,
     `currency=${payGateEncode(currency)}`,
   ];
-  // Si l'hôte est un domaine personnalisé (ex. pay.votredomaine.com), on passe
-  // `domain=` à `pay.php` afin que tous les liens internes générés par PayGate
-  // restent sur ce domaine personnalisé au lieu de pointer vers checkout.paygate.*
-  if (!isPayGateSharedDomain(host)) {
-    parts.push(`domain=${payGateEncode(host)}`);
-  }
+  // PayGate impose `domain=` sur pay.php et exige qu'il soit sur le même
+  // domaine que l'URL ouverte par le client. Le validateur ci-dessus garantit
+  // qu'il ne s'agit jamais d'un hôte PayGate partagé ou de l'endpoint API.
+  parts.push(`domain=${payGateEncode(host)}`);
   if (input.logoUrl && /^https:\/\/[^\s]+$/i.test(input.logoUrl.trim())) {
     parts.push(`logo=${payGateEncode(input.logoUrl.trim())}`);
   }
@@ -517,6 +565,7 @@ export type ExtractedProcessorRedirect =
 function classifyCandidateRedirectUrl(
   rawCandidate: string,
   currentUrl?: string,
+  apiDomain?: string,
 ): ExtractedProcessorRedirect {
   const cleaned = rawCandidate
     .trim()
@@ -534,8 +583,39 @@ function classifyCandidateRedirectUrl(
   if (resolved.protocol !== "https:") {
     return { kind: "none" };
   }
+  // /control/* appartient exclusivement à l'API validée. Une réponse de
+  // process-payment.php ne doit jamais faire suivre ce chemin, même si son
+  // hôte est un domaine personnel et non un ancien hôte PayGate partagé.
+  if (resolved.pathname.startsWith("/control/")) {
+    return { kind: "none" };
+  }
+  const apiHost = apiDomain ? normalizePayGateApiDomain(apiDomain) : "";
+  if (apiHost && resolved.hostname === apiHost) {
+    return { kind: "none" };
+  }
+  // Ne jamais suivre un ancien hôte PayGate partagé (ou un endpoint API)
+  // depuis une réponse de process-payment.php. Seul un saut vers le même
+  // domaine Checkout est acceptable côté serveur.
   if (isPayGateSharedDomain(resolved.hostname)) {
-    return { kind: "paygate_hop", url: resolved.toString() };
+    return { kind: "none" };
+  }
+  if (currentUrl) {
+    try {
+      const currentHost = new URL(currentUrl).hostname;
+      if (resolved.hostname === currentHost) {
+        resolved.username = "";
+        resolved.password = "";
+        resolved.port = "";
+        if (resolved.pathname.endsWith("/pay.php")) {
+          resolved.searchParams.set("domain", currentHost);
+        } else {
+          resolved.searchParams.delete("domain");
+        }
+        return { kind: "paygate_hop", url: resolved.toString() };
+      }
+    } catch {
+      // currentUrl est déjà validé par l'appelant ; ignorer un repli malformé.
+    }
   }
   return { kind: "external_processor", url: resolved.toString() };
 }
@@ -551,9 +631,10 @@ export function extractProcessorRedirectUrl(input: {
   locationHeader?: string | null;
   htmlBody?: string | null;
   currentUrl?: string;
+  apiDomain?: string;
 }): ExtractedProcessorRedirect {
   if (input.status >= 300 && input.status < 400 && input.locationHeader) {
-    return classifyCandidateRedirectUrl(input.locationHeader, input.currentUrl);
+    return classifyCandidateRedirectUrl(input.locationHeader, input.currentUrl, input.apiDomain);
   }
 
   const html = input.htmlBody ?? "";
@@ -568,7 +649,7 @@ export function extractProcessorRedirectUrl(input: {
       html,
     );
   if (metaMatch?.[1]) {
-    const res = classifyCandidateRedirectUrl(metaMatch[1], input.currentUrl);
+    const res = classifyCandidateRedirectUrl(metaMatch[1], input.currentUrl, input.apiDomain);
     if (res.kind !== "none") return res;
   }
 
@@ -580,7 +661,7 @@ export function extractProcessorRedirectUrl(input: {
   for (const pattern of jsPatterns) {
     const match = pattern.exec(html);
     if (match?.[2]) {
-      const res = classifyCandidateRedirectUrl(match[2].replace(/\\\//g, "/"), input.currentUrl);
+      const res = classifyCandidateRedirectUrl(match[2].replace(/\\\//g, "/"), input.currentUrl, input.apiDomain);
       if (res.kind !== "none") return res;
     }
   }
@@ -588,7 +669,7 @@ export function extractProcessorRedirectUrl(input: {
   // 3. Widget iframe unique d'un processeur externe (ex. widget.wert.io / buy.moonpay.com)
   const iframeMatch = /<iframe[^>]+src=["'](https:\/\/[^"']+)["']/i.exec(html);
   if (iframeMatch?.[1]) {
-    const res = classifyCandidateRedirectUrl(iframeMatch[1], input.currentUrl);
+    const res = classifyCandidateRedirectUrl(iframeMatch[1], input.currentUrl, input.apiDomain);
     if (res.kind === "external_processor") return res;
   }
 
@@ -601,44 +682,152 @@ export function extractProcessorRedirectUrl(input: {
  */
 export function generatePayGateCloudflareWorker(input: {
   customCheckoutDomain: string;
+  cloakMode?: PayGateCloakMode;
   upstreamApiDomain?: string;
-  fallbackUrl: string;
+  /** Origine Checkout amont explicitement choisie, distincte du domaine public. */
+  upstreamCheckoutDomain?: string;
+  /** Autre domaine public rattaché au même Worker, si l’API y est aussi connectée. */
+  publicApiDomain?: string;
+  fallbackUrl?: string;
 }): string {
-  const customDomain = normalizePayGateHost(
-    input.customCheckoutDomain,
-    "pay.votredomaine.com",
-  );
-  const upstreamHost = normalizePayGateHost(
-    input.upstreamApiDomain,
-    DEFAULT_PAYGATE_API_DOMAIN,
-  );
-  let safeFallback: string = DEFAULT_SITE_ORIGIN;
-  try {
-    const parsed = new URL(input.fallbackUrl.trim());
-    if (parsed.protocol === "https:" || parsed.protocol === "http:") {
-      safeFallback = parsed.origin;
+  const customDomain = normalizePayGateCheckoutDomain(input.customCheckoutDomain);
+  if (!customDomain) {
+    throw new Error("Domaine Checkout personnel ou workers.dev requis pour le Worker.");
+  }
+  const cloakMode =
+    input.cloakMode === "custom_domain" || input.cloakMode === "direct"
+      ? input.cloakMode
+      : "self";
+  const upstreamApiHost = normalizePayGateApiDomain(input.upstreamApiDomain);
+  if (!upstreamApiHost) {
+    throw new Error("Endpoint API PayGate dédié requis pour le Worker.");
+  }
+  // Un domaine API personnel peut être la destination d'un proxy distinct, mais
+  // il ne doit jamais devenir la cible anonyme d'un Worker public : cela peut
+  // le renvoyer vers lui-même. L’endpoint dédié est la seule cible sûre pour l’API du Worker.
+  if (!isDedicatedPayGateApiDomain(upstreamApiHost)) {
+    throw new Error(
+      "Le Worker exige l’endpoint API PayGate dédié (api-….paygate.to), pas un ancien domaine partagé ou un domaine public personnel.",
+    );
+  }
+
+  const requestedCheckoutUpstream = input.upstreamCheckoutDomain?.trim() ?? "";
+  if (!requestedCheckoutUpstream) {
+    throw new Error(
+      "Checkout amont requis : renseignez son domaine personnel, son adresse workers.dev complète ou l’endpoint PayGate dédié choisi comme origine Checkout.",
+    );
+  }
+  const upstreamCheckoutHost =
+    normalizePayGateCheckoutDomain(requestedCheckoutUpstream) ||
+    (isDedicatedPayGateApiDomain(requestedCheckoutUpstream)
+      ? normalizePayGateApiDomain(requestedCheckoutUpstream)
+      : "");
+  if (!upstreamCheckoutHost) {
+    throw new Error(
+      "Checkout amont invalide : utilisez un domaine personnel, une adresse workers.dev complète ou l’endpoint PayGate dédié.",
+    );
+  }
+
+  const requestedPublicApi = input.publicApiDomain?.trim() ?? "";
+  const publicApiHost = requestedPublicApi
+    ? normalizePayGateApiDomain(requestedPublicApi)
+    : "";
+  if (requestedPublicApi && !publicApiHost) {
+    throw new Error("Domaine API public invalide pour le Worker.");
+  }
+  const publicHosts = new Set([customDomain]);
+  if (publicApiHost) publicHosts.add(publicApiHost);
+  for (const [route, target] of [
+    ["API", upstreamApiHost],
+    ["Checkout", upstreamCheckoutHost],
+  ] as const) {
+    if (publicHosts.has(target)) {
+      throw new Error(
+        `Boucle de proxy ${route} refusée : la cible amont ne doit pas être un domaine public du Worker.`,
+      );
     }
-  } catch {
-    /* garde la valeur par défaut sûre */
+  }
+
+  // Aucun domaine de production implicite : une page de repli n'est utilisée
+  // que si l'administrateur fournit explicitement une origine HTTPS distincte.
+  let safeFallback = "";
+  const fallbackRaw = input.fallbackUrl?.trim() ?? "";
+  if (fallbackRaw) {
+    let parsed: URL;
+    try {
+      parsed = new URL(fallbackRaw);
+    } catch {
+      throw new Error("URL de repli invalide pour le Worker.");
+    }
+    const fallbackHost = parsed.hostname.toLowerCase().replace(/[.]+$/, "");
+    if (
+      parsed.protocol !== "https:" ||
+      parsed.username ||
+      parsed.password ||
+      parsed.port ||
+      parsed.pathname !== "/" ||
+      parsed.search ||
+      parsed.hash ||
+      isPayGateSharedDomain(fallbackHost) ||
+      publicHosts.has(fallbackHost) ||
+      upstreamApiHost === fallbackHost ||
+      upstreamCheckoutHost === fallbackHost
+    ) {
+      throw new Error(
+        "La page de repli doit être une origine HTTPS NOKHBA distincte, jamais un domaine PayGate ou le Worker lui-même.",
+      );
+    }
+    safeFallback = parsed.origin;
   }
 
   return [
     "// Cloudflare Worker White-Label PayGate.to — généré depuis /admin/settings",
     "// Domaine personnalisé client : " + customDomain,
+    "// Checkout public : " + customDomain,
+    "// Mode d'ouverture : " + cloakMode,
+    cloakMode === "self"
+      ? "// La passerelle publique /pay/card/[ref] reste sur NOKHBA."
+      : "// Le Checkout public est ouvert sur le domaine configuré.",
     "export default {",
     "  async fetch(request) {",
-    `    const targetHost = ${JSON.stringify(upstreamHost)};`,
-    `    const customDomain = ${JSON.stringify(customDomain)};`,
+    `    const apiTargetHost = ${JSON.stringify(upstreamApiHost)};`,
+    `    const checkoutTargetHost = ${JSON.stringify(upstreamCheckoutHost)};`,
+    `    const customCheckoutDomain = ${JSON.stringify(customDomain)};`,
+    `    const publicApiDomain = ${JSON.stringify(publicApiHost)};`,
     `    const fallbackOrigin = ${JSON.stringify(safeFallback)};`,
     "",
     "    const url = new URL(request.url);",
+    "    const proxyHopParam = '__pg_proxy_hop';",
+    "    const hadProxyHop = url.searchParams.has(proxyHopParam);",
+    "    url.searchParams.delete(proxyHopParam);",
+    "    const publicDomain = url.hostname.toLowerCase().replace(/[.]+$/, '');",
+    "    const isControlPath = url.pathname === '/control' || url.pathname.startsWith('/control/');",
+    "    // /control/* va à l'API ; les routes Checkout vont à leur origine Checkout.",
+    "    const targetHost = isControlPath ? apiTargetHost : checkoutTargetHost;",
+    "    const publicHosts = [customCheckoutDomain, publicApiDomain].filter(Boolean);",
+    "    if (targetHost === publicDomain || publicHosts.includes(targetHost)) {",
+    "      return new Response('Boucle de proxy PayGate refusée.', { status: 502 });",
+    "    }",
+    "    const checkoutPublicDomain = publicApiDomain && publicDomain === publicApiDomain",
+    "      ? customCheckoutDomain",
+    "      : publicDomain;",
+    "    url.protocol = 'https:';",
+    "    url.username = '';",
+    "    url.password = '';",
+    "    url.port = '';",
     "    url.hostname = targetHost;",
     "",
-    "    if (!url.pathname.includes('process-payment.php') && !url.searchParams.has('domain')) {",
-    "      url.search += (url.search ? '&' : '?') + 'domain=' + encodeURIComponent(customDomain);",
+    "    // pay.php doit porter le domaine public réellement ouvert par le client.",
+    "    // process-payment.php et /control/* ne reçoivent jamais ce paramètre.",
+    "    if (!isControlPath && url.pathname.endsWith('/pay.php')) {",
+    "      url.searchParams.set('domain', checkoutPublicDomain);",
+    "    } else {",
+    "      url.searchParams.delete('domain');",
     "    }",
     "",
     "    const headers = new Headers(request.headers);",
+    "    headers.delete('host');",
+    "    headers.delete('content-length');",
     "    if (!headers.has('PGTO-IPCountry')) {",
     "      headers.set('PGTO-IPCountry', request.cf?.country || 'XX');",
     "    }",
@@ -650,23 +839,71 @@ export function generatePayGateCloudflareWorker(input: {
     "      redirect: 'manual',",
     "    });",
     "",
-    "    const response = await fetch(upstreamReq);",
+    "    const fallback = () => {",
+    "      if (!fallbackOrigin) {",
+    "        return new Response('Checkout PayGate indisponible.', { status: 502 });",
+    "      }",
+    "      const fallbackUrl = new URL(fallbackOrigin);",
+    "      const fallbackHost = fallbackUrl.hostname.toLowerCase().replace(/[.]+$/, '');",
+    "      if (fallbackHost === publicDomain || publicHosts.includes(fallbackHost)) {",
+    "        return new Response('Boucle de repli PayGate refusée.', { status: 502 });",
+    "      }",
+    "      return Response.redirect(fallbackOrigin, 302);",
+    "    };",
+    "",
+    "    let response;",
+    "    try {",
+    "      response = await fetch(upstreamReq);",
+    "    } catch {",
+    "      return fallback();",
+    "    }",
     "    if (response.status >= 300 && response.status < 400) {",
     "      const loc = response.headers.get('location');",
-    "      if (loc) {",
-    "        const rewritten = loc.replace(/https?:\\/\\/(?:checkout|api)\\.paygate\\.(?:to|sbs)/gi, 'https://' + customDomain);",
-    "        if (rewritten !== loc) {",
-    "          const redirectHeaders = new Headers(response.headers);",
-    "          redirectHeaders.set('location', rewritten);",
-    "          return new Response(null, { status: response.status, headers: redirectHeaders });",
-    "        }",
+    "      if (!loc) return response;",
+    "      let redirectUrl;",
+    "      try {",
+    "        redirectUrl = new URL(loc, request.url);",
+    "      } catch {",
+    "        return fallback();",
     "      }",
+    "      const redirectHost = redirectUrl.hostname.toLowerCase().replace(/[.]+$/, '');",
+    "      const isControlRedirect = redirectUrl.pathname === '/control' || redirectUrl.pathname.startsWith('/control/');",
+    "      if (isControlRedirect) return fallback();",
+    "      const isAbsoluteLocation = /^[a-z][a-z0-9+.-]*:\\/\\//i.test(loc);",
+    "      const isNetworkLocation = loc.startsWith('//');",
+    "      const isRelativeLocation = !isAbsoluteLocation && !isNetworkLocation;",
+    "      const isWorkerRedirect = redirectHost === publicDomain || publicHosts.includes(redirectHost);",
+    "      // Une redirection absolue ou réseau vers le Worker est déjà une boucle.",
+    "      // Une redirection relative interne est réécrite une fois, puis refusée.",
+    "      if (isWorkerRedirect && !isRelativeLocation) return fallback();",
+    "      const isPayGateHost = /(^|\\.)paygate\\.(to|sbs|one)$/i.test(redirectHost);",
+    "      if (hadProxyHop && (isPayGateHost || isWorkerRedirect)) {",
+    "        return fallback();",
+    "      }",
+    "      if (isPayGateHost || (isRelativeLocation && isWorkerRedirect)) {",
+    "        // Ne jamais exposer l'hôte amont PayGate au navigateur et marquer",
+    "        // l'unique réécriture interne avant le prochain appel amont.",
+    "        redirectUrl.protocol = 'https:';",
+    "        redirectUrl.username = '';",
+    "        redirectUrl.password = '';",
+    "        redirectUrl.port = '';",
+    "        redirectUrl.hostname = checkoutPublicDomain;",
+    "        if (redirectUrl.pathname.endsWith('/pay.php')) {",
+    "          redirectUrl.searchParams.set('domain', checkoutPublicDomain);",
+    "        } else {",
+    "          redirectUrl.searchParams.delete('domain');",
+    "        }",
+    "        redirectUrl.searchParams.set(proxyHopParam, '1');",
+    "        const redirectHeaders = new Headers(response.headers);",
+    "        redirectHeaders.set('location', redirectUrl.toString());",
+    "        redirectHeaders.delete('content-length');",
+    "        return new Response(null, { status: response.status, headers: redirectHeaders });",
+    "      }",
+    "      if (redirectUrl.protocol !== 'https:') return fallback();",
     "      return response;",
     "    }",
     "",
-    "    if (response.status >= 400) {",
-    "      return Response.redirect(fallbackOrigin, 302);",
-    "    }",
+    "    if (response.status >= 400) return fallback();",
     "",
     "    const outHeaders = new Headers(response.headers);",
     "    outHeaders.set('Access-Control-Allow-Origin', '*');",
@@ -679,6 +916,81 @@ export function generatePayGateCloudflareWorker(input: {
     "};",
     "",
   ].join("\n");
+}
+
+/**
+ * Contrôle technique facultatif, en lecture seule et sans session de paiement.
+ * Il interroge uniquement l'endpoint public de statut des processeurs via le
+ * Checkout ; aucun wallet.php, process-payment.php ou payment-status.php n'est
+ * appelé. Une réponse JSON valide et non redirigée constitue la preuve temporaire.
+ */
+export async function verifyPayGateCheckoutDeployment(input: {
+  apiDomain: string;
+  checkoutDomain: string;
+  fetchImpl: typeof globalThis.fetch;
+  now?: () => Date;
+}): Promise<PayGateCheckoutVerificationProof> {
+  const apiDomain = normalizePayGateApiDomain(input.apiDomain);
+  const checkoutDomain = normalizePayGateCheckoutDomain(input.checkoutDomain);
+  if (!apiDomain || !checkoutDomain) {
+    throw new Error("Renseignez un API Domain et un Checkout Domain valides.");
+  }
+  const target = parsePayGateCheckoutVerificationUrl(
+    `https://${checkoutDomain}${PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT}`,
+    checkoutDomain,
+  );
+  if (!target) {
+    throw new Error("Destination de vérification PayGate invalide.");
+  }
+  const fetcher = input.fetchImpl;
+  if (typeof fetcher !== "function") {
+    throw new Error("Le transport HTTPS sûr est requis pour la vérification technique.");
+  }
+
+  let response: Response;
+  try {
+    response = await fetcher(target, {
+      method: "GET",
+      headers: {
+        Accept: "application/json",
+        "User-Agent": "Nokhba-PayGate-Verifier/1.0",
+      },
+      redirect: "manual",
+      signal: AbortSignal.timeout(10_000),
+      cache: "no-store",
+    });
+  } catch {
+    throw new Error("Le Checkout ne répond pas au contrôle technique en lecture seule.");
+  }
+  if (!response.ok || response.status >= 300) {
+    throw new Error(`Le Checkout a répondu HTTP ${response.status} au contrôle technique.`);
+  }
+  if (!parsePayGateCheckoutVerificationUrl(response.url, checkoutDomain)) {
+    throw new Error("Le contrôle technique a été redirigé vers une destination non autorisée.");
+  }
+
+  let payload: { providers?: unknown } | null = null;
+  try {
+    const raw = await response.text();
+    if (raw.length > 1_000_000) throw new Error("réponse trop grande");
+    payload = raw ? (JSON.parse(raw) as { providers?: unknown }) : null;
+  } catch {
+    throw new Error("Le Checkout n’a pas renvoyé une réponse technique lisible.");
+  }
+  if (!payload || !Array.isArray(payload.providers)) {
+    throw new Error("La réponse du Checkout ne confirme pas le service PayGate.");
+  }
+
+  const checkedAt = (input.now?.() ?? new Date()).toISOString();
+  if (!Number.isFinite(Date.parse(checkedAt))) {
+    throw new Error("Horodatage de vérification invalide.");
+  }
+  return {
+    apiDomain,
+    checkoutDomain,
+    endpoint: PAYGATE_CHECKOUT_VERIFICATION_ENDPOINT,
+    checkedAt,
+  };
 }
 
 /* ---------------- Jeton HMAC d'ordre & Signature RSA Callback ------------- */
