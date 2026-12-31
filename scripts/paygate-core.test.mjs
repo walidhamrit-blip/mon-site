@@ -32,6 +32,8 @@ const SAMPLE_SECRET = "0123456789abcdef0123456789abcdef0123456789abcdef012345678
 const SAMPLE_API_DOMAIN = "api-shop-0123456789abcdef01234567.paygate.to";
 const SAMPLE_CHECKOUT_DOMAIN = "pay.nokhba.net.ly";
 const SAMPLE_WORKERS_DOMAIN = "paygate-api.your-subdomain.workers.dev";
+const SAMPLE_UPSTREAM_CHECKOUT_DOMAIN = "checkout-upstream.example.com";
+const SAMPLE_FALLBACK_ORIGIN = "https://site.example.com";
 
 test("Validation du portefeuille EVM : accepte un wallet personnel 0x et rejette les contrats USDC/USDT", () => {
   assert.equal(core.isValidPayGateWallet(SAMPLE_MERCHANT_WALLET), true);
@@ -177,6 +179,7 @@ test("Validation des domaines : endpoint dédié ou API personnel, Checkout pers
   assert.equal(core.normalizePayGateApiDomain(`HTTPS://${SAMPLE_API_DOMAIN.toUpperCase()}/`), SAMPLE_API_DOMAIN);
   assert.equal(core.isValidPayGateCheckoutDomain("checkout.nokhba.net.ly"), true);
   assert.equal(core.isValidPayGateCheckoutDomain(SAMPLE_WORKERS_DOMAIN), true);
+  assert.equal(core.normalizePayGateCheckoutDomain(`https://${SAMPLE_WORKERS_DOMAIN}/`), SAMPLE_WORKERS_DOMAIN);
   assert.equal(core.isValidPayGateCheckoutDomain("workers.dev"), false);
 
   for (const invalid of [
@@ -554,6 +557,7 @@ test("Anti-blocage antivirus : séparation de domaine des jetons, URL first-part
   const workerCode = core.generatePayGateCloudflareWorker({
     customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
     upstreamApiDomain: SAMPLE_API_DOMAIN,
+    upstreamCheckoutDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
     fallbackUrl: "https://nokhba.net.ly",
   });
   assert.match(workerCode, /Domaine personnalisé client : pay\.nokhba\.net\.ly/);
@@ -630,6 +634,7 @@ test("Worker PayGate généré : domaine public sur pay.php et masquage des anci
   const code = core.generatePayGateCloudflareWorker({
     customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
     upstreamApiDomain: SAMPLE_API_DOMAIN,
+    upstreamCheckoutDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
     fallbackUrl: "https://nokhba.net.ly",
   });
   const worker = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
@@ -640,7 +645,22 @@ test("Worker PayGate généré : domaine public sur pay.php et masquage des anci
   globalThis.fetch = async (input) => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     calls.push(url);
-    if (url.pathname.endsWith("/pay.php")) {
+    if (
+      (url.pathname.endsWith("/pay.php") || url.pathname.endsWith("/step2.php")) &&
+      url.searchParams.get("case") === "relative"
+    ) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "/step2.php?case=relative&id=789" },
+      });
+    }
+    if (url.pathname.endsWith("/pay.php") && url.searchParams.get("case") === "trailing") {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://checkout.paygate.to./step2.php?id=456" },
+      });
+    }
+    if (url.pathname.endsWith("/pay.php") || url.pathname.endsWith("/step2.php")) {
       return new Response(null, {
         status: 302,
         headers: { Location: "https://checkout.paygate.to/step2.php?id=123" },
@@ -656,20 +676,317 @@ test("Worker PayGate généré : domaine public sur pay.php et masquage des anci
     const response = await worker.default.fetch(new Request(
       `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?address=encrypted&domain=evil.example`,
     ));
-    assert.equal(calls[0].hostname, SAMPLE_API_DOMAIN);
+    assert.equal(calls[0].hostname, SAMPLE_UPSTREAM_CHECKOUT_DOMAIN);
     assert.equal(calls[0].searchParams.get("domain"), SAMPLE_CHECKOUT_DOMAIN);
-    assert.equal(
-      response.headers.get("location"),
-      `https://${SAMPLE_CHECKOUT_DOMAIN}/step2.php?id=123`,
-    );
-    assert.doesNotMatch(response.headers.get("location"), /paygate/);
+    const redirected = new URL(response.headers.get("location"));
+    assert.equal(redirected.origin, `https://${SAMPLE_CHECKOUT_DOMAIN}`);
+    assert.equal(redirected.pathname, "/step2.php");
+    assert.equal(redirected.searchParams.get("id"), "123");
+    assert.equal(redirected.searchParams.get("__pg_proxy_hop"), "1");
+    assert.doesNotMatch(redirected.hostname, /paygate/);
 
     await worker.default.fetch(new Request(
       `https://${SAMPLE_CHECKOUT_DOMAIN}/process-payment.php?address=encrypted&provider=wert&domain=evil.example`,
     ));
+    assert.equal(calls[1].hostname, SAMPLE_UPSTREAM_CHECKOUT_DOMAIN);
     assert.equal(calls[1].pathname, "/process-payment.php");
     assert.equal(calls[1].searchParams.has("domain"), false);
+
+    // La deuxième redirection PayGate ne doit pas reboucler sur le Worker.
+    const repeated = await worker.default.fetch(new Request(response.headers.get("location")));
+    assert.equal(new URL(repeated.headers.get("location")).origin, "https://nokhba.net.ly");
+    assert.doesNotMatch(repeated.headers.get("location"), /paygate/);
+
+    const trailing = await worker.default.fetch(new Request(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?case=trailing`,
+    ));
+    const trailingLocation = new URL(trailing.headers.get("location"));
+    assert.equal(trailingLocation.hostname, SAMPLE_CHECKOUT_DOMAIN);
+    assert.equal(trailingLocation.searchParams.get("id"), "456");
+    assert.doesNotMatch(trailingLocation.hostname, /paygate/);
+
+    const relative = await worker.default.fetch(new Request(
+      `https://${SAMPLE_CHECKOUT_DOMAIN}/pay.php?case=relative`,
+    ));
+    const relativeLocation = new URL(relative.headers.get("location"));
+    assert.equal(relativeLocation.origin, `https://${SAMPLE_CHECKOUT_DOMAIN}`);
+    assert.equal(relativeLocation.searchParams.get("__pg_proxy_hop"), "1");
+    const repeatedRelative = await worker.default.fetch(new Request(relativeLocation));
+    assert.equal(new URL(repeatedRelative.headers.get("location")).origin, "https://nokhba.net.ly");
   } finally {
     globalThis.fetch = originalFetch;
   }
+});
+
+test("États administrateur : configuration, déploiement à vérifier et preuve temporaire", () => {
+  const now = Date.parse("2026-12-31T12:00:00.000Z");
+  const base = { apiDomain: SAMPLE_API_DOMAIN, checkoutDomain: SAMPLE_CHECKOUT_DOMAIN, now };
+  assert.deepEqual(core.getPayGateCheckoutDisplayState({ ...base, apiDomain: "" }), {
+    state: "missing",
+    label: "Domaine à configurer",
+  });
+  assert.deepEqual(core.getPayGateCheckoutDisplayState({ ...base, checkoutDomain: "checkout.paygate.to" }), {
+    state: "missing",
+    label: "Domaine à configurer",
+  });
+  assert.deepEqual(core.getPayGateCheckoutDisplayState(base), {
+    state: "configured",
+    label: "Domaine configuré — déploiement à vérifier",
+  });
+
+  const proof = {
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    endpoint: "/control/provider-status/",
+    checkedAt: "2026-12-31T11:59:00.000Z",
+  };
+  assert.deepEqual(core.getPayGateCheckoutDisplayState({ ...base, verification: proof }), {
+    state: "verified",
+    label: "Checkout vérifié",
+  });
+  assert.equal(core.getPayGateCheckoutDisplayState({
+    ...base,
+    verification: { ...proof, checkoutDomain: SAMPLE_WORKERS_DOMAIN },
+  }).state, "configured");
+  assert.equal(core.getPayGateCheckoutDisplayState({
+    ...base,
+    verification: { ...proof, checkedAt: "2026-12-31T10:00:00.000Z" },
+  }).state, "configured");
+  assert.equal(core.getPayGateCheckoutDisplayState({
+    ...base,
+    verification: { ...proof, endpoint: "/control/payment-status.php" },
+  }).state, "configured");
+});
+
+test("Matrice self/custom_domain × domaine personnalisé/workers.dev : API et Checkout restent séparés", () => {
+  for (const cloakMode of ["self", "custom_domain"]) {
+    for (const checkoutDomain of [SAMPLE_CHECKOUT_DOMAIN, SAMPLE_WORKERS_DOMAIN]) {
+      assert.equal(core.resolveEffectiveCloakMode({ cloakMode, checkoutDomain }), cloakMode);
+      const processUrl = new URL(core.buildPayGateCheckoutUrl({
+        addressIn: "encrypted-address",
+        amountUsd: 20,
+        customerEmail: "buyer@example.com",
+        checkoutDomain,
+        provider: "wert",
+      }));
+      assert.equal(processUrl.hostname, checkoutDomain);
+      assert.equal(processUrl.pathname, "/process-payment.php");
+      assert.equal(processUrl.searchParams.has("domain"), false);
+
+      const apiUrl = new URL(core.buildPayGateProviderStatusUrl(SAMPLE_API_DOMAIN));
+      assert.equal(apiUrl.hostname, SAMPLE_API_DOMAIN);
+      assert.equal(apiUrl.pathname, "/control/provider-status/");
+
+      if (cloakMode === "self") {
+        const publicUrl = core.buildFirstPartyPayGateUrl({
+          baseOrigin: "https://nokhba.example.com",
+          orderRef: "DGC-MATRIX",
+          checkoutToken: "matrix-token",
+        });
+        assert.ok(publicUrl.startsWith("https://nokhba.example.com/pay/card/DGC-MATRIX?"));
+      } else {
+        const hostedUrl = new URL(core.buildPayGateCheckoutUrl({
+          addressIn: "encrypted-address",
+          amountUsd: 20,
+          customerEmail: "buyer@example.com",
+          checkoutDomain,
+        }));
+        assert.equal(hostedUrl.hostname, checkoutDomain);
+        assert.equal(hostedUrl.pathname, "/pay.php");
+        assert.equal(hostedUrl.searchParams.get("domain"), checkoutDomain);
+      }
+    }
+  }
+});
+
+test("Génération du Worker dans les quatre combinaisons self/custom_domain et workers.dev/domaine personnalisé", () => {
+  for (const cloakMode of ["self", "custom_domain"]) {
+    for (const checkoutDomain of [SAMPLE_CHECKOUT_DOMAIN, SAMPLE_WORKERS_DOMAIN]) {
+      const code = core.generatePayGateCloudflareWorker({
+        customCheckoutDomain: checkoutDomain,
+        cloakMode,
+        upstreamApiDomain: SAMPLE_API_DOMAIN,
+        upstreamCheckoutDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
+        fallbackUrl: SAMPLE_FALLBACK_ORIGIN,
+      });
+      assert.ok(code.includes(`// Mode d'ouverture : ${cloakMode}`));
+      assert.ok(code.includes(`const apiTargetHost = "${SAMPLE_API_DOMAIN}"`));
+      assert.ok(code.includes(`const checkoutTargetHost = "${SAMPLE_UPSTREAM_CHECKOUT_DOMAIN}"`));
+      assert.ok(code.includes(`const customCheckoutDomain = "${checkoutDomain}"`));
+      assert.ok(code.includes(`const fallbackOrigin = "${SAMPLE_FALLBACK_ORIGIN}"`));
+      if (cloakMode === "self") assert.ok(code.includes("/pay/card/[ref]"));
+    }
+  }
+  const workersUpstream = core.generatePayGateCloudflareWorker({
+    customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    upstreamApiDomain: SAMPLE_API_DOMAIN,
+    upstreamCheckoutDomain: `https://${SAMPLE_WORKERS_DOMAIN}/`,
+    fallbackUrl: SAMPLE_FALLBACK_ORIGIN,
+  });
+  assert.ok(workersUpstream.includes(`const checkoutTargetHost = "${SAMPLE_WORKERS_DOMAIN}"`));
+});
+
+test("Worker simulé : /control/* vers API, process-payment.php/pay.php vers Checkout, sans boucle", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    calls.push(url);
+    if (url.pathname === "/control/provider-status/") {
+      return new Response(JSON.stringify({ providers: [] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (url.pathname === "/process-payment.php") {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://widget.wert.io/default/widget/" },
+      });
+    }
+    return new Response("ok", { status: 200 });
+  };
+
+  try {
+    for (const publicDomain of [SAMPLE_CHECKOUT_DOMAIN, SAMPLE_WORKERS_DOMAIN]) {
+      const code = core.generatePayGateCloudflareWorker({
+        customCheckoutDomain: publicDomain,
+        cloakMode: "self",
+        upstreamApiDomain: SAMPLE_API_DOMAIN,
+        upstreamCheckoutDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
+        fallbackUrl: SAMPLE_FALLBACK_ORIGIN,
+      });
+      const worker = await import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+      const first = calls.length;
+
+      const control = await worker.default.fetch(new Request(
+        `https://${publicDomain}/control/provider-status/?domain=evil.example`,
+      ));
+      assert.equal(control.status, 200);
+      assert.equal(calls[first].hostname, SAMPLE_API_DOMAIN);
+      assert.equal(calls[first].pathname, "/control/provider-status/");
+      assert.equal(calls[first].searchParams.has("domain"), false);
+
+      await worker.default.fetch(new Request(
+        `https://${publicDomain}/process-payment.php?address=encrypted&domain=evil.example`,
+      ));
+      assert.equal(calls[first + 1].hostname, SAMPLE_UPSTREAM_CHECKOUT_DOMAIN);
+      assert.equal(calls[first + 1].pathname, "/process-payment.php");
+      assert.equal(calls[first + 1].searchParams.has("domain"), false);
+
+      await worker.default.fetch(new Request(
+        `https://${publicDomain}/pay.php?address=encrypted&domain=evil.example`,
+      ));
+      assert.equal(calls[first + 2].hostname, SAMPLE_UPSTREAM_CHECKOUT_DOMAIN);
+      assert.equal(calls[first + 2].pathname, "/pay.php");
+      assert.equal(calls[first + 2].searchParams.get("domain"), publicDomain);
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Worker : refuse les boucles, les anciens domaines et tout repli implicite", () => {
+  const base = {
+    customCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+    upstreamApiDomain: SAMPLE_API_DOMAIN,
+    upstreamCheckoutDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
+    fallbackUrl: SAMPLE_FALLBACK_ORIGIN,
+  };
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    upstreamCheckoutDomain: "",
+  }), /Checkout amont requis/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    upstreamCheckoutDomain: SAMPLE_CHECKOUT_DOMAIN,
+  }), /Boucle/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    publicApiDomain: SAMPLE_API_DOMAIN,
+  }), /Boucle/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    publicApiDomain: SAMPLE_UPSTREAM_CHECKOUT_DOMAIN,
+  }), /Boucle/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    upstreamApiDomain: "api.paygate.to",
+  }), /API/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    upstreamCheckoutDomain: "checkout.paygate.to",
+  }), /Checkout/);
+  assert.throws(() => core.generatePayGateCloudflareWorker({
+    ...base,
+    fallbackUrl: "https://checkout.paygate.to",
+  }), /repli/);
+
+  const withoutFallback = core.generatePayGateCloudflareWorker({
+    ...base,
+    fallbackUrl: "",
+  });
+  assert.ok(withoutFallback.includes('const fallbackOrigin = "";'));
+  assert.ok(!withoutFallback.includes("https://nokhba.net.ly"));
+});
+
+test("Vérification technique : GET provider-status seulement, preuve liée et refus des réponses ambiguës", async () => {
+  const now = new Date("2026-12-31T12:00:00.000Z");
+  let request;
+  const proof = await core.verifyPayGateCheckoutDeployment({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+    now: () => now,
+    fetchImpl: async (input, init) => {
+      request = { url: String(input), init };
+      return new Response(JSON.stringify({ providers: [] }), { status: 200 });
+    },
+  });
+  assert.equal(request.url, `https://${SAMPLE_WORKERS_DOMAIN}/control/provider-status/`);
+  assert.equal(request.init.method, "GET");
+  assert.equal(request.init.redirect, "manual");
+  assert.ok(!request.url.includes("wallet.php"));
+  assert.ok(!request.url.includes("process-payment.php"));
+  assert.ok(!request.url.includes("payment-status.php"));
+  assert.equal(proof.endpoint, "/control/provider-status/");
+  assert.equal(core.getPayGateCheckoutDisplayState({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+    verification: proof,
+    now: now.getTime(),
+  }).label, "Checkout vérifié");
+
+  await assert.rejects(core.verifyPayGateCheckoutDeployment({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+    fetchImpl: async () => new Response(null, {
+      status: 302,
+      headers: { Location: "https://checkout.paygate.to/" },
+    }),
+  }), /HTTP 302/);
+  await assert.rejects(core.verifyPayGateCheckoutDeployment({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: SAMPLE_WORKERS_DOMAIN,
+    fetchImpl: async () => new Response("not json", { status: 200 }),
+  }), /lisible/);
+  await assert.rejects(core.verifyPayGateCheckoutDeployment({
+    apiDomain: SAMPLE_API_DOMAIN,
+    checkoutDomain: "checkout.paygate.to",
+    fetchImpl: async () => new Response(JSON.stringify({ providers: [] }), { status: 200 }),
+  }), /valides/);
+});
+
+test("Administration : Worker accessible dans les deux modes et aucun libellé de Checkout actif", () => {
+  const source = fs.readFileSync(
+    path.resolve(repoRoot, "src/app/admin/(panel)/settings/settings-form.tsx"),
+    "utf8",
+  );
+  assert.doesNotMatch(source, /Checkout actif/);
+  assert.doesNotMatch(source, /cloakMode === "custom_domain" \? \(/);
+  assert.match(source, /modes self et custom_domain/);
+  assert.match(source, /getPayGateCheckoutDisplayState/);
+  assert.match(source, /verifyPayGateCheckoutAction/);
+  assert.match(source, /upstreamCheckoutDomain/);
+  assert.match(source, /publicApiDomain/);
+  assert.ok(source.includes("/pay/card/[ref]"));
 });

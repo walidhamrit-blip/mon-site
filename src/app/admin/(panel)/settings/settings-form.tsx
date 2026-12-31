@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -11,7 +11,11 @@ import {
   RotateCcw,
   Trash2,
 } from "lucide-react";
-import { resetSiteConfig, saveSiteConfig } from "@/app/admin/actions";
+import {
+  resetSiteConfig,
+  saveSiteConfig,
+  verifyPayGateCheckoutAction,
+} from "@/app/admin/actions";
 import { useTheme } from "@/components/theme-provider";
 import { DecimalInput } from "@/components/decimal-input";
 import { THEMES, resolveThemeId } from "@/lib/themes";
@@ -38,11 +42,13 @@ import { ManualPaymentsSettings } from "./manual-payments-settings";
 import {
   DEFAULT_PAYGATE_CONFIG,
   generatePayGateCloudflareWorker,
+  getPayGateCheckoutDisplayState,
   isForbiddenTokenContractAddress,
   isValidPayGateApiDomain,
   isValidPayGateCheckoutDomain,
   isValidPayGateWallet,
   type PayGateCloakMode,
+  type PayGateCheckoutVerificationProof,
 } from "@/lib/paygate-core";
 
 type SettingsTab =
@@ -65,6 +71,21 @@ export function SettingsForm({ initial, initialTab }: Props) {
   const router = useRouter();
   const { resetToSiteDefaults } = useTheme();
   const [workerCopied, setWorkerCopied] = useState(false);
+  const [workerCheckoutUpstream, setWorkerCheckoutUpstream] = useState("");
+  const [workerPublicApiDomain, setWorkerPublicApiDomain] = useState("");
+  const [checkoutVerification, setCheckoutVerification] =
+    useState<PayGateCheckoutVerificationProof | null>(null);
+  const [verifyingCheckout, setVerifyingCheckout] = useState(false);
+
+  useEffect(() => {
+    if (!checkoutVerification) return;
+    const checkedAt = Date.parse(checkoutVerification.checkedAt);
+    if (!Number.isFinite(checkedAt)) return;
+    const delay = Math.max(0, checkedAt + 15 * 60 * 1000 - Date.now());
+    const timer = setTimeout(() => setCheckoutVerification(null), delay);
+    return () => clearTimeout(timer);
+  }, [checkoutVerification]);
+
   const resolveTab = (raw?: string): SettingsTab => {
     if (raw === "contact") return "contact";
     if (raw === "market" || raw === "currency") return "market";
@@ -172,6 +193,38 @@ export function SettingsForm({ initial, initialTab }: Props) {
         flash(res.error ?? "Erreur.", "err");
       }
     });
+  };
+
+  const checkoutDisplay = getPayGateCheckoutDisplayState({
+    apiDomain: form.paygate?.apiDomain,
+    checkoutDomain: form.paygate?.checkoutDomain,
+    verification: checkoutVerification,
+  });
+
+  const onVerifyCheckout = async () => {
+    const apiDomain = form.paygate?.apiDomain ?? "";
+    const checkoutDomain = form.paygate?.checkoutDomain ?? "";
+    if (!isValidPayGateApiDomain(apiDomain) || !isValidPayGateCheckoutDomain(checkoutDomain)) {
+      setCheckoutVerification(null);
+      flash("Domaine à configurer avant la vérification technique.", "err");
+      return;
+    }
+    setVerifyingCheckout(true);
+    try {
+      const res = await verifyPayGateCheckoutAction({ apiDomain, checkoutDomain });
+      if (res.ok && res.verification) {
+        setCheckoutVerification(res.verification);
+        flash(res.message ?? "Checkout vérifié en lecture seule.", "ok");
+      } else {
+        setCheckoutVerification(null);
+        flash(res.error ?? "Le Checkout reste à vérifier.", "err");
+      }
+    } catch (error) {
+      setCheckoutVerification(null);
+      flash(error instanceof Error ? error.message : "Vérification technique impossible.", "err");
+    } finally {
+      setVerifyingCheckout(false);
+    }
   };
 
   const updateService = (idx: number, next: Partial<StandaloneService>) => {
@@ -1504,17 +1557,22 @@ export function SettingsForm({ initial, initialTab }: Props) {
                 <h2 className="text-base font-extrabold text-stone-900">
                   Protection Anti-Blocage Antivirus &amp; Domaine Personnalisé (White-Label)
                 </h2>
-                <span className="rounded-full bg-emerald-100 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                  {!isValidPayGateApiDomain(form.paygate?.apiDomain ?? "") ||
-                  !isValidPayGateCheckoutDomain(form.paygate?.checkoutDomain ?? "")
-                    ? "Domaines PayGate à configurer"
-                    : form.paygate?.cloakMode === "custom_domain"
-                      ? `Checkout actif : ${form.paygate?.checkoutDomain}`
-                      : "Mode intégré : aucun domaine PayGate exposé au client"}
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className={`rounded-full px-3 py-1 text-[11px] font-bold ${
+                    checkoutDisplay.state === "missing"
+                      ? "bg-amber-100 text-amber-800"
+                      : checkoutDisplay.state === "verified"
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-stone-100 text-stone-700"
+                  }`}
+                >
+                  {checkoutDisplay.label}
                 </span>
               </div>
               <p className="mt-1 text-xs leading-relaxed text-stone-600">
-                PayGate impose un endpoint API dédié ou un domaine API personnel, et un Checkout personnel. Les anciens domaines partagés ne sont jamais utilisés : <code className="font-mono">/control/*</code> reste sur l’API et <code className="font-mono">process-payment.php</code> sur le Checkout. Choisissez le mode d’ouverture :
+                PayGate impose un endpoint API dédié ou un domaine API personnel, et un Checkout personnel ou une adresse workers.dev complète. Les anciens domaines partagés ne sont jamais utilisés : <code className="font-mono">/control/*</code> reste sur l’API et <code className="font-mono">process-payment.php</code> sur le Checkout. Choisissez le mode d’ouverture :
               </p>
             </div>
 
@@ -1561,7 +1619,7 @@ export function SettingsForm({ initial, initialTab }: Props) {
                   className={`${ADMIN_INPUT_CLS} font-mono text-sm`}
                 />
                 <span className="block text-[11px] font-normal text-stone-500">
-                  Endpoint dédié au format api-….paygate.to fourni par PayGate, ou votre propre domaine API. Si les deux domaines sont connectés au même Worker, sa cible doit être l’endpoint dédié pour éviter une boucle.
+                  Endpoint dédié au format api-….paygate.to ou domaine API personnel pour les appels directs. Pour générer le Worker, utilisez l’endpoint dédié ; l’API publique éventuelle se renseigne dans le champ du Worker.
                 </span>
               </Field>
 
@@ -1583,24 +1641,52 @@ export function SettingsForm({ initial, initialTab }: Props) {
                   className={`${ADMIN_INPUT_CLS} font-mono text-sm`}
                 />
                 <span className="block text-[11px] font-normal text-stone-500">
-                  Utilisé pour process-payment.php et, avec domain=, pour pay.php.
+                  Adresse publique utilisée pour process-payment.php et, avec domain=, pour pay.php ; l’origine amont du Worker se renseigne séparément.
                 </span>
               </Field>
             </div>
 
-            {form.paygate?.cloakMode === "custom_domain" ? (
-              <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/80 p-4">
-                {!isValidPayGateCheckoutDomain(form.paygate?.checkoutDomain ?? "") && (
-                  <p className="text-xs font-bold text-amber-700">
-                    Renseignez le Checkout Domain ci-dessus. Sans domaine personnel ou workers.dev valide, l’activation et toute nouvelle session PayGate sont refusées.
-                  </p>
-                )}
+            <div className="space-y-4 rounded-xl border border-stone-200 bg-stone-50/80 p-4">
+              {!isValidPayGateCheckoutDomain(form.paygate?.checkoutDomain ?? "") && (
+                <p className="text-xs font-bold text-amber-700">
+                  Renseignez le Checkout Domain ci-dessus. Sans domaine personnel ou workers.dev valide, l’activation et toute nouvelle session PayGate sont refusées.
+                </p>
+              )}
 
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-bold text-stone-800">
-                      Script Cloudflare Worker prêt à coller (gratuit · 100 000 req/jour) :
-                    </span>
+              <Field label="Checkout amont pour la génération du Worker (obligatoire)">
+                <input
+                  dir="ltr"
+                  spellCheck={false}
+                  placeholder="checkout.votredomaine.com"
+                  value={workerCheckoutUpstream}
+                  onChange={(e) => setWorkerCheckoutUpstream(e.target.value.trim())}
+                  className={`${ADMIN_INPUT_CLS} font-mono text-sm bg-white`}
+                />
+                <span className="block text-[11px] font-normal text-stone-500">
+                  Renseignez l’origine qui servira pour process-payment.php et pay.php : domaine personnel, workers.dev complet ou endpoint PayGate dédié choisi comme origine Checkout. Elle ne doit jamais être le domaine public du Worker.
+                </span>
+              </Field>
+
+              <Field label="API publique connectée au même Worker (facultatif)">
+                <input
+                  dir="ltr"
+                  spellCheck={false}
+                  placeholder="api.votredomaine.com"
+                  value={workerPublicApiDomain}
+                  onChange={(e) => setWorkerPublicApiDomain(e.target.value.trim())}
+                  className={`${ADMIN_INPUT_CLS} font-mono text-sm bg-white`}
+                />
+                <span className="block text-[11px] font-normal text-stone-500">
+                  Si vous connectez aussi une API publique à ce Worker, renseignez-la pour refuser les cibles croisées et les boucles entre les deux adresses.
+                </span>
+              </Field>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-stone-800">
+                    Instructions Cloudflare Worker — modes self et custom_domain :
+                  </span>
+                  <div className="flex flex-wrap gap-2">
                     <button
                       type="button"
                       onClick={() => {
@@ -1613,16 +1699,25 @@ export function SettingsForm({ initial, initialTab }: Props) {
                           flash("Renseignez d’abord un API Domain et un Checkout Domain valides.", "err");
                           return;
                         }
+                        if (!workerCheckoutUpstream) {
+                          flash("Renseignez le Checkout amont avant de copier le Worker.", "err");
+                          return;
+                        }
                         try {
                           const code = generatePayGateCloudflareWorker({
                             customCheckoutDomain: checkoutDomain,
+                            cloakMode: form.paygate?.cloakMode ?? "self",
                             upstreamApiDomain: apiDomain,
+                            upstreamCheckoutDomain: workerCheckoutUpstream,
+                            publicApiDomain: workerPublicApiDomain || undefined,
                             fallbackUrl: form.url,
                           });
-                          void navigator.clipboard.writeText(code).then(() => {
-                            setWorkerCopied(true);
-                            setTimeout(() => setWorkerCopied(false), 2500);
-                          });
+                          void navigator.clipboard.writeText(code)
+                            .then(() => {
+                              setWorkerCopied(true);
+                              setTimeout(() => setWorkerCopied(false), 2500);
+                            })
+                            .catch(() => flash("La copie du Worker a été refusée par le navigateur.", "err"));
                         } catch (error) {
                           flash(error instanceof Error ? error.message : "Worker invalide.", "err");
                         }
@@ -1638,27 +1733,57 @@ export function SettingsForm({ initial, initialTab }: Props) {
                         "Copier le code Cloudflare Worker"
                       )}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => void onVerifyCheckout()}
+                      disabled={verifyingCheckout || checkoutDisplay.state === "missing"}
+                      className="rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {verifyingCheckout ? "Vérification…" : "Vérifier le Checkout (lecture seule)"}
+                    </button>
                   </div>
-                  <ol className="list-decimal pl-5 text-xs text-stone-600 space-y-1 leading-relaxed">
-                    <li>
-                      Dans Cloudflare (gratuit) : <strong>Compute → Workers &amp; Pages → Create application → Hello World → Deploy</strong>.
-                    </li>
-                    <li>
-                      Cliquez sur <strong>Edit code</strong>, remplacez tout par le code copié ci-dessus puis cliquez sur <strong>Deploy</strong>.
-                    </li>
-                    <li>
-                      Dans l’onglet <strong>Settings → Domains &amp; Routes → Add → Custom Domain</strong> du Worker, saisissez votre sous-domaine (ex. <code className="font-mono">{`pay.${form.domain || "votredomaine.com"}`}</code>) : Cloudflare crée le certificat SSL automatiquement.
-                    </li>
-                  </ol>
                 </div>
+
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  {form.paygate?.cloakMode === "self" ? (
+                    <>
+                      En mode <strong>self</strong>, la passerelle publique NOKHBA reste{" "}
+                      <code className="font-mono font-bold">{(form.url || "").replace(/\/+$/, "")}/pay/card/[ref]</code>.
+                      Le Worker ne remplace pas cette URL : il sert uniquement si le Checkout Domain pointe vers ce proxy.
+                    </>
+                  ) : (
+                    <>
+                      En mode <strong>custom_domain</strong>, le Checkout peut être votre domaine personnalisé ou une adresse workers.dev complète.
+                    </>
+                  )}
+                </p>
+                <p className="text-xs text-stone-600 leading-relaxed">
+                  Le Worker route <code className="font-mono">/control/*</code> vers l’API dédiée et <code className="font-mono">process-payment.php</code> / <code className="font-mono">pay.php</code> vers le Checkout amont. Il refuse toute cible égale à un domaine public du Worker.
+                </p>
+                <ol className="list-decimal pl-5 text-xs text-stone-600 space-y-1 leading-relaxed">
+                  <li>
+                    Dans Cloudflare : <strong>Compute → Workers &amp; Pages → Create application → Hello World → Deploy</strong>, puis <strong>Edit code</strong> pour coller le code copié.
+                  </li>
+                  <li>
+                    Dans <strong>Domains &amp; Routes</strong>, connectez l’adresse Checkout complète : votre domaine personnalisé ou votre adresse workers.dev complète, jamais seulement <code className="font-mono">workers.dev</code>.
+                  </li>
+                  <li>
+                    Copier ou déployer le code ne prouve pas son fonctionnement. Utilisez le contrôle en lecture seule ci-dessus ; aucun paiement ni session PayGate n’est créé.
+                  </li>
+                </ol>
+                <p
+                  className={`rounded-lg px-3 py-2 text-xs leading-relaxed ${
+                    checkoutDisplay.state === "verified"
+                      ? "bg-emerald-50 text-emerald-800"
+                      : "bg-amber-50 text-amber-800"
+                  }`}
+                >
+                  <strong>{checkoutDisplay.label}</strong>. {checkoutDisplay.state === "verified"
+                    ? "Preuve temporaire du contrôle GET /control/provider-status/ ; aucun paiement ni session créé."
+                    : "La validité syntaxique ne prouve pas le déploiement ; effectuez le contrôle technique avant de parler de Checkout vérifié."}
+                </p>
               </div>
-            ) : (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 text-xs text-emerald-900 leading-relaxed">
-                <strong>Mode intégré :</strong> après validation des deux domaines, vos clients ouvrent{" "}
-                <code className="font-mono font-bold">{form.url.replace(/\/+$/, "")}/pay/card/…</code>{" "}
-                sur votre propre certificat HTTPS. Notre serveur appelle <code className="font-mono">process-payment.php</code> sur le Checkout personnel, jamais sur l’API, puis redirige vers le processeur officiel sans exposer les anciens domaines PayGate au navigateur.
-              </div>
-            )}
+            </div>
           </div>
         </div>
       )}

@@ -66,6 +66,10 @@ import {
 import { deliveryAcceptUrl } from "@/lib/delivery-kit";
 import { sendDeliveryLinkEmail } from "@/lib/delivery-notifications";
 import { resolveSiteOrigin } from "@/lib/site-identity";
+import {
+  verifyPayGateCheckoutDeployment,
+  type PayGateCheckoutVerificationProof,
+} from "@/lib/paygate-core";
 import { reviewPhoneCardPayment } from "@/lib/phone-card-payments";
 import { phoneCardAutoDeliveryMessage } from "@/lib/phone-card-core";
 
@@ -73,6 +77,38 @@ export interface ActionResult {
   ok: boolean;
   error?: string;
   message?: string;
+}
+
+export interface PayGateCheckoutVerificationResult extends ActionResult {
+  verification?: PayGateCheckoutVerificationProof;
+}
+
+/**
+ * Vérifie seulement la joignabilité technique du Checkout via son endpoint de
+ * statut en lecture seule. Cette action ne crée aucune session PayGate et ne
+ * lance aucun paiement ; elle ne modifie aucune configuration ou base de données.
+ */
+export async function verifyPayGateCheckoutAction(input: {
+  apiDomain?: string;
+  checkoutDomain?: string;
+}): Promise<PayGateCheckoutVerificationResult> {
+  await requireAdmin();
+  try {
+    const verification = await verifyPayGateCheckoutDeployment({
+      apiDomain: input?.apiDomain ?? "",
+      checkoutDomain: input?.checkoutDomain ?? "",
+    });
+    return {
+      ok: true,
+      verification,
+      message: "Checkout vérifié par un contrôle HTTPS en lecture seule. Aucun paiement ni session créé.",
+    };
+  } catch (error) {
+    return {
+      ok: false,
+      error: error instanceof Error ? error.message : "Vérification technique impossible.",
+    };
+  }
 }
 
 function firstIssue(error: z.ZodError): string {

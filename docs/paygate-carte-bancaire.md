@@ -14,8 +14,8 @@ Cette passerelle permet aux clients d’acheter des codes (`/codes`) ou de régl
 
 1. Ouvrez votre portefeuille personnel non-custodial (**MetaMask**, **Rabby**, **Trust Wallet** ou **Ledger**) sur le réseau **Polygon (POL / MATIC)** et copiez votre adresse de réception (`0x…`, 42 caractères).
    - ⚠️ **Ne copiez jamais l’adresse du contrat officiel du jeton USDC** (`0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359`) : le système la bloque automatiquement par sécurité, car y envoyer des fonds les brûlerait.
-2. Dans le tableau de bord PayGate, obtenez votre **endpoint API dédié** (`api-….paygate.to`) — ou configurez votre **domaine API personnel** derrière un reverse proxy — et configurez un **domaine Checkout personnel** (par exemple `checkout.votredomaine.com`) ou votre adresse Cloudflare complète se terminant par `.workers.dev`. Ne réutilisez jamais un ancien domaine partagé PayGate.
-3. Connectez-vous à **`/admin/settings`** → onglet **« Carte bancaire (PayGate.to) »** et renseignez obligatoirement **API Domain** et **Checkout Domain**. Les appels `/control/*` utilisent l’API ; `process-payment.php` et `pay.php` utilisent le Checkout.
+2. Dans le tableau de bord PayGate, obtenez votre **endpoint API dédié** (`api-….paygate.to`) — ou configurez votre **domaine API personnel** derrière un reverse proxy pour les appels directs — et configurez un **domaine Checkout personnel** (par exemple `checkout.votredomaine.com`) ou votre adresse Cloudflare complète se terminant par `.workers.dev`. Ne réutilisez jamais un ancien domaine partagé PayGate. Pour générer un Worker, renseignez aussi explicitement son **Checkout amont** ; il n’est jamais déduit de l’API.
+3. Connectez-vous à **`/admin/settings`** → onglet **« Carte bancaire (PayGate.to) »** et renseignez obligatoirement **API Domain** et **Checkout Domain**. Les appels `/control/*` utilisent l’API ; `process-payment.php` et `pay.php` utilisent le Checkout. En mode **self**, l’URL publique reste `/pay/card/[ref]` ; le Worker ne la remplace pas.
 4. Collez votre adresse `0x…`, ajustez au besoin :
    - **Minimum de commande par carte** : `15 $` recommandé (les processeurs mondiaux exigent généralement entre 10 $ et 15 $) ;
    - **Majoration frais carte (%)** : `5 %` par défaut pour absorber la commission processeur/conversion ;
@@ -47,18 +47,21 @@ Aucune livraison ni validation de commande n’est jamais déclenchée sans la v
 
 Les anciens domaines publics partagés PayGate ne sont **pas** des valeurs de configuration valides et ne sont jamais utilisés comme repli. Ils peuvent être bloqués par des antivirus ou des filtres DNS ; surtout, la documentation PayGate actuelle refuse leur utilisation. Un endpoint API dédié **ou** un domaine API personnel, et un Checkout personnel (ou une adresse `.workers.dev` complète), sont donc obligatoires.
 
-Deux modes d’ouverture sont intégrés dans `/admin/settings` → **« Carte bancaire (PayGate.to) »** :
+Deux modes d’ouverture sont intégrés dans `/admin/settings` → **« Carte bancaire (PayGate.to) »**. La validité syntaxique d’un domaine ne prouve pas son déploiement.
 
 ### Niveau A — Passerelle intégrée sur votre propre domaine (`/pay/card/[ref]`)
 - Le navigateur du client ouvre `https://votredomaine.com/pay/card/DGC-XXXX?k=…` (protégé par un jeton HMAC-SHA256 à séparation de domaine), jamais un ancien domaine PayGate partagé.
 - Le client voit les processeurs actifs pour son montant (et peut en changer si sa banque refuse un processeur donné).
 - Lorsqu’il clique sur **Payer**, la route serveur `/api/payments/paygate/go` appelle `process-payment.php` sur le **domaine Checkout**, en transmettant le pays réel `PGTO-IPCountry`, puis extrait l’URL HTTPS du processeur agréé (`widget.wert.io`, `buy.moonpay.com`, `guardarian.com`…). Les appels `/control/*` restent sur le domaine API.
+- Si le Checkout Domain est une adresse `workers.dev` ou un domaine relié à un Worker, ce proxy reste nécessaire, mais **l’URL publique NOKHBA `/pay/card/[ref]` est conservée** en mode `self`.
 
-### Niveau B — Sous-domaine personnalisé Cloudflare Worker (`pay.votredomaine.com`) — **White-Label complet**
-Si votre domaine utilise le DNS gratuit de Cloudflare et que vous souhaitez en plus héberger en marque blanche les widgets embarqués (Stripe, Robinhood, multi-coin) directement sous `https://pay.votredomaine.com` :
-1. Dans `/admin/settings` → **Carte bancaire (PayGate.to)**, passez *Mode d’ouverture* sur **« Sous-domaine personnalisé Cloudflare »**, puis renseignez le domaine personnel dans **Checkout Domain** et votre endpoint API dédié ou votre domaine API personnel dans **API Domain**.
-2. Cliquez sur **« Copier le code Cloudflare Worker »** : la copie est refusée si l’un des deux domaines est absent ou invalide. Pour un site sans nom de domaine, utilisez l’adresse Cloudflare complète en `.workers.dev` comme Checkout.
-3. Dans Cloudflare (gratuit, 100 000 requêtes/jour) : **Workers & Pages → Create application → Hello World → Edit code → Coller → Deploy**, puis connectez le domaine Checkout au Worker. Le Worker sert de reverse proxy ; l’URL visible par le client reste sur le Checkout personnel.
-   - Si vous utilisez un domaine API personnel derrière un reverse proxy distinct, ce domaine peut être la cible du Worker.
-   - Si vous connectez **aussi** API Domain au même Worker, la cible doit être votre endpoint PayGate dédié, jamais votre propre API Domain : sinon le Worker se renverrait des requêtes en boucle. Dans ce cas, adaptez `targetHost` dans le code copié avec l’endpoint dédié.
+### Niveau B — Cloudflare Worker en modes `self` et `custom_domain`
+Le Worker peut servir de proxy dans les deux modes ; le choix du mode ne cache plus les instructions ou le bouton de génération.
+1. Renseignez **API Domain** avec l’endpoint PayGate dédié attendu pour le Worker, **Checkout Domain** avec l’adresse publique complète (domaine personnalisé ou adresse `workers.dev` complète), puis **Checkout amont** avec l’origine qui servira réellement pour `process-payment.php` et `pay.php`. Si vous connectez aussi une API publique à ce Worker, renseignez-la dans le champ facultatif correspondant. L’endpoint dédié peut être choisi comme origine Checkout si c’est le montage PayGate prévu, mais ce choix est explicite et jamais déduit silencieusement.
+2. Cliquez sur **« Copier le code Cloudflare Worker »**. La génération est refusée si un domaine est absent/invalide, si le Checkout amont est manquant, ou si une cible amont est égale à un domaine public du Worker (Checkout ou API publique déclarée).
+3. Dans Cloudflare : **Workers & Pages → Create application → Hello World → Edit code → Coller → Deploy**, puis connectez l’adresse Checkout complète dans **Domains & Routes**. Pour `workers.dev`, copiez l’adresse complète se terminant par `.workers.dev`, jamais seulement `workers.dev`.
+4. Le Worker généré route `/control/*` vers `apiTargetHost` (API dédiée) et les routes Checkout vers `checkoutTargetHost` (Checkout amont). Sur `pay.php`, `domain=` reprend l’adresse publique réellement ouverte ; il est supprimé sur `process-payment.php` et `/control/*`. Aucune cible ne doit pointer vers son propre domaine public, ce qui éviterait une boucle.
+5. Aucun ancien domaine partagé PayGate ni domaine de production implicite n’est utilisé comme repli. Une page de repli NOKHBA n’est conservée que si elle est explicitement fournie comme origine HTTPS distincte.
+
+Le bouton **« Vérifier le Checkout (lecture seule) »** effectue uniquement un `GET /control/provider-status/` via le Checkout, avec redirection manuelle et validation d’une réponse JSON. Il n’appelle ni `wallet.php`, ni `process-payment.php`, ni `payment-status.php`, et ne crée ni paiement ni session PayGate. Tant que cette preuve temporaire n’existe pas, l’administration affiche **« Domaine configuré — déploiement à vérifier »** ; **« Checkout vérifié »** n’apparaît que après ce contrôle technique réussi et pour une configuration identique.
 

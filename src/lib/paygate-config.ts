@@ -214,6 +214,12 @@ export function isValidPayGateApiDomain(value: unknown): boolean {
   return true;
 }
 
+/** Vrai uniquement pour l’endpoint PayGate dédié accepté comme amont du Worker. */
+export function isDedicatedPayGateApiDomain(value: unknown): boolean {
+  const host = parsePayGateHost(value);
+  return Boolean(host && DEDICATED_PAYGATE_API_RE.test(host));
+}
+
 export function normalizePayGateApiDomain(value: unknown): string {
   const host = parsePayGateHost(value);
   return host && isValidPayGateApiDomain(host) ? host : "";
@@ -235,6 +241,60 @@ export function isValidPayGateCheckoutDomain(value: unknown): boolean {
 export function normalizePayGateCheckoutDomain(value: unknown): string {
   const host = parsePayGateHost(value);
   return host && isValidPayGateCheckoutDomain(host) ? host : "";
+}
+
+/**
+ * Preuve produite par le contrôle admin en lecture seule. Elle est liée aux deux
+ * domaines et expire : une simple validité DNS ou syntaxique ne suffit jamais.
+ */
+export interface PayGateCheckoutVerificationProof {
+  apiDomain: string;
+  checkoutDomain: string;
+  endpoint: "/control/provider-status/";
+  checkedAt: string;
+}
+
+export type PayGateCheckoutDisplayState = "missing" | "configured" | "verified";
+
+export interface PayGateCheckoutDisplay {
+  state: PayGateCheckoutDisplayState;
+  label: "Domaine à configurer" | "Domaine configuré — déploiement à vérifier" | "Checkout vérifié";
+}
+
+/**
+ * État honnête affiché dans l’administration. La preuve doit avoir été obtenue
+ * après la configuration courante et rester récente ; elle ne peut pas être
+ * déduite de `apiDomain`/`checkoutDomain` seuls.
+ */
+export function getPayGateCheckoutDisplayState(input: {
+  apiDomain: unknown;
+  checkoutDomain: unknown;
+  verification?: PayGateCheckoutVerificationProof | null;
+  now?: number;
+}): PayGateCheckoutDisplay {
+  const apiDomain = normalizePayGateApiDomain(input.apiDomain);
+  const checkoutDomain = normalizePayGateCheckoutDomain(input.checkoutDomain);
+  if (!apiDomain || !checkoutDomain) {
+    return { state: "missing", label: "Domaine à configurer" };
+  }
+
+  const proof = input.verification;
+  const checkedAt = proof ? Date.parse(proof.checkedAt) : Number.NaN;
+  const now = input.now ?? Date.now();
+  const proofIsCurrent = Boolean(
+    proof &&
+      proof.endpoint === "/control/provider-status/" &&
+      normalizePayGateApiDomain(proof.apiDomain) === apiDomain &&
+      normalizePayGateCheckoutDomain(proof.checkoutDomain) === checkoutDomain &&
+      Number.isFinite(checkedAt) &&
+      Number.isFinite(now) &&
+      checkedAt <= now + 5 * 60 * 1000 &&
+      now - checkedAt <= 15 * 60 * 1000,
+  );
+  if (proofIsCurrent) {
+    return { state: "verified", label: "Checkout vérifié" };
+  }
+  return { state: "configured", label: "Domaine configuré — déploiement à vérifier" };
 }
 
 export function normalizePayGateProvider(value: unknown): string {
