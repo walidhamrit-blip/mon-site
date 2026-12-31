@@ -188,7 +188,7 @@ const createPaymentSchema = z
 /** Cause exacte d'un échec, remontée telle quelle au dialogue de paiement. */
 interface ErrorDetail {
   /** Origine : config serveur, base de données, passerelle ou saisie. */
-  source: "config" | "database" | "nowpayments" | "input";
+  source: "config" | "database" | "nowpayments" | "paygate" | "input";
   /** Code HTTP renvoyé par NOWPayments (null si non applicable). */
   status: number | null;
   /** Message exact (corps NOWPayments ou erreur serveur). */
@@ -227,6 +227,22 @@ function databaseDetail(error: unknown): ErrorDetail {
     source: "database",
     status: null,
     message: inProduction ? "Enregistrement impossible pour le moment." : errorMessage(error),
+  };
+}
+
+/** Détail standard pour une erreur PayGate. */
+function paygateDetail(error: unknown): ErrorDetail {
+  // En production, le message brut du fournisseur n'est jamais renvoyé au
+  // client (fuite d'information). Le détail complet reste côté serveur.
+  const inProduction = process.env.NODE_ENV === "production";
+  return {
+    source: "paygate",
+    status: isPayGateError(error) ? error.status : null,
+    message: inProduction
+      ? "Le service de paiement est temporairement indisponible."
+      : error instanceof Error
+        ? error.message
+        : String(error),
   };
 }
 
@@ -580,11 +596,7 @@ async function payExistingOrder(
       });
     } catch (error) {
       if (isPayGateError(error)) {
-        return errorResponse(error.code, error.status, {
-          source: error.status >= 500 ? "config" : "input",
-          status: error.status,
-          message: error.message,
-        });
+        return errorResponse(error.code, error.status, paygateDetail(error));
       }
       return errorResponse("gateway_error", 502, gatewayDetail(error));
     }
@@ -830,11 +842,7 @@ async function createFlexibleOrder(
     } catch (error) {
       await db.delete(orders).where(eq(orders.id, orderId)).catch(() => null);
       if (isPayGateError(error)) {
-        return errorResponse(error.code, error.status, {
-          source: error.status >= 500 ? "config" : "input",
-          status: error.status,
-          message: error.message,
-        });
+        return errorResponse(error.code, error.status, paygateDetail(error));
       }
       return errorResponse("gateway_error", 502, gatewayDetail(error));
     }
@@ -1236,11 +1244,7 @@ export async function POST(req: Request) {
     } catch (error) {
       await db.delete(orders).where(eq(orders.groupRef, baseRef)).catch(() => null);
       if (isPayGateError(error)) {
-        return errorResponse(error.code, error.status, {
-          source: error.status >= 500 ? "config" : "input",
-          status: error.status,
-          message: error.message,
-        });
+        return errorResponse(error.code, error.status, paygateDetail(error));
       }
       return errorResponse("gateway_error", 502, gatewayDetail(error));
     }

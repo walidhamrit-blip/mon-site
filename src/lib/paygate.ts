@@ -251,10 +251,11 @@ export async function createPayGateCardSession(input: {
   }
 
   if (res.status >= 300 && res.status < 400) {
+    console.error(`[paygate] wallet.php redirection inattendue : HTTP ${res.status}`);
     throw new PayGateError(
       "paygate_redirect",
       502,
-      `PayGate.to a renvoyé une redirection inattendue (HTTP ${res.status}).`,
+      "Le service de paiement a renvoyé une réponse inattendue.",
     );
   }
 
@@ -276,11 +277,15 @@ export async function createPayGateCardSession(input: {
     typeof payload.ipn_token !== "string" ||
     !payload.ipn_token.trim()
   ) {
-    const detail = payload?.message || rawText.slice(0, 180) || `HTTP ${res.status}`;
+    // Détail brut du fournisseur (message payload / corps de la réponse)
+    // journalisé côté serveur, mais jamais exposé au client.
+    console.error(
+      `[paygate] wallet.php refusé la création de session : HTTP ${res.status} · ${payload?.message || rawText.slice(0, 200) || "réponse vide"}`,
+    );
     throw new PayGateError(
       "paygate_wallet_failed",
       502,
-      `PayGate.to a refusé la création de session (${detail}).`,
+      "Le service de paiement n'a pas pu créer la session.",
     );
   }
 
