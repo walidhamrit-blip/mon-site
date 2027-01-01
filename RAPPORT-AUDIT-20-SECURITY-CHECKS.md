@@ -200,9 +200,10 @@ Tous les workflows obligatoires sont **verts (success)** sur les commits de la b
 | **Toutes les 7 workflows** | `fd0da3a` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
 | **Toutes les 7 workflows** | `1744ebf` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
 | **Toutes les 7 workflows** | `6b09afc` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
-| **Toutes les 7 workflows** | `03fa639` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) — **dernier commit documentaire** |
+| **Toutes les 7 workflows** | `03fa639` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
+| **Toutes les 7 workflows** | `ca8f8d8` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) — **commit de synchronisation vérifié au début de la mission de clôture** |
 
-Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`, `6b09afc` et `03fa639` (corrections documentaires) ont une **CI entièrement verte** : les 7 workflows obligatoires passent. Le commit `03fa639` est le **dernier commit documentaire** ; sa CI est verte (7/7 workflows success).
+Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`, `6b09afc`, `03fa639` et `ca8f8d8` (corrections documentaires) ont une **CI entièrement verte** : les 7 workflows obligatoires passent. Le commit `ca8f8d8` a une **CI vérifiée sur GitHub : 7/7 workflows success**.
 
 > **Note** : les workflows « Crons externes » échouent sur le base `main` (`0cef44e`) — ce sont des crons externes indépendants de ce travail (hors périmètre). Dépendabot signale **16 vulnérabilités sur `main`** (3 high, 10 moderate, 3 low) — **hors périmètre** de cette mission.
 
@@ -238,7 +239,7 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`,
 - **Titre** : « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) »
 - **Body** : révisé (correction des chiffres et de la description du point 19).
 - **Branche** : `arena/67d41383-mon-site` (base `0cef44e` de `main`).
-- **Commits** (base `0cef44e` → HEAD `03fa639`) :
+- **Commits** (base `0cef44e` → HEAD `ca8f8d8` — **HEAD vérifié au début de la mission de clôture**) :
   - `dfcdbbc` — « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) » (7 fichiers, +97/-15) — PR #467.
   - `da2b3d7` — « secu: contre-audit 20 checks — masquage fuites PayGate, sessionStorage jetons, test dédié » (6 fichiers, +179/-27).
   - `b57a017` — « docs: rapport final audit 20 security checks — verdicts et preuves ».
@@ -249,8 +250,11 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`,
   - `51cba15` — « docs: corriger le rapport d'audit 20 checks (erreurs factuelles) » — rapport + body PR.
   - `fd0da3a` — « docs: lever 3 incohérences du rapport (points 03, 15, 20) » — CI entièrement verte.
   - `1744ebf` — « docs: corriger références points 01/06, preuve point 20, §7, body PR » — CI entièrement verte.
-  - `6b09afc` — « docs: corriger références 01/06/15, déclasser point 20, sync §2/§5/§6/§7/§8 + body PR » — commit précédent, CI entièrement verte.
-  - `03fa639` — « docs: corriger attribution CSP point 01, couverture exacte point 06, préciser scan point 20, sync §5/§7 + body PR » — **dernier commit documentaire** (**dernière synchronisation documentaire**), CI entièrement verte.
+  - `6b09afc` — « docs: corriger références 01/06/15, déclasser point 20, sync §2/§5/§6/§7/§8 + body PR » — CI entièrement verte.
+  - `03fa639` — « docs: corriger attribution CSP point 01, couverture exacte point 06, préciser scan point 20, sync §5/§7 + body PR » — CI entièrement verte.
+  - `ca8f8d8` — « docs: synchroniser HEAD PR #467 — §3.4/§5/§7 + body PR » — **commit de synchronisation précédent** (HEAD vérifié au début de cette mission), CI entièrement verte.
+
+> **Convention documentaire (sans autoréférence)** : ce rapport décrit le **HEAD vérifié** `ca8f8d8`. Le **nouveau commit documentaire** (closurent de cette mission) n'est pas référencé dans ce rapport — son SHA est communiqué dans la livraison et dans le body PR #467, après son push. Cela évite de recommencer indéfiniment une modification du rapport uniquement pour actualiser son propre SHA.
 
 ## 8. Conclusion
 
