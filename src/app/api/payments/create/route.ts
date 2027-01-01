@@ -13,10 +13,15 @@ import {
 import { collectAllDemos } from "@/lib/site-types";
 import {
   createInvoice,
-  isNowPaymentsError,
   nowPaymentsConfigured,
   type CreatedInvoice,
 } from "@/lib/nowpayments";
+import {
+  gatewayDetail,
+  databaseDetail,
+  paygateDetail,
+  logPaymentError,
+} from "@/lib/payment-error-response";
 import {
   isInstallmentCount,
   splitAmount,
@@ -185,13 +190,13 @@ const createPaymentSchema = z
     },
   );
 
-/** Cause exacte d'un échec, remontée telle quelle au dialogue de paiement. */
+/** Détail d'erreur renvoyé au client (structure identique au module pur). */
 interface ErrorDetail {
   /** Origine : config serveur, base de données, passerelle ou saisie. */
   source: "config" | "database" | "nowpayments" | "paygate" | "input";
   /** Code HTTP renvoyé par NOWPayments (null si non applicable). */
   status: number | null;
-  /** Message exact (corps NOWPayments ou erreur serveur). */
+  /** Message public contrôlé, sans aucun détail interne. */
   message: string;
 }
 
@@ -199,52 +204,11 @@ function errorResponse(error: string, httpStatus: number, detail: ErrorDetail) {
   return NextResponse.json({ ok: false, error, detail }, { status: httpStatus });
 }
 
-/** Message d'erreur exploitable depuis une exception. */
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Détail standard pour une erreur NOWPayments. */
-function gatewayDetail(error: unknown): ErrorDetail {
-  // En production, le message brut de la passerelle n'est jamais renvoyé
-  // au client (fuite d'information). Le détail complet reste côté serveur
-  // dans les logs. Hors production, il est utile pour le diagnostic local.
-  const inProduction = process.env.NODE_ENV === "production";
-  return {
-    source: "nowpayments",
-    status: isNowPaymentsError(error) ? error.status : null,
-    message: inProduction ? "Paiement temporairement indisponible." : errorMessage(error),
-  };
-}
-
-/** Détail standard pour une erreur de base de données. */
-function databaseDetail(error: unknown): ErrorDetail {
-  // En production, le message brut de la base (qui peut contenir des
-  // fragments de chaîne de connexion ou des détails de schéma) n'est jamais
-  // renvoyé au client. Le détail complet reste côté serveur dans les logs.
-  const inProduction = process.env.NODE_ENV === "production";
-  return {
-    source: "database",
-    status: null,
-    message: inProduction ? "Enregistrement impossible pour le moment." : errorMessage(error),
-  };
-}
-
-/** Détail standard pour une erreur PayGate. */
-function paygateDetail(error: unknown): ErrorDetail {
-  // En production, le message brut du fournisseur n'est jamais renvoyé au
-  // client (fuite d'information). Le détail complet reste côté serveur.
-  const inProduction = process.env.NODE_ENV === "production";
-  return {
-    source: "paygate",
-    status: isPayGateError(error) ? error.status : null,
-    message: inProduction
-      ? "Le service de paiement est temporairement indisponible."
-      : error instanceof Error
-        ? error.message
-        : String(error),
-  };
-}
+// `gatewayDetail` / `databaseDetail` / `paygateDetail` sont importés du
+// module PUR `@/lib/payment-error-response` : le masquage est TOUJOURS
+// actif (pas de condition `NODE_ENV`), y compris en Preview / Staging.
+// `logPaymentError` produit des logs structurés et expurgés (code + statut
+// uniquement, jamais le corps brut du fournisseur).
 
 /** Paramètres de paiement communs (retour NOWPayments → nos pages). */
 function paymentUrls(req: Request, ref: string, trackingToken?: string | null, locale: Locale = "ar") {
@@ -334,7 +298,7 @@ async function createFlexibleManualOrder(
       .returning({ id: orders.id });
     orderId = inserted[0]?.id ?? 0;
   } catch (error) {
-    console.error("[payments] création commande flexible manuelle impossible :", errorMessage(error));
+    logPaymentError("payments.flex_manual_create_failed", error);
     return errorResponse("save_failed", 500, databaseDetail(error));
   }
 
@@ -403,7 +367,7 @@ async function attachManualPayment(
           "Cette référence est déjà rattachée à une commande. Ne la ressaisissez pas : contactez-nous avec votre référence.",
       });
     }
-    console.error("[payments] paiement manuel non enregistré :", errorMessage(error));
+    logPaymentError("payments.manual_payment_not_recorded", error);
     return errorResponse("save_failed", 500, databaseDetail(error));
   }
 
@@ -433,10 +397,9 @@ async function attachManualPayment(
       );
     }
   } catch (error) {
-    console.warn(
-      "[manual-payment] notification admin impossible :",
-      error instanceof Error ? error.message : error,
-    );
+    // Message brut de notification (peut contenir des détails internes) :
+    // log structuré sans message.
+    logPaymentError("payments.admin_notification_failed", error);
   }
 
   const baseUrl = siteBaseUrl(req);
@@ -658,10 +621,7 @@ async function payExistingOrder(
       ...urls,
     });
   } catch (error) {
-    console.error(
-      "[payments] NOWPayments refusé (tranche) :",
-      errorMessage(error),
-    );
+    logPaymentError("payments.nowpayments_installment_rejected", error);
     // Aucune facture créée : la commande existe déjà, inutile de la
     // supprimer — le client pourra réessayer depuis la page de suivi.
     return errorResponse("gateway_error", 502, gatewayDetail(error));
@@ -696,10 +656,7 @@ async function payExistingOrder(
       });
     }
   } catch (error) {
-    console.error(
-      "[payments] lien commande impossible :",
-      error instanceof Error ? error.message : error,
-    );
+    logPaymentError("payments.order_link_failed", error);
   }
 
   return NextResponse.json({
@@ -810,10 +767,7 @@ async function createFlexibleOrder(
       .returning({ id: orders.id });
     orderId = inserted[0]?.id ?? 0;
   } catch (error) {
-    console.error(
-      "[payments] création commande flexible impossible :",
-      errorMessage(error),
-    );
+    logPaymentError("payments.flexible_create_failed", error);
     return errorResponse("save_failed", 500, databaseDetail(error));
   }
 
@@ -883,10 +837,7 @@ async function createFlexibleOrder(
       ...urls,
     });
   } catch (error) {
-    console.error(
-      "[payments] NOWPayments refusé (flexible) :",
-      errorMessage(error),
-    );
+    logPaymentError("payments.nowpayments_flexible_rejected", error);
     // Aucune facture → on retire la ligne orpheline.
     await db.delete(orders).where(eq(orders.id, orderId)).catch(() => null);
     return errorResponse("gateway_error", 502, gatewayDetail(error));
@@ -899,10 +850,7 @@ async function createFlexibleOrder(
       .set({ paymentUrl: invoice.invoice_url, updatedAt: new Date() })
       .where(eq(orders.id, orderId));
   } catch (error) {
-    console.error(
-      "[payments] lien commande flexible impossible :",
-      error instanceof Error ? error.message : error,
-    );
+    logPaymentError("payments.flexible_order_link_failed", error);
   }
 
   return NextResponse.json({
@@ -1015,10 +963,7 @@ export async function POST(req: Request) {
         data.email,
       );
     } catch (error) {
-      console.error(
-        "[payments] paiement d'une tranche impossible :",
-        errorMessage(error),
-      );
+      logPaymentError("payments.installment_save_failed", error);
       return errorResponse("save_failed", 500, databaseDetail(error));
     }
   }
@@ -1038,7 +983,7 @@ export async function POST(req: Request) {
         manualPayment: data.manualPayment,
       });
       } catch (error) {
-        console.error("[payments] paiement manuel flexible impossible :", errorMessage(error));
+        logPaymentError("payments.flexible_manual_failed", error);
         return errorResponse("save_failed", 500, databaseDetail(error));
       }
     }
@@ -1054,10 +999,7 @@ export async function POST(req: Request) {
         paymentMethod: usesPayGate ? "paygate" : "nowpayments",
       });
     } catch (error) {
-      console.error(
-        "[payments] paiement flexible impossible :",
-        errorMessage(error),
-      );
+      logPaymentError("payments.flexible_failed", error);
       return errorResponse("save_failed", 500, databaseDetail(error));
     }
   }
@@ -1189,10 +1131,7 @@ export async function POST(req: Request) {
     firstOrderId =
       inserted.find((row) => row.ref === baseRef)?.id ?? inserted[0]?.id ?? 0;
   } catch (error) {
-    console.error(
-      "[payments] création commande impossible :",
-      errorMessage(error),
-    );
+    logPaymentError("payments.order_create_failed", error);
     return errorResponse("save_failed", 500, databaseDetail(error));
   }
 
@@ -1290,7 +1229,7 @@ export async function POST(req: Request) {
       ...paymentUrls(req, baseRef, tracking.token, data.locale ?? "ar"),
     });
   } catch (error) {
-    console.error("[payments] NOWPayments refusé :", errorMessage(error));
+    logPaymentError("payments.nowpayments_rejected", error);
     // Aucune facture : on retire tout le groupe de tranches pour ne
     // pas laisser de lignes orphelines.
     await db.delete(orders).where(eq(orders.groupRef, baseRef)).catch(() => null);
@@ -1307,7 +1246,7 @@ export async function POST(req: Request) {
       })
       .where(eq(orders.id, firstOrderId));
   } catch (error) {
-    console.error("[payments] lien commande impossible :", error instanceof Error ? error.message : error);
+    logPaymentError("payments.plan_order_link_failed", error);
   }
 
   return NextResponse.json({

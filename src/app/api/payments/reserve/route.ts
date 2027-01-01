@@ -13,7 +13,6 @@ import {
 import { resolveDemoClassification } from "@/lib/classification";
 import {
   createInvoice,
-  isNowPaymentsError,
   nowPaymentsConfigured,
   type CreatedInvoice,
 } from "@/lib/nowpayments";
@@ -43,6 +42,11 @@ import { sendManualPaymentReviewNotice } from "@/lib/digital-emails";
 import { adminNoticeFailureDetail } from "@/lib/digital-email-log-core";
 import { enforceSameOrigin } from "@/lib/csrf";
 import { localizedPath } from "@/lib/locale";
+import {
+  gatewayDetail,
+  databaseDetail,
+  logPaymentError,
+} from "@/lib/payment-error-response";
 
 /**
  * Réservation prioritaire : le client verse un petit acompte (1 $ par
@@ -56,7 +60,7 @@ import { localizedPath } from "@/lib/locale";
  */
 
 interface ErrorDetail {
-  source: "config" | "database" | "nowpayments" | "input";
+  source: "config" | "database" | "nowpayments" | "paygate" | "input";
   status: number | null;
   message: string;
 }
@@ -65,21 +69,11 @@ function errorResponse(error: string, httpStatus: number, detail: ErrorDetail) {
   return NextResponse.json({ ok: false, error, detail }, { status: httpStatus });
 }
 
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-function gatewayDetail(error: unknown): ErrorDetail {
-  return {
-    source: "nowpayments",
-    status: isNowPaymentsError(error) ? error.status : null,
-    message: errorMessage(error),
-  };
-}
-
-function databaseDetail(error: unknown): ErrorDetail {
-  return { source: "database", status: null, message: errorMessage(error) };
-}
+// `gatewayDetail` / `databaseDetail` sont importés du module PUR
+// `@/lib/payment-error-response` : le masquage est TOUJOURS actif (pas de
+// condition `NODE_ENV`), y compris en Preview / Staging. `logPaymentError`
+// produit des logs structurés et expurgés (code + statut uniquement, jamais
+// le corps brut du fournisseur).
 
 /* Limitation par IP + empreinte UA (cf. src/lib/rate-limit.ts) : évite
  * qu'une même personne crée des dizaines de factures de 1 $.
@@ -314,7 +308,7 @@ export async function POST(req: Request) {
       .returning({ id: orders.id });
     orderId = inserted[0]?.id ?? 0;
   } catch (error) {
-    console.error("[reservation] création commande impossible :", errorMessage(error));
+    logPaymentError("reservation.order_create_failed", error);
     return errorResponse("save_failed", 500, databaseDetail(error));
   }
 
@@ -354,7 +348,7 @@ export async function POST(req: Request) {
             "Cette référence est déjà rattachée à une commande. Ne la ressaisissez pas : contactez-nous avec votre référence.",
         });
       }
-      console.error("[reservation] paiement manuel non enregistré :", errorMessage(error));
+      logPaymentError("reservation.manual_payment_not_recorded", error);
       return errorResponse("save_failed", 500, databaseDetail(error));
     }
 
@@ -371,17 +365,16 @@ export async function POST(req: Request) {
       config.url,
       config.email,
     ).catch((error: unknown) => {
-      console.warn(
-        "[reservation] notification admin impossible :",
-        errorMessage(error),
-      );
+      // Message brut de notification (peut contenir des détails internes) :
+      // log structuré sans message.
+      logPaymentError("reservation.admin_notification_failed", error);
       return null;
     });
     if (notice && !notice.ok) {
-      console.warn(
-        "[reservation] notification admin non envoyée :",
-        adminNoticeFailureDetail(notice),
-      );
+      // `adminNoticeFailureDetail` contient un message d'erreur brut
+      // (provider / error) : il n'est JAMAIS journalisé. Log structuré sans
+      // détail brut.
+      logPaymentError("reservation.admin_notice_failed", null);
     }
 
     return NextResponse.json(
@@ -473,7 +466,7 @@ export async function POST(req: Request) {
       cancelUrl: `${baseUrl}${localizedPath(`/pay/cancel?${trackingParams}`, data.locale ?? "ar")}`,
     });
   } catch (error) {
-    console.error("[reservation] NOWPayments refusé :", errorMessage(error));
+    logPaymentError("reservation.nowpayments_rejected", error);
     // Aucune facture → on retire la ligne orpheline.
     await db.delete(orders).where(eq(orders.id, orderId)).catch(() => null);
     return errorResponse("gateway_error", 502, gatewayDetail(error));
@@ -485,10 +478,7 @@ export async function POST(req: Request) {
       .set({ paymentUrl: invoice.invoice_url, updatedAt: new Date() })
       .where(eq(orders.id, orderId));
   } catch (error) {
-    console.error(
-      "[reservation] lien facture impossible :",
-      errorMessage(error),
-    );
+    logPaymentError("reservation.invoice_link_failed", error);
   }
 
   return NextResponse.json({

@@ -5,6 +5,7 @@ import {
   DigitalOrderError,
 } from "@/lib/digital-orders";
 import { isNowPaymentsError } from "@/lib/nowpayments";
+import { logPaymentError } from "@/lib/payment-error-response";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
   pendingCheckoutGuardResponse,
@@ -139,7 +140,9 @@ export async function POST(req: Request) {
       );
     }
     if (isNowPaymentsError(error)) {
-      console.error("[digital][checkout] NOWPayments :", error.message);
+      // Message brut de NOWPayments n'est JAMAIS journalisé : log structuré
+      // expurgé (code + statut) uniquement.
+      logPaymentError("digital.checkout.nowpayments_error", error);
       return NextResponse.json(
         {
           ok: false,
@@ -149,10 +152,9 @@ export async function POST(req: Request) {
         { status: 502 },
       );
     }
-    console.error(
-      "[digital][checkout] échec :",
-      error instanceof Error ? error.message : error,
-    );
+    // Message brut d'erreur serveur n'est JAMAIS journalisé : log structuré
+    // sans message.
+    logPaymentError("digital.checkout.failed", error);
     return NextResponse.json(
       { ok: false, error: "checkout_failed", message: "Commande impossible pour le moment." },
       { status: 500 },

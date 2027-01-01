@@ -139,7 +139,9 @@ async function loadKnowledge(): Promise<SiteKnowledge> {
     products = snapshot.products;
     snapshotDegraded = snapshot.degraded;
   } catch (error) {
-    console.error("[/api/chat] catalogue digital indisponible :", error instanceof Error ? error.message : error);
+    // Message brut d'erreur (peut contenir des détails internes / URL) n'est
+    // JAMAIS journalisé : log structuré sans message.
+    console.error("[/api/chat] catalogue digital indisponible : échec (détail non journalisé)");
   }
   const degraded = snapshotDegraded || digitalCatalogStatus().degraded;
   const value = buildSiteKnowledge({ config: site.config, content: site.content, digitalProducts: products, degraded });
@@ -331,7 +333,8 @@ export async function POST(req: Request): Promise<Response> {
   try {
     knowledge = await loadKnowledge();
   } catch (error) {
-    console.error("[/api/chat] connaissance du site indisponible :", error);
+    // Message brut d'erreur n'est JAMAIS journalisé : log structuré sans message.
+    console.error("[/api/chat] connaissance du site indisponible : échec (détail non journalisé)");
     return json({ error: "Assistant temporairement indisponible." }, { status: 503 });
   }
 
@@ -359,8 +362,13 @@ export async function POST(req: Request): Promise<Response> {
   } catch (error) {
     // Détail côté serveur uniquement ; le visiteur reçoit la réponse locale
     // sans aucun détail interne (pas de message LLM/passerelle exposé).
-    const message = error instanceof Error ? (error.name === "AbortError" ? `timeout après ${LLM_TIMEOUT_MS} ms` : error.message) : String(error);
-    console.error(`[/api/chat] échec LLM (${provider.name}, ${provider.model}) : ${message}`);
+    // Le message brut de l'erreur LLM (peut contenir URL interne, clé,
+    // détail réseau) n'est JAMAIS journalisé : seul le type (timeout /
+    // erreur) et le provider sont conservés.
+    const isTimeout = error instanceof Error && error.name === "AbortError";
+    console.error(
+      `[/api/chat] échec LLM (${provider.name}, ${provider.model}) : ${isTimeout ? "timeout" : "erreur"} (détail non journalisé)`,
+    );
     return json({ ...local, provider: provider.name, fallback: "llm_error" });
   } finally {
     clearTimeout(timer);

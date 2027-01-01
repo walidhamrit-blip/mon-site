@@ -16,11 +16,15 @@ const code = (source) =>
  * `PayGateError` consommées par le client portent un message générique.
  */
 
-test("PayGate : l'erreur `paygate_wallet_failed` n'expose ni payload.message ni rawText", () => {
+test("PayGate : l'erreur `paygate_wallet_failed` n'expose ni payload.message ni rawText (client ni logs)", () => {
   const source = code(read("/src/lib/paygate.ts"));
   const idx = source.indexOf('"paygate_wallet_failed"');
   const block = source.slice(Math.max(0, idx - 600), idx + 300);
-  assert.match(block, /console\.error/, "le détail brut doit être journalisé côté serveur");
+  // Journalisation structurée expurgée côté serveur (logPaymentError).
+  assert.match(block, /logPaymentError/, "le log structuré doit être appelé côté serveur");
+  // Le corps brut (payload.message / rawText) n'est JAMAIS journalisé.
+  assert.doesNotMatch(block, /logPaymentError\([^)]*payload\?\.message/, "le corps brut payload.message ne doit pas être journalisé");
+  assert.doesNotMatch(block, /logPaymentError\([^)]*rawText/, "le corps brut rawText ne doit pas être journalisé");
   assert.doesNotMatch(
     block,
     /throw new PayGateError\(\s*"paygate_wallet_failed"[\s\S]{0,80}(payload\?\.message|rawText\.slice)/,
@@ -29,20 +33,23 @@ test("PayGate : l'erreur `paygate_wallet_failed` n'expose ni payload.message ni 
   assert.match(block, /Le service de paiement n'a pas pu créer la session/);
 });
 
-test("PayGate : l'erreur `paygate_redirect` n'expose pas le statut HTTP brut au client", () => {
+test("PayGate : l'erreur `paygate_redirect` n'expose pas le statut HTTP brut au client (log structuré)", () => {
   const source = code(read("/src/lib/paygate.ts"));
   const idx = source.indexOf('"paygate_redirect"');
   const block = source.slice(Math.max(0, idx - 400), idx + 300);
-  assert.match(block, /console\.error/, "le statut doit être journalisé côté serveur");
+  // Journalisation structurée côté serveur (logPaymentError + statut).
+  assert.match(block, /logPaymentError/, "le log structuré doit être appelé côté serveur");
   assert.doesNotMatch(block, /throw new PayGateError\([^)]*HTTP \$\{res\.status\}/, "le statut brut ne doit pas figurer dans le message client");
   assert.match(block, /réponse inattendue/);
 });
 
-test("PayGate : l'erreur `paygate_unreachable` n'expose pas le détail réseau brut", () => {
+test("PayGate : l'erreur `paygate_unreachable` n'expose pas le détail réseau brut (log structuré)", () => {
   const source = code(read("/src/lib/paygate.ts"));
   const idx = source.indexOf('"paygate_unreachable"');
   const block = source.slice(Math.max(0, idx - 400), idx + 300);
-  assert.match(block, /console\.error/, "le détail réseau doit être journalisé côté serveur");
+  // Journalisation structurée côté serveur ; le message réseau brut n'est JAMAIS journalisé.
+  assert.match(block, /logPaymentError/, "le log structuré doit être appelé côté serveur");
+  assert.doesNotMatch(block, /logPaymentError\([^)]*error\.message/, "le message réseau brut ne doit pas être journalisé");
   assert.doesNotMatch(block, /throw new PayGateError\([^)]*error\.message/, "le message d'erreur réseau ne doit pas être exposé au client");
 });
 
