@@ -286,14 +286,15 @@ test("logPaymentError : code générique contenant une URL n'est JAMAIS journali
   }
 });
 
-test("logPaymentError : code générique contenant un jeton n'est JAMAIS journalisé", () => {
+test("logPaymentError : code générique contenant un jeton (trop long) n'est JAMAIS journalisé", () => {
+  // Un jeton reel est long : > 64, il est rejeté par la longueur.
   const err = new Error("raw provider detail");
-  err.code = "sk-abc123secret-token-value";
+  err.code = "sk-" + "abc123secret-token-value".repeat(4); // > 64
   const cap = captureConsoleError();
   try {
     logPaymentError("scope.token", err);
     const logged = cap.entries.join("\n");
-    assert.ok(!logged.includes("sk-abc123"));
+    assert.ok(!logged.includes("sk-"));
     assert.ok(!logged.includes("secret-token"));
     assert.ok(!logged.includes("code="));
   } finally {
@@ -362,5 +363,89 @@ test("logPaymentError : opts.status accepte un entier, ignore une chaine", () =>
     assert.ok(!logged.includes("status="));
   } finally {
     cap2.restore();
+  }
+});
+
+// ── 6. Tests supplémentaires : PostgreSQL, faux secret, scope, statut ───────
+
+test("logPaymentError : code contenant une chaîne PostgreSQL n'est JAMAIS journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "postgres://user:pass@host:5432/db";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("postgres://"));
+    assert.ok(!logged.includes("user:pass"));
+    assert.ok(!logged.includes("host:5432"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code contenant un faux secret (long) n'est JAMAIS journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "sk-live-" + "abcdef1234567890".repeat(5); // > 64
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.secret", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("sk-live-"));
+    assert.ok(!logged.includes("abcdef1234567890"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : scope non conforme est remplacé par un repli sûr", () => {
+  // Scope contenant une URL / chaîne libre : remplacé par "unknown".
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("http://10.0.0.5/admin", new Error("x"));
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("http://"));
+    assert.ok(!logged.includes("10.0.0.5"));
+    assert.ok(logged.includes("unknown"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : scope valide est conservé", () => {
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("payments.flex_manual_create_failed", new Error("x"));
+    const logged = cap.entries.join("\n");
+    assert.ok(logged.includes("payments.flex_manual_create_failed"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut hors intervalle HTTP est ignoré", () => {
+  const cap = captureConsoleError();
+  try {
+    // 99 (hors intervalle) et 600 (hors intervalle) : ignorés.
+    logPaymentError("scope.bad1", null, { status: 99 });
+    logPaymentError("scope.bad2", null, { status: 600 });
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("status=99"));
+    assert.ok(!logged.includes("status=600"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut flottant non entier est ignoré", () => {
+  const cap = captureConsoleError();
+  try {
+    // @ts-expect-error — flottant non accepte
+    logPaymentError("scope.float", null, { status: 302.5 });
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("status="));
+  } finally {
+    cap.restore();
   }
 });

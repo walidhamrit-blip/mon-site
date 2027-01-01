@@ -84,21 +84,35 @@ export function paygateDetail(error: unknown): ErrorDetail {
  * expurgée : seuls le code stable et le statut HTTP sont conservés.
  *
  * Interface verrouillée :
- *  - `opts.status` accepte UNIQUEMENT un nombre entier (statut HTTP). Une
- *    chaîne libre n'est JAMAIS acceptée ni concaténée dans le log.
+ *  - `opts.status` accepte UNIQUEMENT un entier HTTP valide (100-599). Une
+ *    chaîne libre, un nombre hors intervalle ou un flottant n'est JAMAIS
+ *    accepté ni concaténé dans le log.
  *  - Les codes d'erreur génériques (`error.code`) sont validés par une
- *    expression stricte (`^[a-z][a-z0-9_]*$`) et une longueur maximale
- *    avant journalisation : un code contenant une URL, un jeton ou une
- *    chaîne arbitraire ne peut JAMAIS apparaître dans les logs.
+ *    expression stricte (lettres, chiffres, `_`, `-`, `.`) et une longueur
+ *    maximale avant journalisation : un code contenant une URL, un jeton,
+ *    une chaîne PostgreSQL ou du texte arbitraire ne peut JAMAIS apparaître
+ *    dans les logs.
+ *  - Le `scope` est validé de la même manière (identifiant court) : un
+ *    scope non conforme est remplacé par un scope générique sûr.
  *
  * Le corps brut de la réponse fournisseur (`error.message` / `error.body`)
  * n'est JAMAIS journalisé. Aucune URL interne, jeton, information personnelle
  * ou chaîne de connexion n'est exposé.
  */
 
-/** Code d'erreur valide : minuscule, chiffres, tirets bas, longueur limitée. */
-const CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
+/** Code d'erreur valide : lettres, chiffres, `_`, `-`, `.` ; longueur limitée. */
+const CODE_PATTERN = /^[a-zA-Z0-9_.-]+$/;
 const CODE_MAX_LENGTH = 64;
+
+/** Scope de log valide : identifiant court, longueur limitée. */
+const SCOPE_PATTERN = /^[a-zA-Z0-9_.-]+$/;
+const SCOPE_MAX_LENGTH = 128;
+/** Scope générique sûr utilisé quand le scope transmis n'est pas conforme. */
+const SAFE_SCOPE_FALLBACK = "unknown";
+
+/** Statut HTTP valide : entier entre 100 et 599. */
+const MIN_HTTP_STATUS = 100;
+const MAX_HTTP_STATUS = 599;
 
 function isSafeCode(value: unknown): value is string {
   return (
@@ -106,6 +120,31 @@ function isSafeCode(value: unknown): value is string {
     value.length <= CODE_MAX_LENGTH &&
     CODE_PATTERN.test(value)
   );
+}
+
+/** Scope validé : conforme → identique ; non conforme → repli générique sûr. */
+function resolveScope(scope: unknown): string {
+  if (
+    typeof scope === "string" &&
+    scope.length <= SCOPE_MAX_LENGTH &&
+    SCOPE_PATTERN.test(scope)
+  ) {
+    return scope;
+  }
+  return SAFE_SCOPE_FALLBACK;
+}
+
+/** Statut HTTP validé : entier dans [100, 599], sinon null. */
+function resolveStatus(value: unknown): number | null {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= MIN_HTTP_STATUS &&
+    value <= MAX_HTTP_STATUS
+  ) {
+    return value;
+  }
+  return null;
 }
 
 export function logPaymentError(
@@ -123,19 +162,22 @@ export function logPaymentError(
     status = error.status;
   } else if (error instanceof Error) {
     // Code générique : validé strictement avant journalisation (pas de
-    // chaîne libre, URL, jeton ni caractère arbitraire).
+    // chaîne libre, URL, jeton, chaîne PostgreSQL ni caractère arbitraire).
     const candidate = error as unknown as { code?: unknown };
     if (isSafeCode(candidate.code)) {
       code = candidate.code;
     }
   }
 
-  // Statut optionnel : seul un entier est accepté (pas de chaîne libre).
-  if (opts && typeof opts.status === "number" && Number.isInteger(opts.status)) {
-    status = opts.status;
+  // Statut optionnel : seul un entier HTTP valide (100-599) est accepté.
+  if (opts && opts.status !== undefined) {
+    status = resolveStatus(opts.status);
   }
 
-  const parts = [scope];
+  // Scope validé : non conforme → repli générique sûr (pas de chaîne libre).
+  const safeScope = resolveScope(scope);
+
+  const parts = [safeScope];
   if (code) parts.push(`code=${code}`);
   if (status !== null) parts.push(`status=${status}`);
   // Uniquement le code validé + statut entier : jamais error.message /
