@@ -115,7 +115,7 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 **Périmètre des références analysées** : branches `main` et `arena/67d41383-mon-site` (remote `origin`). **Aucun tag**. **Dépôt shallow** (`.git/shallow` présent) : l'historique est limité à **11 commits** accessibles — **pas l'historique complet** du dépôt.
 
-**Méthode (contrôlée, reproductible)** : extraction du contenu de **tous les blobs accessibles** via `git rev-list --all --objects` + `git cat-file -p` (séparation par type : commits 11, trees 304, **blobs 1551** — seuls les blobs sont scannés). Recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc. **Gitleaks non disponible** dans l'environnement — aucune scanner historique dédié n'a pu être utilisé.
+**Procédure rapportée par Arena — scan manuel ponctuel non reproduit indépendamment** : extraction du contenu de **tous les blobs accessibles** via `git rev-list --all --objects` + `git cat-file -p` (séparation par type : commits 11, trees 304, **blobs 1551** — seuls les blobs sont scannés). Recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc. **Gitleaks non disponible** dans l'environnement — aucune scanner historique dédié n'a pu être utilisé. **Cette procédure est un scan manuel ponctuel rapporté par Arena, non reproduit indépendamment** — elle n'est pas vérifiable par une tierce partie sans re-exécution sur un dépôt non shallow.
 
 **Résultat** : **0 secret réel détecté**. Les matches sont **tous des faux positifs non sensibles** :
 - **4 blobs** `sk-`/`ghp_` → `scripts/security-19-error-logging.test.mjs` (secrets de **test** du point 19, non fonctionnels).
@@ -200,8 +200,9 @@ Tous les workflows obligatoires sont **verts (success)** sur les commits de la b
 | **Toutes les 7 workflows** | `fd0da3a` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
 | **Toutes les 7 workflows** | `1744ebf` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
 | **Toutes les 7 workflows** | `6b09afc` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
+| **Toutes les 7 workflows** | `03fa639` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) — **dernier commit documentaire** |
 
-Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf` et `6b09afc` (corrections documentaires) ont une **CI entièrement verte** : les 7 workflows obligatoires passent.
+Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`, `6b09afc` et `03fa639` (corrections documentaires) ont une **CI entièrement verte** : les 7 workflows obligatoires passent. Le commit `03fa639` est le **dernier commit documentaire** ; sa CI est verte (7/7 workflows success).
 
 > **Note** : les workflows « Crons externes » échouent sur le base `main` (`0cef44e`) — ce sont des crons externes indépendants de ce travail (hors périmètre). Dépendabot signale **16 vulnérabilités sur `main`** (3 high, 10 moderate, 3 low) — **hors périmètre** de cette mission.
 
@@ -237,7 +238,7 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf` 
 - **Titre** : « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) »
 - **Body** : révisé (correction des chiffres et de la description du point 19).
 - **Branche** : `arena/67d41383-mon-site` (base `0cef44e` de `main`).
-- **Commits** (base `0cef44e` → HEAD `6b09afc`) :
+- **Commits** (base `0cef44e` → HEAD `03fa639`) :
   - `dfcdbbc` — « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) » (7 fichiers, +97/-15) — PR #467.
   - `da2b3d7` — « secu: contre-audit 20 checks — masquage fuites PayGate, sessionStorage jetons, test dédié » (6 fichiers, +179/-27).
   - `b57a017` — « docs: rapport final audit 20 security checks — verdicts et preuves ».
@@ -247,8 +248,9 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf` 
   - `6fdc66f` — « Point 19 : liste blanche explicite des codes + validation statuts sur erreurs » — CI entièrement verte.
   - `51cba15` — « docs: corriger le rapport d'audit 20 checks (erreurs factuelles) » — rapport + body PR.
   - `fd0da3a` — « docs: lever 3 incohérences du rapport (points 03, 15, 20) » — CI entièrement verte.
-  - `1744ebf` — « docs: corriger références points 01/06, preuve point 20, §7, body PR » — HEAD de départ de cette mission documentaire.
-  - `6b09afc` — « docs: corriger références 01/06/15, déclasser point 20, sync §2/§5/§6/§7/§8 + body PR » — **commit documentaire contenant la version actuelle du rapport**, CI entièrement verte.
+  - `1744ebf` — « docs: corriger références points 01/06, preuve point 20, §7, body PR » — CI entièrement verte.
+  - `6b09afc` — « docs: corriger références 01/06/15, déclasser point 20, sync §2/§5/§6/§7/§8 + body PR » — commit précédent, CI entièrement verte.
+  - `03fa639` — « docs: corriger attribution CSP point 01, couverture exacte point 06, préciser scan point 20, sync §5/§7 + body PR » — **dernier commit documentaire** (**dernière synchronisation documentaire**), CI entièrement verte.
 
 ## 8. Conclusion
 
