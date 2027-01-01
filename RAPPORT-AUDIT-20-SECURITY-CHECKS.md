@@ -34,12 +34,12 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 
 | # | Exigence (document Drive) | Statut initial | Statut final | Preuve |
 |---|---|---|---|---|
-| 01 | Authentication | Conforme | **CONFORME** | `src/lib/auth.ts` (session signée HS256, **7 jours** — `SESSION_MS = 7 * 24 * 60 * 60 * 1000` dans `src/lib/session-token.ts:11`), `src/middleware.ts` (routes admin/billing/graph protégées), `src/app/admin/actions.ts:113` (limiteur de connexion 10/15 min), cookie `__Host-` HttpOnly/SameSite=lax/Secure en prod |
+| 01 | Authentication | Conforme | **CONFORME** | `src/lib/auth.ts` (session signée HS256, **7 jours** — `SESSION_MS = 7 * 24 * 60 * 60 * 1000` dans `src/lib/session-token.ts:11`), `src/middleware.ts` (routes admin/billing/graph protégées), `src/app/admin/actions.ts:113` (limiteur de connexion **10/15 min** ; **mode dégradé** `LOGIN_LIMIT_DEGRADED` **3/15 min** quand la base injoignable rend le verrouillage persistant indisponible), cookie `__Host-` HttpOnly/SameSite=lax/Secure en prod (`secure` conditionnel au TLS en prod via `useSecureCookie`) |
 | 02 | API Keys & secrets | Conforme | **CONFORME** | Variables côté serveur uniquement (`OPENAI_API_KEY`, `NOWPayments`, Neon, `GOOGLE_*`, `RAILWAY_*`) ; **aucun** `NEXT_PUBLIC_*` secret ; scan historique Git 0 secret |
 | 03 | Database security | Conforme | **NEED MORE INFO** | `src/db/index.ts` (pool Neon optionnel, DDL sur pool direct), `src/app/api/health/route.ts` (503 dégradé, message générique). **Vérification incomplète** : les rôles/privilèges PostgreSQL (`pg_roles` référencés en DDL) n'ont pas été audités ; la répartition des privilèges par rôle reste à vérifier par requêtes SQL lecture seule (sans exposer `DATABASE_URL`). **Need more info**, pas conforme avéré |
 | 04 | SQL/NoSQL injection | Correction requise (PR #467) | **CORRIGÉ** | `src/lib/product-demand.ts` — `sql.raw` → `inArray` paramétré ; scan : **0 `sql.raw` résiduel** |
 | 05 | Price manipulation | Conforme | **CONFORME** | Paiements via NOWPayments server-side ; amount cohérence côté serveur ; pas de contrôle prix client crédible |
-| 06 | Broken access control | Conforme | **CONFORME** | `requireAdmin(req)` sur toutes les routes admin ; middleware protège `/admin`, `/billing`, `/graph` |
+| 06 | Broken access control | Conforme | **CONFORME** | `requireAdmin()` (défini `src/lib/auth.ts:44`, appels `await requireAdmin()` sur **29 routes** admin) sur toutes les routes admin ; middleware protège `/admin`, `/billing`, `/graph` |
 | 07 | IDOR/BOLA | Conforme | **CONFORME** | Routes admin protégées par session signée ; jetons de suivi 256 bits SHA-256 (`src/lib/order-tracking.ts`) |
 | 08 | Mass assignment | Conforme | **CONFORME** | Requêtes avec colonnes explicites ; pas de spread d'objet client vers `INSERT`/`UPDATE` |
 | 09 | XSS | Conforme (stratégie défensive) | **CONFORME** | Échappement React + `script-guard` (`src/lib/script-guard.ts`) + CSP `frame-ancestors 'self'`, `object-src 'none'` (`next.config.ts`) |
@@ -53,7 +53,7 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 | 17 | AI agent permissions | Conforme | **CONFORME** | `src/app/api/chat/route.ts` — `fetch(${base}/chat/completions)`, **pas de tools**, accès LLM uniquement |
 | 18 | Password hashing | **PARTIELLE** (contre-audit C) | **NON CONFORME — À APPROFONDIR** | `src/lib/session-token.ts:111-114` — `timingSafeEqual` (comparaison constante) mais **pas de hachage lent salé** |
 | 19 | Debug mode & error messages | Corrections requises (PR #467 + contre-audit A) | **CORRIGÉ** | Modules purs (`paygate-error.ts`, `nowpayments-error.ts`, `payment-error-response.ts`) ; `logPaymentError` log structuré **expurgé** (code liste blanche + statut HTTP validé, **jamais** de corps brut) ; masquage **toujours actif** (pas de condition `NODE_ENV`) ; `paygate.ts`, `payments/create`, `payments/reserve`, `digital/checkout`, `chat/route.ts` réfactorisés ; **35 tests comportementaux** |
-| 20 | Git history & leaked secrets | Conforme | **CONFORME** (avec nuance) | Scan reproduisible des **1860 blobs** : **0 secret réel détecté**. Le scan matche uniquement des **défauts de dev locaux** (`postgresql://postgres:postgres@localhost:5432/test` dans la documentation) — pas de credential réel exposé. Nuance : la méthode par patterns matche ces défauts, mais ils ne sont pas sensibles |
+| 20 | Git history & leaked secrets | Conforme | **CONFORME** (avec nuance) | **Preuve reproduisible** : scan des **1863 blobs** au moment de l'audit (compte **dynamique** — augmente à chaque commit, reproductible via `git rev-list --all --objects`). **0 secret réel détecté** : le scan matche uniquement des **défauts de dev locaux** (`postgresql://postgres:postgres@localhost:5432/test` dans la documentation — identifiants `postgres:postgres` = défaut local non sensible). Nuance : la méthode par patterns matche ces défauts non sensibles ; aucun credential réel (clé API, token, mot de passe) exposé |
 
 ## 2. Vérdicts
 
@@ -113,9 +113,11 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 ### 3.4 Contre-audit D — Historique Git / check 20
 
-**Méthode** : scan **reproductible** des **1860 blobs** de l'historique Git (tous les commits, pas seulement les fichiers suivis) à la recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
+**Méthode** : scan **reproductible** de **toutes** les blobs de l'historique Git (tous les commits, pas seulement les fichiers suivis) via `git rev-list --all --objects` (compte **1863 blobs** au moment de l'audit — le compte est **dynamique**, il augmente à chaque commit ; la preuve est donc reproduisible à l'instant T, pas un chiffre figé). Recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
 
-**Résultat** : **0 secret réel détecté**. Le scan matche uniquement des **défauts de dev locaux** — `DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test` présents dans la documentation (identifiants `postgres:postgres` = défaut local, pas de credential sensible). Aucun secret réel (clé API, token, mot de passe) n'est exposé dans l'historique. **Conforme, avec la nuance** que la méthode par patterns matche ces défauts non sensibles.
+**Résultat** : **0 secret réel détecté**. Le scan matche uniquement des **défauts de dev locaux** — `DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test` présents dans la documentation (identifiants `postgres:postgres` = défaut local, pas de credential sensible). Aucun secret réel (clé API, token, mot de passe) n'est exposé dans l'historique. **Conforme, avec la nuance** que la méthode par patterns matche ces défauts non sensibles, et que le compte de blobs est dynamique (augmente à chaque commit).
+
+**Limite de la preuve** : le scan est une recherche par patterns (faux positifs possibles sur des défauts locaux), et le compte de blobs évolue. La preuve valide l'état de l'historique à l'instant de l'audit ; un scan renouvelé est nécessaire après chaque commit pour maintenir cette preuve.
 
 ### 3.5 Contre-audit E — Injection SQL / check 04
 
@@ -220,14 +222,16 @@ Le dernier commit `6fdc66f` (liste blanche point 19) a une **CI entièrement ver
 - **Titre** : « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) »
 - **Body** : révisé (correction des chiffres et de la description du point 19).
 - **Branche** : `arena/67d41383-mon-site` (base `0cef44e` de `main`).
-- **Commits** (base `0cef44e` → HEAD `6fdc66f`) :
+- **Commits** (base `0cef44e` → HEAD `fd0da3a`) :
   - `dfcdbbc` — « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) » (7 fichiers, +97/-15) — PR #467.
   - `da2b3d7` — « secu: contre-audit 20 checks — masquage fuites PayGate, sessionStorage jetons, test dédié » (6 fichiers, +179/-27).
   - `b57a017` — « docs: rapport final audit 20 security checks — verdicts et preuves ».
   - `46501c3` — « Point 19 : masquage des erreurs de paiement et journalisation structurée expurgée » — modules purs + logs structurés.
   - `3788f35` — « Point 19 : durcir l'interface logPaymentError et corriger 3 échecs CI » — imports Node, diagnostic notifications, interface verrouillée.
   - `cbfe5fa` — « Point 19 : durcir l'interface logPaymentError (pattern code, scope, statut HTTP) ».
-  - `6fdc66f` — « Point 19 : liste blanche explicite des codes + validation statuts sur erreurs » — **dernier commit**, CI entièrement verte.
+  - `6fdc66f` — « Point 19 : liste blanche explicite des codes + validation statuts sur erreurs » — CI entièrement verte.
+  - `51cba15` — « docs: corriger le rapport d'audit 20 checks (erreurs factuelles) » — rapport + body PR.
+  - `fd0da3a` — « docs: lever 3 incohérences du rapport (points 03, 15, 20) » — **dernier commit**, CI entièrement verte.
 
 ## 8. Conclusion
 
