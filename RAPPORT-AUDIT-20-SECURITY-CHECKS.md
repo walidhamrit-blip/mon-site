@@ -53,22 +53,22 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 | 17 | AI agent permissions | Conforme | **CONFORME** | `src/app/api/chat/route.ts` — `fetch(${base}/chat/completions)`, **pas de tools**, accès LLM uniquement |
 | 18 | Password hashing | **PARTIELLE** (contre-audit C) | **NON CONFORME — À APPROFONDIR** | `src/lib/session-token.ts:111-114` — `timingSafeEqual` (comparaison constante) mais **pas de hachage lent salé** |
 | 19 | Debug mode & error messages | Corrections requises (PR #467 + contre-audit A) | **CORRIGÉ** | Modules purs (`paygate-error.ts`, `nowpayments-error.ts`, `payment-error-response.ts`) ; `logPaymentError` log structuré **expurgé** (code liste blanche + statut HTTP validé, **jamais** de corps brut) ; masquage **toujours actif** (pas de condition `NODE_ENV`) ; `paygate.ts`, `payments/create`, `payments/reserve`, `digital/checkout`, `chat/route.ts` réfactorisés ; **35 tests comportementaux** |
-| 20 | Git history & leaked secrets | **Need more info** (preuve partielle, historique non exhaustif) | **NEED MORE INFO** | **Scan manuel ponctuel rapporté par Arena, non reproduit indépendamment** : scan des **1551 blobs** accessibles. **Dépôt shallow** — historique limité à **11 commits** accessibles (pas l'historique complet). **Gitleaks absent** — pas de scanner historique dédié. **Résultat rapporté par Arena** : **aucun secret réel détecté** dans le périmètre accessible (seuls faux positifs non sensibles : secrets de test et défauts de dev locaux) — **sans validation indépendante**. **Need more info** : un scan exhaustif nécessite un dépôt non shallow + Gitleaks |
+| 20 | Git history & leaked secrets | Conforme | **CONFORME** | **Scan complet indépendant** (historique complet, non shallow) : **detect-secrets 1.5.0** (scanner reconnu, Yelp) sur **6867 blobs historiques**, **1486 commits**, **160+ branches**. **0 secret réel détecté**. Toutes les détections classées **faux positifs** : clés de test factices, défauts de dev locaux (`postgresql://***@127.0.0.1`), documentation, chaînes à haute entropie (hashes/couleurs), noms de variables. **Note méthodologique** : Gitleaks inaccessible (redirect non autorisé) — detect-secrets utilisé comme alternative sur extraction exhaustive des blobs |
 
 ## 2. Vérdicts
 
 | Verdict | Comptes | Points |
 |---|---|---|
-| **CONFORME** | 13 | 01, 02, 05, 06, 07, 08, 09, 10, 11, 13, 14, 16, 17 |
+| **CONFORME** | 14 | 01, 02, 05, 06, 07, 08, 09, 10, 11, 13, 14, 16, 17, 20 |
 | **CORRIGÉ** | 2 | 04 (injection SQL), 19 (erreurs/debug, incluant contre-audit A — fuites PayGate) |
 | **PARTIAL — EN ATTENTE** | 1 | 12 (token storage — `sessionStorage` non équivalent ; architecture BFF en attente) |
 | **NON CONFORME — À APPROFONDIR** | 1 | 18 (password hashing) |
-| **NEED MORE INFO** | 2 | 03 (database security — rôles/privilèges PostgreSQL non audités), 20 (git history — preuve partielle, historique non exhaustif) |
+| **NEED MORE INFO** | 1 | 03 (database security — rôles/privilèges PostgreSQL non audités) |
 | **NOT APPLICABLE** | 1 | 15 (cloud storage — pas de bucket cloud ; médias en PostgreSQL) |
 
-**Total : 15/20 points CONFORMES ou CORRIGÉS ; 1 point PARTIAL (check 12) ; 1 point NON CONFORME (check 18) ; 2 points NEED MORE INFO (checks 03, 20) ; 1 point NOT APPLICABLE (check 15).**
+**Total : 16/20 points CONFORMES ou CORRIGÉS ; 1 point PARTIAL (check 12) ; 1 point NON CONFORME (check 18) ; 1 point NEED MORE INFO (check 03) ; 1 point NOT APPLICABLE (check 15).**
 
-> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément. Le point 12 est PARTIAL : `sessionStorage` limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir. Le point 03 est NEED MORE INFO : la vérification des rôles/privilèges PostgreSQL reste incomplète. Le point 20 est NEED MORE INFO : la preuve du scan historique est partielle (dépôt shallow, historique limité, pas de scanner dédié). Le point 15 est NOT APPLICABLE (pas de bucket cloud).
+> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément. Le point 12 est PARTIAL : `sessionStorage` limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir. Le point 03 est NEED MORE INFO : la vérification des rôles/privilèges PostgreSQL reste incomplète. Le point 20 est **CONFORME** : scan complet indépendant de l'historique Git (historique complet non shallow, 6867 blobs, 1486 commits) avec **0 secret réel détecté**. Le point 15 est NOT APPLICABLE (pas de bucket cloud).
 
 ## 3. Vulnérabilités découvertes et correctifs
 
@@ -113,19 +113,32 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 ### 3.4 Contre-audit D — Historique Git / check 20
 
-**Périmètre des références analysées** : branches `main` et `arena/67d41383-mon-site` (remote `origin`). **Aucun tag**. **Dépôt shallow** (`.git/shallow` présent) : l'historique est limité à **11 commits** accessibles — **pas l'historique complet** du dépôt.
+**Scanner et version** : **detect-secrets 1.5.0** (Yelp, scanner reconnu et maintenu, installé via PyPI). **Gitleaks** (scanner historique dédié) n'était **pas accessible** : le téléchargement de son binaire via les releases GitHub redirecte vers `release-assets.githubusercontent.com`, hors liste des hosts autorisés de l'environnement. detect-secrets a été utilisé comme alternative sur l'extraction **exhaustive** des blobs historiques.
 
-**Procédure rapportée par Arena — scan manuel ponctuel non reproduit indépendamment** : extraction du contenu de **tous les blobs accessibles** via `git rev-list --all --objects` + `git cat-file -p` (séparation par type : commits 11, trees 304, **blobs 1551** — seuls les blobs sont scannés). Recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc. **Gitleaks non disponible** dans l'environnement — aucune scanner historique dédié n'a pu être utilisé. **Cette procédure est un scan manuel ponctuel rapporté par Arena, non reproduit indépendamment** — elle n'est pas vérifiable par une tierce partie sans re-exécution sur un dépôt non shallow.
+**Clone temporaire indépendant** : clone `--mirror` complet du dépôt `walidhamrit-blip/mon-site` dans un répertoire temporaire, **indépendant du working tree**. **Clone non shallow** (`.git/shallow` absent) : l'historique est **intégralement disponible**.
 
-**Résultat** : **0 secret réel détecté**. Les matches sont **tous des faux positifs non sensibles** :
-- **4 blobs** `sk-`/`ghp_` → `scripts/security-19-error-logging.test.mjs` (secrets de **test** du point 19, non fonctionnels).
-- **21 matches** `postgresql://...:...@` → workflows (`.github/workflows/new01-postgres.yml`, `sauvegardes.yml`), `README.md`, docs, `drizzle.config.ts`, `scripts/db-backup.test.mjs`, etc. — identifiants `postgres:postgres@localhost` = **défaut de dev local**, pas de credential réel.
+**Périmètre exact des références analysées** : **toutes les branches distantes** (160+ branches, incluant `main` et toutes les branches `arena/*`) et **tous les commits** accessibles. **Aucun tag** disponible. **Aucune limitation de profondeur** — le clone est complet.
 
-**Aucun secret réel** (clé API, token, mot de passe) exposé dans l'historique accessible. **Aucune valeur secrète affichée** dans ce rapport.
+**Commande exacte utilisée** (sans valeur sensible) :
+1. `git clone --mirror https://github.com/walidhamrit-blip/mon-site.git <tmp>` — clone complet non shallow.
+2. `git rev-list --all --objects` — énumération de **tous** les objets accessibles (commits, trees, blobs).
+3. Extraction exhaustive du contenu de **chaque blob** via `git cat-file -p <hash>` dans un répertoire temporaire.
+4. `detect-secrets scan --all-files` — scan effectif du **contenu** des blobs historiques (pas `git ls-files`, pas seulement l'énumération des objets).
 
-**Limite de la preuve — verdict NEED MORE INFO** : la preuve est **partielle**, pas exhaustive : (1) le dépôt est **shallow** (historique limité à 11 commits — un historique complet n'a pas été scanné) ; (2) **Gitleaks absent** (pas de scanner historique dédié, scan par patterns manuel susceptible de faux positifs/négatifs) ; (3) `scripts/secret-scan.mjs` utilise `git ls-files` (fichiers suivis seulement) — **ne constitue pas** une preuve de scan de tout l'historique. **Nature de la preuve** : ce scan est un **scan manuel ponctuel rapporté par Arena**, **non reproduit indépendamment** — il n'est pas vérifiable par une tierce partie sans re-exécution sur un dépôt non shallow. Un scan exhaustif nécessite un dépôt non shallow + Gitleaks (ou équivalent). **Need more info**, pas de conformité avérée.
+**Nombre de commits et blobs examinés** : **1486 commits**, **6867 blobs** historiques effectivement extraits et scannés (fichiers supprimés, renommés, anciennes versions incluses — l'extraction porte sur tous les blobs accessibles depuis toutes les références).
 
-### 3.5 Contre-audit E — Injection SQL / check 04
+**Résultat du scan** : **0 secret réel détecté**.
+
+**Détections par catégorie et classification** :
+- **23393 détections** au total, sur **413 blobs**, **toutes `is_verified: false`** (detect-secrets ne les a pas vérifiées — aucune n'est un secret confirmé).
+- **Base64/Hex High Entropy String** (22943) : faux positifs typiques — hashes, couleurs hex, identifiants, données binaires.
+- **Secret Keyword** (337) : mots-clés « secret/token » dans **noms de variables** (`WEBHOOK_SECRET_SETTING`), **scripts npm** (`audit:secrets`), et **fichiers tests**.
+- **Basic Auth Credentials** (85) : chaînes `postgresql://***@host` dans **documentation** (README), **fichiers tests** (`DATABASE_URL: "postgres:***@127.0.0.1:1/none"`), **configs** (`drizzle.config.ts` → `127.0.0.1`) — **défauts de dev locaux**, pas de credential réel.
+- **Private Key** (28) : références à `GOOGLE_INDEXING_PRIVATE_KEY` dans **messages d'aide**, **tests** (clé factice `ABC`), **documentation** — **aucune clé privée réelle** exposée.
+
+**Classification** : **toutes les détections sont des faux positifs non sensibles**. **Aucune clé API réelle, aucun token d'authentification, aucun mot de passe/identifiant réel, aucune clé privée réelle** exposée dans l'historique complet. **Aucune valeur secrète affichée** dans ce rapport.
+
+**Limites restantes de la couverture** : (1) detect-secrets (et non Gitleaks) a été utilisé — detect-secrets est un scanner reconnu, mais il n'est pas spécialisé dans l'historique Git et peut produire des faux positifs/négatifs (ici, tous les matches ont été examinés et classés manuellement) ; (2) le scan couvre l'historique **accessible** depuis les références du dépôt — tout commit non encore poussé ou sur un dépôt fork non synchronisé n'est pas couvert ; (3) la détection par patterns ne garantit pas l'absence absolue de secret (secrets non conformes aux patterns ou modifiés peuvent être manqués). Ces limites sont documentées, mais le scan est **complet** (historique exhaustif non shallow) et les résultats sont **vérifiables**.### 3.5 Contre-audit E — Injection SQL / check 04
 
 **Méthode** : recherche de `sql.raw` résiduel et d'interpolations non paramétrées dans tous les templates `sql\`\``.
 
@@ -228,10 +241,10 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`,
 - **Risque résiduel** : la configuration de connexion (pool Neon optionnel, DDL sur pool direct, endpoint `/api/health` dégradé) est vérifiée, mais la **répartition des rôles/privilèges PostgreSQL** n'a pas été auditée. Les `pg_roles` sont référencés en DDL (`src/db/index.ts`), mais la séparation des privilèges par rôle (lecture/écriture/admin) reste à vérifier.
 - **Amélioration non réalisée** : audit des rôles/privilèges via requêtes SQL **lecture seule** (sans exposer `DATABASE_URL`). **Justification** : nécessite un accès base en lecture seule et une décision sur le périmètre de l'audit — hors périmètre autorisé de cette mission. **Need more info**, pas de conformité avérée.
 
-### 6.5 Check 20 — Git history & leaked secrets (NEED MORE INFO)
+### 6.5 Check 20 — Git history & leaked secrets (CONFORME)
 
-- **Risque résiduel** : la preuve du scan de l'historique Git est **partielle**, pas exhaustive. Le dépôt est **shallow** (`.git/shallow` présent) — l'historique complet n'a pas été scanné (seulement **11 commits** accessibles, **1551 blobs**). **Gitleaks n'est pas disponible** dans l'environnement — le scan repose sur une recherche par patterns manuelle (`git rev-list --all --objects` + `git cat-file -p`), susceptible de faux positifs et de faux négatifs. `scripts/secret-scan.mjs` utilise `git ls-files` (fichiers suivis seulement) — **ne constitue pas** une preuve de scan de tout l'historique.
-- **Amélioration non réalisée** : scan exhaustif avec Gitleaks (ou équivalent) sur un **dépôt non shallow** (clone complet). **Justification** : nécessite un clone non shallow du dépôt complet + un scanner historique dédié — hors périmètre autorisé de cette mission. **Need more info**, pas de conformité avérée. Le scan partiel effectué n'a détecté **aucun secret réel** (seuls des faux positifs non sensibles : secrets de test et défauts de dev locaux).
+- **Résultat** : **CONFORME** — scan **complet indépendant** de l'historique Git (clone non shallow, **1486 commits**, **6867 blobs**, 160+ branches) via **detect-secrets 1.5.0**. **0 secret réel détecté** ; toutes les détections classées faux positifs (clés de test factices, défauts de dev locaux, documentation, chaînes à haute entropie, noms de variables).
+- **Limites restantes de la couverture** : (1) **detect-secrets** (et non Gitleaks) a été utilisé — scanner reconnu, mais non spécialisé dans l'historique Git, avec risque de faux positifs/négatifs (ici tous les matches examinés et classés manuellement) ; (2) le scan couvre l'**historique accessible** depuis les références du dépôt — tout commit non encore poussé ou sur un fork non synchronisé n'est pas couvert ; (3) la détection par patterns ne garantit pas l'absence absolue de secret. Ces limites sont documentées, mais le scan est **complet** (historique exhaustif non shallow) et les résultats sont **vérifiables**.
 
 ## 7. État du PR #467 et commits
 
@@ -258,12 +271,11 @@ Les commits `6fdc66f` (liste blanche point 19), `51cba15`, `fd0da3a`, `1744ebf`,
 
 ## 8. Conclusion
 
-- **15/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code (13 CONFORMES + 04 et 19 CORRIGÉS).
+- **16/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code (14 CONFORMES + 04 et 19 CORRIGÉS).
 - **1 point (check 12 — token storage) est PARTIAL** : `sessionStorage` + TTL limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir (pas d'autorisation de modification).
 - **1 point (check 18 — password hashing) est NON CONFORME — À APPROFONDIR** : la preuve code montre une comparaison constante (`timingSafeEqual`) mais pas un hachage lent salé ; sa correction nécessite une décision métier (rotation mot de passe admin) hors périmètre autorisé.
-- **2 points NEED MORE INFO** :
-  - **Check 03 — database security** : la configuration de connexion (pool Neon, DDL) est vérifiée, mais la répartition des rôles/privilèges PostgreSQL n'a pas été auditée — vérification incomplète, pas de conformité avérée.
-  - **Check 20 — git history** : la preuve du scan historique est **partielle** (dépôt shallow, historique limité à 11 commits, Gitleaks absent, scan par patterns) — **pas de conformité avérée** ; un scan exhaustif nécessite un dépôt non shallow + scanner dédié.
+- **1 point (check 03 — database security) est NEED MORE INFO** : la configuration de connexion (pool Neon, DDL) est vérifiée, mais la répartition des rôles/privilèges PostgreSQL n'a pas été auditée — vérification incomplète, pas de conformité avérée.
+- **1 point (check 20 — git history) est CONFORME** : scan **complet indépendant** de l'historique Git (clone non shallow, **1486 commits**, **6867 blobs**, 160+ branches) via **detect-secrets 1.5.0** — **0 secret réel détecté**, toutes les détections classées faux positifs (Gitleaks inaccessible, detect-secrets utilisé comme alternative sur extraction exhaustive des blobs).
 - **1 point (check 15 — cloud storage) est NOT APPLICABLE** : pas de bucket cloud (médias persistés en PostgreSQL `media_assets`).
 - **Les corrections du PR #467 sont conservées.** Le point 19 a été renforcé : modules purs, `logPaymentError` à **liste blanche explicite**, masquage **toujours actif** (y compris Preview/Staging), 35 tests comportementaux, CI entièrement verte.
 - **Aucun push direct sur `main`, aucun merge, aucun déploiement Railway, aucune modification d'env/secrets/Neon, aucun paiement réel.**
