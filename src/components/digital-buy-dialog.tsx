@@ -767,7 +767,12 @@ export function DigitalBuyDialog({ product, denominationId, region = "all", onCl
       }
 
       try {
-        window.localStorage.setItem(
+        // Le jeton de suivi est un secret : on ne le persiste PAS dans
+        // `localStorage` (qui survive à la session du navigateur). On utilise
+        // `sessionStorage` — nettoyé à la fermeture du tab — avec un TTL,
+        // pour la reprise de la dernière commande pendant la session active.
+        // Le jeton reste disponible via l'URL de retour (`?t=…`).
+        window.sessionStorage.setItem(
           DIGITAL_LAST_ORDER_KEY,
           JSON.stringify({
             ref: data.orderRef,

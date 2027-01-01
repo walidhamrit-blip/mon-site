@@ -5,6 +5,16 @@ import { compareCryptoAmounts } from "./payment-amounts.ts";
 // La clé API ne quitte jamais le serveur : toutes les requêtes vers
 // NOWPayments partent d'ici (routes API), jamais du navigateur.
 
+// `NowPaymentsError` / `isNowPaymentsError` vivent dans un module PUR (sans
+// Drizzle / Next) pour être testables par `node --test`. Ré-exportés ici :
+// aucun appelant existant ne change. Import relatif compatible avec le
+// chargement des modules TS par Node (`node --test`).
+export {
+  NowPaymentsError,
+  isNowPaymentsError,
+} from "./nowpayments-error.ts";
+import { NowPaymentsError, isNowPaymentsError } from "./nowpayments-error.ts";
+
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sanitizeSecret } from "./env-secret.ts";
 import { Buffer } from "node:buffer";
@@ -109,27 +119,12 @@ export async function checkNowPaymentsApiKey(): Promise<NowPaymentsApiKeyCheck> 
 /* ------------- Erreurs structurées (cause exacte) ------------- */
 
 /**
- * Erreur NOWPayments enrichie : porte le code HTTP et le corps brut
- * renvoyé par la passerelle, pour afficher la cause exacte dans le
- * dialogue de paiement et dans les réponses `/api/payments/create`.
+ * `NowPaymentsError` / `isNowPaymentsError` sont importés du module PUR
+ * `@/lib/nowpayments-error` (voir en-tête) et ré-exportés. Le `body`
+ * (corps brut) et le `message` ne doivent JAMAIS être journalisés tels quels
+ * ni exposés au client : seuls `status` et un code stable sont utilisables
+ * en surface (voir `logPaymentError`).
  */
-export class NowPaymentsError extends Error {
-  /** Code HTTP renvoyé par NOWPayments (null = erreur réseau/timeout). */
-  readonly status: number | null;
-  /** Corps brut de la réponse NOWPayments (le message d'erreur réel). */
-  readonly body: string;
-
-  constructor(message: string, status: number | null, body = "") {
-    super(message);
-    this.name = "NowPaymentsError";
-    this.status = status;
-    this.body = body;
-  }
-}
-
-export function isNowPaymentsError(error: unknown): error is NowPaymentsError {
-  return error instanceof NowPaymentsError;
-}
 
 /* ------------- Création de facture (page de paiement hébergée) ------------- */
 

@@ -10,6 +10,15 @@ import { createHmac } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db, ensureSchema } from "@/db";
 import { orders, paygatePayments, type Order, type PayGatePayment } from "@/db/schema";
+import { logPaymentError } from "@/lib/payment-error-response";
+// `PayGateError` / `isPayGateError` vivent dans un module PUR (sans Drizzle/
+// Next) pour être testables par `node --test`. Ré-exportés ici : aucun
+// appelant existant ne change.
+export {
+  PayGateError,
+  isPayGateError,
+} from "@/lib/paygate-error";
+import { PayGateError, isPayGateError } from "@/lib/paygate-error";
 import {
   DEFAULT_PAYGATE_API_DOMAIN,
   FALLBACK_PAYGATE_RAW_PROVIDERS,
@@ -45,21 +54,10 @@ import {
 import { enqueueDelivery, runDeliveryQueue } from "@/lib/delivery-queue";
 import { sendPaymentConfirmedEmail } from "@/lib/order-emails";
 
-export class PayGateError extends Error {
-  readonly code: string;
-  readonly status: number;
-
-  constructor(code: string, status: number, message: string) {
-    super(message);
-    this.name = "PayGateError";
-    this.code = code;
-    this.status = status;
-  }
-}
-
-export function isPayGateError(error: unknown): error is PayGateError {
-  return error instanceof PayGateError;
-}
+/**
+ * Erreur de la passerelle PayGate — importée du module pur
+ * `@/lib/paygate-error` (voir en-tête). Ré-exportée pour les appelants.
+ */
 
 /**
  * Fusionne la configuration enregistrée dans `/admin/settings` avec les
@@ -244,18 +242,20 @@ export async function createPayGateCardSession(input: {
       cache: "no-store",
     });
   } catch (error) {
-    throw new PayGateError(
-      "paygate_unreachable",
-      502,
-      `Impossible de joindre PayGate.to : ${error instanceof Error ? error.message : String(error)}`,
-    );
+    // Erreur réseau interne (URL, DNS, cause) : le message brut n'est JAMAIS
+    // journalisé (peut contenir une URL interne / détail réseau). Log
+    // structuré expurgé (code + statut) uniquement.
+    logPaymentError("paygate.wallet_unreachable", error);
+    throw new PayGateError("paygate_unreachable", 502, "Impossible de joindre le service de paiement.");
   }
 
   if (res.status >= 300 && res.status < 400) {
+    // Statut HTTP uniquement : jamais de corps / message brut.
+    logPaymentError("paygate.wallet_redirect", null, { status: res.status });
     throw new PayGateError(
       "paygate_redirect",
       502,
-      `PayGate.to a renvoyé une redirection inattendue (HTTP ${res.status}).`,
+      "Le service de paiement a renvoyé une réponse inattendue.",
     );
   }
 
@@ -277,11 +277,15 @@ export async function createPayGateCardSession(input: {
     typeof payload.ipn_token !== "string" ||
     !payload.ipn_token.trim()
   ) {
-    const detail = payload?.message || rawText.slice(0, 180) || `HTTP ${res.status}`;
+    // Corps brut du fournisseur (`payload.message` / `rawText`) n'est JAMAIS
+    // journalisé : log structuré expurgé (code + statut) uniquement.
+    logPaymentError("paygate.wallet_failed", null, {
+      status: res.status,
+    });
     throw new PayGateError(
       "paygate_wallet_failed",
       502,
-      `PayGate.to a refusé la création de session (${detail}).`,
+      "Le service de paiement n'a pas pu créer la session.",
     );
   }
 
@@ -511,25 +515,20 @@ export async function reconcilePayGateOrder(order: Order): Promise<Order> {
 
   const { config: siteCfg } = await getSiteData();
   await sendPaymentConfirmedEmail(winner, siteCfg.name, siteCfg.url, siteCfg.email).catch(
-    (err) =>
-      console.warn(
-        "[paygate][reconcile] e-mail confirmation impossible :",
-        err instanceof Error ? err.message : err,
-      ),
+    () =>
+      // Message brut d'envoi e-mail (peut contenir des détails internes)
+      // n'est JAMAIS journalisé : log structuré sans message.
+      logPaymentError("paygate.email_send_failed", null),
   );
 
   if (winner.digitalOrderId || winner.kind === "digital") {
-    await enqueueDelivery({ id: winner.digitalOrderId, ref: winner.ref }).catch((err) =>
-      console.error(
-        "[paygate][reconcile] mise en file impossible :",
-        err instanceof Error ? err.message : err,
-      ),
+    await enqueueDelivery({ id: winner.digitalOrderId, ref: winner.ref }).catch(() =>
+      // Message brut de file (peut contenir des détails internes) n'est
+      // JAMAIS journalisé : log structuré sans message.
+      logPaymentError("paygate.delivery_enqueue_failed", null),
     );
-    await runDeliveryQueue({ limit: 1 }).catch((err) =>
-      console.error(
-        "[paygate][reconcile] exécution file impossible :",
-        err instanceof Error ? err.message : err,
-      ),
+    await runDeliveryQueue({ limit: 1 }).catch(() =>
+      logPaymentError("paygate.delivery_run_failed", null),
     );
   }
 

@@ -553,7 +553,9 @@ test("/api/chat : échec LLM → repli local transparent", async () => {
     const reply = await (await post({ prompt: "What are the subscriptions?", locale: "en" })).json();
     assert.equal(reply.mode, "local");
     assert.equal(reply.provider, "openai");
-    assert.match(reply.fallback, /HTTP 502/);
+    // Détail interne non exposé au visiteur : code générique uniquement.
+    assert.equal(reply.fallback, "llm_error");
+    assert.doesNotMatch(JSON.stringify(reply), /HTTP 502|upstream down/);
     assert.match(reply.text, /\$69\/year/);
   } finally {
     globalThis.fetch = originalFetch;

@@ -107,6 +107,14 @@ interface ClientCreditView {
 
 const LAST_ORDER_KEY = "nukhba:digital-order";
 
+/**
+ * Durée de vie de la reprise locale d'une commande stockée en
+ * `sessionStorage`. Au-delà, le jeton de suivi (secret) n'est plus repris :
+ * il reste accessible via l'URL de retour (`?t=…`), jamais persisté au-delà
+ * de la session active du navigateur.
+ */
+const RESUME_TTL_MS = 60 * 60 * 1000; // 1 h
+
 /** `12.04` → `12,04 LYD` (affichage, jamais un calcul). */
 function lydLabel(value: string): string {
   const amount = Number(value);
@@ -266,18 +274,23 @@ export function DigitalOrderStatus({
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Reprise de la dernière commande locale si l'URL ne porte rien.
-  // Lecture de `localStorage` côté navigateur uniquement : l'état est donc
-  // rempli après montage (même exception assumée que `theme-provider`).
+  // Lecture de `sessionStorage` côté navigateur uniquement (nettoyé à la
+  // fermeture du tab, avec un TTL) : le jeton de suivi n'est jamais
+  // persisté au-delà de la session active. L'état est donc rempli après
+  // montage (même exception assumée que `theme-provider`).
   useEffect(() => {
     if (initialRef && initialToken) return;
-    let parsed: { ref?: string; token?: string } | null = null;
+    let parsed: { ref?: string; token?: string; at?: number } | null = null;
     try {
-      const raw = window.localStorage.getItem(LAST_ORDER_KEY);
-      parsed = raw ? (JSON.parse(raw) as { ref?: string; token?: string }) : null;
+      const raw = window.sessionStorage.getItem(LAST_ORDER_KEY);
+      parsed = raw ? (JSON.parse(raw) as { ref?: string; token?: string; at?: number }) : null;
     } catch {
       parsed = null;
     }
-    if (!parsed?.ref || !parsed.token) return;
+    // TTL : on ne reprend une commande que si elle a été créée récemment
+    // (la session active). Un jeton ancien est abandonné.
+    if (!parsed?.ref || !parsed.token || typeof parsed.at !== "number") return;
+    if (Date.now() - parsed.at > RESUME_TTL_MS) return;
 
     applyCredentials(parsed.ref, parsed.token);
   }, [initialRef, initialToken]);
