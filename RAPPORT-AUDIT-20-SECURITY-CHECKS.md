@@ -36,7 +36,7 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 |---|---|---|---|---|
 | 01 | Authentication | Conforme | **CONFORME** | `src/lib/auth.ts` (session signée HS256, **7 jours** — `SESSION_MS = 7 * 24 * 60 * 60 * 1000` dans `src/lib/session-token.ts:11`), `src/middleware.ts` (routes admin/billing/graph protégées), `src/app/admin/actions.ts:113` (limiteur de connexion 10/15 min), cookie `__Host-` HttpOnly/SameSite=lax/Secure en prod |
 | 02 | API Keys & secrets | Conforme | **CONFORME** | Variables côté serveur uniquement (`OPENAI_API_KEY`, `NOWPayments`, Neon, `GOOGLE_*`, `RAILWAY_*`) ; **aucun** `NEXT_PUBLIC_*` secret ; scan historique Git 0 secret |
-| 03 | Database security | Conforme | **CONFORME** | `src/db/index.ts` (pool Neon optionnel, DDL sur pool direct), `src/app/api/health/route.ts` (503 dégradé, message générique) |
+| 03 | Database security | Conforme | **NEED MORE INFO** | `src/db/index.ts` (pool Neon optionnel, DDL sur pool direct), `src/app/api/health/route.ts` (503 dégradé, message générique). **Vérification incomplète** : les rôles/privilèges PostgreSQL (`pg_roles` référencés en DDL) n'ont pas été audités ; la répartition des privilèges par rôle reste à vérifier par requêtes SQL lecture seule (sans exposer `DATABASE_URL`). **Need more info**, pas conforme avéré |
 | 04 | SQL/NoSQL injection | Correction requise (PR #467) | **CORRIGÉ** | `src/lib/product-demand.ts` — `sql.raw` → `inArray` paramétré ; scan : **0 `sql.raw` résiduel** |
 | 05 | Price manipulation | Conforme | **CONFORME** | Paiements via NOWPayments server-side ; amount cohérence côté serveur ; pas de contrôle prix client crédible |
 | 06 | Broken access control | Conforme | **CONFORME** | `requireAdmin(req)` sur toutes les routes admin ; middleware protège `/admin`, `/billing`, `/graph` |
@@ -53,20 +53,22 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 | 17 | AI agent permissions | Conforme | **CONFORME** | `src/app/api/chat/route.ts` — `fetch(${base}/chat/completions)`, **pas de tools**, accès LLM uniquement |
 | 18 | Password hashing | **PARTIELLE** (contre-audit C) | **NON CONFORME — À APPROFONDIR** | `src/lib/session-token.ts:111-114` — `timingSafeEqual` (comparaison constante) mais **pas de hachage lent salé** |
 | 19 | Debug mode & error messages | Corrections requises (PR #467 + contre-audit A) | **CORRIGÉ** | Modules purs (`paygate-error.ts`, `nowpayments-error.ts`, `payment-error-response.ts`) ; `logPaymentError` log structuré **expurgé** (code liste blanche + statut HTTP validé, **jamais** de corps brut) ; masquage **toujours actif** (pas de condition `NODE_ENV`) ; `paygate.ts`, `payments/create`, `payments/reserve`, `digital/checkout`, `chat/route.ts` réfactorisés ; **35 tests comportementaux** |
-| 20 | Git history & leaked secrets | Conforme | **CONFORME** | Scan exhaustif des **1857 blobs** : 0 secret détecté |
+| 20 | Git history & leaked secrets | Conforme | **CONFORME** (avec nuance) | Scan reproduisible des **1860 blobs** : **0 secret réel détecté**. Le scan matche uniquement des **défauts de dev locaux** (`postgresql://postgres:postgres@localhost:5432/test` dans la documentation) — pas de credential réel exposé. Nuance : la méthode par patterns matche ces défauts, mais ils ne sont pas sensibles |
 
 ## 2. Vérdicts
 
 | Verdict | Comptes | Points |
 |---|---|---|
-| **CONFORME** | 16 | 01, 02, 03, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 16, 17, 20 |
+| **CONFORME** | 14 | 01, 02, 05, 06, 07, 08, 09, 10, 11, 13, 14, 16, 17, 20 |
 | **CORRIGÉ** | 2 | 04 (injection SQL), 19 (erreurs/debug, incluant contre-audit A — fuites PayGate) |
 | **PARTIAL — EN ATTENTE** | 1 | 12 (token storage — `sessionStorage` non équivalent ; architecture BFF en attente) |
 | **NON CONFORME — À APPROFONDIR** | 1 | 18 (password hashing) |
+| **NEED MORE INFO** | 1 | 03 (database security — rôles/privilèges PostgreSQL non audités) |
+| **NOT APPLICABLE** | 1 | 15 (cloud storage — pas de bucket cloud ; médias en PostgreSQL) |
 
-**Total : 18/20 points CONFORMES ou CORRIGÉS ; 1 point PARTIAL (check 12, en attente d'architecture BFF) ; 1 point NON CONFORME (check 18).**
+**Total : 16/20 points CONFORMES ou CORRIGÉS ; 1 point PARTIAL (check 12) ; 1 point NON CONFORME (check 18) ; 1 point NEED MORE INFO (check 03) ; 1 point NOT APPLICABLE (check 15).**
 
-> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément. Le point 12 est PARTIAL : `sessionStorage` limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir.
+> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément. Le point 12 est PARTIAL : `sessionStorage` limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir. Le point 03 est NEED MORE INFO : la vérification des rôles/privilèges PostgreSQL reste incomplète. Le point 15 est NOT APPLICABLE (pas de bucket cloud).
 
 ## 3. Vulnérabilités découvertes et correctifs
 
@@ -111,9 +113,9 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 ### 3.4 Contre-audit D — Historique Git / check 20
 
-**Méthode** : scan exhaustif de **1857 blobs** de l'historique Git (tous les commits, pas seulement les fichiers suivis) à la recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
+**Méthode** : scan **reproductible** des **1860 blobs** de l'historique Git (tous les commits, pas seulement les fichiers suivis) à la recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
 
-**Résultat** : **0 secret détecté**. Conforme.
+**Résultat** : **0 secret réel détecté**. Le scan matche uniquement des **défauts de dev locaux** — `DATABASE_URL: postgresql://postgres:postgres@localhost:5432/test` présents dans la documentation (identifiants `postgres:postgres` = défaut local, pas de credential sensible). Aucun secret réel (clé API, token, mot de passe) n'est exposé dans l'historique. **Conforme, avec la nuance** que la méthode par patterns matche ces défauts non sensibles.
 
 ### 3.5 Contre-audit E — Injection SQL / check 04
 
@@ -207,6 +209,11 @@ Le dernier commit `6fdc66f` (liste blanche point 19) a une **CI entièrement ver
 - **XSS** : pas de DOMPurify — la stratégie repose sur `script-guard` (filtre regex) + échappement React + CSP. Suffisamment pour le périmètre, mais un sanitizeur HTML dédié serait une amélioration future.
 - **CSRF** : défense par propriétés (tokens de suivi, sessions signées) ; pas de double-submit cookie. Adéquat au périmètre.
 
+### 6.4 Check 03 — Database security (NEED MORE INFO)
+
+- **Risque résiduel** : la configuration de connexion (pool Neon optionnel, DDL sur pool direct, endpoint `/api/health` dégradé) est vérifiée, mais la **répartition des rôles/privilèges PostgreSQL** n'a pas été auditée. Les `pg_roles` sont référencés en DDL (`src/db/index.ts`), mais la séparation des privilèges par rôle (lecture/écriture/admin) reste à vérifier.
+- **Amélioration non réalisée** : audit des rôles/privilèges via requêtes SQL **lecture seule** (sans exposer `DATABASE_URL`). **Justification** : nécessite un accès base en lecture seule et une décision sur le périmètre de l'audit — hors périmètre autorisé de cette mission. **Need more info**, pas de conformité avérée.
+
 ## 7. État du PR #467 et commits
 
 - **PR #467** : **OPEN** — https://github.com/walidhamrit-blip/mon-site/pull/467
@@ -224,9 +231,11 @@ Le dernier commit `6fdc66f` (liste blanche point 19) a une **CI entièrement ver
 
 ## 8. Conclusion
 
-- **18/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code (16 CONFORMES + 04 et 19 CORRIGÉS).
+- **16/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code (14 CONFORMES + 04 et 19 CORRIGÉS).
 - **1 point (check 12 — token storage) est PARTIAL** : `sessionStorage` + TTL limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir (pas d'autorisation de modification).
 - **1 point (check 18 — password hashing) est NON CONFORME — À APPROFONDIR** : la preuve code montre une comparaison constante (`timingSafeEqual`) mais pas un hachage lent salé ; sa correction nécessite une décision métier (rotation mot de passe admin) hors périmètre autorisé.
+- **1 point (check 03 — database security) est NEED MORE INFO** : la configuration de connexion (pool Neon, DDL) est vérifiée, mais la répartition des rôles/privilèges PostgreSQL n'a pas été auditée — vérification incomplète, pas de conformité avérée.
+- **1 point (check 15 — cloud storage) est NOT APPLICABLE** : pas de bucket cloud (médias persistés en PostgreSQL `media_assets`).
 - **Les corrections du PR #467 sont conservées.** Le point 19 a été renforcé : modules purs, `logPaymentError` à **liste blanche explicite**, masquage **toujours actif** (y compris Preview/Staging), 35 tests comportementaux, CI entièrement verte.
 - **Aucun push direct sur `main`, aucun merge, aucun déploiement Railway, aucune modification d'env/secrets/Neon, aucun paiement réel.**
 - **La décision finale de fusion et de mise en production reste exclusivement sous le contrôle de l'utilisateur.**
