@@ -330,14 +330,139 @@ test("logPaymentError : code générique trop long (> 64) n'est JAMAIS journalis
   }
 });
 
-test("logPaymentError : code générique valide (minuscule/chiffres/tiret) est journalisé", () => {
+// ── 5b. Liste blanche : secrets courts, codes PayGate, statuts sur erreurs ─
+
+test("logPaymentError : secret court sk-abc123secret-token-value (error.code) n'apparait JAMAIS", () => {
   const err = new Error("raw provider detail");
-  err.code = "valid_code_123";
+  err.code = "sk-abc123secret-token-value";
   const cap = captureConsoleError();
   try {
-    logPaymentError("scope.valid", err);
+    logPaymentError("scope.sk1", err);
     const logged = cap.entries.join("\n");
-    assert.ok(logged.includes("code=valid_code_123"));
+    assert.ok(!logged.includes("sk-abc123"));
+    assert.ok(!logged.includes("secret-token"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : secret court sk-live-abcdef1234567890 (error.code) n'apparait JAMAIS", () => {
+  const err = new Error("raw provider detail");
+  err.code = "sk-live-abcdef1234567890";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.sk2", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("sk-live-"));
+    assert.ok(!logged.includes("abcdef1234567890"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : jeton ghp_1234567890abcdef (error.code) n'apparait JAMAIS", () => {
+  const err = new Error("raw provider detail");
+  err.code = "ghp_1234567890abcdef";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.ghp", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("ghp_"));
+    assert.ok(!logged.includes("1234567890abcdef"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code PayGate autorisé (paygate_wallet_failed) est journalisé", () => {
+  const err = new PayGateError("paygate_wallet_failed", 502, "raw provider body");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg_ok", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(logged.includes("code=paygate_wallet_failed"));
+    assert.ok(logged.includes("status=502"));
+    // Pas de corps brut.
+    assert.ok(!logged.includes("raw provider body"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code PayGate inconnu (non dans la liste blanche) est OMI", () => {
+  const err = new PayGateError("paygate_unknown_leak_999", 502, "raw provider body");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg_unknown", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("paygate_unknown_leak_999"));
+    assert.ok(!logged.includes("code="));
+    // Statut valide reste (indépendant du code).
+    assert.ok(logged.includes("status=502"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut valide sur instance PayGateError est journalisé", () => {
+  const err = new PayGateError("paygate_redirect", 302, "raw");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg_status", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(logged.includes("status=302"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut hors intervalle sur instance PayGateError est ignoré", () => {
+  const err = new PayGateError("paygate_redirect", 999, "raw");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg_bad", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("status=999"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut flottant sur instance PayGateError est ignoré", () => {
+  const err = new PayGateError("paygate_redirect", 302.5, "raw");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.pg_float", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("status="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut valide sur instance NowPaymentsError est journalisé", () => {
+  const err = new NowPaymentsError("raw", 502, "raw body");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.np_status", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(logged.includes("code=nowpayments_error"));
+    assert.ok(logged.includes("status=502"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : statut hors intervalle sur NowPaymentsError est ignoré", () => {
+  const err = new NowPaymentsError("raw", 600, "raw body");
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.np_bad", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("status=600"));
   } finally {
     cap.restore();
   }

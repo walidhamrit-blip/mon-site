@@ -81,28 +81,48 @@ export function paygateDetail(error: unknown): ErrorDetail {
 
 /**
  * Journalise une erreur de paiement côté serveur, de manière structurée et
- * expurgée : seuls le code stable et le statut HTTP sont conservés.
+ * expurgée : seuls le code (liste blanche) et le statut HTTP validé sont
+ * conservés.
  *
- * Interface verrouillée :
- *  - `opts.status` accepte UNIQUEMENT un entier HTTP valide (100-599). Une
- *    chaîne libre, un nombre hors intervalle ou un flottant n'est JAMAIS
- *    accepté ni concaténé dans le log.
- *  - Les codes d'erreur génériques (`error.code`) sont validés par une
- *    expression stricte (lettres, chiffres, `_`, `-`, `.`) et une longueur
- *    maximale avant journalisation : un code contenant une URL, un jeton,
- *    une chaîne PostgreSQL ou du texte arbitraire ne peut JAMAIS apparaître
- *    dans les logs.
- *  - Le `scope` est validé de la même manière (identifiant court) : un
- *    scope non conforme est remplacé par un scope générique sûr.
+ * Interface verrouillée par LISTE BLANCHE (pas de regex permissive) :
+ *  - Codes NOWPayments : un seul code générique stable — `nowpayments_error`.
+ *  - Codes PayGate : uniquement les codes effectivement autorisés et utilisés
+ *    dans le projet (voir `ALLOWED_PAYGATE_CODES`). Un code PayGate
+ *    inconnu ou non autorisé est OMIT (jamais journalisé).
+ *  - Autres erreurs (`error instanceof Error`) : `error.code` n'est JAMAIS
+ *    journalisé sans autorisation explicite — il est omis.
+ *  - Tout code ressemblant à un secret (`sk-…`, `ghp_…`, …), une URL, une
+ *    chaîne PostgreSQL ou un texte arbitraire ne peut JAMAIS apparaître
+ *    dans les logs : il n'est dans aucune liste blanche, donc omis.
+ *  - `opts.status` accepte UNIQUEMENT un entier HTTP valide (100-599).
+ *  - `error.status` (PayGate / NOWPayments) est également validé via
+ *    `resolveStatus()` : un statut hors intervalle ou non entier est omis.
+ *  - Le `scope` est validé (identifiant court) : un scope non conforme est
+ *    remplacé par un scope générique sûr.
  *
  * Le corps brut de la réponse fournisseur (`error.message` / `error.body`)
  * n'est JAMAIS journalisé. Aucune URL interne, jeton, information personnelle
  * ou chaîne de connexion n'est exposé.
  */
 
-/** Code d'erreur valide : lettres, chiffres, `_`, `-`, `.` ; longueur limitée. */
-const CODE_PATTERN = /^[a-zA-Z0-9_.-]+$/;
-const CODE_MAX_LENGTH = 64;
+/**
+ * Liste blanche explicite des codes PayGate autorisés — les seuls codes
+ * effectivement créés et utilisés dans le projet. Aucun code extérieur à
+ * cette liste (ni aucune chaîne libre) ne peut être journalisé.
+ */
+const ALLOWED_PAYGATE_CODES: ReadonlySet<string> = new Set([
+  "below_paygate_minimum",
+  "email_required",
+  "invalid_amount",
+  "paygate_disabled",
+  "paygate_redirect",
+  "paygate_secret_missing",
+  "paygate_unreachable",
+  "paygate_wallet_failed",
+]);
+
+/** Code générique stable pour une erreur NOWPayments. */
+const NOWPAYMENTS_GENERIC_CODE = "nowpayments_error";
 
 /** Scope de log valide : identifiant court, longueur limitée. */
 const SCOPE_PATTERN = /^[a-zA-Z0-9_.-]+$/;
@@ -114,12 +134,15 @@ const SAFE_SCOPE_FALLBACK = "unknown";
 const MIN_HTTP_STATUS = 100;
 const MAX_HTTP_STATUS = 599;
 
-function isSafeCode(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length <= CODE_MAX_LENGTH &&
-    CODE_PATTERN.test(value)
-  );
+/**
+ * Code PayGate validé : accepté SEULEMENT s'il figure dans la liste blanche
+ * explicite. Toute autre valeur (inconnue, chaîne libre, secret, URL) est
+ * rejetée → le code est omis.
+ */
+function resolvePayGateCode(value: unknown): string | null {
+  return typeof value === "string" && ALLOWED_PAYGATE_CODES.has(value)
+    ? value
+    : null;
 }
 
 /** Scope validé : conforme → identique ; non conforme → repli générique sûr. */
@@ -155,19 +178,17 @@ export function logPaymentError(
   let code: string | null = null;
   let status: number | null = null;
   if (isNowPaymentsError(error)) {
-    code = "nowpayments_error";
-    status = error.status;
+    // NOWPayments : un seul code générique stable ; statut validé.
+    code = NOWPAYMENTS_GENERIC_CODE;
+    status = resolveStatus(error.status);
   } else if (isPayGateError(error)) {
-    code = error.code;
-    status = error.status;
-  } else if (error instanceof Error) {
-    // Code générique : validé strictement avant journalisation (pas de
-    // chaîne libre, URL, jeton, chaîne PostgreSQL ni caractère arbitraire).
-    const candidate = error as unknown as { code?: unknown };
-    if (isSafeCode(candidate.code)) {
-      code = candidate.code;
-    }
+    // PayGate : code autorisé par liste blanche ; statut validé. Un code
+    // inconnu ou non autorisé est omis (jamais journalisé).
+    code = resolvePayGateCode(error.code);
+    status = resolveStatus(error.status);
   }
+  // Autres erreurs : `error.code` n'est JAMAIS journalisé sans autorisation
+  // explicite → omis.
 
   // Statut optionnel : seul un entier HTTP valide (100-599) est accepté.
   if (opts && opts.status !== undefined) {
@@ -180,7 +201,7 @@ export function logPaymentError(
   const parts = [safeScope];
   if (code) parts.push(`code=${code}`);
   if (status !== null) parts.push(`status=${status}`);
-  // Uniquement le code validé + statut entier : jamais error.message /
-  // error.body / corps brut, jamais de chaîne libre.
+  // Uniquement le code (liste blanche) + statut validé : jamais error.message
+  // / error.body / corps brut, jamais de chaîne libre ni de secret.
   console.error(`[payment-error] ${parts.join(" · ")}`);
 }
