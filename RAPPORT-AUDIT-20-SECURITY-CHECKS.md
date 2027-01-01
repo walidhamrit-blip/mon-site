@@ -34,7 +34,7 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 
 | # | Exigence (document Drive) | Statut initial | Statut final | Preuve |
 |---|---|---|---|---|
-| 01 | Authentication | Conforme | **CONFORME** | `src/lib/admin-auth.ts` (session signée HS256, 12 h, `admin_uid`), `src/middleware.ts` (routes admin/billing/graph protégées), `src/lib/session-token.ts` |
+| 01 | Authentication | Conforme | **CONFORME** | `src/lib/auth.ts` (session signée HS256, **7 jours** — `SESSION_MS = 7 * 24 * 60 * 60 * 1000` dans `src/lib/session-token.ts:11`), `src/middleware.ts` (routes admin/billing/graph protégées), `src/app/admin/actions.ts:113` (limiteur de connexion 10/15 min), cookie `__Host-` HttpOnly/SameSite=lax/Secure en prod |
 | 02 | API Keys & secrets | Conforme | **CONFORME** | Variables côté serveur uniquement (`OPENAI_API_KEY`, `NOWPayments`, Neon, `GOOGLE_*`, `RAILWAY_*`) ; **aucun** `NEXT_PUBLIC_*` secret ; scan historique Git 0 secret |
 | 03 | Database security | Conforme | **CONFORME** | `src/db/index.ts` (pool Neon optionnel, DDL sur pool direct), `src/app/api/health/route.ts` (503 dégradé, message générique) |
 | 04 | SQL/NoSQL injection | Correction requise (PR #467) | **CORRIGÉ** | `src/lib/product-demand.ts` — `sql.raw` → `inArray` paramétré ; scan : **0 `sql.raw` résiduel** |
@@ -43,29 +43,30 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 | 07 | IDOR/BOLA | Conforme | **CONFORME** | Routes admin protégées par session signée ; jetons de suivi 256 bits SHA-256 (`src/lib/order-tracking.ts`) |
 | 08 | Mass assignment | Conforme | **CONFORME** | Requêtes avec colonnes explicites ; pas de spread d'objet client vers `INSERT`/`UPDATE` |
 | 09 | XSS | Conforme (stratégie défensive) | **CONFORME** | Échappement React + `script-guard` (`src/lib/script-guard.ts`) + CSP `frame-ancestors 'self'`, `object-src 'none'` (`next.config.ts`) |
-| 10 | CSRF | Conforme (défense par propriétés) | **CONFORME** | Tokens de suivi 256 bits via header `x-nokhba-track` + `timingSafeEqual` ; sessions signées (non cookie `SameSite` vulnérable au CSRF classique) |
-| 11 | Session security | Conforme | **CONFORME** | Session signée HS256 (`src/lib/admin-auth.ts`), cookie admin sécurisé, `clearSession` à la déconnexion |
-| 12 | Token storage | **VULNÉRABLE** (contre-audit B) | **CORRIGÉ** | `trackingToken` (256 bits, donne accès aux codes livrés) passé de `localStorage` à `sessionStorage` + TTL 1 h |
+| 10 | CSRF | Conforme (défense par propriétés) | **CONFORME** | `src/lib/csrf.ts` — `enforceSameOrigin` : vérification `Origin` (sinon `Referer`) contre les hôtes autorisés + `X-Requested-By: <INTERNAL_API_SECRET>` pour les appels serveur ; sessions signées (non cookie `SameSite` vulnérable au CSRF classique). **Aucun** en-tête `x-nokhba-track` (inexistant) |
+| 11 | Session security | Conforme | **CONFORME** | Session signée HS256 (`src/lib/auth.ts`), cookie admin sécurisé, `clearSession` à la déconnexion |
+| 12 | Token storage | **VULNÉRABLE** (contre-audit B) | **PARTIAL — EN ATTENTE ARCHITECTURE BFF** | `trackingToken` (256 bits, donne accès aux codes livrés) passé de `localStorage` à `sessionStorage` + TTL 1 h (`RESUME_TTL_MS`). **`sessionStorage` n'est pas équivalent** à un stockage inaccessible au JS : il reste lusible par tout JS exécuté sur la page. L'architecture BFF (cookie HttpOnly) reste à concevoir — **pas d'autorisation de modification** |
 | 13 | Webhook verification | Conforme | **CONFORME** | `src/app/api/payments/ipn/route.ts` — HMAC-SHA512 `x-nowpayments-sig`, raw body, 401, journal d'idempotence |
 | 14 | File upload | Conforme | **CONFORME** | `src/app/api/admin/media/route.ts` — sharp, `ACCEPTED_TYPES`, tailles limitées |
-| 15 | Cloud storage | Conforme | **CONFORME** | `src/app/api/media/[id]/route.ts` — `nosniff`, `Content-Disposition: inline`, Cache-Control immuable ; persist via `mediaAssets` |
+| 15 | Cloud storage | **Not applicable** (pas de bucket cloud) | **NOT APPLICABLE** | Les médias sont persistés en **PostgreSQL** (table `media_assets`, `src/db/schema.ts:54`, DDL `src/db/index.ts:87`) — **pas de bucket cloud**. Contrôles accès : `src/app/api/media/[id]/route.ts` (`nosniff`, `Content-Disposition: inline`, Cache-Control immuable) |
 | 16 | Prompt injection | Conforme | **CONFORME** | `src/lib/site-assistant.ts` — RULES strictes : use ONLY facts, no inventing, stay on topic |
 | 17 | AI agent permissions | Conforme | **CONFORME** | `src/app/api/chat/route.ts` — `fetch(${base}/chat/completions)`, **pas de tools**, accès LLM uniquement |
 | 18 | Password hashing | **PARTIELLE** (contre-audit C) | **NON CONFORME — À APPROFONDIR** | `src/lib/session-token.ts:111-114` — `timingSafeEqual` (comparaison constante) mais **pas de hachage lent salé** |
-| 19 | Debug mode & error messages | Corrections requises (PR #467 + contre-audit A) | **CORRIGÉ** | Masquage des détails PayGate/LLM/NOWPayments en production ; détails côté serveur |
-| 20 | Git history & leaked secrets | Conforme | **CONFORME** | Scan exhaustif des **1782 blobs** : 0 secret détecté |
+| 19 | Debug mode & error messages | Corrections requises (PR #467 + contre-audit A) | **CORRIGÉ** | Modules purs (`paygate-error.ts`, `nowpayments-error.ts`, `payment-error-response.ts`) ; `logPaymentError` log structuré **expurgé** (code liste blanche + statut HTTP validé, **jamais** de corps brut) ; masquage **toujours actif** (pas de condition `NODE_ENV`) ; `paygate.ts`, `payments/create`, `payments/reserve`, `digital/checkout`, `chat/route.ts` réfactorisés ; **35 tests comportementaux** |
+| 20 | Git history & leaked secrets | Conforme | **CONFORME** | Scan exhaustif des **1857 blobs** : 0 secret détecté |
 
 ## 2. Vérdicts
 
 | Verdict | Comptes | Points |
 |---|---|---|
-| **CONFORME** | 15 | 01, 02, 03, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 16, 17 |
-| **CORRIGÉ** | 4 | 04 (injection SQL), 12 (token storage), 19 (erreurs/debug), + contre-audit A (fuites PayGate, sous-rubrique de 19) |
+| **CONFORME** | 16 | 01, 02, 03, 05, 06, 07, 08, 09, 10, 11, 13, 14, 15, 16, 17, 20 |
+| **CORRIGÉ** | 2 | 04 (injection SQL), 19 (erreurs/debug, incluant contre-audit A — fuites PayGate) |
+| **PARTIAL — EN ATTENTE** | 1 | 12 (token storage — `sessionStorage` non équivalent ; architecture BFF en attente) |
 | **NON CONFORME — À APPROFONDIR** | 1 | 18 (password hashing) |
 
-**Total : 19/20 points résolus (conformes ou corrigés). 1 point en attente de décision métier (check 18).**
+**Total : 18/20 points CONFORMES ou CORRIGÉS ; 1 point PARTIAL (check 12, en attente d'architecture BFF) ; 1 point NON CONFORME (check 18).**
 
-> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément.
+> **Ce rapport ne proclame pas 20/20.** Le point 18 reste NON CONFORME — À APPROFONDIR car la preuve code ne montre pas un hachage lent salé, et sa correction nécessite une décision métier (rotation du mot de passe admin, choix d'un KDF) que l'utilisateur doit valider séparément. Le point 12 est PARTIAL : `sessionStorage` limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir.
 
 ## 3. Vulnérabilités découvertes et correctifs
 
@@ -75,11 +76,12 @@ Le tableau ci-dessous reprend **les 20 checks exacts** du document Drive, avec p
 
 **Correctif** :
 - `src/lib/paygate.ts` :
-  - `paygate_redirect` — remplacement du `detail` brut par un message générique ; le détail (HTTP + corps) est journalisé côté serveur via `console.error`.
-  - `paygate_wallet_failed` — remplacement du `detail` brut par un message générique ; détail journalisé côté serveur.
+  - `paygate_redirect` — remplacement du `detail` brut par un message générique ; le statut HTTP est journalisé côté serveur via `logPaymentError` (**pas de corps / message brut**).
+  - `paygate_wallet_failed` — remplacement du `detail` brut par un message générique ; statut journalisé via `logPaymentError` (**pas de `payload.message` / `rawText`**).
 - `src/app/api/payments/create/route.ts` :
-  - Nouvel helper `paygateDetail(error)` : en production, renvoie un message générique ; en dev, le détail ; détail toujours journalisé côté serveur.
-  - Les 3 blocs `if (isPayGateError(error))` (lignes 582, 832, 1238) remplacés par `errorResponse(error.code, error.status, paygateDetail(error))`.
+  - Helpers purs `paygateDetail(error)` / `databaseDetail(error)` / `paygateDetail(error)` : message générique **toujours actif** (pas de condition `NODE_ENV`).
+  - Les blocs `if (isPayGateError(error))` remplacés par `errorResponse(error.code, error.status, paygateDetail(error))`.
+  - Tous les `console.error` bruts remplacés par `logPaymentError` (log structuré expurgé : code liste blanche + statut, **jamais** de corps brut).
   - `ManualPaymentError` conserve `error.message` (erreur d'entrée contrôlée de l'utilisateur, acceptable).
 
 **Preuve** : test `scripts/security-20-checks-counteraudit.test.mjs` (tests A) ; regex de non-fuite sur les throws et la route.
@@ -109,7 +111,7 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 ### 3.4 Contre-audit D — Historique Git / check 20
 
-**Méthode** : scan exhaustif de **1782 blobs** de l'historique Git (tous les commits, pas seulement les fichiers suivis) à la recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
+**Méthode** : scan exhaustif de **1857 blobs** de l'historique Git (tous les commits, pas seulement les fichiers suivis) à la recherche de patterns secrets : `AIza`, `sk-`, `xox`, `ghp_`, `glpat-`, `DATABASE_URL`, `postgresql://` avec identifiants, etc.
 
 **Résultat** : **0 secret détecté**. Conforme.
 
@@ -119,29 +121,46 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 **Résultat** : **0 `sql.raw` résiduel** ; tous les templates utilisent des placeholders. Le correctif du PR #467 (`src/lib/product-demand.ts` — `sql.raw` → `inArray` paramétré) est **confirmé**.
 
-### 3.6 Check 19 — Erreurs internes (corrections du PR #467, conservées)
+### 3.6 Check 19 — Erreurs internes (corrections complètes, publiées)
 
-- `src/app/api/chat/route.ts` — `fallback: "llm_error"` au lieu du message brut de l'erreur LLM.
-- `src/app/api/digital/checkout/route.ts` — message NOWPayments générique en production.
-- `src/app/api/payments/create/route.ts` — `gatewayDetail()` / `databaseDetail()` génériques en production.
+**Architecture** : extraction des classes d'erreur en **modules purs** (sans Drizzle/Next) pour testabilité `node --test` :
+- `src/lib/paygate-error.ts` — `PayGateError` / `isPayGateError` (`code`, `status`).
+- `src/lib/nowpayments-error.ts` — `NowPaymentsError` / `isNowPaymentsError` (`status`, `body`).
+- `src/lib/payment-error-response.ts` — `errorMessage` / `gatewayDetail` / `databaseDetail` / `paygateDetail` / **`logPaymentError`** (log structuré **expurgé**).
+
+**`logPaymentError`** : interface verrouillée par **liste blanche explicite** (pas de regex permissive) :
+- Codes NOWPayments : un seul code générique stable — `nowpayments_error`.
+- Codes PayGate : uniquement `ALLOWED_PAYGATE_CODES` (8 codes réels du projet). Code inconnu → **omi**.
+- Autres erreurs : `error.code` **jamais journalisé** (pas d'autorisation) → omis.
+- `resolveStatus()` appliqué aux statuts `error.status` (PayGate/NOWPayments) et `opts.status` : entier strict dans `[100, 599]`, flottant/hors intervalle ignoré.
+- `resolveScope()` : scope non conforme → repli `unknown`.
+- **Jamais** de corps brut (`error.message` / `error.body` / `rawText` / `payload`) ni de chaîne libre concaténée.
+
+**Fichiers réfactorisés** : `src/lib/paygate.ts`, `src/lib/nowpayments.ts`, `src/app/api/payments/create/route.ts`, `src/app/api/payments/reserve/route.ts`, `src/app/api/digital/checkout/route.ts`, `src/app/api/chat/route.ts`. Tous les `console.error` bruts remplacés par `logPaymentError`. **Masquage toujours actif** (pas de condition `NODE_ENV` — y compris Preview/Staging).
+
+**Tests** : `scripts/security-19-error-logging.test.mjs` — **35 tests comportementaux** (faux secret, URL interne, non-JSON, timeout, `PayGateError`, `NowPaymentsError`, codes liste blanche, statuts validés, réponses HTTP + logs purgés).
 
 ## 4. Tests et preuves
 
 ### 4.1 Test dédié du contre-audit
 
 `scripts/security-20-checks-counteraudit.test.mjs` — **9 tests, 9/9 passent** :
-- **A (fuites PayGate)** : vérifie que `paygate_redirect` / `paygate_wallet_failed` ne contiennent pas de `detail` brut ; que `payments/create` n'expose pas `error.message` pour les erreurs PayGate ; que l'helper `paygateDetail` masque en production.
+- **A (fuites PayGate)** : vérifie que `paygate_redirect` / `paygate_wallet_failed` n'exposent pas de `detail` brut au client ; que les logs utilisent `logPaymentError` (pas de `payload.message` / `rawText` journalisé) ; que `payments/create` n'expose pas `error.message` pour les erreurs PayGate ; que l'helper `paygateDetail` masque toujours (pas de condition `NODE_ENV`).
 - **B (jetons suivi)** : vérifie la lecture/écriture en `sessionStorage` et la présence du TTL `RESUME_TTL_MS`.
 - **C (mot de passe)** : vérifie l'usage de `timingSafeEqual` et l'absence de hachage simple (SHA-1/MD5) et d'exposition `NEXT_PUBLIC_ADMIN`.
 
+### 4.1b Test dédié du point 19
+
+`scripts/security-19-error-logging.test.mjs` — **35 tests, 35/35 passent** : masquage des corps bruts (faux secret, URL interne, non-JSON, timeout), `PayGateError` / `NowPaymentsError`, codes liste blanche (autorisé/inconnu), statuts validés (valide/hors intervalle/flottant), réponses HTTP génériques + logs purgés.
+
 ### 4.2 Suite de sécurité
 
-`npm run test:security` — **152/152 tests passent** (inclut les 9 nouveaux).
+`npm run test:security` — **187/187 tests passent** (inclut les 9 du contre-audit et les 35 du point 19).
 
 ### 4.3 Typecheck, lint, build
 
-- `npm run typecheck` — **OK** (avec correction du type `ErrorDetail.source` pour inclure `"paygate"`).
-- `npm run lint` — **OK** (1 warning préexistant dans `cta-form.tsx`, non lié à la sécurité).
+- `npm run typecheck` — **OK**.
+- `npm run lint` — **OK** (0 erreur ; 1 warning préexistant non lié à la sécurité).
 - `npm run build` — **OK**.
 
 ### 4.4 Tests ciblés
@@ -150,21 +169,27 @@ Ces décisions sont **métier/infra** et hors périmètre autorisé de cette mis
 
 ## 5. Résultats CI GitHub
 
+Tous les workflows obligatoires sont **verts (success)** sur les commits de la branche `arena/67d41383-mon-site` :
+
 | Workflow | Commit | Conclusion |
 |---|---|---|
+| Qualité (lint, types, tests) | `dfcdbbc` | **success** |
 | CodeQL security analysis | `dfcdbbc` | **success** |
 | Dependency review | `dfcdbbc` | **success** |
-| Qualité (lint, types, tests) | `dfcdbbc` | **success** |
-| CodeQL security analysis | `da2b3d7` | **success** |
-| Dependency review | `da2b3d7` | **success** |
 | Qualité (lint, types, tests) | `da2b3d7` | **success** |
 | Analyse du bundle client | `da2b3d7` | **success** |
 | NEW-01 PostgreSQL (révocation admin) | `da2b3d7` | **success** |
 | Sauvegardes | `da2b3d7` | **success** |
+| Qualité (lint, types, tests) | `46501c3` | **success** |
+| Qualité (lint, types, tests) | `3788f35` | **success** |
+| Qualité (lint, types, tests) | `cbfe5fa` | **success** |
+| CodeQL security analysis | `cbfe5fa` | **success** |
+| SEO & Lighthouse | `cbfe5fa` | **success** |
+| **Toutes les 7 workflows** | `6fdc66f` | **success** (Qualité, CodeQL, Dependency review, Analyse bundle, Sauvegardes, NEW-01, SEO & Lighthouse) |
 
-CodeQL et Dependency Review ont passé **success** sur **les deux commits** : `dfcdbbc` (PR #467) et `da2b3d7` (contre-audit). Tous les workflows CI sur `da2b3d7` sont **success**.
+Le dernier commit `6fdc66f` (liste blanche point 19) a une **CI entièrement verte** : les 7 workflows obligatoires passent.
 
-> **Note** : les workflows « Crons externes » échouent sur le base `main` (`0cef44e`) — ce sont des crons externes indépendants de ce travail (hors périmètre). Dépendabot signale **14 vulnérabilités sur `main`** (3 high, 8 moderate, 3 low) — **hors périmètre** de cette mission.
+> **Note** : les workflows « Crons externes » échouent sur le base `main` (`0cef44e`) — ce sont des crons externes indépendants de ce travail (hors périmètre). Dépendabot signale **16 vulnérabilités sur `main`** (3 high, 10 moderate, 3 low) — **hors périmètre** de cette mission.
 
 ## 6. Risques résiduels et améliorations non réalisées
 
@@ -175,27 +200,33 @@ CodeQL et Dependency Review ont passé **success** sur **les deux commits** : `d
 
 ### 6.2 Dépendabot (hors périmètre)
 
-14 vulnérabilités sur `main` (3 high, 8 moderate, 3 low). Traitement par relance Dependabot / revue de dépendances, mission indépendante.
+16 vulnérabilités sur `main` (3 high, 10 moderate, 3 low). Traitement par relance Dependabot / revue de dépendances, mission indépendante.
 
 ### 6.3 Autres observations (non bloquantes)
 
 - **XSS** : pas de DOMPurify — la stratégie repose sur `script-guard` (filtre regex) + échappement React + CSP. Suffisamment pour le périmètre, mais un sanitizeur HTML dédié serait une amélioration future.
 - **CSRF** : défense par propriétés (tokens de suivi, sessions signées) ; pas de double-submit cookie. Adéquat au périmètre.
 
-## 7. État du PR #467 et commit
+## 7. État du PR #467 et commits
 
 - **PR #467** : **OPEN** — https://github.com/walidhamrit-blip/mon-site/pull/467
 - **Titre** : « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) »
-- **Body** : CLEAN (réécrit via `gh api .../pulls/467 --input .pr-body.json -X PATCH`).
-- **Commits** :
-  - `dfcdbbc` — « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) » (7 fichiers, +97/-15) — PR #467.
-  - `da2b3d7` — « secu: contre-audit 20 checks — masquage fuites PayGate, sessionStorage jetons, test dédié » (6 fichiers, +179/-27) — SHA du dernier commit.
+- **Body** : révisé (correction des chiffres et de la description du point 19).
 - **Branche** : `arena/67d41383-mon-site` (base `0cef44e` de `main`).
+- **Commits** (base `0cef44e` → HEAD `6fdc66f`) :
+  - `dfcdbbc` — « secu: audit 20 checks — correction injection SQL (04) et fuites d'erreurs (19) » (7 fichiers, +97/-15) — PR #467.
+  - `da2b3d7` — « secu: contre-audit 20 checks — masquage fuites PayGate, sessionStorage jetons, test dédié » (6 fichiers, +179/-27).
+  - `b57a017` — « docs: rapport final audit 20 security checks — verdicts et preuves ».
+  - `46501c3` — « Point 19 : masquage des erreurs de paiement et journalisation structurée expurgée » — modules purs + logs structurés.
+  - `3788f35` — « Point 19 : durcir l'interface logPaymentError et corriger 3 échecs CI » — imports Node, diagnostic notifications, interface verrouillée.
+  - `cbfe5fa` — « Point 19 : durcir l'interface logPaymentError (pattern code, scope, statut HTTP) ».
+  - `6fdc66f` — « Point 19 : liste blanche explicite des codes + validation statuts sur erreurs » — **dernier commit**, CI entièrement verte.
 
 ## 8. Conclusion
 
-- **19/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code.
-- **1 point (check 18 — password hashing)** est **NON CONFORME — À APPROFONDIR** : la preuve code montre une comparaison constante mais pas un hachage lent salé ; sa correction nécessite une décision métier (rotation mot de passe admin) hors périmètre autorisé.
-- **Les corrections du PR #467 sont conservées.** Le contre-audit a renforcé le code : masquage des fuites PayGate, passage des jetons de suivi en `sessionStorage` avec TTL, test dédié comportemental.
+- **18/20 points** du document Drive sont **CONFORMES ou CORRIGÉS** avec preuves vérifiables dans le code (16 CONFORMES + 04 et 19 CORRIGÉS).
+- **1 point (check 12 — token storage) est PARTIAL** : `sessionStorage` + TTL limite l'exposition mais n'est pas équivalent à un stockage inaccessible au JS ; l'architecture BFF (cookie HttpOnly) reste à concevoir (pas d'autorisation de modification).
+- **1 point (check 18 — password hashing) est NON CONFORME — À APPROFONDIR** : la preuve code montre une comparaison constante (`timingSafeEqual`) mais pas un hachage lent salé ; sa correction nécessite une décision métier (rotation mot de passe admin) hors périmètre autorisé.
+- **Les corrections du PR #467 sont conservées.** Le point 19 a été renforcé : modules purs, `logPaymentError` à **liste blanche explicite**, masquage **toujours actif** (y compris Preview/Staging), 35 tests comportementaux, CI entièrement verte.
 - **Aucun push direct sur `main`, aucun merge, aucun déploiement Railway, aucune modification d'env/secrets/Neon, aucun paiement réel.**
 - **La décision finale de fusion et de mise en production reste exclusivement sous le contrôle de l'utilisateur.**
