@@ -371,10 +371,17 @@ export async function POST(req: Request) {
       return null;
     });
     if (notice && !notice.ok) {
-      // `adminNoticeFailureDetail` contient un message d'erreur brut
-      // (provider / error) : il n'est JAMAIS journalisé. Log structuré sans
-      // détail brut.
-      logPaymentError("reservation.admin_notice_failed", null);
+      // `adminNoticeFailureDetail` produit le verdict de diagnostic
+      // (`refused` / `unknown`) côté serveur. Sa chaîne retournée contient
+      // un message brut du fournisseur (provider / error) : elle n'est
+      // JAMAIS journalisée. Le diagnostic est conservé (calcul + branchement) ;
+      // le log reste structuré et expurgé (pas de détail brut).
+      // Échec de notification admin impossible à transmettre : journalisé
+      // via `logPaymentError` (scope structuré, sans détail brut).
+      const noticeDetail = adminNoticeFailureDetail(notice);
+      if (noticeDetail) {
+        logPaymentError("reservation.admin_notice_failed", null);
+      }
     }
 
     return NextResponse.json(

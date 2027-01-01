@@ -5,15 +5,15 @@ import { compareCryptoAmounts } from "./payment-amounts.ts";
 // La clé API ne quitte jamais le serveur : toutes les requêtes vers
 // NOWPayments partent d'ici (routes API), jamais du navigateur.
 
-import { logPaymentError } from "@/lib/payment-error-response";
 // `NowPaymentsError` / `isNowPaymentsError` vivent dans un module PUR (sans
 // Drizzle / Next) pour être testables par `node --test`. Ré-exportés ici :
-// aucun appelant existant ne change.
+// aucun appelant existant ne change. Import relatif compatible avec le
+// chargement des modules TS par Node (`node --test`).
 export {
   NowPaymentsError,
   isNowPaymentsError,
-} from "@/lib/nowpayments-error";
-import { NowPaymentsError, isNowPaymentsError } from "@/lib/nowpayments-error";
+} from "./nowpayments-error.ts";
+import { NowPaymentsError, isNowPaymentsError } from "./nowpayments-error.ts";
 
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { sanitizeSecret } from "./env-secret.ts";

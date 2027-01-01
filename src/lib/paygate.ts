@@ -251,7 +251,7 @@ export async function createPayGateCardSession(input: {
 
   if (res.status >= 300 && res.status < 400) {
     // Statut HTTP uniquement : jamais de corps / message brut.
-    logPaymentError("paygate.wallet_redirect", null, { detail: `status=${res.status}` });
+    logPaymentError("paygate.wallet_redirect", null, { status: res.status });
     throw new PayGateError(
       "paygate_redirect",
       502,
@@ -280,7 +280,7 @@ export async function createPayGateCardSession(input: {
     // Corps brut du fournisseur (`payload.message` / `rawText`) n'est JAMAIS
     // journalisé : log structuré expurgé (code + statut) uniquement.
     logPaymentError("paygate.wallet_failed", null, {
-      detail: `status=${res.status}`,
+      status: res.status,
     });
     throw new PayGateError(
       "paygate_wallet_failed",

@@ -187,10 +187,10 @@ test("logPaymentError : erreur serveur générique → pas de message brut", () 
   }
 });
 
-test("logPaymentError : statut HTTP uniquement pour une redirection inattendue", () => {
+test("logPaymentError : statut HTTP entier journalisé pour une redirection inattendue", () => {
   const cap = captureConsoleError();
   try {
-    logPaymentError("scope.redirect", null, { detail: "status=302" });
+    logPaymentError("scope.redirect", null, { status: 302 });
     const logged = cap.entries.join("\n");
     assert.ok(logged.includes("status=302"));
     // Aucun corps / message brut.
@@ -262,4 +262,105 @@ test("ManualPaymentError : messages de validation contrôlés, pas de detail fou
   assert.ok(src.includes("Indiquez le nom du titulaire"));
   assert.ok(src.includes("Indiquez l"));
   assert.ok(src.includes("identifiant de la transaction"));
+});
+
+// ── 5. Durcissement de l'interface logPaymentError ───────────────────────
+
+test("logPaymentError : code générique contenant une URL n'est JAMAIS journalisé", () => {
+  // Un code d'erreur libre pourrait contenir une URL interne / un détail.
+  const err = new Error("raw provider detail");
+  err.code = "http://10.0.0.5:5432/admin";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.url", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("http://"));
+    assert.ok(!logged.includes("10.0.0.5"));
+    assert.ok(!logged.includes("5432"));
+    assert.ok(!logged.includes("http://10.0.0.5"));
+    // Le code invalide n'apparaît pas : seul le scope est journalisé.
+    assert.ok(logged.includes("scope.url"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code générique contenant un jeton n'est JAMAIS journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "sk-abc123secret-token-value";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.token", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("sk-abc123"));
+    assert.ok(!logged.includes("secret-token"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code générique contenant des caractères arbitraires n'est JAMAIS journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "code avec espaces && $pecial!";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.arb", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("code avec"));
+    assert.ok(!logged.includes("$pecial"));
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code générique trop long (> 64) n'est JAMAIS journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "a".repeat(100);
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.long", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(!logged.includes("code="));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : code générique valide (minuscule/chiffres/tiret) est journalisé", () => {
+  const err = new Error("raw provider detail");
+  err.code = "valid_code_123";
+  const cap = captureConsoleError();
+  try {
+    logPaymentError("scope.valid", err);
+    const logged = cap.entries.join("\n");
+    assert.ok(logged.includes("code=valid_code_123"));
+  } finally {
+    cap.restore();
+  }
+});
+
+test("logPaymentError : opts.status accepte un entier, ignore une chaine", () => {
+  // Statut entier : journalisé.
+  const cap1 = captureConsoleError();
+  try {
+    logPaymentError("scope.int", null, { status: 302 });
+    assert.ok(cap1.entries.join("\n").includes("status=302"));
+  } finally {
+    cap1.restore();
+  }
+  // Chaîne : ignoree (pas concatenee, pas de fuite).
+  const cap2 = captureConsoleError();
+  try {
+    // @ts-expect-error — chaine non acceptee par l'interface verrouillee
+    logPaymentError("scope.str", null, { status: "302 internal-url" });
+    const logged = cap2.entries.join("\n");
+    assert.ok(!logged.includes("302 internal-url"));
+    assert.ok(!logged.includes("internal-url"));
+    assert.ok(!logged.includes("status="));
+  } finally {
+    cap2.restore();
+  }
 });

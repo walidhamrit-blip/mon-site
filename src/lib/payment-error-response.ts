@@ -83,14 +83,35 @@ export function paygateDetail(error: unknown): ErrorDetail {
  * Journalise une erreur de paiement côté serveur, de manière structurée et
  * expurgée : seuls le code stable et le statut HTTP sont conservés.
  *
+ * Interface verrouillée :
+ *  - `opts.status` accepte UNIQUEMENT un nombre entier (statut HTTP). Une
+ *    chaîne libre n'est JAMAIS acceptée ni concaténée dans le log.
+ *  - Les codes d'erreur génériques (`error.code`) sont validés par une
+ *    expression stricte (`^[a-z][a-z0-9_]*$`) et une longueur maximale
+ *    avant journalisation : un code contenant une URL, un jeton ou une
+ *    chaîne arbitraire ne peut JAMAIS apparaître dans les logs.
+ *
  * Le corps brut de la réponse fournisseur (`error.message` / `error.body`)
  * n'est JAMAIS journalisé. Aucune URL interne, jeton, information personnelle
  * ou chaîne de connexion n'est exposé.
  */
+
+/** Code d'erreur valide : minuscule, chiffres, tirets bas, longueur limitée. */
+const CODE_PATTERN = /^[a-z][a-z0-9_]*$/;
+const CODE_MAX_LENGTH = 64;
+
+function isSafeCode(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= CODE_MAX_LENGTH &&
+    CODE_PATTERN.test(value)
+  );
+}
+
 export function logPaymentError(
   scope: string,
   error: unknown,
-  opts?: { detail?: string },
+  opts?: { status?: number },
 ): void {
   let code: string | null = null;
   let status: number | null = null;
@@ -101,16 +122,23 @@ export function logPaymentError(
     code = error.code;
     status = error.status;
   } else if (error instanceof Error) {
+    // Code générique : validé strictement avant journalisation (pas de
+    // chaîne libre, URL, jeton ni caractère arbitraire).
     const candidate = error as unknown as { code?: unknown };
-    if (typeof candidate.code === "string") {
+    if (isSafeCode(candidate.code)) {
       code = candidate.code;
     }
+  }
+
+  // Statut optionnel : seul un entier est accepté (pas de chaîne libre).
+  if (opts && typeof opts.status === "number" && Number.isInteger(opts.status)) {
+    status = opts.status;
   }
 
   const parts = [scope];
   if (code) parts.push(`code=${code}`);
   if (status !== null) parts.push(`status=${status}`);
-  if (opts?.detail) parts.push(opts.detail);
-  // Uniquement le code + statut : jamais error.message / error.body / corps brut.
+  // Uniquement le code validé + statut entier : jamais error.message /
+  // error.body / corps brut, jamais de chaîne libre.
   console.error(`[payment-error] ${parts.join(" · ")}`);
 }
